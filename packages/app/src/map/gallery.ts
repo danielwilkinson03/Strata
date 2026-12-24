@@ -3,7 +3,7 @@
  * Open /gallery.html?turn=60&seat=0&zoom=1. art/README.md lists what else can go in the address.
  */
 import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
-import { MapView } from './MapView.ts';
+import { type MapQuality, MapView } from './MapView.ts';
 import { modelNames } from './models.ts';
 import { extras } from './scenery.ts';
 
@@ -77,9 +77,30 @@ if (unit) {
   Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
 }
 
-const map = new MapView(document.getElementById('map')!, () => {});
+const map = new MapView(
+  document.getElementById('map')!,
+  () => {},
+  null,
+  (params.get('quality') ?? 'best') as MapQuality,
+);
 map.show(view, {});
 map.centreOn(unit ? land[0]!.i : at);
 map.zoomTo(num('zoom', unit ? 2.6 : 1));
 map.pose = params.get('clip');
+// Plays turns until this player has a fight to see, and shows the last of them as the game would.
+if (params.has('fight')) {
+  let before = view;
+  for (let tries = 0; tries < 250 && !state.ending; tries++) {
+    const { turn } = state;
+    while (state.turn === turn && !state.ending) runStep(state, nextStep(state)!, rng);
+    const after = viewFor(state, seat);
+    const fight = after.you.events.find((e) => e.type === 'fight' && e.turn === turn);
+    if (fight) {
+      map.show(before, {});
+      Object.assign(window, { play: () => map.show(after, {}) });
+      break;
+    }
+    before = after;
+  }
+}
 Object.assign(window, { map, view, ready: true });

@@ -6,15 +6,18 @@ import {
   ERAS,
   type GameEvent,
   IMPROVEMENTS,
+  NATURAL_WONDERS,
   nextStep,
   RESOURCES,
   runStep,
   seededRng,
   TECH_IDS,
   TECHS,
+  TOWNS,
   techDef,
   UNITS,
   viewFor,
+  WONDERS,
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
@@ -43,9 +46,12 @@ describe('the encyclopedia', () => {
       tech: TECHS,
       unit: UNITS,
       building: BUILDINGS,
+      wonder: WONDERS,
       improvement: IMPROVEMENTS,
       resource: RESOURCES,
       civ: CIVS,
+      natural: NATURAL_WONDERS,
+      town: TOWNS,
     };
     for (const [kind, table] of Object.entries(tables))
       for (const id of Object.keys(table)) expect([...book.keys()]).toContain(`${kind}:${id}`);

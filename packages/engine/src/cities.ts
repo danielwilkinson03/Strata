@@ -1,0 +1,246 @@
+/**
+ * How a city is doing: its citizens, happiness, trade and wonders. These rules only read the match, so the
+ * server, the bots and the app all get the same answers.
+ */
+import { BUILDINGS } from './content/buildings.ts';
+import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
+import type { TechId } from './content/techs.ts';
+import { addYields, noYields, resourceDef, type Yields } from './content/terrain.ts';
+import { WONDERS } from './content/wonders.ts';
+import { distance, type Grid } from './hex.ts';
+import type { City, GameState, View, ViewCity } from './types.ts';
+
+// ---- Happiness ----
+
+export type Mood = 'joyful' | 'content' | 'unhappy' | 'unrest';
+export interface Happiness {
+  total: number;
+  mood: Mood;
+  /** What adds up to the total. */
+  parts: {
+    base: number;
+    luxuries: number;
+    buildings: number;
+    wonders: number;
+    people: number;
+    empire: number;
+    war: number;
+  };
+}
+/** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
+export const MOODS: Record<Mood, { name: string; from: number; work: number; growth: number }> = {
+  joyful: { name: 'Joyful', from: 4, work: 10, growth: 1.2 },
+  content: { name: 'Content', from: 0, work: 0, growth: 1 },
+  unhappy: { name: 'Unhappy', from: -4, work: -15, growth: 0.5 },
+  unrest: { name: 'Unrest', from: Number.NEGATIVE_INFINITY, work: -35, growth: 0 },
+};
+const BASE_HAPPINESS = 4;
+const PER_CITIZEN = 0.6;
+/** Cities beyond this many make a country harder to keep happy. */
+const EASY_CITIES = 5;
+const MOST_WAR_WEARINESS = 2;
+
+const moodAt = (total: number): Mood =>
+  (Object.keys(MOODS) as Mood[]).find((m) => total >= MOODS[m].from) ?? 'unrest';
+
+// ---- The whole country ----
+
+/** What a city gets from the country it belongs to. Work it out once and use it for every city. */
+export interface Empire {
+  cities: number;
+  luxuries: number;
+  wars: number;
+  happiness: number;
+  everywhere: Yields;
+  everywherePercent: Yields;
+  growth: number;
+  /** Foreign trade routes that end in each city. */
+  incoming: Map<string, number>;
+}
+
+export function empireOf(state: GameState, seat: number): Empire {
+  const out: Empire = {
+    cities: 0,
+    luxuries: 0,
+    wars: 0,
+    happiness: 0,
+    everywhere: noYields(),
+    everywherePercent: noYields(),
+    growth: 0,
+    incoming: new Map(),
+  };
+  for (const c of Object.values(state.cities)) {
+    const end = c.route ? state.cities[c.route] : undefined;
+    if (end?.owner === seat && c.owner !== seat)
+      out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
+    if (c.owner !== seat) continue;
+    out.cities += 1;
+    for (const id of c.wonders) {
+      const w = WONDERS[id];
+      out.happiness += w.happinessEverywhere ?? 0;
+      out.growth += w.growth ?? 0;
+      addYields(out.everywhere, w.everywhere);
+      addYields(out.everywherePercent, w.everywherePercent);
+    }
+  }
+  const kinds = new Set<string>();
+  for (const t of state.tiles) {
+    if (t.o !== seat || !t.r) continue;
+    const def = resourceDef(t.r);
+    // Some, such as pearls, need no improvement: owning the water is enough.
+    if (def.kind === 'luxury' && def.improvement === t.i) kinds.add(t.r);
+  }
+  out.luxuries = kinds.size;
+  out.wars = Object.keys(state.wars).filter((key) => {
+    const pair = key.split('-').map(Number);
+    return pair.includes(seat) && pair.every((s) => state.players[s]?.alive);
+  }).length;
+  return out;
+}
+
+export function happinessOf(city: City, empire: Empire): Happiness {
+  const parts = {
+    base: BASE_HAPPINESS,
+    luxuries: empire.luxuries,
+    buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), 0),
+    wonders: empire.happiness + city.wonders.reduce((sum, w) => sum + (WONDERS[w].happiness ?? 0), 0),
+    people: -Math.floor(city.size * PER_CITIZEN),
+    empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
+    war: -Math.min(MOST_WAR_WEARINESS, empire.wars),
+  };
+  const total = Object.values(parts).reduce((a, b) => a + b, 0);
+  return { total, mood: moodAt(total), parts };
+}
+
+/** Strength that buildings and wonders add to a city's defence. */
+export function cityDefence(state: Pick<GameState, 'cities'>, city: City): number {
+  let sum = 0;
+  for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
+  for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
+  for (const c of Object.values(state.cities))
+    if (c.owner === city.owner) for (const w of c.wonders) sum += WONDERS[w].defenceEverywhere ?? 0;
+  return sum;
+}
+
+// ---- Citizens ----
+
+export type Jobs = Partial<Record<SpecialistId, number>>;
+const count = (jobs: Jobs): number => SPECIALIST_IDS.reduce((sum, k) => sum + (jobs[k] ?? 0), 0);
+
+export function slotsOf(city: Pick<City, 'buildings'>): Jobs {
+  const out: Jobs = {};
+  for (const b of city.buildings)
+    for (const k of SPECIALIST_IDS) {
+      const n = BUILDINGS[b].slots?.[k];
+      if (n) out[k] = (out[k] ?? 0) + n;
+    }
+  return out;
+}
+
+/** The jobs the player asked for, as far as the city still has the people and the buildings. */
+export function chosenJobs(city: City): Jobs {
+  const slots = slotsOf(city);
+  const jobs: Jobs = {};
+  let people = city.size;
+  for (const k of SPECIALIST_IDS) {
+    const n = Math.min(city.specialists[k] ?? 0, slots[k] ?? 0, people);
+    if (n > 0) jobs[k] = n;
+    people -= n;
+  }
+  return jobs;
+}
+
+/**
+ * Who works where. The player's choice comes first, as far as there are jobs and people. Everyone else
+ * works the land, and people with no land left fill the jobs that are still open.
+ */
+export function placeCitizens(city: City, land: number): { jobs: Jobs; farmers: number; idle: number } {
+  const slots = slotsOf(city);
+  const jobs = chosenJobs(city);
+  let people = city.size - count(jobs);
+  const farmers = Math.min(people, land);
+  people -= farmers;
+  for (const k of SPECIALIST_IDS) {
+    const n = Math.min(people, (slots[k] ?? 0) - (jobs[k] ?? 0));
+    if (n <= 0) continue;
+    jobs[k] = (jobs[k] ?? 0) + n;
+    people -= n;
+  }
+  return { jobs, farmers, idle: people };
+}
+
+/** Whether this many specialists of each kind fit in the city. */
+export function jobsFit(city: City, jobs: Jobs): boolean {
+  const slots = slotsOf(city);
+  return SPECIALIST_IDS.every((k) => (jobs[k] ?? 0) <= (slots[k] ?? 0)) && count(jobs) <= city.size;
+}
+
+// ---- Trade ----
+
+/** Technologies that let a country run more trade routes, and send them further. */
+const ROUTE_TECHS: readonly TechId[] = ['currency', 'compass', 'economics', 'satellite-navigation'];
+const RANGE_TECHS: readonly { tech: TechId; range: number }[] = [
+  { tech: 'flight', range: 999 },
+  { tech: 'navigation', range: 32 },
+  { tech: 'compass', range: 24 },
+  { tech: 'roads', range: 18 },
+];
+export const tradeRange = (techs: readonly TechId[]): number =>
+  RANGE_TECHS.find((r) => techs.includes(r.tech))?.range ?? 12;
+
+export const routeLimit = (
+  techs: readonly TechId[],
+  cities: readonly Pick<City, 'buildings' | 'wonders'>[],
+): number =>
+  ROUTE_TECHS.filter((t) => techs.includes(t)).length +
+  cities.reduce(
+    (sum, c) =>
+      sum +
+      c.buildings.reduce((n, b) => n + (BUILDINGS[b].routes ?? 0), 0) +
+      c.wonders.reduce((n, w) => n + (WONDERS[w].routes ?? 0), 0),
+    0,
+  );
+
+const tenth = (n: number): number => Math.round(n * 10) / 10;
+
+/** What a route brings to the city it starts from. Foreign routes pay in gold and ideas, home ones in goods. */
+export function routeYields(foreign: boolean, endSize: number, era: number): Partial<Yields> {
+  const scale = 1 + era * 0.15;
+  return foreign
+    ? { gold: tenth((3 + endSize * 0.3) * scale), science: tenth((1 + endSize * 0.15) * scale) }
+    : { food: tenth((1 + endSize * 0.12) * scale), production: tenth((1 + endSize * 0.12) * scale) };
+}
+/** Gold the other country earns from each route that ends in its city. */
+export const HOST_GOLD = 2;
+
+/** Every city this one could trade with, from what the player knows. */
+export function tradePartners(
+  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat'>,
+  from: ViewCity,
+): { city: ViewCity; foreign: boolean; yields: Partial<Yields> }[] {
+  const range = tradeRange(view.you.techs);
+  return view.cities
+    .filter(
+      (c) =>
+        c.id !== from.id &&
+        view.players[c.owner] &&
+        inRange(view.grid, from.at, c.at, range) &&
+        !view.players[c.owner]!.atWar,
+    )
+    .map((city) => {
+      const foreign = city.owner !== view.seat;
+      return { city, foreign, yields: routeYields(foreign, city.size, view.you.era) };
+    });
+}
+export const inRange = (grid: Grid, a: number, b: number, range: number): boolean =>
+  distance(grid, a, b) <= range;
+
+// ---- Buying ----
+
+/** Gold for each point of production still missing. */
+export const BUY_RATE = 3;
+/** Gold to finish an item this turn, or null if it cannot be bought. Wonders have to be built. */
+export function buyPrice(item: string, cost: number, stock: number): number | null {
+  if (item.startsWith('wonder:') || stock >= cost) return null;
+  return Math.ceil((cost - stock) * BUY_RATE);
+}
