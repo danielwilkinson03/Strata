@@ -311,8 +311,8 @@ try {
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
   await card(trader.name).getByRole('button', { name: 'See their deal' }).tap();
   const theirVotes = page.getByRole('group', { name: 'Their votes in the World Council' });
-  await theirVotes.getByRole('button', { name: 'No to: free trade' }).tap();
-  await theirVotes.getByRole('button', { name: 'Yes to: free trade' }).tap();
+  await theirVotes.getByRole('button', { name: 'No to free trade' }).tap();
+  await theirVotes.getByRole('button', { name: 'Yes to free trade' }).tap();
   await theirVotes.scrollIntoViewIfNeeded();
   await shot('64d-ask-for-a-vote');
   await button('Offer this deal').tap();

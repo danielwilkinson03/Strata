@@ -5,6 +5,8 @@ import {
   freeGold,
   isEmptyDeal,
   knowsPact,
+  LAWS,
+  lawOn,
   MOST_CEDED,
   noTerms,
   noticeTurns,
@@ -26,7 +28,7 @@ import {
   type VowKey,
 } from '@strata/engine';
 import { useState } from 'react';
-import { bondName, lowerFirst, plural, proposalName, vowName } from '../../text.ts';
+import { bondName, lowerFirst, plural, vowName } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import type { Place, Send } from './shared.ts';
 
@@ -258,7 +260,8 @@ export function Talk({
   };
   const voteName = (v: VowKey) => {
     const { law, yes } = parseVow(v);
-    return law ? `${yes ? 'Yes' : 'No'} to: ${lowerFirst(proposalName(view, law))}` : vowName(view, v);
+    if (!law) return vowName(view, v);
+    return `${yes ? 'Yes' : 'No'} to ${lawOn(view, law) ? 'ending: ' : ''}${lowerFirst(LAWS[law].name)}`;
   };
   /** Picking one side of a vote lets go of the other. */
   const oneSide = (now: readonly VowKey[], was: readonly VowKey[]) => {

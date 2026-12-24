@@ -61,7 +61,7 @@ function Coalition({ pact: c, view, locked, send, about }: Shared & { pact: View
     ...c.members.map((m) => nameOf(view, m)),
     ...(c.others ? [plural(c.others, 'country you have not met', 'countries you have not met')] : []),
   ];
-  const title = onMe ? 'Joining forces against you' : `Joining forces against ${them.name}`;
+  const title = `${c.formed ? 'Coalition' : 'Joining forces'} against ${onMe ? 'you' : them.name}`;
   return (
     <section className="rival">
       <Head name={title} go={() => about(`call:${c.why}`)} />
@@ -145,7 +145,11 @@ function Rules({ view, locked, send, about }: Shared) {
         return (
           <div key={law} className="row">
             <strong>{proposalName(view, law)}</strong>
-            <Effect view={view} law={law} />
+            {lawOn(view, law) ? (
+              <em>This rule is in force now, as you can read below. Yes ends it, and no keeps it.</em>
+            ) : (
+              <Effect view={view} law={law} />
+            )}
             {!!word.length && (
               <span>
                 You promised {listText(word.map((w) => w.to))} to vote {word[0]!.yes ? 'yes' : 'no'}.
@@ -195,7 +199,7 @@ function Effect({ view, law }: { view: View; law: LawId }) {
   return (
     <em>
       {LAWS[law].blurb}
-      {price && ` ${lawOn(view, law) ? 'Now' : 'As things are'}, that is ${price}.`}
+      {price && ` That is ${price} now.`}
     </em>
   );
 }
