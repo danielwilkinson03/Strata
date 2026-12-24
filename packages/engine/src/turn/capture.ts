@@ -6,12 +6,14 @@ import { cityMaxHp, enterCost, isAircraft, isMilitary, slotOf, unitsAt } from '.
 import type { City, GameState, Unit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { hasAirRoom } from './air.ts';
+import { callFor } from './coalitions.ts';
 import { arrangeTreasures, seizeTreasures } from './society.ts';
 import { recordDeed } from './standing.ts';
 
 /** Hands a fallen city to the unit that is moving in. */
 export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): void {
   const from = city.owner;
+  const wasCapital = !!city.capital;
   for (const u of unitsAt(state, city.at)) if (u.owner === from && isMilitary(u)) bury(state, u);
   city.owner = by.owner;
   city.size = Math.max(1, city.size - 1);
@@ -32,7 +34,10 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
       t.o = by.owner;
       delete t.w;
     }
-  if (isSeat(from) && isSeat(by.owner)) recordDeed(state, by.owner, from, 'took-city');
+  if (isSeat(from) && isSeat(by.owner)) {
+    recordDeed(state, by.owner, from, 'took-city');
+    if (wasCapital) callFor(state, by.owner, { city, victim: from });
+  }
   tell(state, by.owner, { type: 'took-city', city: city.name, from, at: city.at } as never);
   tell(state, from, { type: 'lost-city', city: city.name, to: by.owner, at: city.at } as never);
 }

@@ -78,7 +78,7 @@ function stage() {
   Object.assign(s.players[0]!.known[fort.at]!, { i: 'fort' });
   const worker = place('worker', 0, plain[1]!);
   delete s.tiles[worker.at]!.i;
-  delete s.players[0]!.known[worker.at]!.i;
+  Object.assign(s.players[0]!.known[worker.at]!, { i: undefined });
   Object.assign(foe, { dug: TRENCH_TURNS, order: { do: 'fortify' } });
   return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb, fort, worker };
 }

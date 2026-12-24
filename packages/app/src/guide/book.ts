@@ -9,11 +9,13 @@ import {
   BELIEFS,
   BUILDINGS,
   BUY_RATE,
+  CALLS,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
   COLLECTION,
+  coalitionTurns,
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
@@ -36,8 +38,12 @@ import {
   isSeat,
   isTown,
   itemCost,
+  joinTurns,
+  LAWS,
   LEADERS,
+  LEAST_MEMBERS,
   LIST_LIMIT,
+  lawTurns,
   MANNERS,
   MISSIONS,
   MOST_BELIEFS,
@@ -59,6 +65,7 @@ import {
   PRAISE_TRUST,
   PROJECT_IDS,
   PROJECTS,
+  PROPOSALS,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -90,6 +97,7 @@ import {
   VICTORIES,
   type View,
   VOWS,
+  type VowKind,
   WONDERS,
   type WonderDef,
   warningTurns,
@@ -118,6 +126,8 @@ export const SECTIONS = [
   ['treasure', 'Treasures', 'wonder'],
   ['pact', 'Treaties', 'book'],
   ['promise', 'Promises', 'done'],
+  ['law', 'Council rules', 'book'],
+  ['call', 'Joining forces', 'shield'],
   ['mission', 'Spy missions', 'sight'],
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
@@ -183,6 +193,7 @@ const DEAL_TURNS = dealTurns('standard');
 const NOTICE = noticeTurns('standard');
 const TRUCE_TURNS = truceTurns('standard');
 const FLIGHT = flightTurns('standard');
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
   [
     'start',
@@ -533,6 +544,27 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
       'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
       'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
+      'You can also promise your vote in a deal, or ask for someone else’s.',
+    ],
+  ],
+  [
+    'laws',
+    'Rules of the World Council',
+    [
+      `From the middle of the match, the World Council votes ${COUNT[lawTurns(100).length]} times on rules that count for every country. Each time there are ${COUNT[PROPOSALS]} proposals, picked by chance. You hear what they are well ahead. A rule that is in force can come up again, and then the vote is about ending it.`,
+      'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, and two more for each independent town it is allied with.',
+      'You can bargain for votes. Under Treaties and trade, offer gold or anything else for a promise to vote yes or no, or sell your own vote. A promise votes for you if you do not vote yourself. Voting the other way breaks it, and costs you trust.',
+      'Votes are secret until the turn ends. Afterwards everyone can see them. This happens in every match, also if nobody can win by diplomacy.',
+    ],
+  ],
+  [
+    'coalitions',
+    'Joining forces',
+    [
+      `When a country takes a capital or uses a nuclear weapon, everyone who has met those involved can join forces against it. There are ${joinTurns('standard')} turns at standard speed to sign up, under Rivals, then Council. You can change your mind until the time is up.`,
+      `If at least ${COUNT[LEAST_MEMBERS]} countries have signed up by then, they all go to war with it at once. This costs no trust, and lets go of promises not to attack. The other side’s allies are not drawn in. Allies of that country, and those with a truce, cannot join.`,
+      `The coalition has ${coalitionTurns('standard')} turns at standard speed to reach its aim, and its members can cross each other’s land. After a nuclear attack, the aim is to take any city from that country. After the fall of a capital, it is to free that city. A member that takes it hands it back.`,
+      `If it works, every member gets gold and ${DEEDS['stood-up'].trust} trust. A member that makes peace on its own leaves and gets nothing. The war itself goes on until each side makes peace.`,
     ],
   ],
   [
@@ -603,6 +635,15 @@ const builds = [
 ];
 /** Everything a technology makes possible. */
 export const unlockedBy = (id: string): EntryId[] => builds.filter((b) => b.tech === id).map((b) => b.id);
+
+/** More about what each promise is about. */
+const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
+  'no-war': [],
+  'no-spies': ['guide:spies'],
+  embargo: ['guide:embargoes'],
+  vote: ['guide:laws'],
+  elect: ['guide:council'],
+};
 
 export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
   const entries: Entry[] = [];
@@ -938,7 +979,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       brief: d.blurb,
       body: [d.blurb, ...story(d)],
       facts: [
-        ['Lasts', `${dealTurns(speed)} turns`],
+        ['Lasts', id === 'vote' || id === 'elect' ? 'Until the vote' : `${dealTurns(speed)} turns`],
         [
           'If kept',
           `+${DEEDS['kept-promise'].trust} trust, fading over ${deedTurns('kept-promise', speed)} turns`,
@@ -948,9 +989,34 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
           `−${-DEEDS['broke-promise'].trust} trust, fading over ${deedTurns('broke-promise', speed)} turns`,
         ],
       ],
-      links: [
-        ['How it works', ['guide:reputation', ...(id === 'embargo' ? (['guide:embargoes'] as const) : [])]],
+      links: [['How it works', ['guide:reputation', ...VOW_GUIDES[id]]]],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(LAWS))
+    add({
+      id: `law:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.blurb, ...story(d)],
+      facts: [['Can come up', d.from <= 0.5 ? 'From the middle of the match' : 'Later in the match']],
+      links: [['How it works', ['guide:laws']]],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(CALLS))
+    add({
+      id: `call:${id}`,
+      name: d.name,
+      brief: d.aim,
+      body: [`The aim: ${d.aim}`, ...story(d)],
+      facts: [
+        ['Time to sign up', `${joinTurns(speed)} turns`],
+        ['Time to succeed', `${coalitionTurns(speed)} turns`],
+        [
+          'If it works',
+          `Gold, and +${DEEDS['stood-up'].trust} trust, fading over ${deedTurns('stood-up', speed)} turns`,
+        ],
       ],
+      links: [['How it works', ['guide:coalitions', 'guide:reputation']]],
       sources: d.sources,
     });
   for (const [id, d] of listOf(MISSIONS)) {
