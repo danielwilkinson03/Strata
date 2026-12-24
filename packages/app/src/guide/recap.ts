@@ -1,4 +1,4 @@
-import type { View } from '@strata/engine';
+import type { View, WonderId } from '@strata/engine';
 import { type News, newsFor } from '../text.ts';
 import { recall, remember } from '../ui/storage.ts';
 
@@ -25,6 +25,14 @@ export const newEra = (view: View, since: number): number | null =>
   view.you.events.reduce<number | null>(
     (era, e) => (e.type === 'era' && e.turn >= since ? e.era : era),
     null,
+  );
+
+/** The wonders this player finished since turn `since`, oldest first. */
+export const wondersSince = (view: View, since: number): WonderId[] =>
+  view.you.events.flatMap((e) =>
+    e.type === 'wonder-built' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
+      ? [e.wonder]
+      : [],
   );
 
 const KEPT = 20;

@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { CUES, type Cue } from './cues.ts';
-import { firstTrack, fits, nextTrack, type Playlist } from './tracks.ts';
+import { firstTrack, fits, nextTrack, type Playlist, WONDER_PIECE } from './tracks.ts';
 
 export interface Volumes {
   /** 0 to 1. */
@@ -142,6 +142,49 @@ class Sound {
     });
   }
 
+  private film: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private filmNumber = 0;
+  private filmPiece: Promise<AudioBuffer | null> | undefined;
+  /** Loads the music of the films, so that it can start at the same moment as the picture. */
+  readyFilm(): void {
+    if (this.context) this.filmPiece ??= this.recording('music', WONDER_PIECE);
+  }
+  /**
+   * Plays the music of a film from some seconds in, and the match's own music waits. It keeps time with the picture,
+   * which a piece that is still loading would not, so then it joins in where the picture is by that time.
+   */
+  playFilm(from: number): void {
+    this.endFilm();
+    if (this.context?.state !== 'running' || !this.volumes.music) return;
+    const number = this.filmNumber;
+    const { context } = this;
+    const start = context.currentTime;
+    this.fade(0);
+    this.readyFilm();
+    void this.filmPiece!.then((buffer) => {
+      if (!buffer || number !== this.filmNumber) return;
+      const source = new AudioBufferSourceNode(context, { buffer });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setTargetAtTime(1, context.currentTime, 0.04);
+      source.connect(gain).connect(this.musicGain);
+      const late = context.currentTime - start;
+      if (from + late < buffer.duration) source.start(0, from + late);
+      source.onended = () => number === this.filmNumber && this.endFilm();
+      this.film = { source, gain };
+    });
+  }
+  /** Goes back to the match's own music. */
+  endFilm(): void {
+    this.filmNumber++;
+    if (!this.film || !this.context) return;
+    const now = this.context.currentTime;
+    this.film.gain.gain.setTargetAtTime(0, now, FADE / 5);
+    this.film.source.onended = null;
+    this.film.source.stop(now + FADE);
+    this.film = null;
+    this.fade(1);
+  }
+
   /** Stops the news, for instance when the player leaves the match it is about. */
   hush(): void {
     this.newsNumber++;
@@ -262,13 +305,16 @@ class Sound {
   private effect(cue: Cue): Promise<AudioBuffer | null> {
     let loading = this.effects.get(cue);
     if (!loading) {
-      loading = fetch(url('effects', cue))
-        .then((r) => r.arrayBuffer())
-        .then((data) => this.context!.decodeAudioData(data))
-        .catch(() => null);
+      loading = this.recording('effects', cue);
       this.effects.set(cue, loading);
     }
     return loading;
+  }
+  private recording(folder: string, name: string): Promise<AudioBuffer | null> {
+    return fetch(url(folder, name))
+      .then((r) => r.arrayBuffer())
+      .then((data) => this.context!.decodeAudioData(data))
+      .catch(() => null);
   }
 }
 

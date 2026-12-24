@@ -1360,3 +1360,71 @@ summary {
 .rival .row {
   background: var(--raised);
 }
+
+/* The film of a finished wonder. The map draws the picture, and everything else makes way. */
+.film {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+}
+.game:has(.film:not([data-step="wait"])) > :is(.over, .bottom) {
+  visibility: hidden;
+}
+.film header,
+.film footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: appear 0.8s ease-out both;
+}
+.film header {
+  gap: 4px;
+  padding: calc(var(--top) + 18px) 24px 56px;
+  background: linear-gradient(rgb(8 13 18 / 0.8), transparent);
+}
+.film h2 {
+  font-family: var(--serif);
+  font-size: 2rem;
+  line-height: 1.15;
+  color: var(--gold);
+}
+.film footer {
+  gap: 16px;
+  padding: 72px 24px calc(var(--bottom) + 14px);
+}
+.film[data-step="built"] footer {
+  background: linear-gradient(transparent, rgb(8 13 18 / 0.88) 34%);
+}
+.film .story {
+  display: grid;
+  gap: 8px;
+  max-width: 30rem;
+  max-height: 42vh;
+  overflow-y: auto;
+  line-height: 1.5;
+  animation: appear 0.9s 0.5s ease-out both;
+}
+.film .story span,
+.film .story em {
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+.film .story em {
+  font-style: normal;
+  color: var(--gold);
+}
+.film .big {
+  max-width: 320px;
+}
+.film .skip {
+  background: rgb(8 13 18 / 0.6);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

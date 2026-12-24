@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Client, ClientError, Reply } from '../client/client.ts';
 import { Lobby } from '../online/Lobby.tsx';
 import { ERRORS } from '../text.ts';
+import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
 
@@ -28,7 +29,10 @@ export function Match(props: { client: Client; id: string; onLeave: () => void; 
       // One at a time, so quick taps reach the server in the order they were made.
       const sent = queue.current.then(async () => {
         const reply = await client.act(id, turn, action);
-        if (!reply.ok) setMessage(ERRORS[reply.error]);
+        if (!reply.ok) {
+          setMessage(ERRORS[reply.error]);
+          feel('refused');
+        }
         return reply.ok;
       });
       queue.current = sent.catch(() => {});
