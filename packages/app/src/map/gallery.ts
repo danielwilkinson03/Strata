@@ -133,4 +133,7 @@ if (params.has('fight')) {
     before = after;
   }
 }
+// Films a wonder that the city has.
+const film = params.get('film');
+if (film) map.startFilm(film as NonNullable<typeof home.wonders>[number], (step) => console.log(step));
 Object.assign(window, { map, view, ready: true });

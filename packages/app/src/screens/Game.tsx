@@ -5,13 +5,14 @@ import { useMatchSound } from '../audio/useSound.ts';
 import { ChatButton, ChatSheet, Cheers, friendsIn } from '../chat/Chat.tsx';
 import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
-import { newEra, newsSince, visit } from '../guide/recap.ts';
+import { newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
+import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
@@ -34,6 +35,7 @@ import { Talk } from './game/Talk.tsx';
 import { TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
+import { WonderFilm } from './game/WonderFilm.tsx';
 import { SettingsSheet } from './Settings.tsx';
 
 interface Props {
@@ -51,10 +53,13 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const { view } = match;
   const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
+  useMatchSound(view, () => ({
+    battles: map.current?.motion ?? false,
+    wonders: map.current?.canFilm(wondersSince(view, view.turn - 1), view) ?? false,
+  }));
   const here = match.here.includes(view.seat);
   /** Alone against bots there is nobody to hurry. */
   const nights = !!onNight && here && !view.ending && match.here.length > 1;
-  useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const seenTurn = useRef(0);
@@ -109,6 +114,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     ];
     if (here.length > 1 && view.cities.some((c) => c.at === tile)) here.unshift(here.pop()!);
     const now = here.findIndex((s) => (s.unit ?? s.city) === (selection.unit ?? selection.city));
+    feel('pick');
     setPrevious(mine && here.length ? mine.id : null);
     setSelection(here[(now + 1) % here.length] ?? {});
     // A second tap on empty land puts its card away again.
@@ -120,7 +126,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const top = useRef<HTMLButtonElement>(null);
   const bottom = useRef<HTMLElement>(null);
   const speed = useRef<HTMLParagraphElement>(null);
-  const testing = useMemo(() => new URLSearchParams(location.search).has('test'), []);
+  const params = useMemo(() => new URLSearchParams(location.search), []);
+  const testing = params.has('test');
+  /** Automatic checks want a map that stands still, except when they look at the films. */
+  const frozen = testing && !params.has('film');
   useEffect(() => {
     let m: MapView;
     try {
@@ -138,7 +147,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       setMapless(true);
       return;
     }
-    m.motion = !settings().calm && !testing;
+    m.motion = !settings().calm && !frozen;
+    m.onBeat = feel;
     m.setSky(settings().weather, settings().night);
     m.onSpeed = (text) => {
       if (speed.current) speed.current.textContent = text;
@@ -169,10 +179,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       m.destroy();
       map.current = null;
     };
-  }, [match.id, prefs.light, testing]);
+  }, [match.id, prefs.light, testing, frozen]);
   useEffect(() => {
-    if (map.current) map.current.motion = !prefs.calm && !testing;
-  }, [prefs.calm, testing]);
+    if (map.current) map.current.motion = !prefs.calm && !frozen;
+  }, [prefs.calm, frozen]);
   useEffect(() => map.current?.setSky(prefs.weather, prefs.night), [prefs.weather, prefs.night]);
   const sender = useRef(send);
   sender.current = send;
@@ -218,11 +228,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     } else {
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
-      const finished = view.you.events.flatMap((e) =>
-        e.type === 'wonder-built' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
-          ? [e.wonder]
-          : [],
-      );
+      const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
       // Last, because the era screen covers everything else until it is closed.
       if (era !== null) opening.push({ at: 'era', era });
@@ -300,6 +306,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     setTipsRead([...tipsRead, id]);
   };
 
+  /** A film needs the map, so without one, or without movement, a finished wonder only gets its page. */
+  const newest = panels.at(-1);
+  const [unfilmed, setUnfilmed] = useState<Panel | null>(null);
+  const film =
+    newest?.at === 'wonder' && newest !== unfilmed && map.current?.canFilm(newest.ids) ? newest : null;
+
   const show = (panel: Panel, i: number): ReactNode => {
     const place: Place & { key: number } = {
       key: i,
@@ -321,6 +333,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             {...{ view, locked, send }}
             city={{ ...c, own: c.own }}
             first={panel.tab ?? 'build'}
+            canFilm={(id) => map.current?.canFilm([id]) ?? false}
           />
         ) : null;
       }
@@ -626,7 +639,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         </nav>
       </footer>
 
-      {panels.map(show)}
+      {/* Sheets under a film stay as they are, to come back to. */}
+      <div hidden={!!film}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      {film && map.current && (
+        <WonderFilm
+          key={film.ids.join()}
+          map={map.current}
+          view={view}
+          ids={film.ids}
+          onDone={() => setPanels((p) => p.slice(0, -1))}
+          onFail={() => setUnfilmed(film)}
+        />
+      )}
     </div>
   );
 }

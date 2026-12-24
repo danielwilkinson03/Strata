@@ -2,7 +2,7 @@ import { ERAS, type GameEvent, viewFor } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import { act, newMatch, playTo } from '../../engine/test/helpers.ts';
 import { CUES, cuesFor } from '../src/audio/cues.ts';
-import { firstTrack, fits, nextTrack, playlistFor, TITLE } from '../src/audio/tracks.ts';
+import { firstTrack, fits, nextTrack, playlistFor, TITLE, WONDER_PIECE } from '../src/audio/tracks.ts';
 
 const files = Object.keys(import.meta.glob('../public/audio/*/*.mp3'));
 const names = (folder: string) =>
@@ -12,6 +12,7 @@ describe('music', () => {
   const used = new Set(
     ERAS.flatMap((_, era) => [...playlistFor(era, false).pieces, ...playlistFor(era, true).pieces]).concat(
       TITLE.pieces,
+      WONDER_PIECE,
     ),
   );
   it('has a recording for every piece and effect, and no unused files', () => {
@@ -96,6 +97,12 @@ describe('sound effects', () => {
   it("celebrates your own wonder, not a rival's", () => {
     expect(news([{ type: 'wonder-built', wonder: 'petra', seat: 0 }])).toEqual(['new-turn', 'triumph']);
     expect(news([{ type: 'wonder-built', wonder: 'petra', seat: 1 }])).toEqual(['new-turn']);
+  });
+  it('leaves a wonder to its film, which has music of its own', () => {
+    const { state, before } = start();
+    state.players[0]!.events = [{ turn: 1, type: 'wonder-built', wonder: 'petra', seat: 0 }];
+    state.turn = 2;
+    expect(cuesFor(before, viewFor(state, 0), true)).toEqual(['new-turn']);
   });
   it('makes no sound for what rivals plan or do out of sight', () => {
     const state = newMatch(5, 3);
