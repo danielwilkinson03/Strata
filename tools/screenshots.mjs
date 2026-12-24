@@ -513,7 +513,9 @@ try {
   const still = page.url();
   await page.goto(`${still}&film`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
-  const film = (step) => page.locator(`.film[data-step=${step}]`).waitFor({ timeout: 60_000 });
+  // Without a graphics chip each picture of the film can take a second, and one tap waits for a dozen of them.
+  page.setDefaultTimeout(60_000);
+  const film = (step) => page.locator(`.film[data-step=${step}]`).waitFor();
   await film('film');
   await page.waitForTimeout(3000);
   await shot('50-wonder-rising');
@@ -527,6 +529,7 @@ try {
   await page.locator('.film').waitFor({ state: 'detached' });
   await page.waitForTimeout(1000);
   await shot('52-after-film');
+  page.setDefaultTimeout(15_000);
   await page.goto(still);
   await reopen(() => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
