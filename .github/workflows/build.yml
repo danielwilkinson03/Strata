@@ -166,7 +166,7 @@ jobs:
   website:
     name: Publish the web version
     needs: [server, online]
-    # Only once Daniel has said yes. See PUBLISH_WEB in tools/online/setup.mjs.
+    # Can be switched off with PUBLISH_WEB in tools/online/setup.mjs.
     if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.site != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -186,9 +186,14 @@ jobs:
       - run: node tools/online/web.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps webkit
+      - run: node tools/online/web-live-check.mjs
 
   download:
     name: Publish the app
+    # It does not wait for the web version. Once the server is updated, Android players need the new app whatever
+    # happens there.
     needs: [rules, app, android, server]
     # The server comes first, so that nobody can download an app it would turn away. The server job is skipped
     # until online play is set up, and that must not hold back the app.

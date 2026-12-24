@@ -2,7 +2,7 @@
 A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. The goal is a finished, full-featured game they can play together, not a prototype or a commercial release. It must be built to run on Android and iPhone; it is tested on Android first, on a Google Pixel 9 Pro.
 
 ## Status
-The game is complete and online for Android. The iPhone app runs in Apple's simulator, and the web version for iPhones is ready but not public yet. What was decided, and what is left, is in `docs/PLAN.md`.
+The game is complete and online for Android, and for iPhones as a web version. The iPhone app itself only runs in Apple's simulator so far. What was decided, and what is left, is in `docs/PLAN.md`.
 
 ## Commands
 Needs Node 24 (22 works for everything except the Android step).
