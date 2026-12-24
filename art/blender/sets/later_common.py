@@ -130,10 +130,23 @@ def coat(*args, **more):
     with kit.group() as g:
         P.tunic(*args, **more)
     g.parts[0]["bones"] = "chest"
+    for s in "RL":
+        # Rounds off the shoulder when the arm reaches forwards.
+        kit.ball(0.083, V(P.RIG[f"upper.{s}"][1]) + V((0, 0, -0.005)), args[0], f"upper.{s}", 1)
 
 
 def fall(base):
     return P.fall(settle({k: v(0) if callable(v) else v for k, v in base.items()}))
+
+
+def off_edge(anim, height, out):
+    """The same fall, for someone standing on something: they come down behind it."""
+
+    def at(t):
+        by = shift(0, out * curve(t, (0.2, 0), (0.75, 1), (1, 1)), -height * curve(t, (0.35, 0), (0.85, 1), (1, 1)))
+        return {b: by @ m for b, m in anim(t).items()}
+
+    return at
 
 
 # ---- Muzzle flash. It waits under the ground and jumps to the muzzle for a moment. ----
@@ -175,13 +188,13 @@ def flashing(anim, rig, holder, muzzle, bursts, bone="flash", at=FLASH, along=(0
 
 
 class Team:
-    """A machine and the people who work it, on one skeleton. men: name to (x, y, degrees turned)."""
+    """A machine and the people who work it, on one skeleton. men: name to (x, y, degrees turned, height of what they stand on)."""
 
     def __init__(self, bones, men):
         self.rig = {k: v for k, v in bones.items()}
         self.at = {}
-        for name, (x, y, turn) in men.items():
-            m = self.at[name] = Matrix.Translation(V((x, y, 0))) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+        for name, (x, y, turn, *height) in men.items():
+            m = self.at[name] = Matrix.Translation(V((x, y, *(height or [0])))) @ Matrix.Rotation(math.radians(turn), 4, "Z")
             for b, (parent, head, tail) in P.RIG.items():
                 if b == "root" or b.startswith("tool"):
                     continue
