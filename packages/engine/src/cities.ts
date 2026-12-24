@@ -4,6 +4,7 @@
  */
 import { BUILDINGS } from './content/buildings.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
+import { LAW_NUMBERS } from './content/laws.ts';
 import { RESEARCH_BONUS } from './content/pacts.ts';
 import { ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
@@ -12,6 +13,7 @@ import { addYields, noYields, type ResourceId, resourceDef, type Yields } from '
 import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
 import { distance, type Grid } from './hex.ts';
+import { lawOn, lawTrade } from './laws.ts';
 import { linkBetween, networkOf, roadsIn } from './roads.ts';
 import { sharesWith } from './sharing.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
@@ -35,6 +37,7 @@ export interface Happiness {
     empire: number;
     war: number;
     society: number;
+    laws: number;
   };
 }
 /** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
@@ -66,6 +69,8 @@ export interface Empire {
   growth: number;
   /** Everything its government, policies and beliefs do. */
   society: Totals;
+  /** Happiness from laws of the World Council. */
+  laws: number;
   /** What foreign trade pays, compared with a country of average standing. */
   merchants: number;
   /** Foreign trade routes that end in each city. */
@@ -88,7 +93,8 @@ export function empireOf(state: GameState, seat: number): Empire {
     everywherePercent: addYields(noYields(), society.everywherePercent),
     growth: society.growth,
     society,
-    merchants: player ? merchantRate(trustOf(state, seat)) : 1,
+    laws: player && lawOn(state, 'work-hours') ? LAW_NUMBERS.happiness : 0,
+    merchants: player ? merchantRate(trustOf(state, seat)) * lawTrade(state) : 1,
     incoming: new Map(),
     shared: 0,
     roads: new Map(),
@@ -114,6 +120,8 @@ export function empireOf(state: GameState, seat: number): Empire {
       addYields(out.everywherePercent, w.everywherePercent);
     }
   }
+  if (player && lawOn(state, 'luxury-tax')) out.everywhere.culture += LAW_NUMBERS.luxuryCulture;
+  if (player && lawOn(state, 'work-hours')) out.everywherePercent.production -= LAW_NUMBERS.production;
   const sources = sourcesOf(state, seat);
   out.luxuries = (Object.keys(sources) as ResourceId[]).filter(
     (r) => resourceDef(r).kind === 'luxury' && sources[r]! > 0,
@@ -136,6 +144,7 @@ export function happinessOf(city: City, empire: Empire): Happiness {
     empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
     war: -Math.min(MOST_WAR_WEARINESS, empire.wars),
     society: empire.society.happiness,
+    laws: empire.laws,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total, mood: moodAt(total), parts };
@@ -259,11 +268,11 @@ export const HOST_GOLD = 2;
 
 /** Every city this one could trade with, from what the player knows. */
 export function tradePartners(
-  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'tiles'>,
+  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'tiles' | 'laws'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; road: RoadGrade | 0; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
-  const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST);
+  const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST) * lawTrade(view);
   return view.cities
     .filter(
       (c) =>

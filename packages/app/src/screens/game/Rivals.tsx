@@ -5,9 +5,10 @@ import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
+import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
-import { isIdle, type Place, type RivalsTab, type Send, votesNow } from './shared.ts';
+import { isIdle, type Place, type RivalsTab, type Send, toDecide } from './shared.ts';
 import { Winning } from './Winning.tsx';
 
 export function Rivals({
@@ -34,7 +35,8 @@ export function Rivals({
             ['countries', 'Countries'],
             ['towns', 'Towns'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
-            ['winning', votesNow(view) ? 'Vote' : 'Winning'],
+            ['council', toDecide(view) ? `Council ${toDecide(view)}` : 'Council'],
+            ['winning', 'Winning'],
           ]}
         />
       }
@@ -47,7 +49,8 @@ export function Rivals({
           <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
         ))}
       {tab === 'spies' && <Spies {...{ view, locked, send, about }} />}
-      {tab === 'winning' && <Winning {...{ view, locked, send, about }} />}
+      {tab === 'council' && <Council {...{ view, locked, send, about }} />}
+      {tab === 'winning' && <Winning {...{ view, about }} toCouncil={() => setTab('council')} />}
     </Sheet>
   );
 }
@@ -146,6 +149,14 @@ function Countries({
             {!you && p.alive && !!p.wars?.length && <p className="note">At war with {names(view, p.wars)}</p>}
             {!you && p.alive && !!p.embargoes?.length && (
               <p className="note">Refuses to trade with {names(view, p.embargoes)}</p>
+            )}
+            {view.coalitions.some((c) => c.against === p.seat) && p.alive && (
+              <p className="note">
+                {you
+                  ? 'Others are joining forces against you.'
+                  : 'Countries are joining forces against them.'}{' '}
+                See Council.
+              </p>
             )}
             {p.proposal && p.alive && (
               <p data-tone="good">

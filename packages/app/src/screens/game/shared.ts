@@ -1,4 +1,14 @@
-import type { Action, View, ViewSpy, ViewUnit, WonderId } from '@strata/engine';
+import {
+  type Action,
+  type LawId,
+  parseVow,
+  type View,
+  type ViewCoalition,
+  type ViewSpy,
+  type ViewUnit,
+  type VowKey,
+  type WonderId,
+} from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { plural } from '../../text.ts';
 
@@ -11,7 +21,7 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
 /** The parts of the rivals screen. */
-export type RivalsTab = 'countries' | 'towns' | 'spies' | 'winning';
+export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
 
 /** The panels that can be open over the map. Opening one from another stacks them. */
 export type Panel =
@@ -65,6 +75,45 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
 export const isIdle = (s: ViewSpy): boolean => !s.city && !s.next && !s.held;
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
+/** Rules it votes on as this turn ends. */
+export const lawsNow = (view: View): LawId[] => {
+  const { agenda } = view.laws;
+  return agenda?.turn === view.turn ? agenda.laws : [];
+};
+/** What the player promised others, also in deals accepted this turn. */
+const promises = (view: View): { to: string; what: VowKey }[] =>
+  view.players.flatMap((p) => [
+    ...(p.vows ?? []).filter((v) => v.mine).map((v) => ({ to: p.name, what: v.what })),
+    ...(view.you.plan.accept[p.seat] === undefined ? [] : (p.proposal?.take.vows ?? [])).map((what) => ({
+      to: p.name,
+      what,
+    })),
+  ]);
+/** To whom the player promised a vote on a rule, and which. Everyone was promised the same. */
+export const promiseOn = (view: View, law: LawId): { to: string; yes: boolean }[] =>
+  promises(view)
+    .filter(({ what }) => what === `yes:${law}` || what === `no:${law}`)
+    .map(({ to, what }) => ({ to, yes: what === `yes:${law}` }));
+/** To whom the player promised a vote for a leader, and whom to elect. */
+export const promisedLeader = (view: View): { to: string; seat: number }[] =>
+  promises(view).flatMap(({ to, what }) => {
+    const { kind, on } = parseVow(what);
+    return kind === 'elect' ? [{ to, seat: on! }] : [];
+  });
+/** Whether the player still has a leader to choose. A promise votes by itself. */
+export const leaderOpen = (view: View): boolean =>
+  votesNow(view) && view.you.plan.vote === null && !promisedLeader(view).length;
+/** Rules the player still has to vote on. */
+export const lawsOpen = (view: View): LawId[] =>
+  lawsNow(view).filter((law) => view.you.plan.laws[law] === undefined && !promiseOn(view, law).length);
+/** Calls to join forces that the player has not answered. */
+export const callsOpen = (view: View): ViewCoalition[] =>
+  view.coalitions.filter(
+    (c) => c.open && !c.members.includes(view.seat) && view.you.plan.join[c.against] === undefined,
+  );
+/** How many things wait on the council's own page. */
+export const toDecide = (view: View): number =>
+  Number(leaderOpen(view)) + lawsOpen(view).length + callsOpen(view).length;
 /**
  * What waits for an answer from the rivals screen, most pressing first. `seen` holds what the player already
  * looked at this turn, because leaving an offer or a spy alone is a choice too.
@@ -77,8 +126,14 @@ export function rivalNeeds(
   for (const p of view.players)
     if (p.proposal && p.alive && plan.accept[p.seat] === undefined && !seen.includes(`offer:${p.seat}`))
       return { text: 'Answer an offer', key: `offer:${p.seat}`, panel: { at: 'talk', seat: p.seat } };
-  if (votesNow(view) && plan.vote === null && !seen.includes('vote'))
-    return { text: 'Vote for a leader', key: 'vote', panel: { at: 'rivals', tab: 'winning' } };
+  const council: Panel = { at: 'rivals', tab: 'council' };
+  if (leaderOpen(view) && !seen.includes('vote'))
+    return { text: 'Vote for a leader', key: 'vote', panel: council };
+  if (lawsOpen(view).length && !seen.includes('laws'))
+    return { text: 'Vote on new rules', key: 'laws', panel: council };
+  for (const c of callsOpen(view))
+    if (!seen.includes(`call:${c.against}`))
+      return { text: 'Answer a call', key: `call:${c.against}`, panel: council };
   if (spies.some(isIdle) && !seen.includes('spies'))
     return { text: 'Send your spy', key: 'spies', panel: { at: 'rivals', tab: 'spies' } };
   return null;

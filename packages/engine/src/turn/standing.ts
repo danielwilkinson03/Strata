@@ -1,10 +1,11 @@
 /** Changes to reputation, promises, embargoes and public statements, all made as a turn ends. */
 import { tell } from '../combat.ts';
 import { DEEDS, type DeedId } from '../content/deeds.ts';
-import { parseVow, type VowKey } from '../content/vows.ts';
+import { parseVow, sameVote, type VowKey } from '../content/vows.ts';
 import { allied, dealTurns } from '../diplomacy.ts';
 import { deedsOf, deedTurns, hears, type Vow, vowBetween, wordTurns } from '../standing.ts';
 import type { GameEvent, GameState } from '../types.ts';
+import { nextCouncil } from '../victory.ts';
 
 type News = GameEvent extends infer E ? (E extends unknown ? Omit<E, 'turn'> : never) : never;
 /** Tells everyone who has met both countries, and the `third` one if the news is about that too. */
@@ -38,17 +39,30 @@ export function settleScores(state: GameState, a: number, b: number): void {
 
 // ---- Promises ----
 
+/** The turn of the vote a promise is about, null if there is no such vote ahead, or undefined for other promises. */
+export function voteTurn(state: GameState, what: VowKey): number | null | undefined {
+  const { kind, law } = parseVow(what);
+  if (kind === 'elect') return nextCouncil(state);
+  if (kind !== 'vote') return undefined;
+  const { agenda } = state.laws;
+  return agenda && agenda.turn >= state.turn && agenda.laws.includes(law!) ? agenda.turn : null;
+}
+
 /** Whether a country is able to make this promise. Only its own side counts. */
 export function canPromise(state: GameState, seat: number, to: number, what: VowKey): boolean {
-  if (vowBetween(state, seat, to, what)) return false;
-  const { on } = parseVow(what);
+  if (vowBetween(state, seat, to, what) || voteTurn(state, what) === null) return false;
+  // The same vote can be promised to several countries, but only for the same side.
+  if (state.vows.some((v) => v.by === seat && v.what !== what && sameVote(v.what, what))) return false;
+  const { kind, on } = parseVow(what);
   if (on === undefined) return true;
-  const known = state.players[seat]!.met.includes(on) && state.players[on]!.alive;
+  const known = (on === seat || state.players[seat]!.met.includes(on)) && state.players[on]!.alive;
+  if (kind === 'elect') return known;
   return on !== seat && on !== to && known && !allied(state, seat, on);
 }
 
 export function makeVow(state: GameState, by: number, to: number, what: VowKey): void {
-  state.vows.push({ by, to, what, since: state.turn, until: state.turn + dealTurns(state.speed) });
+  const until = voteTurn(state, what) ?? state.turn + dealTurns(state.speed);
+  state.vows.push({ by, to, what, since: state.turn, until });
   const { kind, on } = parseVow(what);
   if (kind === 'embargo') startEmbargo(state, by, on!);
   if (kind !== 'no-spies') return;
@@ -69,6 +83,26 @@ export function breakVow(state: GameState, vow: Vow): void {
   state.vows = state.vows.filter((v) => v !== vow);
   recordDeed(state, vow.by, vow.to, 'broke-promise');
   tellOfVow(state, vow, false);
+}
+
+/** Settles promises about something that was just decided. `kept` says how, or null for all others. */
+export function keepWord(state: GameState, kept: (v: Vow) => boolean | null): void {
+  for (const v of [...state.vows]) {
+    const how = kept(v);
+    if (how === null) continue;
+    // A promise ends with either country. Nobody can keep or break it any more.
+    if (!state.players[v.by]!.alive || !state.players[v.to]!.alive) {
+      state.vows = state.vows.filter((x) => x !== v);
+      continue;
+    }
+    if (!how) {
+      breakVow(state, v);
+      continue;
+    }
+    state.vows = state.vows.filter((x) => x !== v);
+    recordDeed(state, v.by, v.to, 'kept-promise');
+    tellOfVow(state, v, true);
+  }
 }
 
 const tellOfVow = (state: GameState, { by, to, what }: Vow, kept: boolean): void =>
