@@ -105,6 +105,10 @@ const domainOf = (type: UnitTypeId): string => UNITS[type].domain ?? 'land';
 const sessionSeen = new Map<string, number>();
 /** How sharp this phone can draw smoothly, learned while playing. */
 let sharpness: number | null = null;
+/** Whether this phone also needs fewer trees, because less sharpness alone did not make it smooth. */
+let lean = false;
+/** How often that happened. The second time is for good, so that trees do not keep coming and going. */
+let leaned = 0;
 
 /** Draws the map, handles panning, pinching and tapping, and plays back each turn. It never changes the match. */
 export class MapView {
@@ -141,6 +145,8 @@ export class MapView {
     since: number;
     /** How long it has waited for models, or null once it has begun. */
     held: number | null;
+    /** Models of attackers, kept until their battle comes up. */
+    needs: string[];
   } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
   private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
@@ -205,6 +211,8 @@ export class MapView {
     // Phones may throw away graphics memory while the app is in the background, so it is painted again.
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.land.forget();
+      this.library.forget();
+      this.drawnFrom = null;
       if (this.view) this.land.paint(this.view);
       this.scene.environment = skyLight(r);
       this.wake();
@@ -370,13 +378,14 @@ export class MapView {
       guided,
       since: performance.now(),
       held: 0,
+      needs: [],
     };
     this.items.clear();
     this.setActors();
     for (const f of acts.flatMap((s) => s.fights)) {
       const a = f.attacker && this.actors.get(f.attacker.id);
       const name = a && this.modelOf(a);
-      if (name) this.library.get(name);
+      if (name) this.playing.needs.push(name);
     }
   }
 
@@ -885,17 +894,29 @@ export class MapView {
     const { triangles } = this.renderer.info.render;
     const share = this.sharp / Math.min(window.devicePixelRatio, 3);
     this.onSpeed?.(
-      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
+      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes${lean ? ' · fewer trees' : ''}`,
     );
     this.steady++;
     if (typical > 21) {
+      // Sharpness is not everything: a phone can also be held up by how many things there are.
+      if (this.sharp < this.finest * 0.75 && !lean) {
+        lean = true;
+        leaned++;
+        this.drawnFrom = null;
+      }
       this.tooSharp = this.sharp;
       this.wanted = Math.max(Math.min(0.8, this.finest), this.sharp * 0.84);
       this.steady = 0;
       return;
     }
     // What was too much once may be fine later, such as when the phone has cooled down.
-    if (this.steady > 60) this.tooSharp = Number.POSITIVE_INFINITY;
+    if (this.steady > 60) {
+      this.tooSharp = Number.POSITIVE_INFINITY;
+      if (lean && leaned < 2 && this.sharp > this.finest * 0.97) {
+        lean = false;
+        this.drawnFrom = null;
+      }
+    }
     const next = Math.min(this.finest, this.sharp * 1.12);
     if (this.steady % 5 === 0 && next < this.tooSharp) this.wanted = next;
   }
@@ -938,6 +959,7 @@ export class MapView {
       this.finish();
       return;
     }
+    for (const name of p.needs) this.library.get(name);
     if (p.held !== null) {
       // The figures set the timing of a fight, so give them a moment to load.
       p.held += ms;
@@ -998,7 +1020,7 @@ export class MapView {
     const top = Math.max(0, Math.floor((w.top - MARGIN) / ROW_H) - 1);
     const bottom = Math.min(height - 1, Math.ceil((w.bottom + MARGIN * 1.6) / ROW_H) + 1);
     const columns = Math.min(width, half * 2 + 1);
-    const far = camera.zoom < 0.62;
+    const far = camera.zoom < 0.62 || lean;
     for (let row = top; row <= bottom; row++)
       for (let k = 0; k < columns; k++) {
         const i = row * width + ((((middle - half + k) % width) + width) % width);
@@ -1079,7 +1101,7 @@ export class MapView {
   /** Flags have to clear whatever flies. */
   private liftOf(a: Actor): number {
     const name = this.modelOf(a);
-    const lift = (name && this.library.get(name)?.model.info.lift) || 0;
+    const lift = (name && this.library.peek(name)?.model.info.lift) || 0;
     return lift && lift + 2;
   }
   /** Land units at sea are shown in a boat. */

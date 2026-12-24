@@ -76,7 +76,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
 const W = 360;
 const H = 190;
 const LEFT = 34;
-const RIGHT = 74;
+const RIGHT = 104;
 const FLOOR = H - 22;
 const CEIL = 10;
 

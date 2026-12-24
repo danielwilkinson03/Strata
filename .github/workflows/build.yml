@@ -112,7 +112,7 @@ jobs:
           echo "VITE_WEB_URL=$SITE" >> "$GITHUB_ENV"
           echo "VITE_RULES_VERSION=$(node tools/online/rules-version.mjs)" >> "$GITHUB_ENV"
       - run: npm run build:android
-      - name: Use the shared test key, if it has been set up
+      - name: Use the game's own signing key, if it has been set up
         env:
           TEST_SIGNING_KEY: ${{ secrets.TEST_SIGNING_KEY }}
         run: |
@@ -120,13 +120,24 @@ jobs:
             # The secret holds "password:key file in base64".
             key=$(printf '%s' "$TEST_SIGNING_KEY" | tr -d '[:space:]')
             echo "::add-mask::${key%%:*}"
-            printf '%s' "${key#*:}" | base64 -d > "$RUNNER_TEMP/test.p12"
-            echo "STRATA_TEST_KEYSTORE_PASSWORD=${key%%:*}" >> "$GITHUB_ENV"
-            echo "STRATA_TEST_KEYSTORE=$RUNNER_TEMP/test.p12" >> "$GITHUB_ENV"
+            printf '%s' "${key#*:}" | base64 -d > "$RUNNER_TEMP/strata.p12"
+            echo "STRATA_KEYSTORE_PASSWORD=${key%%:*}" >> "$GITHUB_ENV"
+            echo "STRATA_KEYSTORE=$RUNNER_TEMP/strata.p12" >> "$GITHUB_ENV"
           fi
-      - run: ./gradlew assembleDebug --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon
         working-directory: packages/app/android
-      - run: mv packages/app/android/app/build/outputs/apk/debug/app-debug.apk Strata.apk
+      - run: mv packages/app/android/app/build/outputs/apk/release/app-release.apk Strata.apk
+      - name: Check that it installs over the last version and nobody can look inside it while it runs
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Strata.apk > signed.txt
+          if [ -n "$STRATA_KEYSTORE" ]; then
+            print=$(sed -n "s/^const SHA1 = '\(.*\)';/\1/p" tools/online/setup.mjs)
+            grep -q "SHA-1 digest: ${print:?}" signed.txt || { echo "::error::The signing key has changed"; exit 1; }
+          fi
+          "$tools/aapt2" dump badging Strata.apk > about.txt
+          grep '^package:' about.txt
+          if grep -q application-debuggable about.txt; then echo "::error::This is a test build"; exit 1; fi
       - uses: actions/upload-artifact@v7
         with: { name: android, path: Strata.apk, retention-days: 14 }
 
@@ -177,10 +188,10 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
   download:
-    name: Publish the test build
+    name: Publish the app
     needs: [rules, app, android, server]
     # The server comes first, so that nobody can download an app it would turn away. The server job is skipped
-    # until online play is set up, and that must not hold back the test build.
+    # until online play is set up, and that must not hold back the app.
     if: ${{ !cancelled() && !failure() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -195,6 +206,6 @@ jobs:
       - name: Replace the file behind the one permanent download link
         run: |
           gh release view test-build >/dev/null 2>&1 ||
-            gh release create test-build --prerelease --title "Strata test build" --notes "The newest test version of Strata for Android."
+            gh release create test-build --title "Strata for Android" --notes "The newest version of Strata for Android."
           gh release upload test-build Strata.apk --clobber
-          gh release edit test-build --notes "Version 0.1.$GITHUB_RUN_NUMBER, built from $GITHUB_SHA."
+          gh release edit test-build --prerelease=false --title "Strata for Android" --notes "Version 1.0.$GITHUB_RUN_NUMBER, built from $GITHUB_SHA."

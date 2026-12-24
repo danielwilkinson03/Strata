@@ -34,6 +34,11 @@ import type { Store } from './store.ts';
 
 /** After this many turns in a row with no real player, the clock stops until someone comes back. */
 export const IDLE_TURNS_BEFORE_PAUSE = 3;
+/**
+ * Far more than anyone needs in one turn. It keeps an altered or broken app from filling the server, which all
+ * matches share. Ending the turn is always possible.
+ */
+export const ACTIONS_PER_TURN = 1000;
 const META_VERSION = 5;
 
 interface Seat {
@@ -93,7 +98,8 @@ export type RoomError =
   | 'not-started'
   | 'away'
   | 'match-full'
-  | 'country-taken';
+  | 'country-taken'
+  | 'too-many';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
 
 export interface Lobby {
@@ -186,6 +192,8 @@ export class Room {
     try {
       return this.store.atomically(() => {
         const result = work();
+        // A refusal changed nothing, so there is nothing to save.
+        if ((result as RoomResult | undefined)?.ok === false) return result;
         this.store.write('meta', JSON.stringify(this.meta));
         if (this.game) this.store.write('state', serialize(this.game));
         return result;
@@ -367,6 +375,15 @@ export class Room {
     this.coverAway();
   }
 
+  /** How many actions each player had accepted this turn. Kept here because counting them means reading them all. */
+  private sent = { turn: 0, counts: new Map<number, number>() };
+  private sentBy(seat: number, turn: number): number {
+    if (this.sent.turn !== turn) this.sent = { turn, counts: new Map() };
+    const n = this.sent.counts.get(seat) ?? this.store.countActions(seat, turn);
+    this.sent.counts.set(seat, n);
+    return n;
+  }
+
   /** One request from a player. `id` makes a repeated request harmless. */
   act(uid: string, request: { id: unknown; turn: unknown; action: unknown }): RoomResult {
     const meta = this.meta;
@@ -384,7 +401,8 @@ export class Room {
     const action = parseAction(request.action);
     if (!action) return no('bad-request');
     const game = this.game;
-    return this.change(() => {
+    if (action.type !== 'confirm' && this.sentBy(seat, game.turn) >= ACTIONS_PER_TURN) return no('too-many');
+    const result = this.change((): RoomResult => {
       const result = applyAction(game, seat, turn, action);
       if (!result.ok) return result;
       meta.active = true;
@@ -393,6 +411,9 @@ export class Room {
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });
+    const sent = this.sent.counts.get(seat);
+    if (result.ok && sent !== undefined) this.sent.counts.set(seat, sent + 1);
+    return result;
   }
 
   /** If time is up, a bot finishes the turn for everyone who has not confirmed. */

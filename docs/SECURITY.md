@@ -16,6 +16,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | An altered app sends illegal moves | The server checks every action: who sent it, whether it is for the current turn, whether that player has already confirmed and whether the rules allow it. |
 | A player sees hidden information | The server removes it before sending. This also covers other players' actions and orders in the current turn, notifications, error messages and logs a player can see. |
 | A player replays a turn for a better result | The server records each result as it happens. Closing, reinstalling or going offline never rolls it back. |
+| One app floods the server and holds up every match | Limit how much one player can send in a turn, and write nothing for a refused request. |
 | The same action arrives twice | Give each action a unique ID and apply it only once. |
 | A delayed action or confirmation lands on the wrong turn | Every action and confirmation carries its turn number. The server rejects any that is not for the current open turn. |
 | A crash leaves a turn half-ended | Save the change of turn completely or not at all, exactly once, and finish it automatically after a restart. |
@@ -24,7 +25,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | An outsider's pull request runs our automation | Never give secrets to automation triggered by outside contributions. Give each workflow the least access it needs. |
 | A notification reveals something | It shows on a locked phone, so it says only what everyone in the match knows. Signing out stops them, so the next person to use the phone never gets them. |
 | Someone slips code into the web version | The page may only run its own code and Google's sign-in helper, and only talk to the game server and Google. `tools/online/web.mjs` sets this. |
-| Personal details are exposed | Collect only what sign-in and notifications need. Ask for no phone permission the game does not use. |
+| Personal details are exposed | Collect only what sign-in and notifications need. Keep sign-in tokens and internet addresses out of the server's logs. Ask for no phone permission the game does not use. |
 
 ## Accepted risks
 - Anyone can read the source code. The game must be secure even so.
