@@ -20,6 +20,7 @@ import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
 import { runCountry } from './society.ts';
 import { runSpies } from './spies.ts';
+import { runStanding } from './standing.ts';
 import { voteForLeader } from './victory.ts';
 
 export type BotPlan = Action[];
@@ -57,6 +58,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   commandWorkers(m);
   if (mode === 'play') {
     courtTowns(m);
+    runStanding(m);
     runSpies(m);
     voteForLeader(m);
   }

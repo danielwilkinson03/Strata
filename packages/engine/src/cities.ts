@@ -13,6 +13,7 @@ import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
 import { distance, type Grid } from './hex.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
+import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
 import { sourcesOf } from './supply.ts';
 import type { City, GameState, Item, View, ViewCity } from './types.ts';
 
@@ -63,6 +64,8 @@ export interface Empire {
   growth: number;
   /** Everything its government, policies and beliefs do. */
   society: Totals;
+  /** What foreign trade pays, compared with a country of average standing. */
+  merchants: number;
   /** Foreign trade routes that end in each city. */
   incoming: Map<string, number>;
 }
@@ -79,6 +82,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     everywherePercent: addYields(noYields(), society.everywherePercent),
     growth: society.growth,
     society,
+    merchants: player ? merchantRate(trustOf(state, seat)) : 1,
     incoming: new Map(),
   };
   for (const c of Object.values(state.cities)) {
@@ -221,9 +225,12 @@ export const routeLimit = (
 
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 
-/** What a route brings to the city it starts from. Foreign routes pay in gold and ideas, home ones in goods. */
-export function routeYields(foreign: boolean, endSize: number, era: number): Partial<Yields> {
-  const scale = 1 + era * 0.15;
+/**
+ * What a route brings to the city it starts from. Foreign routes pay in gold and ideas, home ones in goods.
+ * `merchants` is how well foreign traders like this country: see `merchantRate`.
+ */
+export function routeYields(foreign: boolean, endSize: number, era: number, merchants = 1): Partial<Yields> {
+  const scale = (1 + era * 0.15) * (foreign ? merchants : 1);
   return foreign
     ? { gold: tenth((3 + endSize * 0.3) * scale), science: tenth((1 + endSize * 0.15) * scale) }
     : { food: tenth((1 + endSize * 0.12) * scale), production: tenth((1 + endSize * 0.12) * scale) };
@@ -237,17 +244,19 @@ export function tradePartners(
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
+  const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST);
   return view.cities
     .filter(
       (c) =>
         c.id !== from.id &&
         view.players[c.owner] &&
         inRange(view.grid, from.at, c.at, range) &&
-        !view.players[c.owner]!.atWar,
+        !view.players[c.owner]!.atWar &&
+        tradeOpenIn(view, view.seat, c.owner),
     )
     .map((city) => {
       const foreign = city.owner !== view.seat;
-      return { city, foreign, yields: routeYields(foreign, city.size, view.you.era) };
+      return { city, foreign, yields: routeYields(foreign, city.size, view.you.era, merchants) };
     });
 }
 export const inRange = (grid: Grid, a: number, b: number, range: number): boolean =>

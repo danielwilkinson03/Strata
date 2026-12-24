@@ -9,6 +9,7 @@ import { disc, distance } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, unitsAt } from '../rules.ts';
 import type { GameState, Unit } from '../types.ts';
+import { recordDeed } from './standing.ts';
 
 export const FALLOUT_TURNS = 10;
 const FALLOUT_HARM = 10;
@@ -25,6 +26,7 @@ export function resolveNukes(state: GameState, rng: Rng): void {
   });
   for (const { u } of launches) delete state.units[u.id];
   for (const { u, to, blast, stopped } of shuffle(rng, launches)) {
+    recordDeed(state, u.owner, null, 'nuke');
     const touched = new Set([u.owner]);
     const cityHit = Object.values(state.cities).find((c) => c.at === to);
     const owner = state.tiles[to]!.o ?? cityHit?.owner;
