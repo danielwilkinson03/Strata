@@ -109,11 +109,14 @@ function Rule({ view, locked, send, about }: Shared) {
   const now = GOVERNMENTS[s.government];
   const { slots } = GOVERNMENTS[s.next ?? s.government];
   const wait = s.settled - view.turn;
-  const full = s.chosen.length >= slots;
+  // With a single place, choosing another policy simply swaps them.
+  const full = slots > 1 && s.chosen.length >= slots;
   const governments = s.governments.filter((g) => g !== s.next);
   const change = (government: GovernmentId | null) => send({ type: 'government', government });
   const toggle = (id: PolicyId) => {
-    const active = s.chosen.includes(id) ? s.chosen.filter((p) => p !== id) : [...s.chosen, id];
+    const active = s.chosen.includes(id)
+      ? s.chosen.filter((p) => p !== id)
+      : [...(slots === 1 ? [] : s.chosen), id];
     void send({ type: 'policies', active });
   };
   return (

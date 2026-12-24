@@ -27,28 +27,32 @@ const DEFS = {
     name: 'Venus of Willendorf',
     age: 'ancient',
     kind: 'artifact',
-    story: 'TODO venus-of-willendorf',
+    story:
+      'This limestone figure of a woman is 11 cm tall, about 30,000 years old and was once coloured with red ochre. It was found in Austria in 1908 and is kept in Vienna.',
     sources: wiki('Venus_of_Willendorf'),
   },
   'narmer-palette': {
     name: 'Narmer Palette',
     age: 'ancient',
     kind: 'artifact',
-    story: 'TODO narmer-palette',
+    story:
+      'Carved around 3200 to 3000 BC, this ceremonial palette shows King Narmer, perhaps uniting Upper and Lower Egypt. It was dug up at Hierakonpolis in 1897 to 1898 and is kept in Cairo.',
     sources: wiki('Narmer_Palette'),
   },
   'standard-of-ur': {
     name: 'Standard of Ur',
     age: 'ancient',
     kind: 'artifact',
-    story: 'TODO standard-of-ur',
+    story:
+      'This decorated box from about 2550 BC shows a war on one side and a banquet in peacetime on the other. Leonard Woolley found it in the Royal Cemetery at Ur in the 1920s.',
     sources: wiki('Standard_of_Ur'),
   },
   'dancing-girl': {
     name: 'Dancing Girl of Mohenjo-daro',
     age: 'ancient',
     kind: 'artifact',
-    story: 'TODO dancing-girl',
+    story:
+      'This bronze figure is only 10.5 cm tall and about 4,000 years old. Ernest Mackay dug it up at Mohenjo-daro in 1926, and it is now in the National Museum in New Delhi.',
     sources: wiki('Dancing_Girl_(prehistoric_sculpture)'),
   },
   'phaistos-disc': {
@@ -62,7 +66,8 @@ const DEFS = {
     name: 'Nebra Sky Disc',
     age: 'ancient',
     kind: 'artifact',
-    story: 'TODO nebra-sky-disc',
+    story:
+      'This bronze disc, about 30 cm wide, was made around 1800 to 1600 BC. Gold shapes on it show the Moon and stars. It was found on a hill near Nebra in Germany in 1999.',
     sources: wiki('Nebra_sky_disc'),
   },
   'mask-of-tutankhamun': {
@@ -84,7 +89,8 @@ const DEFS = {
     name: 'Cyrus Cylinder',
     age: 'classical',
     kind: 'artifact',
-    story: 'TODO cyrus-cylinder',
+    story:
+      'This baked clay cylinder of about 539 to 530 BC praises the Persian king Cyrus the Great. Hormuzd Rassam found it in Babylon in 1879, and it is now in the British Museum.',
     sources: wiki('Cyrus_Cylinder'),
   },
   'sword-of-goujian': {
@@ -105,7 +111,8 @@ const DEFS = {
     name: 'Rosetta Stone',
     age: 'classical',
     kind: 'artifact',
-    story: 'TODO rosetta-stone',
+    story:
+      'This slab carries one decree of 196 BC in hieroglyphs, Demotic script and Greek. It was found near Rosetta in Egypt in 1799 and is on display in the British Museum.',
     sources: wiki('Rosetta_Stone'),
   },
   'antikythera-mechanism': {

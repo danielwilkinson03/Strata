@@ -336,7 +336,8 @@ const DEFS = {
     kind: 'artist',
     era: 2,
     work: 'travelers-among-mountains',
-    story: 'TODO fan-kuan',
+    story:
+      'Fan Kuan (about 960 to 1030) painted landscapes in Song China, with nature’s grandeur as the main theme. Travelers Among Mountains and Streams may be his only work to survive.',
     sources: wiki('Fan_Kuan'),
   },
   leonardo: {
@@ -362,7 +363,8 @@ const DEFS = {
     kind: 'artist',
     era: 4,
     work: 'great-wave',
-    story: 'TODO hokusai',
+    story:
+      'Born in Edo in 1760, Hokusai made over 30,000 paintings, sketches and prints and used at least thirty names. His best-known series is Thirty-Six Views of Mount Fuji.',
     sources: wiki('Hokusai'),
   },
   beethoven: {
@@ -379,7 +381,8 @@ const DEFS = {
     kind: 'artist',
     era: 4,
     work: 'starry-night',
-    story: 'TODO van-gogh',
+    story:
+      'Van Gogh made about 2,100 works in just over ten years, most of them in the last two years of his life. He won little recognition before he died in 1890, aged 37.',
     sources: wiki('Vincent_van_Gogh'),
   },
   kahlo: {
@@ -453,7 +456,8 @@ const DEFS = {
     name: 'Joan of Arc',
     kind: 'commander',
     era: 3,
-    story: 'TODO joan-of-arc',
+    story:
+      'In 1429 Joan, a teenager from the village of Domrémy, helped lift the siege of Orléans and turn the war for France. She was burned at the stake in 1431 and made a saint in 1920.',
     sources: wiki('Joan_of_Arc'),
   },
   'yi-sun-sin': {
@@ -483,7 +487,8 @@ const DEFS = {
     name: 'Dwight D. Eisenhower',
     kind: 'commander',
     era: 5,
-    story: 'TODO eisenhower',
+    story:
+      'As Supreme Commander of the Allied forces in western Europe, Eisenhower led the landings in Normandy in June 1944. He was president of the United States from 1953 to 1961.',
     sources: wiki('Dwight_D._Eisenhower'),
   },
 } as const satisfies Record<string, PersonDef>;
