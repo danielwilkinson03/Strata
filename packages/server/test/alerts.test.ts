@@ -63,7 +63,12 @@ async function finish(name: string) {
     const due = await runInDurableObject(
       user(name),
       (_, state) =>
-        state.storage.sql.exec('SELECT 1 FROM watched WHERE next <= ?', Date.now()).toArray().length,
+        state.storage.sql
+          .exec(
+            'SELECT 1 FROM (SELECT next FROM watched UNION ALL SELECT next FROM chats) WHERE next <= ?',
+            Date.now(),
+          )
+          .toArray().length,
     );
     if (due === 0) return;
     await new Promise((next) => setTimeout(next, 10));
@@ -322,7 +327,7 @@ it('tells a player about unread messages, without saying who wrote or what', asy
         }),
       { timeout: 5000, interval: 10 },
     );
-    await runDurableObjectAlarm(user(who));
+    await finish(who);
   };
   expect((await say(1, 1)).status).toBe(200);
   await look('sam');

@@ -31,6 +31,7 @@ import {
   isTown,
   itemCost,
   LEADERS,
+  LIST_LIMIT,
   MANNERS,
   MISSIONS,
   MOST_BELIEFS,
@@ -260,6 +261,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Making things',
     [
       'Production is how fast a city makes units and buildings. You can switch to something else at any time: work already done on each item is kept.',
+      `Tap + beside anything to line it up for later. A city’s list holds up to ${LIST_LIMIT} things, and the next one starts by itself. You can line up what depends on something earlier, such as a University after its Library. Anything that is not possible yet waits, and the city goes on with what follows it.`,
       'A city with nothing to make turns its production into a little gold.',
       `You can also pay to finish something when the turn ends, for ${BUY_RATE} gold for each point of production still missing. You get the gold back if you change your mind before ending your turn. Wonders cannot be bought.`,
     ],
@@ -270,6 +272,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Workers build farms, mines and more on tiles inside your borders. If a tile has a resource, only the improvement that fits that resource can be built there.',
       'Some resources stay hidden until your people learn what they are for.',
+    ],
+  ],
+  [
+    'alone',
+    'Units that work alone',
+    [
+      'A Scout can explore alone, and a Worker can improve your land alone. Select one and tap the button on its card. Each turn it plans its next step, and you see that plan before the turn ends.',
+      'They keep away from enemies and raider camps they can see, and a hurt Scout rests first. They know only what you know, so they can still be surprised.',
+      'Tap Call back, or give the unit any order yourself, and it is yours to command again. A Scout asks for orders when there is nowhere left to explore safely. Workers stay ready for new land and new resources, and dig for artifacts nearby.',
     ],
   ],
   [
@@ -285,7 +296,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Cities and their citizens make science, which goes into the technology you are studying. Libraries and schools speed it up.',
       'If you forget to choose, your people study the cheapest technology available, and leftover science carries over to your next choice.',
-      'To plan ahead, open the technology tree, tap any technology and see what to study first.',
+      'To plan ahead, open the technology tree, tap any technology and choose Work towards this. Everything it needs is studied by itself, the quickest first. You can still study something else in between, or stop at any time.',
     ],
   ],
   [

@@ -1,12 +1,4 @@
-import {
-  canResearch,
-  ERAS,
-  researchCost,
-  type SpeedId,
-  TECH_IDS,
-  type TechId,
-  techDef,
-} from '@strata/engine';
+import { ERAS, TECH_IDS, type TechId, techDef } from '@strata/engine';
 
 export interface Spot {
   tech: TechId;
@@ -64,20 +56,3 @@ export function layoutTree(ids: readonly TechId[] = TECH_IDS): TreeLayout {
   }
   return { spots, cols: start, rows, eras };
 }
-
-/** Everything still to learn before `goal`, with the goal itself last. */
-export function pathTo(goal: TechId, known: readonly TechId[]): TechId[] {
-  const path: TechId[] = [];
-  const visit = (t: TechId) => {
-    if (known.includes(t) || path.includes(t)) return;
-    for (const n of techDef(t).needs) visit(n);
-    path.push(t);
-  };
-  visit(goal);
-  return path;
-}
-/** The cheapest technology that can be studied now and leads to `goal`. */
-export const firstStep = (goal: TechId, known: readonly TechId[], speed: SpeedId): TechId | undefined =>
-  pathTo(goal, known)
-    .filter((t) => canResearch(known, t))
-    .sort((a, b) => researchCost(a, speed) - researchCost(b, speed))[0];

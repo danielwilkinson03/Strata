@@ -820,6 +820,55 @@ nav.pair button {
 .pick .icon {
   color: var(--soft);
 }
+.queue {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.queue li {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-left: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.queue strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.queue span {
+  margin-left: 10px;
+  font-size: 0.875rem;
+  color: var(--soft);
+  text-align: right;
+}
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+}
+.goal p {
+  flex: 1;
+  min-width: 0;
+}
+.goal span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.research small {
+  color: var(--soft);
+}
+.status.oneline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .row[aria-pressed="true"] strong::after {
   content: " ✓";
 }
@@ -1028,6 +1077,9 @@ dd {
 }
 .tree .i {
   stroke-width: 2.6;
+}
+.tree [data-way] {
+  box-shadow: 0 0 0 2px var(--gold);
 }
 .tree [data-state="known"] {
   background: #4a3d17;
