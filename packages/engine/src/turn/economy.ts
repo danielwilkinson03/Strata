@@ -23,6 +23,7 @@ import {
   canMake,
   canResearch,
   cityMaxHp,
+  cultureNeeded,
   eraOf,
   foodNeeded,
   isMilitary,
@@ -31,7 +32,6 @@ import {
   parseItem,
   researchable,
   researchCost,
-  scaled,
   tileYields,
   unitsAt,
 } from '../rules.ts';
@@ -72,6 +72,8 @@ export function cityReport(
   const land = disc(state.grid, city.at, CITY_RADIUS)
     .filter((i) => i !== city.at && state.tiles[i]!.c === city.id)
     .map((i) => tileYields(state.tiles[i]!, techs))
+    // Nobody is sent to bare rock or ice that gives nothing.
+    .filter((y) => worth(y) > 0)
     .sort((a, b) => worth(b) - worth(a));
   const { jobs, farmers, idle } = placeCitizens(city, land.length);
   for (const y of land.slice(0, farmers)) addYields(total, y);
@@ -198,7 +200,7 @@ function build(
 }
 
 function expand(state: GameState, city: City): void {
-  const need = scaled(12 + 9 * city.claimed ** 1.25, state.speed);
+  const need = cultureNeeded(city.claimed, state.speed);
   if (city.culture < need) return;
   const techs = state.players[city.owner]!.techs;
   const options = disc(state.grid, city.at, CITY_RADIUS).filter(

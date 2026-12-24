@@ -59,6 +59,15 @@ describe('buying with gold', () => {
     expect(s.cities.a!.paid).toBeUndefined();
   });
 
+  it('offers no price for something the city can no longer make', () => {
+    const s = world();
+    syncVision(s);
+    act(s, 0, { type: 'produce', city: 'a', item: 'unit:warrior' });
+    expect(own(s).price).toBeGreaterThan(0);
+    s.players[0]!.techs.push('iron-working');
+    expect(own(s).price).toBeNull();
+  });
+
   it('gives the gold back when the player changes their mind', () => {
     const s = world();
     for (const undo of [
@@ -185,8 +194,10 @@ describe('trade routes', () => {
     const s = traders();
     act(s, 0, { type: 'trade', city: 'a', to: 'b' });
     endTurn(s);
-    war(s, 0, 1);
+    expect(act(s, 1, { type: 'declare-war', seat: 0, on: true }).ok).toBe(true);
     endTurn(s);
+    // Gone before the first turn of the war, along with the traders' reports from the city.
+    expect(viewFor(s, 0).tiles[1010]!.v).toBeUndefined();
     expect(s.cities.a).toMatchObject({ trade: null, route: null });
     expect(s.players[0]!.events.some((e) => e.type === 'trade-ended')).toBe(true);
   });
@@ -225,6 +236,28 @@ describe('citizens and happiness', () => {
     expect(studying.yields.science).toBeGreaterThan(farming.yields.science);
     // With no land at all, someone had already taken the job on their own.
     expect(before).toBe(studying.yields.science);
+  });
+
+  it('lets a shrinking city send people back to the land', () => {
+    const s = world();
+    Object.assign(s.cities.a!, {
+      size: 2,
+      buildings: ['library', 'market'],
+      specialists: { scholar: 1, merchant: 1 },
+    });
+    s.cities.a!.size = 1;
+    syncVision(s);
+    const { chosen } = own(s);
+    expect(chosen).toEqual({ scholar: 1 });
+    expect(act(s, 0, { type: 'specialists', city: 'a', jobs: { ...chosen, scholar: 0 } }).ok).toBe(true);
+  });
+
+  it('fills open jobs before sending anyone to bare rock', () => {
+    const s = world();
+    s.cities.a!.buildings = ['library'];
+    s.cities.a!.size = 1;
+    Object.assign(s.tiles[1001]!, { t: 'mountain', o: 0, c: 'a' });
+    expect(cityReport(s, s.cities.a!).jobs).toEqual({ scholar: 1 });
   });
 
   it('never places more citizens than the city has', () => {
@@ -324,13 +357,18 @@ describe('new requests are checked like any other', () => {
 describe('saved matches and content', () => {
   it('adds the new fields to a match saved before they existed', () => {
     const s = JSON.parse(serialize(world()));
-    s.version = 1;
+    s.version = 2;
+    s.players[0].research = 'computers';
+    s.cities.a.making = 'building:castle';
     delete s.wonders;
     for (const c of Object.values<Record<string, unknown>>(s.cities))
       for (const k of ['wonders', 'specialists', 'trade', 'route']) delete c[k];
     const loaded = deserialize(JSON.stringify(s));
     expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.wonders).toEqual({});
+    // Choices the current rules do not allow are cleared, so the player is asked again.
+    expect(loaded.players[0]!.research).toBeNull();
+    expect(loaded.cities.a!.making).toBeNull();
     expect(loaded.cities.a).toMatchObject({ wonders: [], specialists: {}, trade: null, route: null });
   });
 

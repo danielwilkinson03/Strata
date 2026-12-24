@@ -1,4 +1,5 @@
 import type { Rng } from '../rng.ts';
+import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { checkEliminated } from './capture.ts';
@@ -7,7 +8,7 @@ import { resolveEconomy, resolveHealing } from './economy.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveRanged } from './ranged.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
-import { resolveTrade } from './trade.ts';
+import { endWarRoutes, resolveTrade } from './trade.ts';
 
 /** How many turns of news each player keeps. */
 const NEWS_TURNS = 12;
@@ -33,7 +34,9 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved);
 
   resolveDiplomacy(state);
+  endWarRoutes(state);
   syncVision(state);
+  state.history.push(state.players.map((p) => scoreOf(state, p)));
   checkEnding(state, rng);
   if (state.ending) return;
 

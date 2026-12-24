@@ -3,6 +3,8 @@ import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
+import { HomeHelp } from './HomeHelp.tsx';
 
 interface Props {
   practice: Client;
@@ -66,6 +68,7 @@ export function Home({ practice, online, onOpen }: Props) {
           Join with a code
         </button>
       )}
+      <HomeHelp />
     </main>
   );
 }
@@ -78,6 +81,7 @@ function Setup(props: {
   onBack: () => void;
 }) {
   const { kind, client } = props;
+  useBack(props.onBack);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [speed, setSpeed] = useState<SpeedId>('standard');

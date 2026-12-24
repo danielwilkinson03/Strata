@@ -1,0 +1,133 @@
+import { CIVS, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
+import { recall, remember } from '../ui/storage.ts';
+
+export interface Moment {
+  view: View;
+  /** The player's own unit that is selected. */
+  unit?: ViewUnit | undefined;
+  /** Nothing is left to do but end the turn. */
+  ready: boolean;
+}
+export interface Tip {
+  id: string;
+  text: string | ((m: Moment) => string);
+  /** The part of the screen to outline, by its data-hint. */
+  hint?: string;
+  when: (m: Moment) => boolean;
+  /** Set when the player learns this by doing it. Other tips wait for "Got it". */
+  done?: (m: Moment) => boolean;
+}
+
+const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
+const cities = (m: Moment) => m.view.cities.filter((c) => c.own);
+const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
+const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
+
+/** The first match teaches itself: the first tip here that fits the moment is shown. */
+export const TIPS: readonly Tip[] = [
+  {
+    id: 'welcome',
+    text: ({ view }) =>
+      `You lead ${CIVS[view.players[view.seat]!.civ].name}, starting with a few people and an empty map. You have ${view.turnLimit} turns to build a great country. Drag to look around, and pinch to zoom.`,
+    when: (m) => m.view.turn === 1 && !cities(m).length,
+  },
+  {
+    id: 'found',
+    text: 'Everything starts with a city. Starting places are chosen to be good, so tap Found city.',
+    hint: 'found',
+    when: (m) => can(m, 'found') && !m.unit!.order && !cities(m).length,
+    done: (m) => cities(m).length > 0 || mine(m).some((u) => u.order?.do === 'found'),
+  },
+  {
+    id: 'research',
+    text: 'Your people are ready to learn something. Tap here to choose what they study.',
+    hint: 'research',
+    when: (m) => !m.view.you.research && m.view.you.choices.length > 0,
+    done: (m) => !!m.view.you.research,
+  },
+  {
+    id: 'move',
+    text: 'Tap a bright tile to send this unit there. Exploring early finds good land and other countries.',
+    when: (m) => !!m.unit && !m.unit.order && UNITS[m.unit.type].kind === 'military',
+    done: (m) => mine(m).some((u) => u.order?.do === 'move'),
+  },
+  {
+    id: 'end',
+    text: 'All set. Everyone plays the same turn at once, and nothing moves until it ends. Check your plans first: an ended turn cannot be reopened.',
+    hint: 'next',
+    when: (m) => m.ready && m.view.turn === 1,
+    done: (m) => m.view.turn > 1,
+  },
+  {
+    id: 'produce',
+    text: 'Your city is waiting to be told what to make. A Warrior keeps it safe, and a Worker improves the land.',
+    hint: 'next',
+    when: (m) => cities(m).some((c) => !c.own!.making),
+    done: (m) => cities(m).some((c) => c.own!.making),
+  },
+  {
+    id: 'losing-gold',
+    text: 'You are spending more gold than you earn. If it runs out, soldiers start to leave. Markets and fewer units both help.',
+    hint: 'country',
+    when: (m) => m.view.you.income.gold < 0,
+  },
+  {
+    id: 'unhappy',
+    text: 'One of your cities is unhappy, so it works and grows more slowly. Select it and tap its mood to see why. An Amphitheatre, a Courthouse or a luxury resource can help.',
+    when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
+  },
+  {
+    id: 'trade',
+    text: 'You can open a trade route. Select a city, tap its mood, and then tap Trade to choose a partner.',
+    when: ({ view }) =>
+      view.you.routes.used < view.you.routes.limit &&
+      view.cities.some((c) => c.own && !c.own.trade && tradePartners(view, c).length > 0),
+    done: (m) => m.view.you.routes.used > 0,
+  },
+  {
+    id: 'war',
+    text: 'You are at war. Red tiles are ones you can attack. Units on hills, in forests or fortified are harder to beat.',
+    when: (m) => rivals(m).some((p) => p.atWar),
+  },
+  {
+    id: 'met',
+    text: 'You have met another country. Open Rivals to compare scores, declare war or offer peace.',
+    hint: 'rivals',
+    when: (m) => rivals(m).some((p) => p.met),
+  },
+  {
+    id: 'worker',
+    text: 'Workers improve land inside your borders. Send this one to a tile near your city, then choose what to build.',
+    when: (m) => can(m, 'improve') && !m.unit!.order && cities(m).length > 0,
+    done: (m) => mine(m).some((u) => u.order?.do === 'improve'),
+  },
+  {
+    id: 'hurt',
+    text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
+    when: (m) => !!m.unit && m.unit.hp < 60,
+  },
+  {
+    id: 'expand',
+    text: 'One city is a start. Make a Settler to found another, before someone else takes the land.',
+    when: (m) => cities(m).length === 1 && cities(m)[0]!.size > 1 && m.view.turn > 8,
+    done: (m) => cities(m).length > 1,
+  },
+  {
+    id: 'book',
+    text: 'Want to know more about anything? The encyclopedia under More explains every unit, building and rule.',
+    hint: 'more',
+    when: (m) => m.view.turn > 5,
+  },
+];
+
+export const readTips = (): string[] => {
+  const saved = recall<unknown>('tips', []);
+  return Array.isArray(saved) ? saved.filter((t) => typeof t === 'string') : [];
+};
+export const saveTips = (read: readonly string[]): void => remember('tips', read);
+
+/** Tips the player has just shown they know. */
+export const learned = (m: Moment, read: readonly string[]): string[] =>
+  TIPS.filter((t) => !read.includes(t.id) && t.done?.(m)).map((t) => t.id);
+export const tipFor = (m: Moment, read: readonly string[]): Tip | undefined =>
+  m.view.you.confirmed || m.view.ending ? undefined : TIPS.find((t) => !read.includes(t.id) && t.when(m));

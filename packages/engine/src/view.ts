@@ -2,12 +2,14 @@
  * Builds what one player may see. This is the only thing that ever leaves the server, and it starts from an
  * empty object: anything not added here on purpose stays secret.
  */
-import { buyPrice, empireOf, routeLimit, slotsOf } from './cities.ts';
+import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { yearOf } from './content/eras.ts';
 import { resourceDef } from './content/terrain.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import {
   atWar,
+  canMake,
+  cultureNeeded,
   eraOf,
   foodNeeded,
   itemCost,
@@ -15,6 +17,7 @@ import {
   researchable,
   researchCost,
   scoreOf,
+  scoreParts,
 } from './rules.ts';
 import { cityReport, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
@@ -79,20 +82,24 @@ export function viewFor(state: GameState, seat: number): View {
         foodNeeded: foodNeeded(own.size, state.speed),
         yields,
         surplus,
+        culture: own.culture,
+        cultureNeeded: cultureNeeded(own.claimed, state.speed),
         making: own.making,
         stock: { ...own.stock },
         buildings: [...own.buildings],
         options: makeable(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         happiness,
         slots: slotsOf(own),
-        chosen: { ...own.specialists },
+        chosen: chosenJobs(own),
         specialists: jobs,
         idle,
         trade: own.trade,
         route: own.route,
         incoming: empire.incoming.get(own.id) ?? 0,
         price:
-          own.making && cost && !own.paid ? buyPrice(own.making, cost, own.stock[own.making] ?? 0) : null,
+          own.making && cost && !own.paid && canMake(state, own, own.making)
+            ? buyPrice(own.making, cost, own.stock[own.making] ?? 0)
+            : null,
         paid: own.paid ?? 0,
       },
     });
@@ -142,6 +149,7 @@ export function viewFor(state: GameState, seat: number): View {
       },
       techs: [...p.techs],
       era: eraOf(p.techs),
+      score: scoreParts(state, p),
       research: p.research,
       progress: { ...p.progress },
       choices: researchable(p.techs).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
@@ -159,5 +167,6 @@ export function viewFor(state: GameState, seat: number): View {
       return [{ id, turn: built.turn, ...(known ? { seat: built.seat } : {}) }];
     }),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
+    ...(over ? { history: state.history.map((h) => [...h]) } : {}),
   };
 }

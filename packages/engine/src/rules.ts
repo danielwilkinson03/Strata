@@ -17,7 +17,7 @@ import {
 import { UNIT_IDS, UNITS, type UnitDef } from './content/units.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
-import type { City, GameState, Item, Player, Tile, Unit, ViewTile } from './types.ts';
+import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 
 export const CITY_RADIUS = 3;
 export const CITY_SPACING = 4;
@@ -204,6 +204,10 @@ export function stepsThisTurn(costs: readonly number[], moves: number): number {
 export const foodNeeded = (size: number, speed: SpeedId): number =>
   scaled(14 + 7 * (size - 1) + (size - 1) ** 1.6, speed);
 
+/** Culture a city needs to claim its next tile, after claiming this many. */
+export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
+  scaled(12 + 9 * claimed ** 1.25, speed);
+
 export const cityMaxHp = (state: Pick<GameState, 'cities'>, city: City): number =>
   100 + 3 * cityDefence(state, city);
 
@@ -212,11 +216,19 @@ export const isMilitary = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].kind
 export const unitsAt = (state: Pick<GameState, 'units'>, at: number): Unit[] =>
   Object.values(state.units).filter((u) => u.at === at);
 
-export function scoreOf(state: GameState, p: Player): number {
-  if (!p.alive) return 0;
-  let score = p.techs.length * 4;
-  for (const c of Object.values(state.cities))
-    if (c.owner === p.seat) score += 5 + c.size * 3 + c.buildings.length * 2 + c.wonders.length * 12;
-  for (const t of state.tiles) if (t.o === p.seat) score += 1;
-  return score;
+export function scoreParts(state: GameState, p: Player): ScoreParts {
+  const parts: ScoreParts = { technologies: 0, cities: 0, citizens: 0, buildings: 0, wonders: 0, land: 0 };
+  if (!p.alive) return parts;
+  parts.technologies = p.techs.length * 4;
+  for (const c of Object.values(state.cities)) {
+    if (c.owner !== p.seat) continue;
+    parts.cities += 5;
+    parts.citizens += c.size * 3;
+    parts.buildings += c.buildings.length * 2;
+    parts.wonders += c.wonders.length * 12;
+  }
+  for (const t of state.tiles) if (t.o === p.seat) parts.land += 1;
+  return parts;
 }
+export const scoreOf = (state: GameState, p: Player): number =>
+  Object.values(scoreParts(state, p)).reduce((sum, n) => sum + n, 0);

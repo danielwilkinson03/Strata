@@ -1,86 +1,36 @@
 import {
-  type Action,
   BUILDINGS,
   CIVS,
   type Happiness,
   HOST_GOLD,
   type Item,
+  itemCost,
   type Jobs,
   MOODS,
-  parseItem,
   SETTINGS,
   SPECIALIST_IDS,
   SPECIALISTS,
   specialistYields,
   tradePartners,
   tradeRange,
-  UNITS,
   type View,
   type ViewCity,
   WONDER_IDS,
   WONDERS,
   type WonderDef,
   type WonderId,
-  type Yields,
+  type Yields as YieldSet,
 } from '@strata/engine';
+import { useState } from 'react';
+import type { EntryId } from '../guide/book.ts';
+import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
 import { itemName, plural, signed } from '../text.ts';
+import { Icon } from '../ui/Icon.tsx';
+import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
+import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
+import { CardHead } from './game/UnitCard.tsx';
 
-type Send = (a: Action) => Promise<boolean>;
 type Own = NonNullable<ViewCity['own']>;
-export type CityTab = 'build' | 'people' | 'trade' | 'about';
-
-const turnsLeft = (cost: number, done: number, rate: number): string =>
-  done >= cost
-    ? 'ready'
-    : rate <= 0
-      ? 'stopped'
-      : plural(Math.max(1, Math.ceil((cost - done) / rate)), 'turn');
-const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
-  Object.entries(y ?? {}).map(([k, n]) => `+${n}${mark} ${k}`);
-
-export function itemBlurb(item: Item): string {
-  const { unit, building, wonder } = parseItem(item);
-  if (unit) {
-    const u = UNITS[unit];
-    if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';
-    if (u.can?.includes('improve')) return 'Improves the land around your cities.';
-    return `Strength ${u.strength}${u.ranged ? `, ranged ${u.ranged.strength}` : ''}, moves ${u.moves}`;
-  }
-  if (wonder) return wonderEffects(wonder);
-  const b = BUILDINGS[building!];
-  return [
-    ...bonus(b.yields),
-    ...bonus(b.percent, '%'),
-    ...(b.happiness ? [`+${b.happiness} happiness`] : []),
-    ...(b.defence ? [`+${b.defence} defence`] : []),
-    ...(b.routes ? [`+${plural(b.routes, 'trade route')}`] : []),
-    ...SPECIALIST_IDS.flatMap((k) =>
-      b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
-    ),
-    ...(b.upkeep ? [`costs ${b.upkeep} gold a turn`] : []),
-  ].join(', ');
-}
-
-export function wonderEffects(id: WonderId): string {
-  const w: WonderDef = WONDERS[id];
-  const everywhere = [
-    ...bonus(w.everywhere),
-    ...bonus(w.everywherePercent, '%'),
-    ...(w.happinessEverywhere ? [`+${w.happinessEverywhere} happiness`] : []),
-    ...(w.defenceEverywhere ? [`+${w.defenceEverywhere} defence`] : []),
-    ...(w.growth ? [`${w.growth}% faster growth`] : []),
-  ];
-  return [
-    ...bonus(w.yields),
-    ...bonus(w.percent, '%'),
-    ...(w.happiness ? [`+${w.happiness} happiness`] : []),
-    ...(w.defence ? [`+${w.defence} defence`] : []),
-    ...(w.routes ? [`+${plural(w.routes, 'trade route')}`] : []),
-    ...(w.gift?.science ? ['a leap in research'] : []),
-    ...(w.gift?.gold ? ['a gift of gold'] : []),
-    ...(everywhere.length ? [`in every city: ${everywhere.join(', ')}`] : []),
-  ].join(', ');
-}
 
 /** The strip at the bottom of the map when a city is selected. */
 export function CityCard(props: {
@@ -89,43 +39,35 @@ export function CityCard(props: {
   locked: boolean;
   send: Send;
   onOpen: (tab: CityTab) => void;
+  explain: (id: EntryId) => void;
+  onClose: () => void;
 }) {
   const { view, city, locked, send, onOpen } = props;
   const { own } = city;
+  const owner = view.players[city.owner];
   if (!own)
     return (
       <section className="card">
-        <h3>{city.name}</h3>
+        <CardHead {...props} title={city.name} about={owner ? `civ:${owner.civ}` : 'guide:cities'} />
         <p>
-          {view.players[city.owner] && `${CIVS[view.players[city.owner]!.civ].name} · `}size {city.size} ·{' '}
-          {city.hp}/{city.maxHp} health
+          {owner && `${CIVS[owner.civ].name} · `}size {city.size} · {city.hp}/{city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
       </section>
     );
-  const y = own.yields;
-  const cost = own.options.find((o) => o.item === own.making)?.cost;
+  const cost = own.making && itemCost(own.making, view.speed);
   const done = own.making ? (own.stock[own.making] ?? 0) : 0;
+  const { mood, total } = own.happiness;
   return (
     <section className="card">
-      <h3>
-        {city.name} <small>size {city.size}</small>{' '}
-        <button
-          type="button"
-          className="mood"
-          data-mood={own.happiness.mood}
-          onClick={() => onOpen('people')}
-        >
-          {MOODS[own.happiness.mood].name} {signed(own.happiness.total)}
-        </button>
-      </h3>
-      <p>
-        Food {signed(own.surplus)} · Production {y.production} · Gold {y.gold} · Science {y.science} · Culture{' '}
-        {y.culture}
+      <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:cities" />
+      <p className="numbers">
+        <Amount icon="food" label="spare food" value={signed(own.surplus)} />
+        <Yields of={{ ...own.yields, food: 0 }} />
       </p>
       <div className="meters">
         <span>Growth</span>
-        <Meter
+        <Progress
           share={own.food / own.foodNeeded}
           note={
             own.surplus > 0
@@ -137,9 +79,9 @@ export function CityCard(props: {
         />
         <span>{own.making ? itemName(own.making) : 'Nothing'}</span>
         {own.making && cost ? (
-          <Meter
+          <Progress
             share={own.paid ? 1 : done / cost}
-            note={own.paid ? 'paid for, ready next turn' : turnsLeft(cost, done, y.production)}
+            note={own.paid ? 'paid for, ready next turn' : turnsLeft(cost, done, own.yields.production)}
           />
         ) : (
           <span className="note">Spare production becomes gold</span>
@@ -168,67 +110,71 @@ export function CityCard(props: {
             </button>
           )
         )}
-        <button type="button" onClick={() => onOpen('about')}>
-          City
+        <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
+          {MOODS[mood].name} {signed(total)}
         </button>
       </div>
     </section>
   );
 }
 
-const Meter = ({ share, note }: { share: number; note: string }) => (
-  <span className="progress">
-    <i style={{ width: `${Math.min(100, share * 100)}%` }} />
-    <b>{note}</b>
-  </span>
-);
-
-const TABS: [CityTab, string][] = [
+const TABS: readonly (readonly [CityTab, string])[] = [
   ['build', 'Build'],
   ['people', 'People'],
   ['trade', 'Trade'],
   ['about', 'Overview'],
 ];
 
-/** Everything about running one city. Goes inside a sheet. */
-export function CityPanel(props: {
+/** Everything about running one city. */
+export function CitySheet({
+  view,
+  city,
+  first,
+  locked,
+  send,
+  ...place
+}: Place & {
   view: View;
-  city: ViewCity;
-  own: Own;
-  tab: CityTab;
-  onTab: (tab: CityTab) => void;
+  city: ViewCity & { own: Own };
+  first: CityTab;
   locked: boolean;
   send: Send;
-  onClose: () => void;
 }) {
-  const { view, city, own, tab, onTab, locked, send, onClose } = props;
+  const [tab, setTab] = useState(first);
+  const { own } = city;
+  const shared = { view, city, own, locked, send };
   return (
-    <>
-      <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)}>
-            {name}
-          </button>
-        ))}
-      </div>
+    <Sheet
+      {...place}
+      title={city.name}
+      tall
+      top={<Tabs label={city.name} now={tab} onPick={setTab} tabs={TABS} />}
+    >
       {tab === 'build' && (
         <Build
-          view={view}
-          city={city}
-          own={own}
-          locked={locked}
+          {...{ view, own, locked }}
+          about={(id) => place.open({ at: 'entry', id })}
           pick={(item) => {
             void send({ type: 'produce', city: city.id, item });
-            onClose();
+            (place.onBack ?? place.onClose)();
           }}
         />
       )}
-      {tab === 'people' && <People view={view} city={city} own={own} locked={locked} send={send} />}
-      {tab === 'trade' && <Trade view={view} city={city} own={own} locked={locked} send={send} />}
+      {tab === 'people' && <People {...shared} />}
+      {tab === 'trade' && <Trade {...shared} />}
       {tab === 'about' && <About city={city} own={own} />}
-    </>
+    </Sheet>
   );
 }
+
+/** Marks finishing a wonder, with its true story. */
+export const WonderSheet = ({ ids, ...place }: Place & { ids: readonly WonderId[] }) => (
+  <Sheet {...place} title="You finished a world wonder">
+    {ids.map((id) => (
+      <Landmark key={id} id={id} />
+    ))}
+  </Sheet>
+);
 
 const KINDS = [
   ['building', 'Buildings'],
@@ -236,8 +182,14 @@ const KINDS = [
   ['unit', 'Units'],
 ] as const;
 
-function Build(props: { view: View; city: ViewCity; own: Own; locked: boolean; pick: (i: Item) => void }) {
-  const { view, own, locked, pick } = props;
+function Build(props: {
+  view: View;
+  own: Own;
+  locked: boolean;
+  pick: (i: Item) => void;
+  about: (id: EntryId) => void;
+}) {
+  const { view, own, locked, pick, about } = props;
   const built = new Map(view.wonders.map((w) => [w.id, w]));
   const offered = new Set(own.options.map((o) => o.item));
   const elsewhere = WONDER_IDS.filter(
@@ -257,19 +209,28 @@ function Build(props: { view: View; city: ViewCity; own: Own; locked: boolean; p
               </p>
             )}
             {rows.map(({ item, cost }) => (
-              <button
-                type="button"
-                key={item}
-                className="row"
-                data-kind={kind}
-                aria-pressed={own.making === item}
-                disabled={locked}
-                onClick={() => pick(item)}
-              >
-                <strong>{itemName(item)}</strong>
-                <span>{turnsLeft(cost, own.stock[item] ?? 0, own.yields.production)}</span>
-                <em>{itemBlurb(item)}</em>
-              </button>
+              <div key={item} className="pick">
+                <button
+                  type="button"
+                  className="row"
+                  data-kind={kind}
+                  aria-pressed={own.making === item}
+                  disabled={locked}
+                  onClick={() => pick(item)}
+                >
+                  <strong>{itemName(item)}</strong>
+                  <span>{turnsLeft(cost, own.stock[item] ?? 0, own.yields.production)}</span>
+                  <em>{itemBlurb(item)}</em>
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`About ${itemName(item)}`}
+                  onClick={() => about(item)}
+                >
+                  <Icon name="info" />
+                </button>
+              </div>
             ))}
           </div>
         );
@@ -325,7 +286,7 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
         Happiness: {MOODS[own.happiness.mood].name} ({signed(own.happiness.total)})
       </h4>
       <p className="note">{EFFECT[own.happiness.mood]}</p>
-      <dl className="sums">
+      <dl className="parts">
         {(Object.keys(PARTS) as (keyof Happiness['parts'])[])
           .filter((k) => own.happiness.parts[k])
           .map((k) => (
@@ -383,7 +344,7 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
 function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
   const { view, city, own, locked, send } = props;
   const { used, limit } = view.you.routes;
-  const total = (y: Partial<Yields>) => Object.values(y).reduce((a, b) => a + b, 0);
+  const total = (y: Partial<YieldSet>) => Object.values(y).reduce((a, b) => a + b, 0);
   const partners = tradePartners(view, city).sort((a, b) => total(b.yields) - total(a.yields));
   const full = used >= limit && own.trade === null;
   return (
@@ -441,6 +402,13 @@ function About({ city, own }: { city: ViewCity; own: Own }) {
       {city.wonders?.map((id) => (
         <Landmark key={id} id={id} />
       ))}
+      <div className="meters">
+        <span>Borders</span>
+        <Progress
+          share={own.culture / own.cultureNeeded}
+          note={turnsLeft(own.cultureNeeded, own.culture, own.yields.culture)}
+        />
+      </div>
       <h4>Buildings: {own.buildings.length}</h4>
       {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}
       {own.buildings.map((b) => (
@@ -454,7 +422,7 @@ function About({ city, own }: { city: ViewCity; own: Own }) {
 }
 
 /** A wonder with its true story. */
-export const Landmark = ({ id }: { id: WonderId }) => (
+const Landmark = ({ id }: { id: WonderId }) => (
   <article className="row landmark">
     <strong>{WONDERS[id].name}</strong>
     <span>{WONDERS[id].place}</span>

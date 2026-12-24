@@ -3,6 +3,17 @@ import { tell } from '../combat.ts';
 import { atWar } from '../rules.ts';
 import type { City, GameState } from '../types.ts';
 
+/** War cuts routes at once, so traders do not keep reporting from an enemy city. */
+export function endWarRoutes(state: GameState): void {
+  for (const c of Object.values(state.cities)) {
+    const to = c.route ? state.cities[c.route] : undefined;
+    if (!to || !atWar(state, c.owner, to.owner)) continue;
+    c.trade = null;
+    c.route = null;
+    tell(state, c.owner, { type: 'trade-ended', city: c.name, to: to.name, at: c.at } as never);
+  }
+}
+
 /** Starts the routes chosen this turn and ends those that can no longer run. */
 export function resolveTrade(state: GameState): void {
   for (const p of state.players) {

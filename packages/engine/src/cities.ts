@@ -136,24 +136,35 @@ export function slotsOf(city: Pick<City, 'buildings'>): Jobs {
   return out;
 }
 
+/** The jobs the player asked for, as far as the city still has the people and the buildings. */
+export function chosenJobs(city: City): Jobs {
+  const slots = slotsOf(city);
+  const jobs: Jobs = {};
+  let people = city.size;
+  for (const k of SPECIALIST_IDS) {
+    const n = Math.min(city.specialists[k] ?? 0, slots[k] ?? 0, people);
+    if (n > 0) jobs[k] = n;
+    people -= n;
+  }
+  return jobs;
+}
+
 /**
  * Who works where. The player's choice comes first, as far as there are jobs and people. Everyone else
  * works the land, and people with no land left fill the jobs that are still open.
  */
 export function placeCitizens(city: City, land: number): { jobs: Jobs; farmers: number; idle: number } {
   const slots = slotsOf(city);
-  const jobs: Jobs = {};
-  let people = city.size;
-  const hire = (k: SpecialistId, wanted: number) => {
-    const n = Math.min(wanted, people, (slots[k] ?? 0) - (jobs[k] ?? 0));
-    if (n <= 0) return;
-    jobs[k] = (jobs[k] ?? 0) + n;
-    people -= n;
-  };
-  for (const k of SPECIALIST_IDS) hire(k, city.specialists[k] ?? 0);
+  const jobs = chosenJobs(city);
+  let people = city.size - count(jobs);
   const farmers = Math.min(people, land);
   people -= farmers;
-  for (const k of SPECIALIST_IDS) hire(k, people);
+  for (const k of SPECIALIST_IDS) {
+    const n = Math.min(people, (slots[k] ?? 0) - (jobs[k] ?? 0));
+    if (n <= 0) continue;
+    jobs[k] = (jobs[k] ?? 0) + n;
+    people -= n;
+  }
   return { jobs, farmers, idle: people };
 }
 
