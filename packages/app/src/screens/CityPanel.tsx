@@ -275,10 +275,17 @@ const EFFECT: Record<Happiness['mood'], string> = {
 };
 
 function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
-  const { view, city, own, locked, send } = props;
+  const { view, city, own, send } = props;
+  // Each request holds every job in the city, so the next one waits for the answer to this one.
+  const [busy, setBusy] = useState(false);
+  const locked = props.locked || busy;
   const working = SPECIALIST_IDS.reduce((n, k) => n + (own.specialists[k] ?? 0), 0);
   const asked = SPECIALIST_IDS.reduce((n, k) => n + (own.chosen[k] ?? 0), 0);
-  const set = (jobs: Jobs) => send({ type: 'specialists', city: city.id, jobs });
+  const set = async (jobs: Jobs) => {
+    setBusy(true);
+    await send({ type: 'specialists', city: city.id, jobs });
+    setBusy(false);
+  };
   const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
   return (
     <>

@@ -160,13 +160,14 @@ export function Game({ match, act, onLeave }: Props) {
     } else {
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
-      if (era !== null) opening.push({ at: 'era', era });
       const finished = view.you.events.flatMap((e) =>
         e.type === 'wonder' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
           ? [e.wonder]
           : [],
       );
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
+      // Last, because the era screen covers everything else until it is closed.
+      if (era !== null) opening.push({ at: 'era', era });
     }
     setPanels(opening);
   }, [view, focus, deselect, match.id]);
@@ -251,7 +252,16 @@ export function Game({ match, act, onLeave }: Props) {
         ) : null;
       }
       case 'wonder':
-        return <WonderSheet key={key} {...rest} ids={panel.ids} />;
+        return (
+          <WonderSheet
+            key={key}
+            {...rest}
+            ids={panel.ids}
+            // Closing the story leaves the news of the turns the player missed.
+            onClose={() => setPanels((p) => p.slice(0, i))}
+            onBack={undefined}
+          />
+        );
       case 'country':
         return <Country key={key} {...rest} view={view} go={goTo} />;
       case 'rivals':

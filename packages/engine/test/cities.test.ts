@@ -84,6 +84,21 @@ describe('buying with gold', () => {
     }
   });
 
+  it('gives the gold back when a city shrinks and can no longer make what it paid for', () => {
+    const s = world();
+    // Nothing to eat and nothing in store, so the city loses a citizen before it builds.
+    Object.assign(s.cities.a!, { size: 2, food: 0 });
+    for (const t of s.tiles) if (t.c === 'a') Object.assign(t, { t: 'desert', r: undefined, f: undefined });
+    expect(act(s, 0, { type: 'produce', city: 'a', item: 'unit:settler' }).ok).toBe(true);
+    const before = s.players[0]!.gold;
+    expect(act(s, 0, { type: 'buy', city: 'a', on: true }).ok).toBe(true);
+    expect(s.players[0]!.gold).toBeLessThan(before);
+    endTurn(s);
+    expect(s.cities.a!.size).toBe(1);
+    expect(s.players[0]!.gold).toBeGreaterThanOrEqual(before);
+    expect(s.cities.a!.making).toBeNull();
+  });
+
   it('never sells a wonder or gives credit', () => {
     const s = world();
     s.players[0]!.techs.push('calendar');

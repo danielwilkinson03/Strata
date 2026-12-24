@@ -161,8 +161,14 @@ function build(
   rng: Rng,
   wonders: { city: City; wonder: WonderId }[],
 ): number {
-  if (city.paid && city.making) city.stock[city.making] = itemCost(city.making, state.speed);
+  const { paid, making } = city;
   delete city.paid;
+  // A city that shrank this turn may be too small for the Settler it paid for. Then the gold comes back.
+  if (paid && making && !canMake(state, city, making)) {
+    city.making = null;
+    return paid + production * WEALTH_RATE;
+  }
+  if (paid && making) city.stock[making] = itemCost(making, state.speed);
   modernize(state, city);
   const item = city.making;
   if (!item || !canMake(state, city, item)) {
