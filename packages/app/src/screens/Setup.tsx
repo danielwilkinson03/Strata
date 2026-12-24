@@ -9,6 +9,9 @@ import {
   type Difficulty,
   SPEEDS,
   type SpeedId,
+  VICTORIES,
+  VICTORY_IDS,
+  type VictoryId,
   type World,
 } from '@strata/engine';
 import { useState } from 'react';
@@ -37,6 +40,7 @@ export function Setup(props: {
   const [world, setWorld] = useState<World>(DEFAULT_WORLD);
   const [speed, setSpeed] = useState<SpeedId>('standard');
   const [bots, setBots] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  const [wins, setWins] = useState<VictoryId[]>(VICTORY_IDS);
   const [civ, setCiv] = useState<CivId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,7 +53,7 @@ export function Setup(props: {
     let reply: Reply =
       kind === 'join'
         ? await client.join(code, options)
-        : await client.create({ ...options, speed, world, bots });
+        : await client.create({ ...options, speed, world, bots, wins });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -114,6 +118,24 @@ export function Setup(props: {
               <span>{DIFFICULTIES[d].blurb}</span>
             </button>
           ))}
+        </fieldset>
+      )}
+      {kind !== 'join' && (
+        <fieldset>
+          <legend>Ways to win early</legend>
+          {VICTORY_IDS.map((id) => (
+            <button
+              type="button"
+              key={id}
+              className="row"
+              aria-pressed={wins.includes(id)}
+              onClick={() => setWins(wins.includes(id) ? wins.filter((w) => w !== id) : [...wins, id])}
+            >
+              <strong>{VICTORIES[id].name}</strong>
+              <span>{VICTORIES[id].blurb}</span>
+            </button>
+          ))}
+          <p className="note">Conquest always wins. Otherwise the highest score wins after the last turn.</p>
         </fieldset>
       )}
       {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}

@@ -1,20 +1,26 @@
 import {
   BELIEFS,
+  type Bond,
   BUILDINGS,
   ERAS,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
   type Item,
+  MISSIONS,
+  type MissionId,
   NATURAL_WONDERS,
   type Order,
   ownerLook,
+  PACTS,
   PEOPLE,
   POLICIES,
+  PROJECTS,
   parseItem,
   RAIDERS,
   resourceDef,
   TECHS,
+  type TechId,
   TOWNS,
   TREASURES,
   UNITS,
@@ -25,7 +31,8 @@ import {
 import type { ClientError } from './client/client.ts';
 
 export const itemName = (item: Item): string => {
-  const { unit, building, wonder } = parseItem(item);
+  const { unit, building, wonder, project } = parseItem(item);
+  if (project) return PROJECTS[project].name;
   return unit ? UNITS[unit].name : wonder ? WONDERS[wonder].name : BUILDINGS[building!].name;
 };
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
@@ -63,6 +70,21 @@ export function orderText(order: Order | null | undefined): string {
       return 'Needs orders';
   }
 }
+
+export const TRUCE = 'Truce';
+export const bondName = (kind: Bond): string => (kind === 'truce' ? TRUCE : PACTS[kind].name);
+
+/** What a spy did, or what was done to you, for the news. */
+const deed = (e: { mission: MissionId; tech?: TechId; amount?: number; item?: Item }): string =>
+  e.tech
+    ? `stole plans for ${TECHS[e.tech].name}`
+    : !e.amount
+      ? 'found nothing worth taking'
+      : e.mission === 'gold'
+        ? `took ${e.amount} gold`
+        : e.mission === 'sway'
+          ? `won you ${e.amount} standing`
+          : `ruined ${e.item ? `the work on ${itemName(e.item)}` : 'what was being made'}`;
 
 export interface News {
   text: string;
@@ -247,6 +269,100 @@ export function newsFor(e: GameEvent, view: View): News | null {
         ...(e.at === undefined ? {} : { at: e.at }),
       };
     }
+    case 'deal-offer':
+      return { text: `${who(e.seat)} offered you a deal, good for one turn.`, tone: 'plain' };
+    case 'deal':
+      return { text: `Your deal with ${who(e.seat)} was carried out.`, tone: 'good' };
+    case 'deal-refused':
+      return { text: `${who(e.seat)} did not take up your deal.`, tone: 'plain' };
+    case 'deal-failed':
+      return {
+        text: `Your deal with ${who(e.seat)} fell through. Nothing changed hands.`,
+        tone: 'bad',
+      };
+    case 'deal-broken':
+      return {
+        text: e.byMe
+          ? `You could not keep your side of a deal with ${who(e.seat)}, so it is over.`
+          : `${who(e.seat)} could not keep their side of a deal with you, so it is over.`,
+        tone: 'bad',
+      };
+    case 'pact':
+      return { text: `Agreed with ${who(e.seat)}: ${PACTS[e.pact].name.toLowerCase()}.`, tone: 'good' };
+    case 'pact-ending':
+      return {
+        text: `${e.byMe ? 'You are' : `${who(e.seat)} is`} ending your agreement${e.byMe ? ` with ${who(e.seat)}` : ''}: ${bondName(e.pact).toLowerCase()}. It stops after turn ${e.until}.`,
+        tone: e.byMe ? 'plain' : 'bad',
+      };
+    case 'pact-ended':
+      return {
+        text: `Your agreement with ${who(e.seat)} has ended: ${bondName(e.pact).toLowerCase()}.`,
+        tone: 'plain',
+      };
+    case 'ally-war':
+      return {
+        text: `${who(e.seat)} attacked your ally ${who(e.ally)}, so you are at war with them too.`,
+        tone: 'bad',
+      };
+    case 'spy-new':
+      return { text: 'A spy has joined your service. Open Rivals to send them somewhere.', tone: 'good' };
+    case 'spy-home':
+      return { text: `Your spy came home${e.city ? ` from ${e.city}` : ''}.`, tone: 'plain' };
+    case 'spy-done':
+      return { text: `Your spy in ${e.city} ${deed(e)}.`, tone: 'good', at: e.at };
+    case 'spy-failed':
+      return {
+        text: e.caught
+          ? `Your spy was caught in ${e.city}. Someone will take their place in a while.`
+          : `Your spy in ${e.city} failed, but got away: ${MISSIONS[e.mission].name.toLowerCase()}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'spied':
+      return {
+        text: e.worked
+          ? `A foreign spy in ${e.city} ${deed(e)}. Nobody knows who sent them.`
+          : `You caught a spy from ${who(e.seat!)} in ${e.city}. The plan was: ${MISSIONS[e.mission].name.toLowerCase()}.`,
+        tone: e.worked ? 'bad' : 'good',
+        at: e.at,
+      };
+    case 'project': {
+      const mine = e.seat === view.seat;
+      const by = mine ? 'You' : e.seat === null ? 'A country you have not met' : who(e.seat);
+      const done =
+        e.project === 'mars'
+          ? `launched the ${PROJECTS.mars.name}. It lands when turn ${e.lands} ends`
+          : `completed a space project: ${PROJECTS[e.project].name}`;
+      return {
+        text: `${by} ${done}.`,
+        tone: mine ? 'good' : e.project === 'mars' ? 'bad' : 'plain',
+        ...(mine && e.at !== undefined ? { at: e.at } : {}),
+      };
+    }
+    case 'ship-lost':
+      return {
+        text:
+          e.seat === view.seat
+            ? 'The city that guided your Mars Expedition fell, and the expedition was lost.'
+            : `The Mars Expedition of ${e.seat === null ? 'a country you have not met' : who(e.seat)} was lost.`,
+        tone: e.seat === view.seat ? 'bad' : 'good',
+      };
+    case 'favourite': {
+      const mine = e.by === view.seat;
+      return {
+        text: `${mine ? 'Your culture' : `The culture of ${who(e.by)}`} is ${e.on ? 'now' : 'no longer'} the favourite in ${mine ? who(e.of) : 'your country'}.`,
+        tone: mine === e.on ? 'good' : 'bad',
+      };
+    }
+    case 'council': {
+      if (e.leader === null)
+        return { text: 'The World Council voted. Nobody won enough votes.', tone: 'plain' };
+      const mine = e.leader === view.seat;
+      return {
+        text: `The World Council elected ${mine ? 'you' : who(e.leader)}${e.again ? ' again' : ` as its leader. Being elected again next time wins the match`}.`,
+        tone: mine ? 'good' : 'bad',
+      };
+    }
     case 'finished':
       return null;
   }
@@ -263,6 +379,7 @@ export const ERRORS: Record<ClientError, string> = {
   'cannot-reach': 'There is no way to get there.',
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
+  treaty: 'A treaty with them does not allow that.',
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',
   'no-room': 'There is no room for that.',

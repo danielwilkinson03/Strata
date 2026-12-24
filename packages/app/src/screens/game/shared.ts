@@ -10,13 +10,17 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 /** The parts of the culture screen. */
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
+/** The parts of the rivals screen. */
+export type RivalsTab = 'countries' | 'towns' | 'spies' | 'winning';
+
 /** The panels that can be open over the map. Opening one from another stacks them. */
 export type Panel =
   | { at: 'research' }
   | { at: 'production'; city: string; tab?: CityTab }
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country' }
-  | { at: 'rivals' }
+  | { at: 'rivals'; tab?: RivalsTab }
+  | { at: 'talk'; seat: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'news'; since: number; away?: boolean }
@@ -48,6 +52,26 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
     return { text: 'Choose a policy', tab: 'rule' };
   if (!s.belief && s.beliefChoices.length && s.faithIncome > 0 && s.faith + s.faithIncome >= s.beliefCost)
     return { text: 'Choose a belief', tab: 'beliefs' };
+  return null;
+}
+/** Whether the World Council votes as this turn ends. */
+export const votesNow = (view: View): boolean => view.council?.next === view.turn;
+/**
+ * What waits for an answer from the rivals screen, most pressing first. `seen` holds what the player already
+ * looked at this turn, because leaving an offer or a spy alone is a choice too.
+ */
+export function rivalNeeds(
+  view: View,
+  seen: readonly string[],
+): { text: string; key: string; panel: Panel } | null {
+  const { plan, spies } = view.you;
+  for (const p of view.players)
+    if (p.proposal && p.alive && plan.accept[p.seat] === undefined && !seen.includes(`offer:${p.seat}`))
+      return { text: 'Answer an offer', key: `offer:${p.seat}`, panel: { at: 'talk', seat: p.seat } };
+  if (votesNow(view) && plan.vote === null && !seen.includes('vote'))
+    return { text: 'Vote for a leader', key: 'vote', panel: { at: 'rivals', tab: 'winning' } };
+  if (spies.some((s) => !s.city && !s.next) && !seen.includes('spies'))
+    return { text: 'Send your spy', key: 'spies', panel: { at: 'rivals', tab: 'spies' } };
   return null;
 }
 export const turnsLeft = (cost: number, done: number, rate: number): string =>

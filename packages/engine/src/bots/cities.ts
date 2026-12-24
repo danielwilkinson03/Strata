@@ -146,7 +146,7 @@ function runTrade(m: Mind): void {
 function spend(m: Mind, started: ReadonlyMap<string, Item>): void {
   const { view, atWar } = m;
   const reserve = Math.max(30, -view.you.income.gold * 10);
-  let purse = (view.you.gold - reserve) * m.skill.spending;
+  let purse = (m.gold - reserve) * m.skill.spending;
   const buys = m.myCities
     .flatMap((c) => {
       const { price, making } = c.own!;

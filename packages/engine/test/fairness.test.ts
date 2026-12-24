@@ -5,6 +5,7 @@ import {
   coverSeat,
   deserialize,
   isAircraft,
+  noTerms,
   parseAction,
   seededRng,
   serialize,
@@ -52,6 +53,21 @@ describe('hidden information', () => {
         p.progress = { masonry: 3 };
         p.plan.declare = [0];
         p.events = [{ turn: 1, type: 'covered' }];
+        // What rivals offer each other or this player, how they vote, and where their spies are.
+        const deal = { give: { ...noTerms(), gold: 5 }, take: noTerms(), pacts: [] };
+        Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
+        p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
+        const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
+        const spy = {
+          skill: 1,
+          city: mine.id,
+          mission: 'watch' as const,
+          due: null,
+          next: null,
+          report: null,
+        };
+        p.spies = [{ id: `x${p.seat}`, ...spy }];
+        p.recruits = [70];
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
@@ -104,7 +120,7 @@ describe('hidden information', () => {
     for (const p of v.players)
       expect(
         Object.keys(p)
-          .filter((k) => k !== 'score' && k !== 'government')
+          .filter((k) => !['score', 'government', 'race', 'allies', 'wars', 'pacts', 'flows'].includes(k))
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
   });

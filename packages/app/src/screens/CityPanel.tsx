@@ -58,6 +58,20 @@ export function CityCard(props: {
           {city.hp}/{city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
+        {city.spied && (
+          <>
+            <p className="status">
+              Your spy reports:{' '}
+              {city.spied.making
+                ? `making ${itemName(city.spied.making)}, ${Math.floor((city.spied.done / city.spied.cost) * 100)}% done`
+                : 'making nothing'}
+              . {plural(city.spied.buildings.length, 'building')}.
+            </p>
+            <p className="numbers">
+              <Yields of={city.spied.yields} />
+            </p>
+          </>
+        )}
       </section>
     );
   const cost = own.making && itemCost(own.making, view.speed);
@@ -186,6 +200,7 @@ export const WonderSheet = ({ ids, ...place }: Place & { ids: readonly WonderId[
 );
 
 const KINDS = [
+  ['project', 'Space projects'],
   ['building', 'Buildings'],
   ['wonder', 'World wonders'],
   ['unit', 'Units'],
@@ -216,6 +231,9 @@ function Build(props: {
               <p className="note">
                 Only one country can finish each wonder. If you miss it, you get half back as gold.
               </p>
+            )}
+            {kind === 'project' && (
+              <p className="note">Every country hears when one is finished. They cannot be bought.</p>
             )}
             {rows.map(({ item, cost }) => (
               <div key={item} className="pick">
@@ -275,7 +293,7 @@ function Build(props: {
 
 const PARTS: Record<keyof Happiness['parts'], string> = {
   base: 'A place to call home',
-  luxuries: 'Luxuries on your land',
+  luxuries: 'Luxuries',
   buildings: 'Buildings',
   wonders: 'Wonders',
   people: 'Crowding',

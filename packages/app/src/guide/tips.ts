@@ -1,4 +1,4 @@
-import { CIVS, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
+import { CIVS, knowsPact, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
@@ -113,9 +113,38 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'met',
-    text: 'You have met another country. Open Rivals to compare scores, declare war or offer peace.',
+    text: 'You have met another country. Open Rivals to compare scores, make deals or declare war.',
     hint: 'rivals',
     when: (m) => rivals(m).some((p) => p.met),
+  },
+  {
+    id: 'offer',
+    text: 'Another country offers you a deal. Open Rivals to read it. It runs out when this turn ends.',
+    hint: 'rivals',
+    when: (m) => rivals(m).some((p) => p.proposal),
+    done: (m) => Object.keys(m.view.you.plan.accept).length > 0,
+  },
+  {
+    id: 'treaty',
+    text: 'You can now sign treaties. Open Rivals and tap Treaties and trade to offer open borders, an alliance or a trade.',
+    hint: 'rivals',
+    when: (m) =>
+      rivals(m).some((p) => p.met && !p.atWar) &&
+      (['borders', 'alliance'] as const).some((id) => knowsPact(m.view.you.techs, id)),
+    done: (m) => rivals(m).some((p) => p.pacts?.some((x) => x.kind !== 'truce')),
+  },
+  {
+    id: 'spy',
+    text: 'You have a spy. Open Rivals, then Spies, to send them to a rival city or to guard one of yours.',
+    hint: 'rivals',
+    when: (m) => m.view.you.spies.length > 0,
+    done: (m) => m.view.you.spies.some((s) => s.next || s.city),
+  },
+  {
+    id: 'winning',
+    text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
+    hint: 'rivals',
+    when: (m) => m.view.wins.length > 0 && m.view.turn > m.view.turnLimit / 2,
   },
   {
     id: 'worker',

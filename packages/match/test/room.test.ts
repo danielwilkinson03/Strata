@@ -73,6 +73,23 @@ describe('lobby', () => {
     expect(view(restored, 'a').bots).toBe('normal');
   });
 
+  it('allows only the chosen ways to win, and gives a lobby saved before that choice all of them', () => {
+    const store = new MemoryStore();
+    const open = () => new Room(store, seededRng(1), () => T0);
+    open().create('m', { uid: 'a', name: 'A', civ: null }, 'blitz', undefined, undefined, ['science']);
+    expect(open().updateFor('a')).toMatchObject({ kind: 'lobby', wins: ['science'] });
+    const { wins: _, ...old } = JSON.parse(store.read('meta')!);
+    const room = open();
+    room.start('a');
+    expect(view(room, 'a').wins).toEqual(['science']);
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 4 }));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.start('a').ok).toBe(true);
+    expect(view(restored, 'a').wins).toEqual(['science', 'culture', 'diplomacy']);
+  });
+
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {
     const room = new Room(new MemoryStore(), seededRng(1), () => T0);
     room.create('m', { uid: 'a', name: 'A', civ: 'rome' }, 'quick');

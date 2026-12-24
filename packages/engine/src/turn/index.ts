@@ -8,7 +8,8 @@ import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { checkEliminated } from './capture.ts';
-import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
+import { resolveDeals } from './deals.ts';
+import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
@@ -18,7 +19,9 @@ import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts
 import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
+import { resolveSpies, writeReports } from './spies.ts';
 import { endWarRoutes, resolveTrade } from './trade.ts';
+import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
 const NEWS_TURNS = 12;
@@ -41,6 +44,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const walls = new Map(Object.values(state.cities).map((c) => [c.id, c.hp]));
 
   deliverGifts(state);
+  const peace = resolveDeals(state, rng);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
@@ -59,6 +63,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   checkEliminated(state);
   resolveTrade(state);
   usePeople(state);
+  resolveSpies(state, rng);
   const harvest = resolveEconomy(state, rng);
   resolveSociety(state, harvest, rng);
 
@@ -69,14 +74,22 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolvePromotions(state);
 
   resolveTowns(state, rng);
+  const elected = resolveCouncil(state);
+  for (const [a, b] of peace) makePeace(state, a, b);
   resolveDiplomacy(state);
   endWarRoutes(state);
   syncVision(state);
   findWonders(state);
+  watchShips(state);
+  resolveRenown(
+    state,
+    harvest.map((h) => h.culture),
+  );
   state.history.push(state.players.map((p) => scoreOf(state, p)));
-  checkEnding(state, rng);
+  checkEnding(state, elected, rng);
   if (state.ending) return;
 
+  writeReports(state);
   state.turn += 1;
   for (const p of state.players) {
     p.confirmed = !p.alive;

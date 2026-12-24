@@ -44,4 +44,3 @@ Everything else can go ahead without asking, as long as it is safe.
 ## Not decided yet
 - How each kind of clash is settled, such as two players claiming the same tile.
 - The exact speed options, and how many turns each one has.
-- How a match is won.

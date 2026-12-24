@@ -21,7 +21,16 @@ import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
-import { needsOrders, type Panel, type Place, societyNeeds, studyTime, timeLeft } from './game/shared.ts';
+import {
+  needsOrders,
+  type Panel,
+  type Place,
+  rivalNeeds,
+  societyNeeds,
+  studyTime,
+  timeLeft,
+} from './game/shared.ts';
+import { Talk } from './game/Talk.tsx';
 import { TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
@@ -233,6 +242,8 @@ export function Game({ match, act, onLeave }: Props) {
   const idle = needsOrders(view);
   const idleCity = view.cities.find((c) => c.own && !c.own.making);
   const others = idle.filter((u) => u.id !== mine?.id);
+  /** Offers, votes and idle spies the player has been shown this turn. */
+  const [looked, setLooked] = useState<{ turn: number; at: string[] }>({ turn: 0, at: [] });
   const waiting = match.waitingFor.filter((s) => s !== view.seat).map((s) => view.players[s]!.name);
 
   const end = async () => {
@@ -242,6 +253,12 @@ export function Game({ match, act, onLeave }: Props) {
     setBusy(false);
   };
   const calling = societyNeeds(view);
+  const talks = rivalNeeds(view, looked.turn === view.turn ? looked.at : []);
+  const answer = () => {
+    if (!talks) return;
+    setLooked((l) => ({ turn: view.turn, at: [...(l.turn === view.turn ? l.at : []), talks.key] }));
+    only(talks.panel);
+  };
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
@@ -257,6 +274,7 @@ export function Game({ match, act, onLeave }: Props) {
         },
       };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
+    if (talks) return { text: talks.text, go: answer };
     const unitNext = others[0] ?? idle[0];
     if (unitNext) return { text: 'Next unit', go: () => focus({ unit: unitNext.id }, unitNext.at) };
     return { text: 'End turn', primary: true, go: end };
@@ -316,7 +334,9 @@ export function Game({ match, act, onLeave }: Props) {
       case 'country':
         return <Country key={key} {...rest} view={view} go={goTo} />;
       case 'rivals':
-        return <Rivals key={key} {...rest} {...{ view, locked, send }} />;
+        return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
+      case 'talk':
+        return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'society':
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
@@ -363,7 +383,13 @@ export function Game({ match, act, onLeave }: Props) {
       {name}
     </button>
   );
-  const offers = view.players.some((p) => p.offersPeace && p.atWar && !you.plan.peace.includes(p.seat));
+  const offers =
+    !!talks ||
+    view.players.some(
+      (p) =>
+        (p.offersPeace && p.atWar && !you.plan.peace.includes(p.seat)) ||
+        (p.proposal && p.alive && you.plan.accept[p.seat] === undefined),
+    );
 
   return (
     <div className="game">

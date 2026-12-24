@@ -37,6 +37,8 @@ export interface Mind {
   target: ViewCity | undefined;
   /** Gold not promised to anything yet. */
   gold: number;
+  /** Countries it is making a deal with this turn, so it does not attack them as well. */
+  talking: Set<number>;
   /** Tiles already promised to a unit this turn, so the bot does not get in its own way. */
   claimed: Set<number>;
   occupied: ReadonlySet<number>;
@@ -79,6 +81,11 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
     mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);
   const enemies = enemiesOf(view);
   const atWar = new Set([...enemies].filter(isSeat));
+  const open = new Set(
+    view.players
+      .filter((p) => p.pacts?.some((x) => x.kind === 'borders' || x.kind === 'alliance'))
+      .map((p) => p.seat),
+  );
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
   const plan: Action[] = [];
@@ -111,7 +118,9 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
     foes: view.units.filter((u) => u.owner !== me && enemies.has(u.owner)),
     foeCities: view.cities.filter((c) => atWar.has(c.owner)),
     target: undefined,
-    gold: view.you.gold,
+    // Gold in last turn's offers may be taken up as this turn ends.
+    gold: view.you.gold - view.you.plan.pledged,
+    talking: new Set(),
     claimed,
     occupied,
     perilous: perils(view, enemies),
@@ -145,7 +154,12 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
           const o = tiles[i]?.o;
           if (occupied.has(i) || avoid?.has(i) || (c && c.owner !== me)) return true;
           return (
-            o !== undefined && o !== me && !enemies.has(o) && !def.crossesBorders && tiles[u.at]?.o !== o
+            o !== undefined &&
+            o !== me &&
+            !enemies.has(o) &&
+            !open.has(o) &&
+            !def.crossesBorders &&
+            tiles[u.at]?.o !== o
           );
         },
       });

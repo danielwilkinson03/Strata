@@ -7,15 +7,19 @@ import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from '.
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { MISSIONS } from './content/missions.ts';
+import { PACT_IDS, PACTS } from './content/pacts.ts';
 import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
-import { IMPROVEMENTS, type ImprovementId, terrainDef } from './content/terrain.ts';
+import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
 import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
+import { PROJECTS } from './content/victories.ts';
 import { WONDERS } from './content/wonders.ts';
+import { type Deal, pactBetween, type Terms } from './diplomacy.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { atWar, CITY_SPACING, canImprove, canMake, canStudy, isAircraft, itemCost } from './rules.ts';
 import {
@@ -29,8 +33,10 @@ import {
 import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
+import { checkAccept, checkProposal } from './turn/deals.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
+import { missionFits } from './turn/spies.ts';
 import type {
   Action,
   ActionError,
@@ -42,6 +48,7 @@ import type {
   Player,
   Unit,
 } from './types.ts';
+import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { canDig } from './world/digs.ts';
 import { isTown } from './world/owners.ts';
@@ -79,6 +86,29 @@ function parseOrder(o: Record<string, unknown>): Order | null {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** The most gold a deal may name. Far more than anyone ever has. */
+const MOST_GOLD = 100_000;
+function parseTerms(v: unknown): Terms | null {
+  if (!isRecord(v)) return null;
+  const { gold, income, resources, treasures } = v;
+  if (!isCount(gold) || gold > MOST_GOLD || !isCount(income) || income > MOST_GOLD) return null;
+  const list = <T extends object>(table: T, from: unknown): (keyof T & string)[] | null =>
+    Array.isArray(from) &&
+    from.length <= Object.keys(table).length &&
+    new Set(from).size === from.length &&
+    from.every((id) => isKey(table, id))
+      ? [...from]
+      : null;
+  const [goods, works] = [list(RESOURCES, resources), list(TREASURES, treasures)];
+  return goods && works && { gold, income, resources: goods, treasures: works };
+}
+function parseDeal(v: unknown): Deal | null {
+  if (!isRecord(v) || !Array.isArray(v.pacts)) return null;
+  const [give, take] = [parseTerms(v.give), parseTerms(v.take)];
+  const pacts = PACT_IDS.filter((id) => (v.pacts as unknown[]).includes(id));
+  return give && take && pacts.length === v.pacts.length ? { give, take, pacts } : null;
+}
+
 /** Turns an untrusted request into an action, or null if it is not a valid one. */
 export function parseAction(a: unknown): Action | null {
   if (!isRecord(a)) return null;
@@ -93,7 +123,8 @@ export function parseAction(a: unknown): Action | null {
       const known =
         (kind === 'unit' && isKey(UNITS, id)) ||
         (kind === 'building' && isKey(BUILDINGS, id)) ||
-        (kind === 'wonder' && isKey(WONDERS, id));
+        (kind === 'wonder' && isKey(WONDERS, id)) ||
+        (kind === 'project' && isKey(PROJECTS, id));
       return known && extra === undefined ? { type: 'produce', city: a.city, item: a.item as Item } : null;
     }
     case 'order': {
@@ -125,6 +156,30 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'propose': {
+      if (!isCount(a.seat)) return null;
+      if (a.deal === null) return { type: 'propose', seat: a.seat, deal: null };
+      const deal = parseDeal(a.deal);
+      return deal && { type: 'propose', seat: a.seat, deal };
+    }
+    case 'accept':
+      return isCount(a.seat) && typeof a.on === 'boolean' ? { type: 'accept', seat: a.seat, on: a.on } : null;
+    case 'end-pact': {
+      if (!isCount(a.seat) || typeof a.on !== 'boolean' || !isKey(PACTS, a.pact) || a.pact === 'peace')
+        return null;
+      return { type: 'end-pact', seat: a.seat, pact: a.pact, on: a.on };
+    }
+    case 'vote':
+      return a.seat === null || isCount(a.seat) ? { type: 'vote', seat: a.seat } : null;
+    case 'spy': {
+      if (!isId(a.spy)) return null;
+      if (a.to === null || a.to === 'home') return { type: 'spy', spy: a.spy, to: a.to };
+      if (!isRecord(a.to)) return null;
+      const { city, mission } = a.to;
+      return isId(city) && isKey(MISSIONS, mission)
+        ? { type: 'spy', spy: a.spy, to: { city, mission } }
+        : null;
+    }
     case 'government':
       if (!(a.government === null || isKey(GOVERNMENTS, a.government))) return null;
       return { type: 'government', government: a.government as GovernmentId | null };
@@ -239,6 +294,14 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = planSociety(state, p, action);
       return error ? no(error) : OK;
     }
+    case 'propose':
+    case 'accept':
+    case 'end-pact':
+    case 'vote':
+    case 'spy': {
+      const error = planTalks(state, p, action);
+      return error ? no(error) : OK;
+    }
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
@@ -252,9 +315,71 @@ export function applyAction(state: GameState, seat: number, turn: number, action
         // Whether a met rival is still in the match is public, so this reveals nothing new.
         if (!p.met.includes(action.seat) || !state.players[action.seat]?.alive) return no('not-allowed');
         if (war === (action.type === 'declare-war')) return no('not-allowed');
+        const bound = (['truce', 'alliance'] as const).some((k) => pactBetween(state, seat, action.seat, k));
+        if (action.type === 'declare-war' && bound) return no('treaty');
         if (!list.includes(action.seat)) list.push(action.seat);
       } else if (list.includes(action.seat)) list.splice(list.indexOf(action.seat), 1);
       return OK;
+    }
+  }
+}
+
+type TalkAction = Extract<Action, { type: 'propose' | 'accept' | 'end-pact' | 'vote' | 'spy' }>;
+
+/** Deals, treaties, votes and spies. All of it stays secret until the turn ends. */
+function planTalks(state: GameState, p: Player, action: TalkAction): ActionError | null {
+  const { plan } = p;
+  switch (action.type) {
+    case 'propose': {
+      const before = plan.deals[action.seat];
+      delete plan.deals[action.seat];
+      if (!action.deal) return null;
+      const error = checkProposal(state, p.seat, action.seat, action.deal);
+      if (!error) plan.deals[action.seat] = action.deal;
+      else if (before) plan.deals[action.seat] = before;
+      return error;
+    }
+    case 'accept': {
+      if (!action.on) {
+        delete plan.accept[action.seat];
+        return null;
+      }
+      const error = checkAccept(state, p.seat, action.seat);
+      if (!error) plan.accept[action.seat] = p.proposals[action.seat]!.take.gold;
+      return error;
+    }
+    case 'end-pact': {
+      const { seat, pact } = action;
+      const others = plan.leave.filter((l) => l.seat !== seat || l.pact !== pact);
+      if (action.on) {
+        const found = pact !== 'truce' && pactBetween(state, p.seat, seat, pact);
+        if (!found || found.until !== undefined) return 'not-allowed';
+        others.push({ seat, pact });
+      }
+      plan.leave = others;
+      return null;
+    }
+    case 'vote': {
+      const { seat } = action;
+      if (seat !== null) {
+        const known = seat === p.seat || p.met.includes(seat);
+        if (nextCouncil(state) !== state.turn || !known || !state.players[seat]!.alive) return 'not-allowed';
+      }
+      plan.vote = seat;
+      return null;
+    }
+    case 'spy': {
+      const spy = p.spies.find((s) => s.id === action.spy);
+      if (!spy) return 'not-yours';
+      const { to } = action;
+      if (to && to !== 'home') {
+        // Judged by what the player last saw of the city, never by what is hidden.
+        const seen = p.known.find((k) => k && k.city?.id === to.city);
+        if (!seen || !seen.city || !missionFits(state, p.seat, to.mission, seen.city.owner))
+          return 'not-allowed';
+      }
+      spy.next = to && (to === 'home' ? to : { ...to });
+      return null;
     }
   }
 }
