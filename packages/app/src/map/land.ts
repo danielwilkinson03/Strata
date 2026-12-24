@@ -32,11 +32,12 @@ import {
   UniformsUtils,
   Vector2,
   Vector3,
+  Vector4,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import { ROW_H, worldWidth } from './geometry.ts';
-import { CHART, HEXES, MEMORY, WORLD } from './glsl.ts';
+import { CHART, HEXES, MEMORY, SKY, WORLD } from './glsl.ts';
 import colourPicture from './models/ground/colour.webp?url';
 import shapePicture from './models/ground/shape.webp?url';
 import { coloursOf } from './owners.ts';
@@ -63,6 +64,7 @@ const MARSH = 8;
 const FLAT = 16;
 const FARMED = 32;
 const FALLOUT = 64;
+const LIT = 128;
 
 const OWNERS = 32;
 const NOISE = 256;
@@ -303,7 +305,7 @@ void main() {
   vec2 q = wander(p);
   vec2 c0 = nearest(q);
   float base = dot(q - c0, q - c0);
-  float all = 0.0, known = 0.0, seen = 0.0, fallout = 0.0;
+  float all = 0.0, known = 0.0, seen = 0.0, fallout = 0.0, lamps = 0.0;
   for (int i = 0; i < 7; i++) {
     vec2 c = c0 + around(i);
     ivec4 t = tileAt(c);
@@ -314,8 +316,10 @@ void main() {
     known += w;
     if (has(t, ${VISIBLE})) seen += w;
     if (has(t, ${FALLOUT})) fallout += w;
+    // The light of a city reaches a little way into the country round it.
+    if (has(t, ${LIT})) lamps = max(lamps, 1.0 - smoothstep(4.0, 16.0, length(p - c)));
   }
-  outSight = vec4(seen / max(known, 1e-4), known / all, fallout / max(known, 1e-4), 1.0);
+  outSight = vec4(seen / max(known, 1e-4), known / all, fallout / max(known, 1e-4), lamps * lamps);
 }`;
 
 /** Loads the stacked squares made by art/blender/sets/ground.py into one layered picture. */
@@ -376,6 +380,11 @@ for (int i = 0; i < 8; i++) w[i] *= (1.0 - crag) * (1.0 - beach);
 w[5] += crag * (1.0 - cap);
 w[4] = max(w[4] * (1.0 - cap), cap);
 w[2] += beach;
+// In winter snow lies in patches, so that everyone can still tell what grows underneath.
+vec2 season = seasonAt(spot);
+float frost = season.x * 0.75 * smoothstep(0.44, 0.66, mid.b * 0.55 + broad.r * 0.45) * (1.0 - soilA.b) * (1.0 - beach);
+for (int i = 0; i < 8; i++) w[i] *= 1.0 - frost;
+w[4] += frost;
 
 vec3 landColour = vec3(0.0);
 vec3 landSlope = vec3(0.0);
@@ -398,6 +407,7 @@ landSlope /= max(landSum, 1e-4);
 // Large soft changes hide the repeat and give each region its own tone.
 landColour *= mix(vec3(0.80, 0.86, 0.84), vec3(1.18, 1.05, 1.0), broad.r) * (0.82 + 0.34 * mid.b);
 landColour = mix(vec3(dot(landColour, vec3(0.30, 0.59, 0.11))), landColour, 0.86);
+landColour = mix(landColour, landColour * vec3(1.42, 0.98, 0.52), season.y * 0.6 * (soilA.r + soilA.g * 0.5));
 // Strata: rock shows its layers.
 float band = sin((height + (mid.r - 0.5) * 1.2) * 5.0) * 0.5 + 0.5;
 landColour = mix(landColour, landColour * mix(vec3(0.74, 0.70, 0.68), vec3(1.12, 1.05, 0.96), band), w[5] * 0.75);
@@ -447,6 +457,7 @@ uniform vec3 uSun;
 ${WORLD}
 ${MEMORY}
 ${HEXES}
+${SKY}
 ${CHART}
 vec4 ripple(vec2 p, float times, vec2 drift) { return texture2D(uNoise, (p + drift * uTime) / uWorld.x * times); }
 void main() {
@@ -473,7 +484,8 @@ void main() {
   vec3 ocean = vec3(0.010, 0.072, 0.150);
   vec3 body = mix(mix(shallow, coast, open), ocean, far);
   body *= 0.85 + 0.3 * texture2D(uNoise, vPlace / uWorld.x * 5.0).r;
-  float lit = getShadowMask();
+  // Shadows on the sea fade out while the sun and the moon change places.
+  float lit = mix(0.8, getShadowMask(), uSky.y);
   vec3 colour = body * (0.55 + 0.55 * lit) * 1.5;
   float facing = max(dot(up, eye), 0.0);
   float mirror = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
@@ -489,6 +501,7 @@ void main() {
   float line = smoothstep(0.86, 0.97, roll) * (1.0 - smoothstep(0.97, 1.0, roll)) * (1.0 - smoothstep(0.7, 2.2, depth)) * (1.0 - shape.a);
   float foam = max(edge * smoothstep(0.35, 0.6, lace + edge * 0.35), line * smoothstep(0.38, 0.62, lace) * 0.8);
   colour = mix(colour, vec3(0.86, 0.93, 0.93) * (0.6 + 0.4 * lit), foam * 0.85);
+  colour = underSky(colour * uTint, colour, vPlace);
   float clear = mix(0.60, 0.985, smoothstep(0.0, 1.5, depth));
   gl_FragColor = vec4(colour, max(clear, foam));
   gl_FragColor.rgb = drawBorders(gl_FragColor.rgb, vPlace, 0.16);
@@ -537,6 +550,11 @@ export class Land {
     /** Middle of the view, so that everything is drawn at its nearest copy round the globe. */
     uCentre: { value: 0 },
     uSpacing: { value: 1 },
+    uSky: { value: new Vector4(0, 0, 0, 0) },
+    uWind: { value: new Vector2() },
+    uCast: { value: new Vector2() },
+    uTint: { value: new Color(1, 1, 1) },
+    uLamp: { value: new Color(0, 0, 0) },
   };
   private tiles: DataTexture | null = null;
   private marks: DataTexture | null = null;
@@ -607,12 +625,11 @@ export class Land {
           `#include <common>
           precision highp sampler2DArray;
           in vec2 vPlace;
-          uniform sampler2D uSoilA;
           uniform sampler2D uSoilB;
           uniform sampler2DArray uGroundColour;
           uniform sampler2DArray uGroundShape;
           uniform vec2 uDot;
-          ${WORLD}${MEMORY}${HEXES}${CHART}`,
+          ${WORLD}${MEMORY}${HEXES}${SKY}${CHART}`,
         )
         .replace('#include <map_fragment>', LAND_COLOUR)
         .replace('#include <normal_fragment_maps>', LAND_NORMAL)
@@ -621,6 +638,7 @@ export class Land {
           '#include <opaque_fragment>',
           `#include <opaque_fragment>
           float charted = texture2D(uSight, worldUv(vPlace)).g + (mid.r - 0.5) * 0.10;
+          gl_FragColor.rgb = underSky(gl_FragColor.rgb, landColour * 0.6, vPlace);
           gl_FragColor.rgb = drawBorders(gl_FragColor.rgb, vPlace, 0.30);
           gl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);
           vec3 blank = blankChart(vPlace);
@@ -748,12 +766,14 @@ export class Land {
         if (t.i === 'farm') flags |= FARMED;
         if (extra?.x) flags |= FALLOUT;
         if (cities.has(i) || extra?.n) flags |= FLAT;
+        if (cities.has(i)) flags |= LIT;
         // A natural wonder is a model of its own, so the ground under it stays low.
         if (extra?.n && kind === 8) kind = 3;
       }
       data.set([kind, t?.o === undefined ? 0 : slot(t.o), flags, extra?.rv ?? 0], i * 4);
-      shape.set([kind, flags & ~(VISIBLE | FALLOUT), extra?.rv ?? 0], i * 3);
-      sight[i] = (kind ? 1 : 0) | (flags & VISIBLE ? 2 : 0) | (flags & FALLOUT ? 4 : 0);
+      shape.set([kind, flags & ~(VISIBLE | FALLOUT | LIT), extra?.rv ?? 0], i * 3);
+      sight[i] =
+        (kind ? 1 : 0) | (flags & VISIBLE ? 2 : 0) | (flags & FALLOUT ? 4 : 0) | (flags & LIT ? 8 : 0);
     });
     this.tiles!.needsUpdate = true;
     const to = this.targets[0]!;
