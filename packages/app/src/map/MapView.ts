@@ -51,6 +51,8 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
+/** The longest a playback waits for models to load. */
+const MOMENT_MS = 2500;
 const INK = '#101a23';
 const GOLD = '#ffe28a';
 const SUN = new Vector3(-0.66, 0.62, 0.3).normalize();
@@ -132,7 +134,14 @@ export class MapView {
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
-  private playing: { parts: Part[]; at: number; guided: boolean; since: number } | null = null;
+  private playing: {
+    parts: Part[];
+    at: number;
+    guided: boolean;
+    since: number;
+    /** How long it has waited for models, or null once it has begun. */
+    held: number | null;
+  } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
   private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
   private pendingCentre: number | null = null;
@@ -360,10 +369,15 @@ export class MapView {
       at: 0,
       guided,
       since: performance.now(),
+      held: 0,
     };
     this.items.clear();
     this.setActors();
-    this.playing.parts[0]?.start?.();
+    for (const f of acts.flatMap((s) => s.fights)) {
+      const a = f.attacker && this.actors.get(f.attacker.id);
+      const name = a && this.modelOf(a);
+      if (name) this.library.get(name);
+    }
   }
 
   /** Stops any playback and shows things as they are now. */
@@ -601,43 +615,53 @@ export class MapView {
             : /rail|drone|robot/.test(type)
               ? 'beam'
               : 'ball';
-      return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind };
+      const powder = kind !== 'arrow' && !/catapult|trebuchet/.test(type);
+      return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind, leaves: 0.37, powder };
     });
-    return {
+    /** Seconds since this one's shot left. */
+    const since = (i: number, t: number) => (t * part.ms) / 1000 - flights[i]!.leaves;
+    const part: Part = {
       ms: 1700,
       start: () => {
+        // The shot leaves when the figures let go of it, which their model says.
+        fights.forEach((f, i) => {
+          const actor = f.attacker && this.actors.get(f.attacker.id);
+          const name = actor && this.modelOf(actor);
+          const model = name ? this.library.get(name)?.model : undefined;
+          const attack = model?.clips.attack;
+          if (attack && model?.info.hit) flights[i]!.leaves = (attack.frames / FPS) * model.info.hit;
+        });
+        part.ms = 1330 + 1000 * Math.max(...flights.map((f) => f.leaves));
         this.square(fights);
         for (const f of flights) {
           const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
           // These wait until the shot leaves and lands, as timed below.
-          if (f.kind !== 'arrow' && f.kind !== 'own')
-            this.effects.burst('smoke', f.from.x + f.dx * 0.14, f.from.y + f.dy * 0.14, 3, 0.37);
-          this.effects.burst(f.kind === 'arrow' ? 'dust' : 'blast', end.x, end.y, 1, 0.8);
+          if (f.powder && f.kind !== 'own')
+            this.effects.burst('smoke', f.from.x + f.dx * 0.14, f.from.y + f.dy * 0.14, 3, f.leaves);
+          this.effects.burst(f.powder ? 'blast' : 'dust', end.x, end.y, 1, f.leaves + 0.43);
         }
       },
       during: (t) => {
-        const fly = (t - 0.22) / 0.26;
         const at = (f: (typeof flights)[number], u: number, i: number) => ({
           x: f.from.x + f.dx * u + (i - 1) * 1.1,
           y: f.from.y + f.dy * u + ((i * 7) % 3) * 0.6,
           height: 3 + Math.sin(Math.PI * u) * (f.kind === 'beam' ? 0 : Math.hypot(f.dx, f.dy) * 0.28),
         });
-        this.missiles =
-          fly > 0 && fly < 1
-            ? flights.flatMap((f) =>
-                (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
-                  const here = at(f, fly, i);
-                  const past = at(f, Math.max(0, fly - 0.07), i);
-                  const tail = this.camera.toScreen(
-                    past.x,
-                    past.y,
-                    past.height + this.land.heightAt(past.x, past.y),
-                  );
-                  return { ...here, tail, kind: f.kind };
-                }),
-              )
-            : [];
-        this.numbers(fights, (t - 0.48) / 0.52);
+        this.missiles = flights.flatMap((f, n) => {
+          const fly = since(n, t) / 0.44;
+          if (fly <= 0 || fly >= 1) return [];
+          return (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
+            const here = at(f, fly, i);
+            const past = at(f, Math.max(0, fly - 0.07), i);
+            const tail = this.camera.toScreen(
+              past.x,
+              past.y,
+              past.height + this.land.heightAt(past.x, past.y),
+            );
+            return { ...here, tail, kind: f.kind };
+          });
+        });
+        this.numbers(fights, (i) => (since(i, t) - 0.44) / 0.88);
       },
       end: () => {
         this.sparks = [];
@@ -645,6 +669,7 @@ export class MapView {
         for (const f of fights) if (f.attacker) this.rest(f.attacker.id);
       },
     };
+    return part;
   }
 
   private clash(fights: Fight[], falling: Set<string>): Part {
@@ -676,7 +701,7 @@ export class MapView {
           a.x = from.x + wrap(g, to.x - from.x) * push;
           a.y = from.y + (to.y - from.y) * push;
         }
-        this.numbers(fights, (t - 0.3) / 0.7);
+        this.numbers(fights, () => (t - 0.3) / 0.7);
       },
       end: () => {
         this.sparks = [];
@@ -685,11 +710,12 @@ export class MapView {
     };
   }
 
-  private numbers(fights: Fight[], t: number): void {
+  private numbers(fights: Fight[], progress: (fight: number) => number): void {
     this.sparks = [];
-    if (t < 0) return;
     const g = this.view!.grid;
     fights.forEach((f, i) => {
+      const t = progress(i);
+      if (t < 0 || t > 1) return;
       const add = (tile: number, hurt: number, across: number) => {
         if (!hurt) return;
         const p = tilePoint(g, tile);
@@ -912,6 +938,13 @@ export class MapView {
       this.finish();
       return;
     }
+    if (p.held !== null) {
+      // The figures set the timing of a fight, so give them a moment to load.
+      p.held += ms;
+      if (!this.library.ready && p.held < MOMENT_MS) return;
+      p.held = null;
+      part.start?.();
+    }
     p.at += ms;
     part.during?.(Math.min(1, p.at / part.ms));
     if (p.at < part.ms) return;
@@ -1031,7 +1064,9 @@ export class MapView {
               scale: size,
               frame,
               fade: a.fade,
-              lift: (info.lift ?? 0) + (isAfloat(a.unit.type) ? Math.sin(this.clock * 1.3 + a.x) * 0.12 : 0),
+              lift:
+                (info.lift ?? 0) * (shared ? 0.88 : 1) +
+                (isAfloat(a.unit.type) ? Math.sin(this.clock * 1.3 + a.x) * 0.12 : 0),
               main,
               trim,
             }),
