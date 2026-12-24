@@ -12,6 +12,10 @@ export class UserObject extends DurableObject<Env> {
     this.ctx.storage.sql.exec('INSERT OR IGNORE INTO matches VALUES (?, ?)', id, Date.now());
   }
 
+  removeMatch(id: string): void {
+    this.ctx.storage.sql.exec('DELETE FROM matches WHERE id = ?', id);
+  }
+
   matches(): string[] {
     return this.ctx.storage.sql
       .exec<{ id: string }>('SELECT id FROM matches ORDER BY joined DESC LIMIT 50')

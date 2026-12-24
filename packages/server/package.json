@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8787 --var DEV_AUTH:1",
-    "deploy": "wrangler deploy"
+    "dev": "wrangler dev --port 8787 --var DEV_AUTH:1 --var OWNER_EMAIL:ann@dev.invalid"
   },
   "dependencies": {
     "@strata/engine": "*",
