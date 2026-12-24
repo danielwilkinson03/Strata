@@ -6,13 +6,12 @@ import {
   DEFAULT_CHOICES,
   type Heard,
   plan,
-  quietUntil,
   readAlertChange,
+  readChoices,
 } from '../src/reminders.ts';
 
 const HOUR = 3_600_000;
 const at = (time: string) => Date.parse(`2026-06-10T${time}Z`);
-const ALWAYS: Choices = { ...DEFAULT_CHOICES, quiet: null };
 const NEW: Heard = { about: null, since: 0, last: 0 };
 const match = (over: Partial<Summary> = {}): Summary => ({
   id: 'aaaaaaaaaaaa',
@@ -46,82 +45,78 @@ const hours = (r: { sent: { hour: number }[] }) => r.sent.map((n) => n.hour);
 
 describe('when to remind', () => {
   it('announces a turn at once, then repeats until the time is up', () => {
-    const all = follow(match(), ALWAYS, at('09:00'));
+    const all = follow(match(), DEFAULT_CHOICES, at('09:00'));
     expect(hours(all)).toEqual([0, 1, 3, 6, 9, 11]);
     expect(all.sent[0]).toMatchObject({
       title: 'Turn 7: your move',
       body: 'You have 12 hours to play. Your match with Ben and Cat.',
     });
     expect(all.sent.at(-1)!.title).toBe('1 hour left for turn 7');
-    expect(hours(follow(match(), { ...ALWAYS, pace: 'last' }, at('09:00')))).toEqual([0, 11]);
-    expect(hours(follow(match(), { ...ALWAYS, pace: 'hourly' }, at('09:00')))).toHaveLength(12);
+    expect(hours(follow(match(), { on: true, hours: [2, 11] }, at('09:00')))).toEqual([0, 2, 11]);
+    expect(hours(follow(match(), { on: true, hours: [] }, at('09:00')))).toEqual([0]);
+    expect(hours(follow(match({ deadline: null }), { on: true, hours: [] }, at('09:00')))).toEqual([0]);
   });
 
   it('says nothing to a player who has confirmed, left or been knocked out', () => {
     for (const s of [match({ yourMove: false }), match({ away: true, status: 'finished' })])
-      expect(plan(s, NEW, ALWAYS, at('10:00'))).toMatchObject({ note: null, next: null });
+      expect(plan(s, NEW, DEFAULT_CHOICES, at('10:00'))).toMatchObject({ note: null, next: null });
   });
 
   it('does not repeat itself when asked twice, but speaks up for the next turn', () => {
-    const { heard } = plan(match(), NEW, ALWAYS, at('09:00'));
-    expect(plan(match(), heard, ALWAYS, at('09:00') + 5).note).toBeNull();
+    const { heard } = plan(match(), NEW, DEFAULT_CHOICES, at('09:00'));
+    expect(plan(match(), heard, DEFAULT_CHOICES, at('09:00') + 5).note).toBeNull();
     const next = match({ turn: 8, deadline: at('09:01') + TURN_LIMIT_MS });
-    expect(plan(next, heard, ALWAYS, at('09:01')).note?.title).toBe('Turn 8: your move');
+    expect(plan(next, heard, DEFAULT_CHOICES, at('09:01')).note?.title).toBe('Turn 8: your move');
   });
 
-  it('waits for quiet hours to end, then sends one notification rather than all it held back', () => {
-    const late = match({ deadline: at('21:30') + TURN_LIMIT_MS });
-    // 21:30 to 09:30, quiet from 22:00 to 08:00. The next would be at 08:30, which is far enough from 08:00.
-    const night = follow(late, DEFAULT_CHOICES, at('21:30'));
-    expect(hours(night)).toEqual([0, 10.5, 11]);
-    const asleep = match({ deadline: at('23:00') + TURN_LIMIT_MS });
-    const morning = follow(asleep, DEFAULT_CHOICES, at('23:00'));
-    expect(morning.sent[0]).toMatchObject({ hour: 9, title: 'Turn 7: your move' });
-    expect(hours(morning)).toEqual([9, 11]);
+  it('sends at the same hours into a turn, whatever the time of day', () => {
+    for (const start of ['00:00', '03:30', '14:00', '22:15'])
+      expect(
+        hours(follow(match({ deadline: at(start) + TURN_LIMIT_MS }), DEFAULT_CHOICES, at(start))),
+      ).toEqual([0, 1, 3, 6, 9, 11]);
   });
 
   it('rarely mentions a paused match, and then stops', () => {
-    const paused = follow(match({ deadline: null }), ALWAYS, at('09:00'));
+    const paused = follow(match({ deadline: null }), DEFAULT_CHOICES, at('09:00'));
     expect(hours(paused)).toEqual([0, 24, 72, 168]);
     expect(paused.sent[0]!.body).toBe('Your match with Ben and Cat is paused at turn 7.');
     // Someone came back, so the same turn has a time limit again.
-    expect(plan(match(), paused.heard, ALWAYS, at('09:00')).note?.title).toBe('Turn 7: your move');
+    expect(plan(match(), paused.heard, DEFAULT_CHOICES, at('09:00')).note?.title).toBe('Turn 7: your move');
   });
 
   it('says once that a match is over', () => {
     const over = match({ status: 'finished', yourMove: false, deadline: null });
-    expect(follow(over, ALWAYS, at('09:00')).sent).toMatchObject([{ hour: 0, title: 'The match is over' }]);
+    expect(follow(over, DEFAULT_CHOICES, at('09:00')).sent).toMatchObject([
+      { hour: 0, title: 'The match is over' },
+    ]);
   });
 });
 
-describe('quiet hours', () => {
-  it("follow the player's own clock", () => {
-    const choices = { ...DEFAULT_CHOICES, zone: 'America/New_York' };
-    // 02:30 UTC in June is 22:30 in New York.
-    expect(quietUntil(choices, at('02:30'))).toBe(at('12:00'));
-    expect(quietUntil(choices, at('12:00'))).toBeNull();
-    expect(quietUntil(choices, at('01:59'))).toBeNull();
-    expect(quietUntil({ ...choices, quiet: { from: 1, to: 5 } }, at('06:15'))).toBe(at('09:00'));
+it('understands choices saved before reminder hours could be picked', () => {
+  const quiet = { from: 22, to: 8 };
+  expect(readChoices(null)).toEqual({ on: true, hours: [1, 3, 6, 9, 11] });
+  expect(readChoices({ on: false, pace: 'few', quiet, zone: 'UTC' })).toEqual({
+    on: false,
+    hours: [1, 3, 6, 9, 11],
   });
-
-  it('can never cover a whole turn', () => {
-    expect(readAlertChange({ quiet: { from: 20, to: 7 } })).toEqual({ quiet: { from: 20, to: 7 } });
-    expect(readAlertChange({ quiet: { from: 20, to: 8 } })).toBeNull();
-    expect(readAlertChange({ quiet: { from: 8, to: 8 } })).toBeNull();
-  });
+  expect(readChoices({ on: true, pace: 'last', quiet, zone: 'UTC' })).toEqual({ on: true, hours: [11] });
+  expect(readChoices({ on: true, pace: 'hourly', quiet, zone: 'UTC' }).hours).toHaveLength(11);
+  expect(readChoices({ on: true, hours: [] })).toEqual({ on: true, hours: [] });
 });
 
 it('refuses choices that make no sense', () => {
   for (const bad of [
     { on: 'yes' },
-    { pace: 'toString' },
-    { quiet: { from: 22.5, to: 8 } },
-    { quiet: 'late' },
-    { zone: 'Nowhere/Atlantis' },
+    { hours: 3 },
+    { hours: [0] },
+    { hours: [12] },
+    { hours: [1.5] },
+    { hours: ['3'] },
+    { hours: Array(12).fill(1) },
     { phone: 'a b' },
     { forget: 'x'.repeat(500) },
     { test: 1 },
   ])
     expect(readAlertChange(bad)).toBeNull();
-  expect(readAlertChange({ zone: 'Europe/London', extra: 1 })).toEqual({ zone: 'Europe/London' });
+  expect(readAlertChange({ hours: [9, 2, 9], extra: 1 })).toEqual({ hours: [2, 9] });
 });

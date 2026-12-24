@@ -1,20 +1,13 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { AlertChange, Alerts } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { ON_IPHONE } from '../web/browser.ts';
 import type { Permission, PhoneAlerts } from './alerts.ts';
 
-const PACES = [
-  ['few', 'Every few hours'],
-  ['hourly', 'Every hour'],
-  ['last', 'Last hour only'],
-] as const;
-/** The server refuses more, so that quiet hours never hide a whole 12-hour turn. */
-const MAX_QUIET_HOURS = 11;
-const hourName = (hour: number) =>
-  new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+/** A turn lasts 12 hours. The server also checks these. */
+const HOURS = Array.from({ length: 11 }, (_, i) => i + 1);
+const USUAL_HOURS = [1, 3, 6, 9, 11];
 
 const FAILED = 'Could not switch on notifications. Check your connection and try again.';
 
@@ -59,13 +52,37 @@ export function OfferNotifications(props: {
   );
 }
 
-/** When and how often this player is notified. Kept on the server, so it is the same on all their phones. */
+/** The page for them outside a match. The same choices are in Settings. */
 export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack: () => void }) {
   useBack(onBack);
+  return (
+    <main className="home">
+      <header className="bar">
+        <button type="button" className="icon" aria-label="Back" onClick={onBack}>
+          ‹
+        </button>
+        <h2>Notifications</h2>
+      </header>
+      <NotificationChoices alerts={alerts} />
+    </main>
+  );
+}
+
+const inWords = (hours: number[]) =>
+  `${new Intl.ListFormat('en-GB').format(hours.map(String))} ${hours.at(-1) === 1 ? 'hour' : 'hours'}`;
+
+/** When and how often this player is notified. Kept on the server, so it is the same on all their phones. */
+export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
   const [permission, setPermission] = useState<Permission | null>(null);
   const [now, setNow] = useState<Alerts | null>(null);
   const [problem, setProblem] = useState('');
   const [tested, setTested] = useState(false);
+  /** What the server last said, to go back to if a change does not get through. */
+  const saved = useRef<Alerts | null>(null);
+  /** What to go back to when reminders are switched on again. */
+  const usual = useRef(USUAL_HOURS);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
   useEffect(() => {
     // The player may come back from the phone's settings, having changed the permission there.
     const look = () => {
@@ -74,17 +91,32 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
       void alerts.sync().catch(() => {});
     };
     look();
-    void alerts.choices().then((r) => (r.ok ? setNow(r.alerts) : setProblem(ERRORS[r.error])));
+    void alerts.choices().then((r) => {
+      if (!r.ok) return setProblem(ERRORS[r.error]);
+      saved.current = r.alerts;
+      setNow(r.alerts);
+    });
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, [alerts]);
 
-  const change = async (what: AlertChange): Promise<boolean> => {
+  /** Shows the change at once and sends it. One at a time, so quick taps arrive in order. */
+  const change = (what: AlertChange): Promise<boolean> => {
     setProblem('');
-    const reply = await alerts.choices(what);
-    if (reply.ok) setNow(reply.alerts);
-    else setProblem(ERRORS[reply.error]);
-    return reply.ok;
+    const { on, hours } = what;
+    setNow((old) => old && { ...old, ...(on === undefined ? {} : { on }), ...(hours ? { hours } : {}) });
+    waiting.current++;
+    const sent = queue.current.then(async () => {
+      const reply = await alerts.choices(what);
+      waiting.current--;
+      if (reply.ok) saved.current = reply.alerts;
+      else setProblem(ERRORS[reply.error]);
+      // Later taps are still on their way, and their answers will settle it.
+      if (waiting.current === 0) setNow(saved.current);
+      return reply.ok;
+    });
+    queue.current = sent.catch(() => {});
+    return sent;
   };
   const test = async () => {
     setTested(false);
@@ -104,17 +136,9 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
       <i aria-hidden="true" />
     </button>
   );
-  const quiet = now?.quiet;
-  const quietLength = quiet ? (quiet.to - quiet.from + 24) % 24 : 0;
 
   return (
-    <main className="home">
-      <header className="bar">
-        <button type="button" className="icon" aria-label="Back" onClick={onBack}>
-          ‹
-        </button>
-        <h2>Notifications</h2>
-      </header>
+    <>
       {permission === 'ask' && <OfferNotifications alerts={alerts} onAnswer={setPermission} />}
       {permission === 'denied' && (
         <p>
@@ -137,57 +161,41 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
           )}
           {now.on && (
             <>
-              <fieldset className="sizes">
-                <legend>Remind me until I have played</legend>
-                {PACES.map(([id, name]) => (
-                  <button
-                    type="button"
-                    key={id}
-                    aria-pressed={now.pace === id}
-                    onClick={() => change({ pace: id })}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </fieldset>
-              {toggle(!!quiet, 'Quiet hours', 'Anything you missed arrives when they end', () =>
-                change({ quiet: quiet ? null : { from: 22, to: 8 } }),
+              {toggle(
+                now.hours.length > 0,
+                'Reminders',
+                now.hours.length > 0
+                  ? `After ${inWords(now.hours)}, until you have played`
+                  : 'Off. You only hear when a turn starts',
+                () => {
+                  if (now.hours.length > 0) usual.current = now.hours;
+                  return change({ hours: now.hours.length > 0 ? [] : usual.current });
+                },
               )}
-              {quiet && (
-                <div className="hours">
-                  <label>
-                    From
-                    <select
-                      value={quiet.from}
-                      onChange={(e) => {
-                        const from = Number(e.target.value);
-                        void change({ quiet: { from, to: (from + quietLength) % 24 } });
-                      }}
-                    >
-                      {HOURS.map((hour) => (
-                        <option key={hour} value={hour}>
-                          {hourName(hour)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Until
-                    <select
-                      value={quiet.to}
-                      onChange={(e) => change({ quiet: { from: quiet.from, to: Number(e.target.value) } })}
-                    >
-                      {HOURS.slice(1, MAX_QUIET_HOURS + 1).map((length) => {
-                        const hour = (quiet.from + length) % 24;
-                        return (
-                          <option key={hour} value={hour}>
-                            {hourName(hour)}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
-                </div>
+              {now.hours.length > 0 && (
+                <fieldset className="sizes remind">
+                  <legend>Hours into a turn. A turn lasts 12.</legend>
+                  {HOURS.map((hour) => {
+                    const chosen = now.hours.includes(hour);
+                    return (
+                      <button
+                        type="button"
+                        key={hour}
+                        aria-label={`Remind me after ${hour} ${hour === 1 ? 'hour' : 'hours'}`}
+                        aria-pressed={chosen}
+                        onClick={() =>
+                          change({
+                            hours: chosen
+                              ? now.hours.filter((h) => h !== hour)
+                              : [...now.hours, hour].sort((a, b) => a - b),
+                          })
+                        }
+                      >
+                        {hour}
+                      </button>
+                    );
+                  })}
+                </fieldset>
               )}
             </>
           )}
@@ -204,6 +212,31 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
           {problem}
         </p>
       )}
-    </main>
+    </>
+  );
+}
+
+/** Lets Settings show these choices from anywhere in the game. Null when this app has no online play. */
+export const OnlineAlerts = createContext<{ alerts: PhoneAlerts; signedIn: () => Promise<boolean> } | null>(
+  null,
+);
+
+/** The part of Settings about notifications. */
+export function NotificationSettings() {
+  const online = useContext(OnlineAlerts);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void online?.signedIn().then(setSignedIn, () => setSignedIn(false));
+  }, [online]);
+  if (!online || signedIn === null) return null;
+  return (
+    <>
+      <h4>Notifications</h4>
+      {signedIn ? (
+        <NotificationChoices alerts={online.alerts} />
+      ) : (
+        <p className="note">Sign in under “Play with friends” to choose when you are notified.</p>
+      )}
+    </>
   );
 }

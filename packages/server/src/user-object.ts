@@ -4,13 +4,11 @@ import { canPush, push } from './push.ts';
 import {
   type AlertChange,
   type Choices,
-  DEFAULT_CHOICES,
   type Heard,
   type Note,
   OVER,
-  type Pace,
   plan,
-  type Quiet,
+  readChoices,
 } from './reminders.ts';
 
 const MAX_PHONES = 10;
@@ -35,8 +33,7 @@ async function inTime<T>(answer: Promise<T>): Promise<T> {
 /** What the app shows on its notifications page. */
 export interface Alerts {
   on: boolean;
-  pace: Pace;
-  quiet: Quiet | null;
+  hours: number[];
   /** Whether this server is able to send notifications. */
   ready: boolean;
 }
@@ -94,20 +91,28 @@ export class UserObject extends DurableObject<Env> {
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO choices VALUES (?, ?)', key, JSON.stringify(value));
   }
   private choices(): Choices {
-    return { ...DEFAULT_CHOICES, ...this.read<Partial<Choices>>('alerts') };
+    return readChoices(this.read('alerts'));
   }
 
   alerts(): Alerts {
-    const { on, pace, quiet } = this.choices();
-    return { on, pace, quiet, ready: canPush(this.env) };
+    return { ...this.choices(), ready: canPush(this.env) };
   }
 
   changeAlerts({ phone, forget, test, ...choices }: AlertChange): Alerts {
     const { sql } = this.ctx.storage;
-    if (Object.keys(choices).length > 0) {
-      this.write('alerts', { ...this.choices(), ...choices });
-      // Look at every waiting match again, because the times may have changed.
-      sql.exec('UPDATE watched SET asked = asked + 1, next = ? WHERE about IS NOT ?', Date.now(), OVER);
+    const changed = Object.keys(choices).length > 0;
+    // Saving again also drops the time zone and quiet hours that the first version kept.
+    if (changed || this.read('alerts')) this.write('alerts', { ...this.choices(), ...choices });
+    if (changed) {
+      // Look at every waiting match again, because the times may have changed. An hour that has already gone by
+      // counts as heard, or choosing it would set off a reminder at once.
+      const now = Date.now();
+      sql.exec(
+        'UPDATE watched SET asked = asked + 1, next = ?, last = IIF(last > 0, ?, 0) WHERE about IS NOT ?',
+        now,
+        now,
+        OVER,
+      );
     }
     if (forget) sql.exec('DELETE FROM phones WHERE id = ?', forget);
     if (phone) {

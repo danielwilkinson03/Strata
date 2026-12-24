@@ -45,17 +45,16 @@ export type Answer<T> = ({ ok: true } & T) | { ok: false; error: ClientError };
 
 /** When this player wants to be notified. The server keeps it. */
 export interface Alerts {
+  /** Whether to send anything at all. */
   on: boolean;
-  pace: 'few' | 'hourly' | 'last';
-  /** Whole hours of the day on the player's own clock. */
-  quiet: { from: number; to: number } | null;
+  /** Hours into a turn, from 1 to 11, at which to remind the player. Empty means no reminders. */
+  hours: number[];
   /** Whether the server is able to send notifications at all. */
   ready: boolean;
 }
 export interface AlertChange extends Partial<Omit<Alerts, 'ready'>> {
   phone?: string;
   forget?: string;
-  zone?: string;
   test?: boolean;
 }
 
