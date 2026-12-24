@@ -5,7 +5,9 @@ import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import type { PhoneAlerts } from './alerts.ts';
 import { DOWNLOAD } from './invite.ts';
+import { Notifications, OfferNotifications } from './Notifications.tsx';
 import { People } from './People.tsx';
 import type { Session } from './session.ts';
 
@@ -20,13 +22,14 @@ const REFRESH_MS = 60_000;
 export function Online(props: {
   session: Session;
   client: OnlineClient;
+  alerts: PhoneAlerts;
   onOpen: (id: string) => void;
   onBack: () => void;
 }) {
-  const { session, client, onOpen, onBack } = props;
+  const { session, client, alerts, onOpen, onBack } = props;
   useBack(onBack);
   const [state, setState] = useState<State>({ is: 'loading' });
-  const [page, setPage] = useState<'create' | 'join' | 'people' | null>(null);
+  const [page, setPage] = useState<'create' | 'join' | 'people' | 'notifications' | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -56,6 +59,7 @@ export function Online(props: {
     setProblem('');
     try {
       if (!(await session.signIn())) return;
+      alerts.reset();
       setState({ is: 'loading' });
       await refresh();
     } catch (error) {
@@ -77,6 +81,7 @@ export function Online(props: {
   };
 
   if (page === 'people') return <People client={client} onBack={() => setPage(null)} />;
+  if (page === 'notifications') return <Notifications alerts={alerts} onBack={() => setPage(null)} />;
   if (page)
     return (
       <Setup kind={page} client={client} suggested={name} onDone={onOpen} onBack={() => setPage(null)} />
@@ -115,6 +120,7 @@ export function Online(props: {
       {state.is === 'ready' && (
         <>
           {!state.member && <p>Ask a friend who already plays for a match code. It lets you in.</p>}
+          {state.member && <OfferNotifications alerts={alerts} />}
           {state.matches.map((m) => (
             <MatchRow key={m.id} match={m} onOpen={() => void open(m)} onLeave={() => void leave(m)} />
           ))}
@@ -130,6 +136,11 @@ export function Online(props: {
           >
             Join with a code
           </button>
+          {state.member && (
+            <button type="button" className="big quiet" onClick={() => setPage('notifications')}>
+              Notifications
+            </button>
+          )}
           {state.owner && (
             <button type="button" className="big quiet" onClick={() => setPage('people')}>
               Friends list
@@ -139,13 +150,16 @@ export function Online(props: {
             type="button"
             className="big quiet"
             onClick={() =>
-              void session.signOut().then(
-                () => {
-                  replays.clear();
-                  refresh();
-                },
-                () => setProblem('Signing out did not work.'),
-              )
+              void alerts
+                .forget()
+                .then(session.signOut)
+                .then(
+                  () => {
+                    replays.clear();
+                    refresh();
+                  },
+                  () => setProblem('Signing out did not work. Check your connection and try again.'),
+                )
             }
           >
             Sign out

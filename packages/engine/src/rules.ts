@@ -16,16 +16,19 @@ import {
   terrainDef,
   type Yields,
 } from './content/terrain.ts';
-import { UNIT_IDS, UNITS, type UnitDef } from './content/units.ts';
+import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
+import { type Rng, randomId } from './rng.ts';
+import { MAX_HP } from './strength.ts';
+import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
 export const CITY_SPACING = 4;
-export const MAX_HP = 100;
+export { MAX_HP };
 
 export const warKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
 export const atWar = (s: Pick<GameState, 'wars'>, a: number, b: number): boolean =>
@@ -75,7 +78,21 @@ export function itemCost(item: Item, speed: SpeedId): number {
 
 const has = (techs: readonly TechId[], t: TechId | undefined): boolean => !t || techs.includes(t);
 
-export function canMake(state: GameState, city: City, item: Item): boolean {
+/** The best thing this unit could become now, or null. Cities stop offering anything that has one. */
+export function replacementFor(
+  state: GameState,
+  city: City,
+  type: UnitTypeId,
+  supply = supplyOf(state, city.owner),
+): UnitTypeId | null {
+  const { techs } = state.players[city.owner]!;
+  const ready = upgradesOf(type).filter(
+    (id) => has(techs, UNITS[id].tech) && canSupply(state, city, id, supply),
+  );
+  return ready.at(-1) ?? null;
+}
+
+export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
   const techs = state.players[city.owner]!.techs;
   const { unit, building, wonder } = parseItem(item);
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
@@ -83,7 +100,10 @@ export function canMake(state: GameState, city: City, item: Item): boolean {
     const def = UNITS[unit];
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
-    return def.domain === 'land' || coastal();
+    if (def.domain === 'sea' && !coastal()) return false;
+    if (!def.resource && !def.upgrade) return true;
+    const have = supply ?? supplyOf(state, city.owner);
+    return canSupply(state, city, unit, have) && !replacementFor(state, city, unit, have);
   }
   if (building) {
     const def = BUILDINGS[building];
@@ -98,18 +118,21 @@ export function canMake(state: GameState, city: City, item: Item): boolean {
   }
   return false;
 }
-export const makeable = (state: GameState, city: City): Item[] =>
-  [
+export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
+  return [
     ...UNIT_IDS.map((u) => `unit:${u}` as const),
     ...BUILDING_IDS.map((b) => `building:${b}` as const),
     ...WONDER_IDS.map((w) => `wonder:${w}` as const),
-  ].filter((i) => canMake(state, city, i));
+  ].filter((i) => canMake(state, city, i, supply));
+}
 
 /** Desert beside a river, such as the banks of the Nile, is some of the best farmland there is. */
 export const isFloodplain = (tile: Tile | ViewTile): boolean => tile.t === 'desert' && !!tile.rv && !tile.h;
 
 /** Yields of one tile for a player with these technologies. */
 export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
+  // Nobody can work land covered in fallout.
+  if (tile.x) return noYields();
   if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
   const out = addYields(noYields(), terrainDef(tile.t).yields);
   if (terrainDef(tile.t).impassable) return out;
@@ -152,7 +175,7 @@ export interface Mover {
 /** Movement points to enter a tile, or null if this unit can never enter it. */
 export function enterCost(tile: Tile | ViewTile, m: Mover, hasOwnCity = false): number | null {
   const terrain = terrainDef(tile.t);
-  if (terrain.impassable) return null;
+  if (terrain.impassable || m.def.domain === 'air') return null;
   if (terrain.water) {
     if (tile.t === 'ocean' && !m.techs.includes('navigation')) return null;
     if (m.def.domain === 'land' && !m.techs.includes('sailing')) return null;
@@ -240,6 +263,24 @@ export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
 
 export const cityMaxHp = (state: Pick<GameState, 'cities'>, city: City): number =>
   100 + 3 * cityDefence(state, city);
+
+/** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
+export type Slot = 'civilian' | 'land' | 'sea' | 'air';
+export const slotOf = (u: Pick<Unit, 'type'>): Slot =>
+  UNITS[u.type].kind === 'civilian' ? 'civilian' : UNITS[u.type].domain;
+export const isAircraft = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].domain === 'air';
+
+export const makeUnit = (rng: Rng, type: UnitTypeId, owner: number, at: number, xp = 0): Unit => ({
+  id: randomId(rng),
+  type,
+  owner,
+  at,
+  hp: MAX_HP,
+  order: null,
+  xp,
+  perks: [],
+  pick: null,
+});
 
 export const isMilitary = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].kind === 'military';
 

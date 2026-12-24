@@ -8,17 +8,29 @@
  * - Players at peace who reach the same empty tile: chance picks who gets it. The others stop short.
  * - Moving into an enemy or an enemy city attacks it.
  */
-import { bury, cityStrength, damage, reportFight, targetAt, tell, unitStrength } from '../combat.ts';
+import {
+  bury,
+  cityStrength,
+  damage,
+  reportFight,
+  roleOf,
+  targetAt,
+  tell,
+  train,
+  unitStrength,
+  XP,
+} from '../combat.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { type Rng, shuffle } from '../rng.ts';
-import { atWar, enterCost, findPath, isMilitary, unitsAt } from '../rules.ts';
+import { atWar, enterCost, findPath, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
+import { movesOf, sightOf } from '../strength.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { knownTile } from '../view.ts';
-import { citiesByTile, reveal, visibleTo } from '../vision.ts';
+import { citiesByTile, reveal, seesUnit, visibleTo } from '../vision.ts';
 import { isSeat, RAIDERS, techsOf } from '../world/owners.ts';
 import { sackCity, spared } from '../world/raiders.ts';
-import { RIVER_ATTACK, riverBetween, wadeCost } from '../world/rivers.ts';
+import { crossing, wadeCost } from '../world/rivers.ts';
 import { captureCity } from './capture.ts';
 
 interface Mover {
@@ -26,6 +38,8 @@ interface Mover {
   /** Who gave the order. A unit captured on the way stops at once. */
   owner: number;
   path: number[];
+  /** Aircraft aboard a carrier when it set out from the sea. They stay with it all the way. */
+  crew: Unit[];
   spent: number;
   /** When the next step finishes, from 0 to 1000. */
   due: number;
@@ -36,7 +50,7 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
   const sight = seen ?? visibleTo(state, u.owner);
   const occupied = new Set(
     Object.values(state.units)
-      .filter((o) => o.owner !== u.owner && sight[o.at])
+      .filter((o) => o.owner !== u.owner && seesUnit(state, u.owner, o, sight))
       .map((o) => o.at),
   );
   if (!isSeat(u.owner))
@@ -53,22 +67,32 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
       },
     });
   const p = state.players[u.owner]!;
-  return findPath({
-    grid: state.grid,
-    tile: (i) => knownTile(state, u.owner, i),
-    mover: { def, techs: p.techs },
-    from: u.at,
-    to,
-    ownCity: (i) => {
-      const k = p.known[i];
-      return !!k && k.city?.owner === u.owner;
-    },
-    blocked: (i) => {
-      const k = p.known[i];
-      if (occupied.has(i) || (k && k.city && k.city.owner !== u.owner)) return true;
-      return !!k && k.o !== undefined && !borderOpen(state, u, k.o);
-    },
-  });
+  // Go around friends who are staying put, unless there is no other way.
+  const parked = new Set(
+    Object.values(state.units)
+      .filter((o) => o.owner === u.owner && o !== u && o.order?.do !== 'move' && slotOf(o) === slotOf(u))
+      .map((o) => o.at),
+  );
+  const route = (blocked: (i: number) => boolean) =>
+    findPath({
+      grid: state.grid,
+      tile: (i) => knownTile(state, u.owner, i),
+      mover: { def, techs: p.techs },
+      from: u.at,
+      to,
+      ownCity: (i) => {
+        const k = p.known[i];
+        // Ships may sail into a friendly port, and up against an enemy one.
+        return !!k && !!k.city && (k.city.owner === u.owner || atWar(state, k.city.owner, u.owner));
+      },
+      blocked,
+    });
+  const closed = (i: number): boolean => {
+    const k = p.known[i];
+    if (occupied.has(i) || (k && k.city && k.city.owner !== u.owner)) return true;
+    return !!k && k.o !== undefined && !borderOpen(state, u, k.o);
+  };
+  return route((i) => parked.has(i) || closed(i)) ?? route(closed);
 }
 
 /** Whether a unit may stand on land that belongs to `owner`. */
@@ -94,27 +118,31 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     const owner = m.unit.owner;
     const def = UNITS[m.unit.type];
     const who = { def, techs: isSeat(owner) ? techsOf(state, owner) : [] };
-    const enter = enterCost(tile, who, cities.get(next)?.owner === owner);
+    const port = cities.get(next)?.owner;
+    const enter = enterCost(tile, who, port !== undefined && (port === owner || atWar(state, port, owner)));
     const cost =
       enter === null
         ? null
         : enter + wadeCost(state.grid, m.unit.at, next, state.tiles[m.unit.at], tile, who);
     if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
-    if (!first && m.spent + cost > def.moves) return false;
+    const moves = movesOf(m.unit);
+    if (!first && m.spent + cost > moves) return false;
     m.spent += cost;
-    m.due = Math.min(1000, Math.round((m.spent / def.moves) * 1000));
+    m.due = Math.min(1000, Math.round((m.spent / moves) * 1000));
     return true;
   };
 
+  const aboard = (u: Unit): Unit[] =>
+    UNITS[u.type].carries && !cities.has(u.at) ? unitsAt(state, u.at).filter(isAircraft) : [];
   for (const u of Object.values(state.units)) {
-    if (u.order?.do !== 'move') continue;
+    if (u.order?.do !== 'move' || isAircraft(u)) continue;
     if (!sight.has(u.owner)) sight.set(u.owner, visibleTo(state, u.owner));
     const path = planPath(state, u, u.order.to, sight.get(u.owner));
     if (!path?.length) {
       u.order = null;
       continue;
     }
-    const m: Mover = { unit: u, owner: u.owner, path, spent: 0, due: 0 };
+    const m: Mover = { unit: u, owner: u.owner, path, crew: aboard(u), spent: 0, due: 0 };
     started.set(u, u.at);
     if (schedule(m, true)) movers.push(m);
     else u.order = null;
@@ -151,6 +179,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
   const step = (m: Mover): void => {
     const u = m.unit;
     u.at = m.path.shift()!;
+    for (const p of m.crew) p.at = u.at;
     waiting.delete(m);
     moved.add(m);
     for (const other of unitsAt(state, u.at))
@@ -161,7 +190,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         tell(state, u.owner, { type: 'captured', unit: other.type, at: u.at } as never);
         tell(state, from, { type: 'lost-unit', unit: other.type, at: u.at } as never);
       }
-    if (isSeat(u.owner)) reveal(state, u.owner, u.at, UNITS[u.type].sight, cities);
+    if (isSeat(u.owner)) reveal(state, u.owner, u.at, sightOf(u), cities);
   };
   const enemyCity = (u: Unit, at: number): boolean => {
     const c = cities.get(at);
@@ -176,7 +205,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
     for (const o of unitsAt(state, at)) {
       if (o.owner === m.unit.owner) {
-        if (isMilitary(o) === isMilitary(m.unit)) result = 'friend';
+        if (slotOf(o) === slotOf(m.unit)) result = 'friend';
       } else if (!atWar(state, o.owner, m.unit.owner)) return 'foreign';
       else if (isMilitary(o) || !isMilitary(m.unit)) return 'enemy';
     }
@@ -189,7 +218,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     const other = [...waiting].find((o) => o !== m && live(o) && to(o) === m.unit.at && to(m) === o.unit.at);
     if (!other) continue;
     if (other.unit.owner === m.unit.owner) {
-      if (isMilitary(other.unit) !== isMilitary(m.unit)) continue;
+      if (slotOf(other.unit) !== slotOf(m.unit)) continue;
       if (blockedByOthers(state, m, other) || blockedByOthers(state, other, m)) continue;
       step(m);
       step(other);
@@ -211,9 +240,9 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         if (!live(m)) waiting.delete(m);
         else if (m.unit.owner !== winner) stop(m, false);
       }
-      for (const military of [true, false]) {
+      for (const slot of ['land', 'sea', 'civilian'] as const) {
         const mine = open
-          .filter((m) => m.unit.owner === winner && live(m) && isMilitary(m.unit) === military)
+          .filter((m) => m.unit.owner === winner && live(m) && slotOf(m.unit) === slot)
           .sort((a, b) => b.unit.hp - a.unit.hp);
         const first = mine[0];
         if (first) step(first);
@@ -256,13 +285,13 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
 
 function blockedByOthers(state: GameState, m: Mover, swap: Mover): boolean {
   return unitsAt(state, m.path[0]!).some(
-    (o) => o !== swap.unit && (o.owner !== m.unit.owner || isMilitary(o) === isMilitary(m.unit)),
+    (o) => o !== swap.unit && (o.owner !== m.unit.owner || slotOf(o) === slotOf(m.unit)),
   );
 }
 
 /** One round of fighting between two moving units. */
 function duel(state: GameState, a: Unit, b: Unit, at: number, rng: Rng): void {
-  const [sa, sb] = [unitStrength(state, a, false), unitStrength(state, b, false)];
+  const [sa, sb] = [unitStrength(state, a, 'attack', roleOf(b)), unitStrength(state, b, 'attack', roleOf(a))];
   const [da, db] = [damage(sa, sb, rng), damage(sb, sa, rng)];
   a.hp -= db;
   b.hp -= da;
@@ -272,7 +301,13 @@ function duel(state: GameState, a: Unit, b: Unit, at: number, rng: Rng): void {
     { seat: b.owner, unit: b, dealt: db, dead: b.hp <= 0 },
     at,
   );
-  for (const u of [a, b]) if (u.hp <= 0) bury(state, u);
+  for (const [u, other] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    if (u.hp <= 0) bury(state, u);
+    else train(state, u, XP.attack + (other.hp <= 0 ? XP.kill : 0));
+  }
 }
 
 /** Decides which seat gets an empty tile that several units reach at once. Null if nobody does. */
@@ -283,7 +318,7 @@ function contest(state: GameState, open: Mover[], at: number, rng: Rng): number 
     open
       .map((m) => m.unit)
       .filter((u) => u.owner === seat && u.hp > 0 && isMilitary(u))
-      .sort((a, b) => unitStrength(state, b, false) - unitStrength(state, a, false))[0];
+      .sort((a, b) => unitStrength(state, b, 'attack') - unitStrength(state, a, 'attack'))[0];
   for (const seat of seats.slice(1)) {
     if (holder === null) break;
     if (!atWar(state, holder, seat)) continue;
@@ -305,11 +340,14 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
   const target = targetAt(state, attackers[0]!.owner, at);
   if (!target) return null;
   const share = Math.sqrt(attackers.length);
-  const defence = target.city ? cityStrength(state, target.city) : unitStrength(state, target.unit!, true);
   const seat = target.city?.owner ?? target.unit!.owner;
   const blows = attackers.map((u) => {
-    const wading = riverBetween(state.grid, u.at, at, state.tiles[u.at], state.tiles[at]);
-    const power = unitStrength(state, u, false) * (wading ? RIVER_ATTACK : 1);
+    const power =
+      unitStrength(state, u, 'attack', target.city ? 'city' : roleOf(target.unit!)) *
+      crossing(state.grid, u, at, state.tiles[u.at], state.tiles[at]);
+    const defence = target.city
+      ? cityStrength(state, target.city)
+      : unitStrength(state, target.unit!, 'defend', roleOf(u));
     return {
       u,
       power,
@@ -331,10 +369,14 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
       at,
     );
     if (b.u.hp <= 0) bury(state, b.u);
+    else train(state, b.u, XP.attack + (beaten ? XP.kill : 0));
   }
   if (target.unit && beaten) bury(state, target.unit);
+  else if (target.unit) train(state, target.unit, XP.defend);
   if (!beaten) return null;
-  const canStand = (u: Unit) => UNITS[u.type].domain === 'land' || !!terrainDef(state.tiles[at]!.t).water;
+  const water = !!terrainDef(state.tiles[at]!.t).water;
+  // Ships can wear a city down, but only soldiers can take it.
+  const canStand = (u: Unit) => UNITS[u.type].domain === 'land' || water;
   const able = blows.filter((b) => b.u.hp > 0 && canStand(b.u));
   if (!able.length) return null;
   // The strongest survivor moves in. Equal strength is settled by chance.
