@@ -5,7 +5,16 @@
  * Usage: npm run web-check, or with "webkit" after it for the browser iPhones use.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -187,6 +196,30 @@ try {
     await moved.catch(() => page.locator('.game, main').first().waitFor());
     step('tapping it closes it and opens its match');
   }
+  // A new release while the player is away, seen once, must also open without a connection.
+  const script = readdirSync(join(dist, 'assets')).find((f) => /^index-.*\.js$/.test(f));
+  for (const f of readdirSync(dist, { recursive: true })) {
+    if (!/\.(html|js|json)$/.test(f)) continue;
+    const text = readFileSync(join(dist, f), 'utf8');
+    if (text.includes(script)) writeFileSync(join(dist, f), text.replaceAll(script, 'index-next.js'));
+  }
+  renameSync(join(dist, 'assets', script), join(dist, 'assets', 'index-next.js'));
+  await page.goto(HOME);
+  const kept = () =>
+    page.evaluate(async () =>
+      (await (await caches.open('strata-files')).keys()).map((r) => new URL(r.url).pathname),
+    );
+  for (let i = 0; ; i++) {
+    const names = await kept();
+    if (names.includes('/assets/index-next.js') && !names.includes(`/assets/${script}`)) break;
+    if (i > 50) throw new Error('The new release did not replace the old one');
+    await page.waitForTimeout(100);
+  }
+  site.closeAllConnections();
+  await new Promise((done) => site.close(done));
+  await page.goto(HOME);
+  await page.getByRole('button', { name: /^Continue practice/ }).waitFor();
+  step('a new release replaces the old one, and also opens without a connection');
 } catch (error) {
   problems.push(String(error));
   await page?.screenshot({ path: path(`shots/web-${kind}-stuck.png`) }).catch(() => {});

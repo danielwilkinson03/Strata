@@ -82,3 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: iphone-screenshots, path: shots, retention-days: 14 }
+      - name: TEMPORARY print small pictures
+        if: always()
+        run: |
+          for f in shots/*.png; do sips -Z 900 -s format jpeg -s formatOptions 50 "$f" --out "$RUNNER_TEMP/p.jpg" >/dev/null; echo "PIC $f"; xxd -p "$RUNNER_TEMP/p.jpg"; echo "END PIC"; done

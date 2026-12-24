@@ -6,7 +6,14 @@ const KEPT = 'strata-files';
 const SLOW = 4000;
 const PAGE = '/';
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  const first = async () => {
+    const response = await fetch(PAGE);
+    if (response.ok) await keep(await caches.open(KEPT), response);
+  };
+  e.waitUntil(first().catch(() => {}));
+});
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (e) => {
@@ -21,14 +28,42 @@ self.addEventListener('fetch', (e) => {
 async function page(e) {
   const files = await caches.open(KEPT);
   const old = await files.match(PAGE);
-  const fresh = fetch(e.request).then(async (response) => {
-    if (response.ok) await files.put(PAGE, response.clone());
-    return response;
-  });
-  e.waitUntil(fresh.then(() => tidy(files)).catch(() => {}));
+  const fresh = fetch(e.request);
+  e.waitUntil(fresh.then((response) => response.ok && keep(files, response.clone())).catch(() => {}));
   if (!old) return fresh;
   const late = new Promise((done) => setTimeout(done, SLOW, old));
   return Promise.race([fresh.then((r) => (r.ok ? r : old)), late]).catch(() => old);
+}
+
+/**
+ * Keeps a new version of the page. First come the files it cannot open without, so that a version that only half
+ * arrived never replaces one that works. Files that the new version no longer has are dropped.
+ */
+async function keep(files, response) {
+  const html = await response.clone().text();
+  const list = await (await fetch('/files.json', { cache: 'no-cache' })).json();
+  const needed = new Set();
+  const add = (name) => {
+    const { file, css = [], imports = [] } = list[name];
+    if (needed.has(file)) return;
+    for (const path of [file, ...css]) needed.add(path);
+    imports.forEach(add);
+  };
+  add('index.html');
+  // A release may land between the two requests. The next visit then sorts it out.
+  if (!html.includes(list['index.html'].file)) return;
+  for (const path of needed) {
+    if (await files.match(`/${path}`)) continue;
+    const file = await fetch(`/${path}`);
+    if (!file.ok) return;
+    await files.put(`/${path}`, file);
+  }
+  await files.put(PAGE, response);
+  const all = new Set(Object.values(list).flatMap((f) => [f.file, ...(f.css ?? []), ...(f.assets ?? [])]));
+  for (const { url } of await files.keys()) {
+    const path = new URL(url).pathname;
+    if (path !== PAGE && !all.has(path.slice(1))) await files.delete(url);
+  }
 }
 
 /** These files never change: a new version has a new name. */
@@ -41,17 +76,6 @@ async function asset(e) {
   // A release has replaced the version that is open.
   else if (response.status === 404) (await self.clients.get(e.clientId))?.postMessage({ strata: 'old' });
   return response;
-}
-
-/** Drops files that the newest version no longer has. */
-async function tidy(files) {
-  const response = await fetch('/files.json', { cache: 'no-cache' });
-  if (!response.ok) return;
-  const wanted = await response.text();
-  for (const { url } of await files.keys()) {
-    const path = new URL(url).pathname;
-    if (path !== PAGE && !wanted.includes(path.slice(1))) await files.delete(url);
-  }
 }
 
 const isMatch = (id) => typeof id === 'string' && /^[a-z0-9]{12}$/.test(id);

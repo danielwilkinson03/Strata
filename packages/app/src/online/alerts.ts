@@ -37,6 +37,19 @@ interface Phone {
 const CHANNEL = 'turns';
 const REGISTER_MS = 20_000;
 
+/** Signing up must end one way or the other, because signing out waits for it. */
+async function inTime(address: Promise<string>): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error('Google did not answer')), REGISTER_MS);
+  });
+  try {
+    return await Promise.race([address, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const plain = (receive: string): Permission =>
   receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'ask';
 const matchOf = (data: unknown): string => {
@@ -61,17 +74,9 @@ const real: Phone = {
       done = resolve;
     });
     const listener = await FirebaseMessaging.addListener('registered', (e) => done(e.installationId));
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await FirebaseMessaging.register();
-      return await Promise.race([
-        address,
-        new Promise<never>((_, fail) => {
-          timer = setTimeout(() => fail(new Error('Google did not answer')), REGISTER_MS);
-        }),
-      ]);
+      return await inTime(FirebaseMessaging.register().then(() => address));
     } finally {
-      clearTimeout(timer);
       void listener.remove();
     }
   },
@@ -100,7 +105,7 @@ const browser: Phone = {
       : 'install',
   // Must come straight after the tap, or an iPhone ignores it.
   request: async () => plain(await Notification.requestPermission()),
-  register: async () => (await import('../web/firebase.ts')).pushAddress(),
+  register: () => inTime(import('../web/firebase.ts').then((google) => google.pushAddress())),
   unregister: async () => (await import('../web/firebase.ts')).dropPushAddress(),
   async clear(match) {
     const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications({ tag: match });

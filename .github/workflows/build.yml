@@ -143,7 +143,8 @@ jobs:
 
   server:
     name: Update the game server
-    needs: [rules, app, android, online]
+    # Waits for the web version too, because the server turns away any version with other rules.
+    needs: [rules, app, web-app, android, online]
     if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.server != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -164,7 +165,7 @@ jobs:
 
   website:
     name: Publish the web version
-    needs: [web-app, server, online]
+    needs: [server, online]
     # Only once Daniel has said yes. See PUBLISH_WEB in tools/online/setup.mjs.
     if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.site != '' }}
     runs-on: ubuntu-latest

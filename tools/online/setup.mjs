@@ -94,19 +94,29 @@ async function googleSettings() {
     );
   const hex = (text) => Buffer.from(text).toString('hex');
   const others = {};
-  try {
+  /** Trouble with these must not hold back the Android app, or each other. */
+  const attempt = async (what, work) => {
+    try {
+      Object.assign(others, await work());
+    } catch (error) {
+      console.log(`::warning title=${what} has no online play::${error.message}`);
+    }
+  };
+  await attempt('The iPhone app', async () => {
     const iphone = await app('iosApps', (a) => a.bundleId === PACKAGE, { bundleId: PACKAGE });
     const plist = Buffer.from((await firebase(`${iphone.name}/config`)).configFileContents, 'base64');
-    if (!plist.includes('REVERSED_CLIENT_ID')) throw new Error('Firebase has no sign-in client for iPhone');
-    others.iphone = plist.toString('hex');
+    if (!plist.includes('REVERSED_CLIENT_ID')) throw new Error('Firebase has no sign-in client for it');
+    return { iphone: plist.toString('hex') };
+  });
+  await attempt('The web version', async () => {
     const web = await app('webApps', (a) => a.displayName === 'Strata', {});
     const { apiKey, appId, authDomain, messagingSenderId, projectId } = await firebase(`${web.name}/config`);
-    others.web = hex(JSON.stringify({ apiKey, appId, authDomain, messagingSenderId, projectId }));
-    if (PUBLISH_WEB) others.site = `https://${authDomain}`;
-  } catch (error) {
-    // Trouble with these must not hold back the Android app.
-    console.log(`::warning title=The iPhone or web version has no online play::${error.message}`);
-  }
+    const settings = { apiKey, appId, authDomain, messagingSenderId, projectId };
+    return {
+      web: hex(JSON.stringify(settings)),
+      ...(PUBLISH_WEB ? { site: `https://${authDomain}` } : {}),
+    };
+  });
   return { project: key.project_id, google: hex(JSON.stringify(settings)), ...others };
 }
 

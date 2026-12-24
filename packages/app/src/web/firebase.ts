@@ -10,6 +10,7 @@ import {
   signInWithRedirect,
 } from 'firebase/auth';
 import { getMessaging, onRegistered, register, unregister } from 'firebase/messaging';
+import { HELPER } from './browser.ts';
 
 const app = getApps()[0] ?? initializeApp(JSON.parse(import.meta.env.VITE_FIREBASE!));
 
@@ -46,6 +47,8 @@ export async function pushAddress(): Promise<string> {
   onRegistered(messaging, (id) => {
     address = id;
   });
+  // It is normally there already. Asking again repairs a first visit that lost its connection.
+  await navigator.serviceWorker.register(HELPER);
   await register(messaging, { serviceWorkerRegistration: await navigator.serviceWorker.ready });
   if (!address) throw new Error('Google did not answer');
   return address;
