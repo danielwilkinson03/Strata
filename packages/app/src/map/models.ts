@@ -33,6 +33,15 @@ export const hasModel = (name: string): boolean => `./models/${name}.glb` in FIL
 export const modelNames = (): string[] => Object.keys(FILES).map((f) => f.slice(9, -4));
 
 const FPS = 30;
+/**
+ * Graphics memory the models may take up, in bytes. Late in a match a player can scroll past more than a hundred
+ * kinds, about 1.7 GB in all, and a phone closes an app that keeps them. Whatever is on screen always stays.
+ */
+const ROOM = 500e6;
+/** A model that was drawn this recently, in milliseconds, is probably needed again at once. */
+const FRESH = 1500;
+/** How often a model that did not load is tried again. */
+const TRIES = 4;
 export interface Clip {
   first: number;
   frames: number;
@@ -191,6 +200,9 @@ export const copyOf = (c: Partial<Copy> & Pick<Copy, 'x' | 'y'>): Copy => ({
 
 /** Draws any number of copies of one model in a single go. */
 export class Crowd {
+  /** When it was last asked for. */
+  used = 0;
+  readonly bytes: number;
   readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
   private room = 0;
   private place!: InstancedBufferAttribute;
@@ -202,6 +214,9 @@ export class Crowd {
     readonly model: Model,
     shared: Land['shared'],
   ) {
+    this.bytes = this.textures.reduce((sum, t) => sum + sizeOf(t), 0);
+    // Once the graphics chip has a picture, the unpacked one is only in the way. It is as big again.
+    for (const t of this.textures) t.onUpdate = () => letGo(t);
     const g = new InstancedBufferGeometry();
     g.index = model.geometry.index;
     for (const [k, v] of Object.entries(model.geometry.attributes)) g.setAttribute(k, v);
@@ -308,12 +323,33 @@ export class Crowd {
     this.mesh.visible = copies.length > 0;
   }
 
+  /** One picture may serve as two, so each is listed once. */
+  private get textures(): Texture[] {
+    const { map, data, normal, bones } = this.model;
+    return [...new Set([map, data, normal, bones])].filter((t) => t !== null);
+  }
+
   destroy(): void {
+    this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.mesh.customDepthMaterial?.dispose();
-    for (const t of [this.model.map, this.model.data, this.model.normal, this.model.bones]) t?.dispose();
+    for (const t of this.textures) {
+      t.dispose();
+      letGo(t);
+    }
   }
+}
+
+/** Hands back the memory of an unpacked picture. Without this it waits a long time to be cleared away. */
+function letGo(t: Texture): void {
+  if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
+}
+
+/** Graphics memory a picture takes, in bytes. Its smaller copies for use from afar add a third. */
+function sizeOf(t: Texture): number {
+  const { width, height } = t.image as { width: number; height: number };
+  return width * height * (t.type === FloatType ? 16 : 4) * (t.generateMipmaps ? 4 / 3 : 1);
 }
 
 /** Keeps the models a map uses. Each one loads the first time it is needed. */
@@ -326,14 +362,25 @@ export class Library {
   ) {}
   private gone = false;
   private waiting = 0;
+  private readonly failures = new Map<string, number>();
   /** Whether every model asked for so far has loaded. */
   get ready(): boolean {
     return this.waiting === 0;
   }
 
+  /** The model if it is there, without loading it or keeping it for longer. */
+  peek(name: string): Crowd | null {
+    const have = this.crowds.get(name);
+    return have && have !== 'loading' ? have : null;
+  }
+
   get(name: string): Crowd | null {
     const have = this.crowds.get(name);
-    if (have) return have === 'loading' ? null : have;
+    if (have === 'loading') return null;
+    if (have) {
+      have.used = performance.now();
+      return have;
+    }
     if (!hasModel(name)) return null;
     this.crowds.set(name, 'loading');
     this.waiting++;
@@ -342,11 +389,22 @@ export class Library {
         if (this.gone) return;
         const crowd = new Crowd(model, this.shared);
         crowd.set([]);
+        crowd.used = performance.now();
         this.crowds.set(name, crowd);
         this.add(crowd.mesh);
       })
       // A picture that will not load must never stop the game. It stays undrawn, and its flag still shows.
-      .catch((error) => console.warn(`Model ${name} did not load`, error))
+      .catch((error) => {
+        console.warn(`Model ${name} did not load`, error);
+        const failed = (this.failures.get(name) ?? 0) + 1;
+        this.failures.set(name, failed);
+        if (failed >= TRIES) return;
+        // Often there was only too little memory for a moment.
+        setTimeout(() => {
+          this.crowds.delete(name);
+          if (!this.gone) this.arrived();
+        }, 2000 * failed);
+      })
       .finally(() => {
         this.waiting--;
         if (!this.gone) this.arrived();
@@ -359,11 +417,36 @@ export class Library {
     for (const [name, crowd] of this.crowds)
       if (crowd !== 'loading' && inGroup(name) && !copies.has(name) && crowd.mesh.visible) crowd.set([]);
     for (const [name, list] of copies) this.get(name)?.set(list);
+    this.tidy();
+  }
+
+  /** Makes room by letting go of what has been off screen the longest. It loads again when it is needed. */
+  private tidy(): void {
+    let bytes = 0;
+    for (const c of this.crowds.values()) if (c !== 'loading') bytes += c.bytes;
+    if (bytes <= ROOM) return;
+    const loaded = [...this.crowds].flatMap(([name, c]) => (c === 'loading' ? [] : [{ name, crowd: c }]));
+    const old = performance.now() - FRESH;
+    for (const { name, crowd } of loaded.sort((a, b) => a.crowd.used - b.crowd.used)) {
+      if (bytes <= ROOM) return;
+      if (crowd.mesh.visible || crowd.used > old) continue;
+      crowd.destroy();
+      this.crowds.delete(name);
+      bytes -= crowd.bytes;
+    }
+  }
+
+  /** Loads everything afresh, after the phone threw away the graphics memory. */
+  forget(): void {
+    for (const [name, c] of this.crowds)
+      if (c !== 'loading') {
+        c.destroy();
+        this.crowds.delete(name);
+      }
   }
 
   destroy(): void {
     this.gone = true;
-    for (const c of this.crowds.values()) if (c !== 'loading') c.destroy();
-    this.crowds.clear();
+    this.forget();
   }
 }

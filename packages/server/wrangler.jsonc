@@ -15,7 +15,9 @@
     { "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject", "PeopleObject"] },
     { "tag": "v2", "new_sqlite_classes": ["BackupObject"] }
   ],
-  "observability": { "enabled": true },
+  // Only what the server itself reports is kept. Cloudflare's own record of each request would include the sign-in
+  // token of every live connection, and players' internet addresses.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // The release fills these in. Without FIREBASE_PROJECT_ID nobody can sign in. OWNER_EMAIL,
   // FIREBASE_SERVICE_ACCOUNT and BACKUP_KEY are secrets, and DEV_AUTH must never appear in this file.
   "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "", "RELEASE": "" }

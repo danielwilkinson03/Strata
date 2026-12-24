@@ -11,7 +11,7 @@ android {
         applicationId "io.github.danielwilkinson03.strata"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
-        versionName "0.1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -19,22 +19,24 @@ android {
         }
     }
     signingConfigs {
-        // The key lives in GitHub secrets. Every test build uses it, so a new one installs over the last
-        // without uninstalling. Without it, Android's throwaway key is used.
+        // The one key every version of the game is signed with, for good. It lives in GitHub secrets. Android only
+        // installs a new version over the last if the key is the same, and Google sign-in checks it too. Without
+        // it, Android's throwaway key is used.
         debug {
-            def key = System.getenv('STRATA_TEST_KEYSTORE')
+            def key = System.getenv('STRATA_KEYSTORE')
             if (key) {
                 storeFile file(key)
-                storePassword System.getenv('STRATA_TEST_KEYSTORE_PASSWORD')
+                storePassword System.getenv('STRATA_KEYSTORE_PASSWORD')
                 keyAlias 'strata'
-                keyPassword System.getenv('STRATA_TEST_KEYSTORE_PASSWORD')
+                keyPassword System.getenv('STRATA_KEYSTORE_PASSWORD')
             }
         }
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
+            // Pictures, models and music are nearly all of the app, so shrinking the code would save next to nothing.
+            minifyEnabled false
         }
     }
 }
