@@ -1,4 +1,4 @@
-import { CIVS, GOVERNMENTS, type View } from '@strata/engine';
+import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { bondName, plural } from '../../text.ts';
@@ -104,7 +104,7 @@ function Countries({
                 <strong>{p.name}</strong>
                 <span>
                   {civ.name}
-                  {p.kind === 'bot' && ' · bot'}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>

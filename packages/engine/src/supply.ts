@@ -72,11 +72,15 @@ export function canSupply(state: GameState, city: City, type: UnitTypeId, supply
   const { resource } = UNITS[type];
   if (!resource) return true;
   const s = supply[resource];
-  if (!s) return false;
-  const coming = Object.values(state.cities).filter((c) => {
-    const unit = c.owner === city.owner && c.id !== city.id ? makingUnit(c) : null;
-    return unit && UNITS[unit].resource === resource;
-  }).length;
+  if (!s || s.used >= s.have) return false;
+  // Asked for every unit in every city, so this is a plain loop.
+  let coming = 0;
+  for (const id in state.cities) {
+    const c = state.cities[id]!;
+    if (c.owner !== city.owner || c.id === city.id) continue;
+    const unit = makingUnit(c);
+    if (unit && UNITS[unit].resource === resource) coming++;
+  }
   return s.used + coming < s.have;
 }
 

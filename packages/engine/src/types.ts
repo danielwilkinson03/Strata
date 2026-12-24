@@ -1,3 +1,4 @@
+import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
@@ -347,6 +348,8 @@ export interface GameState {
   turnLimit: number;
   turn: number;
   world: World;
+  /** How well bots play. Everyone in the match knows. */
+  bots: Difficulty;
   grid: Grid;
   tiles: Tile[];
   camps: Camp[];
@@ -565,6 +568,7 @@ export interface View {
   year: number;
   speed: SpeedId;
   world: World;
+  bots: Difficulty;
   grid: Grid;
   tiles: (ViewTile | null)[];
   units: ViewUnit[];

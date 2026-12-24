@@ -83,7 +83,8 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, people: [] }]),
     ),
   }),
-  6: (old) => old,
+  // Bots play at a chosen level.
+  6: (old) => ({ ...old, bots: 'normal' }),
   // Treaties, deals, spies and ways to win early. All of these start from nothing, except the culture a
   // country has made. That was never counted, so it is worked out from the land its cities have claimed.
   7: (old) => {

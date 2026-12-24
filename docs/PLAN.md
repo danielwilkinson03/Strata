@@ -42,6 +42,8 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Each player can choose every hour or only the last hour instead, or none at all. |
 | Do reminders pause overnight? | Yes, from 22:00 to 8:00 on the player's own clock, and one notification follows when that ends. Players can move or switch off these quiet hours, but not cover a whole 12-hour turn. |
 | Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
+| How clever are bots? | Easy, Normal or Hard, chosen with the match. Harder bots only plan better: they get no extra gold, no discounts and no secrets. A bot finishing a turn for a person always plays carefully, at any level. |
+| Do bots have characters? | Six manners, such as Conqueror or Trader, one for each leader. Everyone can look them up. They change what a bot prefers, not what it gets. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
 ## Done: the foundation
@@ -86,7 +88,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | --- | --- | --- | --- |
 | 10 ✓ | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
-| 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
+| 12 ✓ | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
 | 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
 

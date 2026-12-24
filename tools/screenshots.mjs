@@ -52,6 +52,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByRole('button', { name: /^Hard/ }).tap();
+  await page.getByText('Computer opponents').scrollIntoViewIfNeeded();
+  await shot('02a-opponents');
   await page.getByRole('button', { name: /^Pangaea/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await shot('02b-map');

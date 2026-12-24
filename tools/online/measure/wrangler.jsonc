@@ -4,6 +4,12 @@
   "name": "strata-measure",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "MATCHES", "class_name": "MatchObject" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject"] }]
+  "durable_objects": {
+    "bindings": [
+      { "name": "MATCHES", "class_name": "MatchObject" },
+      { "name": "USERS", "class_name": "Listener" },
+      { "name": "BACKUPS", "class_name": "Listener" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject", "Listener"] }]
 }
