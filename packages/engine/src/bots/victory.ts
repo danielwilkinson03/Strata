@@ -19,7 +19,7 @@ function regard(m: Mind, p: ViewPlayer): number {
   // Votes are only worth something together, so friends gather behind whoever has the most.
   const share = (votes / Math.max(1, council!.needed)) * 4;
   // Being elected a second time ends the match, so that takes a real friend.
-  const again = council!.leader === p.seat ? 1 : 0;
+  const again = council!.leader === p.seat ? 2 : 0;
   if (p.seat === view.seat) return 3 + share + again;
   if (p.atWar) return -5;
   const has = (kind: string) => p.pacts?.some((x) => x.kind === kind);

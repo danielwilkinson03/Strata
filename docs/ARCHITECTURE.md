@@ -60,6 +60,14 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
+## Balance
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, leader's manner and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+
+- Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
+- Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
+- How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
+- `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.
+
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
 - `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.

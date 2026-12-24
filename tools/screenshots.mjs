@@ -154,13 +154,26 @@ try {
       }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
-      const city = (await view()).cities.filter((c) => c.own).length;
+      const now = await view();
+      const city = now.cities.filter((c) => c.own).length;
+      // Settlers still looking for land are used before more are made.
+      const waiting = now.units.some((u) => u.owner === now.seat && u.type === 'settler');
       const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
-      const wonder = page.locator('.sheet [data-kind=wonder]').first();
+      // The one that takes the fewest turns, because rivals race for the same wonders.
+      const offered = page.locator('.sheet [data-kind=wonder]');
+      const waits = (await offered.allTextContents()).map((t) =>
+        t.includes('ready') ? 0 : Number(/(\d+) turns?/.exec(t)?.[1] ?? 999),
+      );
+      const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
       const pick =
-        next === 'Choose production' && city < 3 && turn > 15 && turn % 4 === 0 && (await settler.count())
+        next === 'Choose production' &&
+        !waiting &&
+        city < 3 &&
+        turn > 15 &&
+        turn % 4 === 0 &&
+        (await settler.count())
           ? settler
           : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
             ? wonder

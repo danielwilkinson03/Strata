@@ -6,12 +6,14 @@ import { GOVERNMENTS, type GovernmentId } from '../content/governments.ts';
 import { PEOPLE, type PersonId } from '../content/people.ts';
 import { POLICIES, type PolicyId } from '../content/policies.ts';
 import { SPECIALIST_IDS } from '../content/specialists.ts';
-import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
+import { addYields, noYields, YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { itemCost, MAX_HP } from '../rules.ts';
 import { type PersonUse, personGift, settlingTurns } from '../society.ts';
 import type { Item } from '../types.ts';
-import { worth } from './cities.ts';
+import { percentOf, worth } from './cities.ts';
 import type { Mind } from './mind.ts';
+
+const EACH: Yields = { food: 1, production: 1, gold: 1, science: 1, culture: 1 };
 
 /**
  * Prices anything that works for the whole country, as rough yield per turn. Something already in force is
@@ -21,11 +23,13 @@ export function countryValues(m: Mind): (e: Effects, inForce?: boolean) => numbe
   const { view, manner, myCities } = m;
   const { era, routes } = view.you;
   const n = myCities.length;
-  const total: Yields = { food: 0, production: 0, gold: 0, science: 0, culture: 0 };
+  /** What one percent more would add. */
+  const hundredth = noYields();
   const making = { unit: 0, building: 0, wonder: 0 };
   let shown = 0;
-  for (const { own } of myCities) {
-    for (const k of YIELD_KEYS) total[k] += own!.yields[k];
+  for (const c of myCities) {
+    const { own } = c;
+    addYields(hundredth, percentOf(c, EACH));
     shown += own!.treasures.length;
     const kind = own!.making?.split(':')[0] as keyof typeof making | undefined;
     if (kind) making[kind] += own!.yields.production;
@@ -39,7 +43,7 @@ export function countryValues(m: Mind): (e: Effects, inForce?: boolean) => numbe
     const cheer = e.happiness ?? 0;
     const unhappy = cheer ? myCities.filter((c) => c.own!.happiness.total - before * cheer < 2).length : 0;
     const share: Partial<Yields> = {};
-    for (const k of YIELD_KEYS) share[k] = (total[k] * (e.everywherePercent?.[k] ?? 0)) / 100;
+    for (const k of YIELD_KEYS) share[k] = hundredth[k] * (e.everywherePercent?.[k] ?? 0);
     let jobs = 0;
     if (e.jobs)
       for (const { own } of myCities)
@@ -116,13 +120,17 @@ export function runCountry(m: Mind, started: ReadonlyMap<string, Item>): void {
       learned.slice(0, slots).reduce((sum, id) => sum + value(id), 0)
     );
   };
-  // A change costs a few turns of the government's strengths, so it has to be clearly better and have time
-  // to pay for itself.
-  const worthwhile =
-    view.turn >= s.settled &&
-    (!skill.foresight || view.turnLimit - view.turn > settlingTurns(view.speed) * 2);
-  const better = worthwhile ? pick(s.governments, governing) : undefined;
-  const next = better && governing(better) > governing(s.government) * 1.15 + 1 ? better : null;
+  const settle = settlingTurns(view.speed);
+  // Until it settles in, a new government brings none of its own strengths. What it gains afterwards has to
+  // make up for that twice over, in the time a bot is willing to look ahead.
+  const pays = (g: GovernmentId) => {
+    const left = skill.foresight ? Math.min(view.turnLimit - view.turn, settle * 6) : settle * 6;
+    const gain = governing(g) - governing(s.government);
+    const lost = price(GOVERNMENTS[g].effects) * settle;
+    return gain > 1 && gain * (left - settle) > lost * 2;
+  };
+  const better = view.turn >= s.settled ? pick(s.governments, governing) : undefined;
+  const next = better && pays(better) ? better : null;
   if (next) m.add({ type: 'government', government: next });
 
   // Easy bots leave the newest policies in force, whatever they are.

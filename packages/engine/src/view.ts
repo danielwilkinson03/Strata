@@ -147,7 +147,7 @@ export function viewFor(state: GameState, seat: number): View {
       if (memory.city.owner !== seat) cities.push({ ...memory.city, at });
       return;
     }
-    const { yields, surplus, jobs, idle, happiness } = cityReport(state, own, empire);
+    const { yields, percent, surplus, jobs, idle, happiness } = cityReport(state, own, empire);
     const cost = own.making && itemCost(own.making, state.speed);
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
@@ -162,6 +162,7 @@ export function viewFor(state: GameState, seat: number): View {
         food: own.food,
         foodNeeded: foodNeeded(own.size, state.speed),
         yields,
+        percent,
         surplus,
         culture: own.culture,
         cultureNeeded: cultureNeeded(own.claimed, state.speed),

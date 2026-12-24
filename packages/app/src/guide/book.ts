@@ -49,6 +49,7 @@ import {
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
+  RENOWN_WIN_TECH,
   RESOURCES,
   researchCost,
   resourceDef,
@@ -421,14 +422,14 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display and settled great artists make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
       `Renown grows ${RENOWN_TIES.borders}% faster where you have open borders, ${RENOWN_TIES.route}% faster along a trade route, and ${RENOWN_TIES.government}% faster under the same government. War halves it.`,
-      'When your renown in a country passes all the culture that country ever made, your culture is its favourite. You win once that is true in every other country still in the match. Making a lot of culture yourself is the best defence.',
+      `When your renown in a country passes all the culture that country ever made, your culture is its favourite. You win once that is true in every other country still in the match and you know ${techDef(RENOWN_WIN_TECH).name}. Making a lot of culture yourself is the best defence.`,
     ],
   ],
   [
     'council',
     'Winning by diplomacy',
     [
-      'The World Council first meets when three quarters of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
+      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
       'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
       'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
     ],

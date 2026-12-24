@@ -216,7 +216,7 @@ describe('small things', () => {
     const s = newMatch();
     for (const p of s.players) p.met = [0, 1, 2, 3, 4].filter((o) => o !== p.seat);
     expect(rivalNeeds(viewFor(s, 0), [])).toBeNull();
-    s.turn = 225;
+    s.turn = 240;
     s.players[0]!.proposals = { 2: { give: { ...noTerms(), gold: 9 }, take: noTerms(), pacts: [] } };
     s.players[0]!.spies = [
       { id: 'a', skill: 0, city: null, mission: null, due: null, next: null, report: null },
@@ -228,7 +228,7 @@ describe('small things', () => {
     const left = undecided(viewFor(s, 0)).join(' ');
     expect(left).toContain('runs out when this turn ends');
     expect(left).toContain('World Council');
-    expect(applyAction(s, 0, 225, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
+    expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
   });
   it('has news for everything that can happen between countries', () => {

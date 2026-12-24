@@ -14,6 +14,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - 3D models: `/opt/blender/bin/python art/blender/build.py <set>`. Setup, names, sizes and limits are in `art/README.md`. Look at a model in the game with `npm run dev:app` and `/gallery.html`.
 - Backups of the live matches: the "Check match backups" workflow on GitHub checks them daily and can put back lost matches. See "Backups" in `docs/ARCHITECTURE.md`.
 - Bot matches with statistics, for balance work: `npm run simulate -- standard 3 earth large hard` (speed, matches, map, size, difficulty). To see which bots are better, `npm run duel -- hard normal quick 6` lets two levels share the same matches. A folder with an older copy of the repository works in place of a level.
+- Balance: `npm run balance -- blitz,quick 20 all` plays 20 matches at each of those speeds on each map, on all processor cores, and shows whether any country, start or government has an edge. See "Balance" in `docs/ARCHITECTURE.md`.
 - Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes two minutes. Name pieces to redo only those: `npm run audio -- marble tap`. What to install is at the top of `tools/audio/build.ts`.
 - Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
 

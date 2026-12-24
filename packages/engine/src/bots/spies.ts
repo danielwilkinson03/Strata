@@ -47,7 +47,7 @@ export function runSpies(m: Mind): void {
       add(c.id, 'gold', 4.5 * friend * manner.trade);
       const making = c.spied?.making;
       const craft = making?.startsWith('project:') || making?.startsWith('wonder:');
-      add(c.id, 'sabotage', (craft ? 12 : nearlyWon(p) ? 5 + c.size / 4 : 2) * friend);
+      add(c.id, 'sabotage', (craft ? 12 : nearlyWon(m, p) ? 5 + c.size / 4 : 2) * friend);
     }
     const best = options.sort((a, b) => b.value - a.value)[0];
     if (!best) continue;

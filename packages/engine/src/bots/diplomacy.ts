@@ -1,6 +1,7 @@
 /** War, peace and friendship with towns. A bot never asks whether a rival is a person: it treats all alike. */
 import { UNITS } from '../content/units.ts';
 import { distance } from '../hex.ts';
+import { shuffle } from '../rng.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
 import { powerOfUnit } from './army.ts';
 import { nearlyWon } from './deals.ts';
@@ -40,14 +41,20 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
   const power = m.army.reduce((sum, u) => sum + powerOfUnit(u), 0);
   const attack = fit.reduce((sum, u) => sum + powerOfUnit(u), 0);
 
-  for (const p of view.players) {
+  // In a random order: only one war starts at a time, so a fixed order would pick on the first seats.
+  for (const p of shuffle(rng, view.players)) {
     if (p.seat === view.seat || !p.alive || !p.met) continue;
     const theirs = rivalPower(m, p.seat);
     if (p.atWar) {
       // Even a war that goes well ends one day, so nobody is at war for a whole match.
       const weary = rng() < 0.03 / (manner.war * m.pace);
-      const wants = strike.length < 2 || wantsPeace(m, p) || weary;
-      if (p.offersPeace ? wants || rng() < 0.2 / manner.war : wants && rng() < 0.3)
+      // Nobody makes peace with a city about to fall.
+      const winning =
+        power > theirs &&
+        m.foeCities.some((c) => c.owner === p.seat && view.tiles[c.at]?.v && c.hp < c.maxHp * 0.4);
+      const wants = !winning && (strike.length < 2 || wantsPeace(m, p) || weary);
+      const tempted = !winning && rng() < 0.1 / (manner.war * m.pace ** 0.5);
+      if (p.offersPeace ? wants || tempted : wants && rng() < 0.3)
         m.add({ type: 'offer-peace', seat: p.seat, on: true });
       continue;
     }
@@ -56,11 +63,11 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     if (bound || m.talking.has(p.seat)) continue;
     if (atWar.size || m.progress < 0.1 || m.progress > 0.96 || fit.length < 3) continue;
     const close = view.cities.some((c) => c.owner === p.seat && myCities.some((o) => near(m, o, c, 12)));
-    if (!close || attack < theirs * 0.8 || power < theirs * 1.3) continue;
+    if (!close || attack < theirs || power < theirs * 1.5) continue;
     // Treaties make war less likely. Someone about to win makes it more likely.
-    const mood = (p.pacts?.length ? 0.35 : 1) * (nearlyWon(p) ? 3 : 1);
+    const mood = (p.pacts?.length ? 0.35 : 1) * (nearlyWon(m, p) ? 3 : 1);
     const chance =
-      (0.07 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.3)) * mood;
+      (0.07 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.5)) * mood;
     if (rng() < chance) {
       m.add({ type: 'declare-war', seat: p.seat, on: true });
       break;

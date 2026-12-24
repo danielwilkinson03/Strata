@@ -75,7 +75,8 @@ export function chooseTarget(m: Mind): ViewCity | undefined {
       (c.capital ? 3 : 0) +
       (c.wonders?.length ?? 0) * 2 +
       // A city already worn down is worth finishing.
-      (1 - c.hp / c.maxHp) * 6 -
+      (1 - c.hp / c.maxHp) * 6 +
+      (m.view.tiles[c.at]?.v && c.hp < c.maxHp * 0.35 ? 6 : 0) -
       (c.maxHp - 100) * 0.03 -
       (guards / scale) * 1.5 -
       d
@@ -95,7 +96,11 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     if (shot !== null) shoot(m, u, shot);
   }
   const strike = m.army.filter((u) => !homes.has(u.id));
-  if (target && m.skill.teamwork) storm(target);
+  if (m.skill.teamwork) {
+    if (target) storm(target, false);
+    // Ships, aircraft and allies wear down other cities too. Whoever is close enough walks in.
+    for (const c of m.foeCities) if (c !== target && tiles[c.at]?.v && c.hp < c.maxHp * 0.5) storm(c, true);
+  }
 
   for (const u of ready()) {
     const home = homes.get(u.id);
@@ -154,10 +159,10 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
    * Everyone near the city goes in at once, if together they can take it or at least break its walls. A city
    * can only fight off so many at a time, so an attack by many costs each of them far less.
    */
-  function storm(city: ViewCity): void {
+  function storm(city: ViewCity, onlyToTake: boolean): void {
     const able = ready()
       .filter((u) => !rangeOf(u) && u.hp >= 35)
-      .filter((u) => distance(grid, u.at, city.at) <= Math.max(1, movesOf(u) - 1))
+      .filter((u) => m.arrives(u, city.at))
       .filter((u) => !homes.has(u.id) || distance(grid, u.at, city.at) <= 2)
       .flatMap((u) => {
         const p = preview(u, city.at);
@@ -168,6 +173,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     const share = Math.sqrt(able.length);
     const fall = total >= city.hp;
     const group = fall ? able : able.filter((x) => x.taken / share < x.u.hp - 20);
+    if (!able.length || (!fall && onlyToTake)) return;
     if (!fall && (group.length < 4 || total < city.hp * 0.4)) return;
     let left = city.hp;
     for (const { u, dealt } of group) {

@@ -67,6 +67,8 @@ const worth = (y: Yields): number =>
 
 export interface CityReport {
   yields: Yields;
+  /** What its yields are raised by, in percent. All of it is added together first. */
+  percent: Yields;
   /** Food gained or lost each turn, after everyone has eaten. */
   surplus: number;
   jobs: Jobs;
@@ -137,7 +139,7 @@ export function cityReport(
   for (const k of YIELD_KEYS) total[k] = round1(total[k]);
   const spare = total.food - city.size * 2;
   const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
-  return { yields: total, surplus, jobs, idle, happiness };
+  return { yields: total, percent, surplus, jobs, idle, happiness };
 }
 
 /** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */

@@ -7,6 +7,7 @@ import {
   PROJECT_IDS,
   PROJECTS,
   parseVictories,
+  RENOWN_WIN_TECH,
   seededRng,
   serialize,
   TECHS,
@@ -91,6 +92,11 @@ describe('the culture victory', () => {
     expect(s.ending).toBeNull();
     expect(viewFor(s, 0).players[0]!.race!.favourites).toBe(3);
     s.players[0]!.met = [1, 2, 3, 4];
+    endTurn(s);
+    // Being the favourite everywhere is not enough before the whole world can be reached.
+    expect(viewFor(s, 0).players[0]!.race!.favourites).toBe(4);
+    expect(s.ending).toBeNull();
+    s.players[0]!.techs.push(RENOWN_WIN_TECH);
     endTurn(s);
     expect(s.ending).toMatchObject({ reason: 'culture', winner: 0 });
     expect(news(s, 4).some((e) => e.type === 'favourite')).toBe(true);
