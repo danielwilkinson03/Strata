@@ -4,6 +4,7 @@ import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
 import { sightOf } from './strength.ts';
 import type { City, CityGlimpse, GameState, TileMemory, Unit } from './types.ts';
+import { isSeat, isTown, townOf } from './world/owners.ts';
 
 export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   id: c.id,
@@ -26,6 +27,11 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
   state.tiles.forEach((t, i) => {
     if (t.o === seat) for (const n of disc(state.grid, i, 1)) seen[n] = 1;
   });
+  // Allied towns share what they see around them.
+  for (const t of state.towns) {
+    const city = state.cities[t.city];
+    if (t.ally === seat && city?.owner === t.owner) for (const n of disc(state.grid, city.at, 3)) seen[n] = 1;
+  }
   return seen;
 }
 
@@ -53,6 +59,7 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   if (t.x) m.x = t.x;
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city);
+  if (state.camps.some((c) => c.at === i)) m.camp = 1;
   state.players[seat]!.known[i] = m;
 }
 
@@ -77,7 +84,14 @@ export function syncVision(state: GameState): void {
     if (!p.alive) continue;
     const seen = visibleTo(state, p.seat);
     for (let i = 0; i < seen.length; i++) if (seen[i]) remember(state, p.seat, i, cities);
-    const meet = (seat: number) => {
+    const meet = (seat: number, at: number) => {
+      if (isTown(seat)) {
+        const town = townOf(state, seat);
+        if (!town || town.met.includes(p.seat)) return;
+        town.met.push(p.seat);
+        p.events.push({ turn: state.turn, type: 'town-met', town: town.id, at });
+      }
+      if (!isSeat(seat)) return;
       const other = state.players[seat]!;
       if (seat === p.seat || p.met.includes(seat) || !other.alive) return;
       p.met.push(seat);
@@ -87,7 +101,8 @@ export function syncVision(state: GameState): void {
         other.events.push({ turn: state.turn, type: 'met', seat: p.seat });
       }
     };
-    for (const u of Object.values(state.units)) if (seesUnit(state, p.seat, u, seen)) meet(u.owner);
-    for (const c of Object.values(state.cities)) if (seen[c.at]) meet(c.owner);
+    for (const u of Object.values(state.units))
+      if (!isTown(u.owner) && seesUnit(state, p.seat, u, seen)) meet(u.owner, u.at);
+    for (const c of Object.values(state.cities)) if (seen[c.at]) meet(c.owner, c.at);
   }
 }

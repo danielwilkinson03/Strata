@@ -4,6 +4,7 @@
  * written by hand.
  */
 import {
+  ALLY,
   BUILDINGS,
   CITY_AIR_SPACE,
   CITY_RADIUS,
@@ -11,10 +12,14 @@ import {
   CIVS,
   ERAS,
   FEATURES,
+  FRIEND,
   featureDef,
   HILL_YIELDS,
   IMPROVEMENTS,
+  isSeat,
+  isTown,
   itemCost,
+  NATURAL_WONDERS,
   RESOURCES,
   researchCost,
   resourceDef,
@@ -22,11 +27,14 @@ import {
   type SpeedId,
   TECHS,
   TERRAIN,
+  TOWN_WAR_TURNS,
+  TOWNS,
   TURN_LIMIT_MS,
   techDef,
   terrainDef,
   UNITS,
   UNITS_PER_SOURCE,
+  type View,
   type Yields,
 } from '@strata/engine';
 import { capital, strengthText } from '../text.ts';
@@ -40,7 +48,9 @@ export const SECTIONS = [
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
   ['land', 'Land and sea', 'land'],
+  ['wonder', 'Natural wonders', 'land'],
   ['civ', 'Countries', 'country'],
+  ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 export type Section = (typeof SECTIONS)[number][0];
@@ -205,6 +215,31 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'You can declare war on anyone you have met. War starts when the turn ends, so the other side always gets one full turn of warning.',
       'Peace needs both sides. An offer stays open for the other side’s next turn.',
+    ],
+  ],
+  [
+    'raiders',
+    'Raiders',
+    [
+      'Raiders camp in land that nobody owns. They wreck farms and mines, capture workers, and rob cities that cannot defend themselves, but they never keep a city.',
+      'Move a soldier onto a camp to clear it and take its gold. Towns nearby will thank you too. New camps appear only where no country can see.',
+    ],
+  ],
+  [
+    'towns',
+    'Independent towns',
+    [
+      `Towns rule themselves and never attack. Win them over with gifts of gold, or by clearing raider camps near them. With standing ${FRIEND} a town is your friend and sends something every turn.`,
+      `The best friend with at least ${ALLY} standing becomes its only ally, gains more, and sees what the town sees. Standing fades with time, so friends need looking after.`,
+      `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
+    ],
+  ],
+  [
+    'rivers',
+    'Rivers and natural wonders',
+    [
+      'Farms beside a river grow more once you know Irrigation, and desert beside a river is rich farmland. Crossing one takes an extra move until you know Engineering, and attacking across one is 20% weaker.',
+      'Finding a natural wonder teaches your people something. Settle near one and your citizens can work it.',
     ],
   ],
   [
@@ -416,6 +451,29 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
   }
 
+  for (const [id, d] of listOf(NATURAL_WONDERS))
+    add({
+      id: `wonder:${id}`,
+      name: d.name,
+      brief: yieldText(d.yields),
+      body: story(d),
+      facts: [
+        ['Gives', yieldText(d.yields)],
+        ['Entering', d.on === 'coast' ? 'Ships can cross it' : 'Nobody can enter'],
+      ],
+      sources: [d.source],
+    });
+  for (const [id, d] of listOf(TOWNS))
+    add({
+      id: `town:${id}`,
+      name: d.name,
+      brief: `Friends gain ${d.gives}`,
+      body: story(d),
+      facts: [['Gives friends', d.gives]],
+      links: [['How it works', ['guide:towns']]],
+      sources: [d.source],
+    });
+
   for (const [id, d] of listOf(CIVS))
     add({
       id: `civ:${id}`,
@@ -448,6 +506,13 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
   });
   return new Map(entries.map((e) => [e.id, e]));
+}
+
+/** The page about whoever owns a unit, a city or land. */
+export function ownerEntry(view: Pick<View, 'players' | 'towns'>, owner: number): EntryId {
+  if (isSeat(owner)) return `civ:${view.players[owner]!.civ}`;
+  const town = view.towns.find((t) => t.owner === owner);
+  return town ? `town:${town.id}` : isTown(owner) ? 'guide:towns' : 'guide:raiders';
 }
 
 export const sectionOf = (id: EntryId): Section => id.slice(0, id.indexOf(':')) as Section;

@@ -7,7 +7,7 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -15,8 +15,21 @@ type Saved = Record<string, unknown> & { version: number };
 export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   // Scores from before this version were never kept, so the graph starts from the upgrade.
   1: (old) => ({ ...old, history: [] }),
-  // Units gained experience, and what players remember of a city gained its strength.
-  2: (old) => {
+  // Version 3 added map types, natural wonders, raider camps and independent towns. A match that is already
+  // under way keeps its map and gets no towns. Raiders may still set up camp in land nobody has claimed.
+  2: (old) => ({
+    ...old,
+    world: { type: 'continents', size: 'standard' },
+    camps: [],
+    towns: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, gifts: {} },
+      wonders: [],
+    })),
+  }),
+  // Version 4: units gained experience, and what players remember of a city gained its strength.
+  3: (old) => {
     // biome-ignore lint/suspicious/noExplicitAny: an old match has no type any more
     const s = old as any;
     for (const u of Object.values<object>(s.units)) Object.assign(u, { xp: 0, perks: [], pick: null });

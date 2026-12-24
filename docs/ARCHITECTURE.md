@@ -29,6 +29,12 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
 
+## The world
+- `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
+- **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
+- Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
+- A land wonder sits on a mountain tile, so nothing can stand on it.
+
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
 - `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.

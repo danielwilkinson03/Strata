@@ -6,6 +6,8 @@ import { UNITS } from './content/units.ts';
 import { distance } from './hex.ts';
 import { airDefencePower, airGuardPower, damageAt, powerOf, SHOT_AT_CITY, type Stance } from './strength.ts';
 import type { View, ViewCity, ViewUnit } from './types.ts';
+import { RAIDERS } from './world/owners.ts';
+import { crossing } from './world/rivers.ts';
 
 export interface Preview {
   target: { unit?: ViewUnit; city?: ViewCity };
@@ -20,8 +22,13 @@ export interface Preview {
 }
 
 export type Enemies = ReadonlySet<number>;
+/** Every owner this player may attack: countries and towns at war with them, and raiders always. */
 export const enemiesOf = (view: View): Enemies =>
-  new Set(view.players.filter((p) => p.atWar && p.alive).map((p) => p.seat));
+  new Set([
+    RAIDERS,
+    ...view.players.filter((p) => p.atWar && p.alive).map((p) => p.seat),
+    ...view.towns.filter((t) => t.atWar).map((t) => t.owner),
+  ]);
 
 /** What a unit would hit on a tile, as far as this player can see: a city first, then the best defender. */
 export function visibleTarget(
@@ -58,7 +65,8 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
     return { target, dealt: [0, 0], taken: [0, 0], wins: true, captures: true, risky: false };
   const scene = sceneOf(view, u);
   const role = target.unit && UNITS[target.unit.type].role;
-  const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city');
+  const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
+  const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city') * river;
   const stance: Stance = shooting ? 'defend-shot' : 'defend';
   let [weak, strong] = [target.city?.strength ?? 0, target.city?.strength ?? 0];
   if (target.unit) {

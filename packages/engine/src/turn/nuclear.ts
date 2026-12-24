@@ -83,7 +83,8 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     delete tile.w;
     delete tile.i;
     delete tile.f;
-    if (!city && tile.t !== 'ocean' && tile.t !== 'coast' && tile.t !== 'mountain') tile.x = FALLOUT_TURNS;
+    if (!city && !tile.n && tile.t !== 'ocean' && tile.t !== 'coast' && tile.t !== 'mountain')
+      tile.x = FALLOUT_TURNS;
   }
   for (const [seat, l] of hurt) tell(state, seat, { type: 'nuke-loss', at: to, ...l } as never);
   return new Set(hurt.keys());

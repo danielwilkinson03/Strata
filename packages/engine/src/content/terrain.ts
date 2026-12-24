@@ -35,6 +35,7 @@ export type TerrainId = keyof typeof TERRAIN;
 export const terrainDef = (id: TerrainId): TerrainDef => TERRAIN[id];
 
 export const HILL_YIELDS: Partial<Yields> = { production: 1 };
+export const FLOODPLAIN_YIELDS: Partial<Yields> = { food: 3 };
 
 export interface FeatureDef {
   name: string;
@@ -110,7 +111,7 @@ export const RESOURCES = {
   oil: {
     name: 'Oil',
     kind: 'strategic',
-    on: ['desert', 'tundra', 'snow'],
+    on: ['desert', 'tundra', 'snow', 'plains'],
     hills: false,
     yields: { production: 3 },
     improvement: 'mine',
@@ -148,6 +149,146 @@ export const RESOURCES = {
     yields: { food: 1, gold: 2 },
     improvement: 'plantation',
   },
+  rice: {
+    name: 'Rice',
+    kind: 'food',
+    on: ['grassland'],
+    feature: 'marsh',
+    yields: { food: 2 },
+    improvement: 'farm',
+  },
+  maize: {
+    name: 'Maize',
+    kind: 'food',
+    on: ['plains'],
+    hills: false,
+    yields: { food: 1 },
+    improvement: 'farm',
+  },
+  bananas: {
+    name: 'Bananas',
+    kind: 'food',
+    on: ['grassland', 'plains'],
+    feature: 'rainforest',
+    yields: { food: 1 },
+    improvement: 'plantation',
+  },
+  deer: {
+    name: 'Deer',
+    kind: 'food',
+    on: ['grassland', 'plains', 'tundra'],
+    feature: 'forest',
+    yields: { food: 1 },
+    improvement: 'hunting-camp',
+  },
+  crabs: { name: 'Crabs', kind: 'food', on: ['coast'], yields: { food: 1, gold: 1 } },
+  saltpetre: {
+    name: 'Saltpetre',
+    kind: 'strategic',
+    on: ['desert', 'plains', 'grassland', 'tundra'],
+    hills: false,
+    yields: { production: 2 },
+    improvement: 'mine',
+    revealedBy: 'gunpowder',
+  },
+  aluminium: {
+    name: 'Aluminium',
+    kind: 'strategic',
+    on: ['plains', 'desert', 'grassland'],
+    hills: true,
+    yields: { production: 3 },
+    improvement: 'mine',
+    revealedBy: 'flight',
+  },
+  wine: {
+    name: 'Wine',
+    kind: 'luxury',
+    on: ['grassland', 'plains'],
+    hills: true,
+    yields: { gold: 1, culture: 1 },
+    improvement: 'plantation',
+  },
+  cotton: {
+    name: 'Cotton',
+    kind: 'luxury',
+    on: ['grassland', 'plains'],
+    hills: false,
+    yields: { gold: 2 },
+    improvement: 'plantation',
+  },
+  incense: {
+    name: 'Incense',
+    kind: 'luxury',
+    on: ['desert', 'plains'],
+    hills: false,
+    yields: { gold: 1, culture: 1 },
+    improvement: 'plantation',
+  },
+  salt: {
+    name: 'Salt',
+    kind: 'luxury',
+    on: ['desert', 'plains', 'tundra'],
+    hills: false,
+    yields: { food: 1, gold: 1 },
+    improvement: 'mine',
+  },
+  gems: {
+    name: 'Gems',
+    kind: 'luxury',
+    on: ['grassland', 'plains', 'tundra'],
+    hills: true,
+    yields: { gold: 3 },
+    improvement: 'mine',
+  },
+  furs: {
+    name: 'Furs',
+    kind: 'luxury',
+    on: ['tundra', 'grassland'],
+    feature: 'forest',
+    yields: { gold: 2, food: 1 },
+    improvement: 'hunting-camp',
+  },
+  ivory: {
+    name: 'Ivory',
+    kind: 'luxury',
+    on: ['plains', 'grassland'],
+    hills: false,
+    yields: { production: 1, gold: 1 },
+    improvement: 'hunting-camp',
+  },
+  dyes: {
+    name: 'Dyes',
+    kind: 'luxury',
+    on: ['grassland', 'plains'],
+    feature: 'rainforest',
+    yields: { gold: 1, culture: 1 },
+    improvement: 'plantation',
+  },
+  coffee: {
+    name: 'Coffee',
+    kind: 'luxury',
+    on: ['grassland'],
+    hills: true,
+    yields: { culture: 1, gold: 1 },
+    improvement: 'plantation',
+  },
+  tea: {
+    name: 'Tea',
+    kind: 'luxury',
+    on: ['grassland'],
+    hills: true,
+    yields: { science: 1, gold: 1 },
+    improvement: 'plantation',
+  },
+  cacao: {
+    name: 'Cacao',
+    kind: 'luxury',
+    on: ['grassland', 'plains'],
+    feature: 'rainforest',
+    yields: { food: 1, gold: 1 },
+    improvement: 'plantation',
+  },
+  pearls: { name: 'Pearls', kind: 'luxury', on: ['coast'], yields: { gold: 2, culture: 1 } },
   marble: {
     name: 'Marble',
     kind: 'luxury',
@@ -157,6 +298,7 @@ export const RESOURCES = {
   },
 } as const satisfies Record<string, ResourceDef>;
 export type ResourceId = keyof typeof RESOURCES;
+export const RESOURCE_IDS = Object.keys(RESOURCES) as ResourceId[];
 export const resourceDef = (id: ResourceId): ResourceDef => RESOURCES[id];
 
 export interface ImprovementDef {
@@ -167,7 +309,7 @@ export interface ImprovementDef {
   /** Extra yields once a later technology is known. */
   later?: { tech: TechId; yields: Partial<Yields> };
 }
-export type ImprovementId = 'farm' | 'mine' | 'pasture' | 'plantation' | 'quarry';
+export type ImprovementId = 'farm' | 'mine' | 'pasture' | 'plantation' | 'quarry' | 'hunting-camp';
 export const IMPROVEMENTS: Record<ImprovementId, ImprovementDef> = {
   farm: { name: 'Farm', turns: 4, yields: { food: 1 }, later: { tech: 'fertilizer', yields: { food: 2 } } },
   mine: {
@@ -197,5 +339,12 @@ export const IMPROVEMENTS: Record<ImprovementId, ImprovementDef> = {
     tech: 'masonry',
     yields: { production: 1, gold: 1 },
     later: { tech: 'steam-power', yields: { production: 1 } },
+  },
+  'hunting-camp': {
+    name: 'Hunting Camp',
+    turns: 4,
+    tech: 'archery',
+    yields: { food: 1, gold: 1 },
+    later: { tech: 'economics', yields: { gold: 2 } },
   },
 };

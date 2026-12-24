@@ -5,8 +5,11 @@ import {
   PERK_IDS,
   PERKS,
   previewFight,
+  RAIDERS,
   seededRng,
   supplyOf,
+  TECHS,
+  type TechId,
   UNIT_IDS,
   UNITS,
   type UnitTypeId,
@@ -14,6 +17,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
+import { landSoldiers } from '../src/world/raiders.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
 
 const order = (unit: string, o: Order | null) => ({ type: 'order', unit, order: o }) as const;
@@ -493,7 +497,8 @@ describe('fight preview', () => {
       ['horseman', 'pikeman', 'move', { h: 1 }],
       ['archer', 'warrior', 'shoot', { f: 'forest' }],
       ['tank', 'infantry', 'move', {}],
-      ['artillery', 'musketeer', 'shoot', {}],
+      ['artillery', 'rifleman', 'shoot', {}],
+      ['swordsman', 'warrior', 'move', { rv: 1 << 3 }],
     ];
     for (const [mine, theirs, how, land] of cases)
       for (let seed = 0; seed < 12; seed++) {
@@ -515,5 +520,44 @@ describe('fight preview', () => {
         expect(e.taken).toBeLessThanOrEqual(p.taken[1]);
         expect(unit[0]!.owner).toBe(0);
       }
+  });
+  it('covers raiders, who are always fair game', () => {
+    const { state } = arena([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'warrior', owner: RAIDERS, at: 1001 },
+    ]);
+    const v = viewFor(state, 0);
+    const mine = v.units.find((u) => u.id === 'u0')!;
+    expect(previewFight(v, mine, 1001)!.dealt[1]).toBeGreaterThan(20);
+  });
+  it('counts a river, except for marines', () => {
+    const { state } = arena([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'warrior', owner: RAIDERS, at: 1001 },
+    ]);
+    const most = (): number => {
+      syncVision(state);
+      const v = viewFor(state, 0);
+      return previewFight(v, v.units.find((u) => u.id === 'u0')!, 1001)!.dealt[1];
+    };
+    const dry = most();
+    Object.assign(state.tiles[1000]!, { rv: 1 });
+    Object.assign(state.tiles[1001]!, { rv: 1 << 3 });
+    expect(most()).toBeLessThan(dry);
+    state.units.u0!.perks = ['marines'];
+    expect(most()).toBe(dry);
+  });
+});
+
+describe('raiders and towns', () => {
+  it('field soldiers of their time, and nothing they have better versions of', () => {
+    const all = Object.keys(TECHS) as TechId[];
+    expect(landSoldiers([], false)).toEqual(['warrior']);
+    for (const ranged of [true, false])
+      for (const id of [...landSoldiers(all, ranged), ...landSoldiers(all.slice(0, 40), ranged)]) {
+        expect(UNITS[id].domain).toBe('land');
+        expect(id).not.toBe('scout');
+      }
+    expect(landSoldiers(all, false)).not.toContain('warrior');
   });
 });

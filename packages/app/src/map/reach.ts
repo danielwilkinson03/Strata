@@ -2,6 +2,7 @@ import {
   distance,
   enterCost,
   findPath,
+  hostile,
   movesOf,
   neighbours,
   rangeOf,
@@ -9,16 +10,15 @@ import {
   UNITS,
   type View,
   type ViewUnit,
+  wadeCost,
 } from '@strata/engine';
 
 const mover = (view: View, u: ViewUnit) => ({ def: UNITS[u.type], techs: view.you.techs });
 const ownCityAt = (view: View) => {
   // Ships can sail into their own ports, and up against enemy ones.
-  const foes = enemies(view);
-  const own = new Set(view.cities.filter((c) => c.own || foes.has(c.owner)).map((c) => c.at));
+  const own = new Set(view.cities.filter((c) => c.own || hostile(view, c.owner)).map((c) => c.at));
   return (i: number) => own.has(i);
 };
-const enemies = (view: View) => new Set(view.players.filter((p) => p.atWar).map((p) => p.seat));
 
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
@@ -31,7 +31,6 @@ export function reachable(view: View, u: ViewUnit): number[] {
       .map((x) => x.at)
       .filter((at) => at !== u.at && distance(view.grid, u.at, at) <= rebaseRange(u));
   const own = ownCityAt(view);
-  const foes = enemies(view);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
@@ -45,13 +44,13 @@ export function reachable(view: View, u: ViewUnit): number[] {
       const tile = view.tiles[n];
       const cost = tile ? enterCost(tile, m, own(n)) : 1;
       if (cost === null) continue;
-      const total = spent.get(at)! + cost;
+      const total = spent.get(at)! + cost + wadeCost(view.grid, at, n, view.tiles[at], tile, m);
       if (total > movesOf(u) && at !== u.at) continue;
       const o = tile?.o;
       if (
         o !== undefined &&
         o !== u.owner &&
-        !foes.has(o) &&
+        !hostile(view, o) &&
         !m.def.crossesBorders &&
         view.tiles[u.at]?.o !== o
       )
@@ -70,10 +69,13 @@ export function targets(view: View, u: ViewUnit): number[] {
   const { nuke } = UNITS[u.type];
   const range = rangeOf(u);
   if (!range) return [];
-  const foes = enemies(view);
   return [...view.units, ...view.cities]
     .filter(
-      (x) => foes.has(x.owner) && (nuke || view.tiles[x.at]?.v) && distance(view.grid, u.at, x.at) <= range,
+      (x) =>
+        x.owner !== view.seat &&
+        hostile(view, x.owner) &&
+        (nuke || view.tiles[x.at]?.v) &&
+        distance(view.grid, u.at, x.at) <= range,
     )
     .map((x) => x.at);
 }

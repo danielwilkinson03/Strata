@@ -21,7 +21,7 @@ export interface PerkDef {
   medic?: number;
   /** Recovers health even in a turn when it moved or fought. */
   tireless?: true;
-  /** Fights at full strength from the water. */
+  /** Fights at full strength from the water and across rivers. */
   amphibious?: true;
 }
 
@@ -57,7 +57,7 @@ const DEFS = {
   },
   marines: {
     name: 'Marines',
-    blurb: 'Fights at full strength from the water',
+    blurb: 'Fights at full strength from the water and across rivers',
     roles: FOOT,
     amphibious: true,
   },

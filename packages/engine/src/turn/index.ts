@@ -2,6 +2,9 @@ import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { findWonders } from '../world/discovery.ts';
+import { planRaiders, resolveCamps } from '../world/raiders.ts';
+import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { resolveAirMoves } from './air.ts';
 import { checkEliminated } from './capture.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
@@ -26,12 +29,15 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   const walls = new Map(Object.values(state.cities).map((c) => [c.id, c.hp]));
 
+  deliverGifts(state);
+  planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
   resolveMovement(state, rng);
   resolveCityFire(state, rng);
   resolveAirMoves(state);
   resolvePillage(state);
+  resolveCamps(state, rng);
   resolveFounding(state, rng);
   resolveWork(state);
   resolveUpgrades(state);
@@ -45,8 +51,10 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolvePromotions(state);
 
+  resolveTowns(state, rng);
   resolveDiplomacy(state);
   syncVision(state);
+  findWonders(state);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
   checkEnding(state, rng);
   if (state.ending) return;

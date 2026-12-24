@@ -6,13 +6,14 @@ import { atWar, eraOf, isAircraft, isMilitary, unitsAt } from './rules.ts';
 import { damageAt, powerOf, type Stance } from './strength.ts';
 import { isShort } from './supply.ts';
 import type { City, GameEvent, GameState, Unit } from './types.ts';
+import { isSeat, techsOf } from './world/owners.ts';
 
 /** Experience for each kind of fight. */
 export const XP = { attack: 5, defend: 4, shoot: 3, kill: 3 } as const;
 
 export const damage = (attack: number, defence: number, rng: Rng): number => damageAt(attack, defence, rng());
 
-const eraOfOwner = (state: GameState, owner: number): number => eraOf(state.players[owner]?.techs ?? []);
+const eraOfOwner = (state: GameState, owner: number): number => eraOf(techsOf(state, owner));
 export const roleOf = (u: Unit): Role => UNITS[u.type].role;
 
 export const unitStrength = (state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number =>
@@ -50,8 +51,9 @@ export function targetAt(
   return best ? { unit: best.u } : null;
 }
 
+/** Adds to a player's news. Raiders and towns read no news. */
 export function tell(state: GameState, seat: number, event: Omit<GameEvent, 'turn'>): void {
-  state.players[seat]?.events.push({ ...event, turn: state.turn } as GameEvent);
+  if (isSeat(seat)) state.players[seat]!.events.push({ ...event, turn: state.turn } as GameEvent);
 }
 
 /** Removes a unit that has run out of health, along with any aircraft aboard it. */

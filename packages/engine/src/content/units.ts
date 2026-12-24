@@ -112,6 +112,7 @@ const DEFS = {
     moves: 2,
     strength: 57,
     tech: 'gunpowder',
+    resource: 'saltpetre',
     upgrade: 'rifleman',
   },
   rifleman: {
@@ -269,6 +270,7 @@ const DEFS = {
     strength: 34,
     ranged: { strength: 54, range: 2 },
     tech: 'metallurgy',
+    resource: 'saltpetre',
     against: VS_CITY,
     upgrade: 'artillery',
   },
@@ -617,7 +619,7 @@ const DEFS = {
     strength: 122,
     ranged: { strength: 106, range: 8 },
     tech: 'jet-engines',
-    resource: 'oil',
+    resource: 'aluminium',
     guardsAir: { strength: 122, range: 7 },
     against: { helicopter: 1.3, bomber: 1.25 },
     upgrade: 'drone-fighter',
@@ -656,7 +658,7 @@ const DEFS = {
     strength: 120,
     ranged: { strength: 142, range: 12 },
     tech: 'satellite-navigation',
-    resource: 'oil',
+    resource: 'aluminium',
     against: { city: 1.3, ship: 1.2, carrier: 1.2 },
   },
 

@@ -4,13 +4,15 @@
  */
 import { BUILDINGS } from '../content/buildings.ts';
 import { techDef } from '../content/techs.ts';
-import { IMPROVEMENTS, type ImprovementId, terrainDef } from '../content/terrain.ts';
+import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
 import { CITY_SPACING, canImprove, enterCost, findPath, parseItem, tileYields } from '../rules.ts';
 import { rangeOf } from '../strength.ts';
 import type { Action, Item, Order, View, ViewCity, ViewUnit } from '../types.ts';
+import { hostile } from '../world/owners.ts';
 import { bestShot, commandAircraft, commandShips, type Forces, goodAttack, improveForces } from './forces.ts';
 
 export type BotPlan = Action[];
@@ -23,7 +25,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const mine = view.units.filter((u) => u.owner === me);
   const myCities = view.cities.filter((c) => c.own);
   const enemies = new Set(view.players.filter((p) => p.atWar && p.alive).map((p) => p.seat));
-  const foes = view.units.filter((u) => enemies.has(u.owner));
+  /** Raiders are always fair game, but fighting them is not a reason to raise an army. */
+  const foes = view.units.filter((u) => u.owner !== me && hostile(view, u.owner));
   const foeCities = view.cities.filter((c) => enemies.has(c.owner));
   const ofDomain = (domain: 'land' | 'sea' | 'air') =>
     mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);
@@ -219,12 +222,22 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     if (u.type !== 'worker' || u.order) continue;
     const jobs = tiles
       .flatMap((t, i) => {
-        if (!t || t.o !== me || cityAt.has(i) || claimed.has(i) || t.i || (occupied.has(i) && i !== u.at))
-          return [];
+        if (!t || t.o !== me || cityAt.has(i) || claimed.has(i) || (occupied.has(i) && i !== u.at)) return [];
+        // A farm makes way when a later discovery reveals something more useful under it.
+        const resource = t.r && resourceDef(t.r);
+        if (t.i && !(resource && resource.improvement)) return [];
         const what = (Object.keys(IMPROVEMENTS) as ImprovementId[]).find((k) =>
           canImprove(t, k, view.you.techs),
         );
-        return what ? [{ i, what, d: distance(grid, u.at, i) - (t.r ? 2 : 0) }] : [];
+        return what
+          ? [
+              {
+                i,
+                what,
+                d: distance(grid, u.at, i) - (resource ? (resource.kind === 'strategic' ? 5 : 2) : 0),
+              },
+            ]
+          : [];
       })
       .sort((a, b) => a.d - b.d);
     const job = jobs.slice(0, 4).find((j) => j.i === u.at || reach(u, j.i));
@@ -253,7 +266,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     view,
     rng,
     mode,
-    enemies,
+    enemies: enemiesOf(view),
     foes,
     foeCities,
     myCities,
@@ -316,18 +329,45 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
         }
       }
     }
+    const camp = u.type === 'scout' ? undefined : nearCamp(u);
+    if (camp !== undefined && go(u, camp)) continue;
     const frontier = explore(u);
     if (frontier !== null && go(u, frontier)) continue;
     if (u.type === 'scout' && progress > 0.4 && mode === 'play') order(u, { do: 'disband' });
     else if (u.order?.do !== 'fortify') order(u, { do: 'fortify' });
   }
 
-  if (mode === 'play') diplomacy();
+  if (mode === 'play') {
+    diplomacy();
+    courtTowns();
+  }
   return plan;
 
   function canEnter(u: ViewUnit, i: number): boolean {
     const t = tiles[i];
     return !!t && !occupied.has(i) && enterCost(t, { def: UNITS[u.type], techs: view.you.techs }) !== null;
+  }
+
+  /** A raider camp close enough to home to be worth clearing. */
+  function nearCamp(u: ViewUnit): number | undefined {
+    if (u.hp < 70) return undefined;
+    return disc(grid, u.at, 8).find(
+      (i) =>
+        tiles[i]?.camp &&
+        !claimed.has(i) &&
+        myCities.some((c) => distance(grid, c.at, i) <= 10) &&
+        !foes.some((f) => f.at === i && UNITS[f.type].strength > UNITS[u.type].strength * 1.2),
+    );
+  }
+
+  /** Spare gold goes to the town that is closest to becoming a friend or an ally. */
+  function courtTowns(): void {
+    const purse = view.you.gold - 40;
+    const choice = view.towns
+      .filter((t) => !t.atWar && t.standing < t.allyAt + 15)
+      .sort((a, b) => a.allyAt - a.standing - (b.allyAt - b.standing))[0];
+    if (choice && purse >= 25 && rng() < 0.3)
+      plan.push({ type: 'gift', town: choice.owner, gold: Math.min(100, Math.floor(purse / 2)) });
   }
 
   /** The closest place that touches unexplored ground. */

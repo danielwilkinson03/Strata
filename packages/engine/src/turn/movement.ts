@@ -28,6 +28,9 @@ import { movesOf, sightOf } from '../strength.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { citiesByTile, reveal, seesUnit, visibleTo } from '../vision.ts';
+import { isSeat, RAIDERS, techsOf } from '../world/owners.ts';
+import { sackCity, spared } from '../world/raiders.ts';
+import { crossing, wadeCost } from '../world/rivers.ts';
 import { captureCity } from './capture.ts';
 
 interface Mover {
@@ -43,7 +46,6 @@ interface Mover {
 }
 
 export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Array): number[] | null {
-  const p = state.players[u.owner]!;
   const def = UNITS[u.type];
   const sight = seen ?? visibleTo(state, u.owner);
   const occupied = new Set(
@@ -51,6 +53,20 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
       .filter((o) => o.owner !== u.owner && seesUnit(state, u.owner, o, sight))
       .map((o) => o.at),
   );
+  if (!isSeat(u.owner))
+    // Raiders know the lie of the land, but not how to build boats or bridges.
+    return findPath({
+      grid: state.grid,
+      tile: (i) => state.tiles[i]!,
+      mover: { def, techs: [] },
+      from: u.at,
+      to,
+      blocked: (i) => {
+        const { o } = state.tiles[i]!;
+        return occupied.has(i) || (o !== undefined && !borderOpen(state, u, o));
+      },
+    });
+  const p = state.players[u.owner]!;
   // Go around friends who are staying put, unless there is no other way.
   const parked = new Set(
     Object.values(state.units)
@@ -101,12 +117,13 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     const tile = state.tiles[next]!;
     const owner = m.unit.owner;
     const def = UNITS[m.unit.type];
+    const who = { def, techs: isSeat(owner) ? techsOf(state, owner) : [] };
     const port = cities.get(next)?.owner;
-    const cost = enterCost(
-      tile,
-      { def, techs: state.players[owner]!.techs },
-      port !== undefined && (port === owner || atWar(state, port, owner)),
-    );
+    const enter = enterCost(tile, who, port !== undefined && (port === owner || atWar(state, port, owner)));
+    const cost =
+      enter === null
+        ? null
+        : enter + wadeCost(state.grid, m.unit.at, next, state.tiles[m.unit.at], tile, who);
     if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
     const moves = movesOf(m.unit);
     if (!first && m.spent + cost > moves) return false;
@@ -173,7 +190,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         tell(state, u.owner, { type: 'captured', unit: other.type, at: u.at } as never);
         tell(state, from, { type: 'lost-unit', unit: other.type, at: u.at } as never);
       }
-    reveal(state, u.owner, u.at, sightOf(u), cities);
+    if (isSeat(u.owner)) reveal(state, u.owner, u.at, sightOf(u), cities);
   };
   const enemyCity = (u: Unit, at: number): boolean => {
     const c = cities.get(at);
@@ -183,6 +200,8 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
   const blocker = (m: Mover): 'none' | 'friend' | 'foreign' | 'enemy' => {
     const at = to(m);
     if (enemyCity(m.unit, at)) return atWar(state, m.unit.owner, cities.get(at)!.owner) ? 'enemy' : 'foreign';
+    // Checked before anything else, because beating an escort would leave its settler to be taken.
+    if (m.unit.owner === RAIDERS && unitsAt(state, at).some((o) => spared(state, o))) return 'foreign';
     let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
     for (const o of unitsAt(state, at)) {
       if (o.owner === m.unit.owner) {
@@ -252,6 +271,10 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     }
     if (!taker) continue;
     const city = cities.get(at);
+    if (city && taker.owner === RAIDERS) {
+      sackCity(state, city, taker);
+      continue;
+    }
     if (city && city.owner !== taker.owner) captureCity(state, city, taker, rng);
     const m = attackers.find((x) => x.unit === taker)!;
     step(m);
@@ -319,7 +342,9 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
   const share = Math.sqrt(attackers.length);
   const seat = target.city?.owner ?? target.unit!.owner;
   const blows = attackers.map((u) => {
-    const power = unitStrength(state, u, 'attack', target.city ? 'city' : roleOf(target.unit!));
+    const power =
+      unitStrength(state, u, 'attack', target.city ? 'city' : roleOf(target.unit!)) *
+      crossing(state.grid, u, at, state.tiles[u.at], state.tiles[at]);
     const defence = target.city
       ? cityStrength(state, target.city)
       : unitStrength(state, target.unit!, 'defend', roleOf(u));

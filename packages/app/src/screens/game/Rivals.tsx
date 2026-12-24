@@ -2,6 +2,7 @@ import { CIVS, type View } from '@strata/engine';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { Towns } from '../Towns.tsx';
 import type { Place, Send } from './shared.ts';
 
 export function Rivals({
@@ -101,6 +102,7 @@ export function Rivals({
           </section>
         );
       })}
+      <Towns view={view} locked={locked} send={send} explain={(id) => place.open({ at: 'entry', id })} />
     </Sheet>
   );
 }

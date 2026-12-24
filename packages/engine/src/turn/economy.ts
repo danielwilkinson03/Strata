@@ -24,6 +24,9 @@ import {
   unitsAt,
 } from '../rules.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
+import { isSeat } from '../world/owners.ts';
+import { hasFreshWater } from '../world/rivers.ts';
+import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
 import { heldByEnemy } from './siege.ts';
 
@@ -38,7 +41,7 @@ export function cityYields(state: GameState, city: City): Yields {
   const techs = state.players[city.owner]!.techs;
   const centre = tileYields({ ...state.tiles[city.at]!, i: undefined, f: undefined }, techs);
   const total = addYields(noYields(), {
-    food: Math.max(centre.food, 2),
+    food: Math.max(centre.food, 2) + (hasFreshWater(state, city.at) ? 1 : 0),
     production: Math.max(centre.production, 1),
     gold: centre.gold + 1,
     science: centre.science,
@@ -60,7 +63,15 @@ export function cityYields(state: GameState, city: City): Yields {
     addYields(percent, BUILDINGS[b].percent);
   }
   for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * (1 + percent[k] / 100) * 10) / 10;
+  if (city.id === homeOf(state, city.owner)) addYields(total, townGifts(state, city.owner));
+  for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * 10) / 10;
   return total;
+}
+
+/** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
+function homeOf(state: GameState, seat: number): string | undefined {
+  const mine = Object.values(state.cities).filter((c) => c.owner === seat);
+  return (mine.find((c) => c.capital) ?? mine[0])?.id;
 }
 
 export function upkeep(state: GameState, seat: number): number {
@@ -74,7 +85,9 @@ export function upkeep(state: GameState, seat: number): number {
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 export function resolveEconomy(state: GameState, rng: Rng): void {
-  const all = Object.values(state.cities).map((city) => ({ city, y: cityYields(state, city) }));
+  // Independent towns look after themselves: see world/towns.ts.
+  const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
+  const all = countries.map((city) => ({ city, y: cityYields(state, city) }));
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   for (const { city, y } of all) {
     const t = totals[city.owner]!;

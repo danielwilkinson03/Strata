@@ -138,7 +138,7 @@ export function resolvePillage(state: GameState): void {
     u.hp = Math.min(MAX_HP, u.hp + 20);
     const p = state.players[u.owner];
     if (p) p.gold = Math.round((p.gold + gold) * 10) / 10;
-    tell(state, u.owner, { type: 'pillaged', what, at: u.at, seat, gold } as never);
+    tell(state, u.owner, { type: 'wrecked', what, at: u.at, seat, gold } as never);
     tell(state, seat, { type: 'lost-land', what, at: u.at, seat: u.owner } as never);
   }
 }
