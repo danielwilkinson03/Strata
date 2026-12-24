@@ -2,16 +2,18 @@ import { tell } from '../combat.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, scoreOf, warKey } from '../rules.ts';
 import type { GameState } from '../types.ts';
+import { isSeat } from '../world/owners.ts';
 
 /**
- * War and peace chosen this turn. A declaration takes effect as the turn ends, so the other side always has
+ * War and peace between countries, chosen this turn. Towns are handled in world/towns.ts.
+ * A declaration takes effect as the turn ends, so the other side always has
  * one full turn of warning before anyone can attack. Peace needs both sides: an offer stays open for the
  * following turn.
  */
 export function resolveDiplomacy(state: GameState): void {
   const { players, turn } = state;
   for (const p of players)
-    for (const seat of p.plan.peace) {
+    for (const seat of p.plan.peace.filter(isSeat)) {
       const other = players[seat]!;
       if (!p.alive || !other.alive || !atWar(state, p.seat, seat)) continue;
       const answered = p.offers[seat] !== undefined || other.plan.peace.includes(p.seat);
@@ -27,7 +29,7 @@ export function resolveDiplomacy(state: GameState): void {
       }
     }
   for (const p of players)
-    for (const seat of p.plan.declare) {
+    for (const seat of p.plan.declare.filter(isSeat)) {
       const other = players[seat]!;
       if (!p.alive || !other.alive || atWar(state, p.seat, seat)) continue;
       state.wars[warKey(p.seat, seat)] = turn;
@@ -35,7 +37,7 @@ export function resolveDiplomacy(state: GameState): void {
       tell(state, seat, { type: 'war', seat: p.seat, byMe: false } as never);
     }
   for (const p of players) {
-    p.plan = { declare: [], peace: [] };
+    p.plan = { declare: [], peace: [], gifts: {} };
     for (const seat of Object.keys(p.offers).map(Number)) if (p.offers[seat]! < turn) delete p.offers[seat];
   }
 }

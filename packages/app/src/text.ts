@@ -1,13 +1,16 @@
 import {
   BUILDINGS,
-  CIVS,
   ERAS,
   type GameEvent,
   IMPROVEMENTS,
   type Item,
+  NATURAL_WONDERS,
   type Order,
+  ownerLook,
   parseItem,
+  RAIDERS,
   TECHS,
+  TOWNS,
   UNITS,
   type View,
   WONDERS,
@@ -49,10 +52,8 @@ export interface News {
   at?: number;
 }
 export function newsFor(e: GameEvent, view: View): News | null {
-  const who = (seat: number) => {
-    const p = view.players[seat]!;
-    return `${p.name} (${CIVS[p.civ].name})`;
-  };
+  const who = (owner: number) => ownerLook(view, owner).name;
+  const whose = (owner: number) => (owner === RAIDERS ? "the raiders'" : `${who(owner)}'s`);
   switch (e.type) {
     case 'founded':
       return { text: `${e.city} was founded.`, tone: 'good', at: e.at };
@@ -66,7 +67,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return { text: `You met ${who(e.seat)}.`, tone: 'plain' };
     case 'fight': {
       const mine = e.mine ? `Your ${UNITS[e.mine].name}` : 'Your city';
-      const theirs = e.theirs ? `${who(e.seat)}'s ${UNITS[e.theirs].name}` : `${who(e.seat)}'s city`;
+      const theirs = e.theirs ? `${whose(e.seat)} ${UNITS[e.theirs].name}` : `${whose(e.seat)} city`;
       const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
       return {
         text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,
@@ -112,7 +113,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'plain',
         at: e.at,
       };
-    case 'wonder': {
+    case 'wonder-built': {
       const { name } = WONDERS[e.wonder];
       if (e.seat === view.seat)
         return { text: `${e.city} completed a wonder: ${name}!`, tone: 'good', at: e.at };
@@ -127,6 +128,30 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'trade-ended':
       return { text: `The trade route from ${e.city} to ${e.to} has ended.`, tone: 'bad', at: e.at };
+    case 'wonder':
+      return {
+        text: `You found ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'camp-cleared':
+      return { text: `You cleared a raider camp and took ${e.gold} gold.`, tone: 'good', at: e.at };
+    case 'sacked':
+      return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
+    case 'pillaged':
+      return { text: `Raiders wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`, tone: 'bad', at: e.at };
+    case 'town-met':
+      return {
+        text: `You met the independent town of ${TOWNS[e.town].name}. ${TOWNS[e.town].story}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'town-fell':
+      return { text: `The independent town of ${TOWNS[e.town].name} has fallen.`, tone: 'plain' };
+    case 'town-ally':
+      return e.on
+        ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
+        : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
     case 'finished':
       return null;
   }

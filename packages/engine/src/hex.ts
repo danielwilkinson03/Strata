@@ -29,6 +29,22 @@ export const rowOf = (g: Grid, i: number): number => Math.floor(i / g.width);
 export const inGrid = (g: Grid, i: number): boolean =>
   Number.isInteger(i) && i >= 0 && i < g.width * g.height;
 
+/**
+ * The tile across one side, or undefined past a pole. Directions count anticlockwise: 0 east, 1 north-east,
+ * 2 north-west, 3 west, 4 south-west, 5 south-east. The opposite of d is (d + 3) % 6.
+ */
+export function neighbourIn(g: Grid, i: number, direction: number): number | undefined {
+  const row = rowOf(g, i);
+  const [dc, dr] = (row % 2 ? ODD_ROW : EVEN_ROW)[direction]!;
+  const r = row + dr;
+  return r < 0 || r >= g.height ? undefined : r * g.width + ((colOf(g, i) + dc + g.width) % g.width);
+}
+/** Which side of `a` touches `b`, or -1 if they are not neighbours. */
+export function directionTo(g: Grid, a: number, b: number): number {
+  for (let d = 0; d < 6; d++) if (neighbourIn(g, a, d) === b) return d;
+  return -1;
+}
+
 const neighbourCache = new Map<string, number[][]>();
 
 /** The tiles touching a tile, in a fixed order. Rows at the poles have fewer. */

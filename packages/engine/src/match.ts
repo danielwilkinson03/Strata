@@ -1,12 +1,13 @@
 import { applyAction } from './actions.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
 import { CIV_IDS, CIVS, type CivId } from './content/civs.ts';
+import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
-import { type Grid, neighbours } from './hex.ts';
-import { DEFAULT_GRID, generateMap } from './mapgen.ts';
+import { neighbours } from './hex.ts';
+import { generateMap } from './mapgen.ts';
 import { type Rng, randomId, shuffle } from './rng.ts';
 import { MAX_HP } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
@@ -14,6 +15,8 @@ import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
 import { viewFor } from './view.ts';
 import { syncVision } from './vision.ts';
+import { pitchFirstCamps } from './world/raiders.ts';
+import { placeTowns } from './world/towns.ts';
 
 export interface SeatSetup {
   kind: 'human' | 'bot';
@@ -24,15 +27,16 @@ export interface MatchSetup {
   speed: SpeedId;
   /** Real players, in seat order. Bots fill the rest. */
   seats: readonly SeatSetup[];
-  grid?: Grid;
+  world?: World;
 }
 
 const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
 
 export function createMatch(setup: MatchSetup, rng: Rng): GameState {
   if (setup.seats.length > SEATS) throw new Error(`A match has ${SEATS} seats`);
-  const grid = setup.grid ?? DEFAULT_GRID;
-  const { tiles, starts } = generateMap(grid, rng, SEATS);
+  const world = setup.world ?? DEFAULT_WORLD;
+  const { grid } = MAP_SIZES[world.size];
+  const { tiles, starts } = generateMap(world, rng, SEATS);
   const taken = new Set(setup.seats.map((s) => s.civ));
   const free = shuffle(
     rng,
@@ -43,8 +47,11 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     speed: setup.speed,
     turnLimit: SPEEDS[setup.speed].turns,
     turn: 1,
+    world: { ...world },
     grid: { ...grid },
     tiles,
+    camps: [],
+    towns: [],
     players: Array.from({ length: SEATS }, (_, seat) => {
       const s = setup.seats[seat] ?? { kind: 'bot' as const, name: '' };
       const civ = s.civ ?? free.pop()!;
@@ -62,7 +69,8 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         spareScience: 0,
         met: [],
         known: tiles.map(() => 0 as const),
-        plan: { declare: [], peace: [] },
+        plan: { declare: [], peace: [], gifts: {} },
+        wonders: [],
         offers: {},
         events: [],
       };
@@ -85,7 +93,9 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
       state.units[id] = { id, type, owner: seat, at, hp: MAX_HP, order: null };
     });
   });
+  placeTowns(state, rng);
   syncVision(state);
+  pitchFirstCamps(state, rng);
   return state;
 }
 

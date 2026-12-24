@@ -47,17 +47,25 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'found-failed':
     case 'wonder-missed':
     case 'trade-ended':
+    case 'sacked':
+    case 'pillaged':
       return 'warning';
-    case 'wonder':
+    case 'wonder-built':
       return e.seat === seat ? 'triumph' : null;
     case 'eliminated':
       return e.seat === seat ? 'defeat' : null;
     case 'fight':
       return usesGuns(e.mine) || usesGuns(e.theirs) ? 'battle-guns' : 'battle-steel';
     case 'captured':
+    case 'camp-cleared':
       return 'battle-steel';
     case 'peace-offer':
+    case 'town-met':
       return 'met';
+    case 'town-ally':
+      return e.on ? 'peace' : 'warning';
+    case 'wonder':
+      return 'learned';
     case 'war':
     case 'peace':
     case 'era':

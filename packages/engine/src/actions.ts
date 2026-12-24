@@ -15,6 +15,8 @@ import { atWar, CITY_SPACING, canImprove, canMake, canStudy, itemCost } from './
 import { planPath } from './turn/movement.ts';
 import type { Action, ActionError, ActionResult, City, GameState, Item, Order, Unit } from './types.ts';
 import { visibleTo } from './vision.ts';
+import { isTown } from './world/owners.ts';
+import { planTown } from './world/towns.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
 const isCount = (v: unknown): v is number =>
@@ -83,6 +85,8 @@ export function parseAction(a: unknown): Action | null {
     case 'declare-war':
     case 'offer-peace':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
+    case 'gift':
+      return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -127,7 +131,9 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (city.paid || !city.making || !canMake(state, city, city.making)) return no('not-allowed');
       const price = buyPrice(city.making, itemCost(city.making, state.speed), city.stock[city.making] ?? 0);
       if (price === null) return no('not-allowed');
-      if (price > p.gold) return no('too-poor');
+      // Gold promised to a town is spoken for.
+      const promised = Object.values(p.plan.gifts).reduce((sum, g) => sum + g, 0);
+      if (price > p.gold - promised) return no('too-poor');
       p.gold = Math.round((p.gold - price) * 10) / 10;
       city.paid = price;
       return OK;
@@ -155,8 +161,13 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       unit.order = action.order;
       return OK;
     }
+    case 'gift':
     case 'declare-war':
     case 'offer-peace': {
+      if (action.type === 'gift' || isTown(action.seat)) {
+        const error = planTown(state, seat, action);
+        return error ? no(error) : OK;
+      }
       const list = action.type === 'declare-war' ? p.plan.declare : p.plan.peace;
       const war = atWar(state, seat, action.seat);
       if (action.on) {

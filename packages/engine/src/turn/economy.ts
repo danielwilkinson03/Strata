@@ -36,6 +36,9 @@ import {
   unitsAt,
 } from '../rules.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
+import { isSeat } from '../world/owners.ts';
+import { hasFreshWater } from '../world/rivers.ts';
+import { townGifts } from '../world/towns.ts';
 import { resolveWonders } from './wonders.ts';
 
 const FREE_UNITS = 4;
@@ -63,7 +66,7 @@ export function cityReport(
   const techs = state.players[city.owner]!.techs;
   const centre = tileYields({ ...state.tiles[city.at]!, i: undefined, f: undefined }, techs);
   const total = addYields(noYields(), {
-    food: Math.max(centre.food, 2),
+    food: Math.max(centre.food, 2) + (hasFreshWater(state, city.at) ? 1 : 0),
     production: Math.max(centre.production, 1),
     gold: centre.gold + 1,
     science: centre.science,
@@ -102,9 +105,18 @@ export function cityReport(
     if (k !== 'food') percent[k] += mood.work;
     total[k] = round1(total[k] * Math.max(0, 1 + percent[k] / 100));
   }
+  // Help from friendly towns arrives whole: moods and buildings do not change it.
+  if (city.id === homeOf(state, city.owner)) addYields(total, townGifts(state, city.owner));
+  for (const k of YIELD_KEYS) total[k] = round1(total[k]);
   const spare = total.food - city.size * 2;
   const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
   return { yields: total, surplus, jobs, idle, happiness };
+}
+
+/** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
+function homeOf(state: GameState, seat: number): string | undefined {
+  const mine = Object.values(state.cities).filter((c) => c.owner === seat);
+  return (mine.find((c) => c.capital) ?? mine[0])?.id;
 }
 
 export function upkeep(state: GameState, seat: number): number {
@@ -117,7 +129,9 @@ export function upkeep(state: GameState, seat: number): number {
 
 export function resolveEconomy(state: GameState, rng: Rng): void {
   const empires = state.players.map((p) => empireOf(state, p.seat));
-  const all = Object.values(state.cities).map((city) => {
+  // Independent towns look after themselves: see world/towns.ts.
+  const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
+  const all = countries.map((city) => {
     const { yields: y, surplus } = cityReport(state, city, empires[city.owner]);
     return { city, y, surplus };
   });

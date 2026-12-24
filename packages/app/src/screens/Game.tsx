@@ -163,7 +163,7 @@ export function Game({ match, act, onLeave }: Props) {
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       const finished = view.you.events.flatMap((e) =>
-        e.type === 'wonder' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
+        e.type === 'wonder-built' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
           ? [e.wonder]
           : [],
       );

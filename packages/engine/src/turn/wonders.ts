@@ -29,12 +29,18 @@ export function resolveWonders(
     if (gift?.gold) owner.gold += scaled(gift.gold, state.speed);
     for (const p of state.players) {
       if (p.seat === city.owner) {
-        tell(state, p.seat, { type: 'wonder', wonder, seat: p.seat, city: city.name, at: city.at } as never);
+        tell(state, p.seat, {
+          type: 'wonder-built',
+          wonder,
+          seat: p.seat,
+          city: city.name,
+          at: city.at,
+        } as never);
         continue;
       }
       // The whole world hears of it, but a country you have not met stays unnamed.
       tell(state, p.seat, {
-        type: 'wonder',
+        type: 'wonder-built',
         wonder,
         seat: p.met.includes(city.owner) ? city.owner : null,
       } as never);

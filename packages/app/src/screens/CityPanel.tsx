@@ -4,9 +4,11 @@ import {
   type Happiness,
   HOST_GOLD,
   type Item,
+  isSeat,
   itemCost,
   type Jobs,
   MOODS,
+  ownerLook,
   SETTINGS,
   SPECIALIST_IDS,
   SPECIALISTS,
@@ -22,7 +24,7 @@ import {
   type Yields as YieldSet,
 } from '@strata/engine';
 import { useState } from 'react';
-import type { EntryId } from '../guide/book.ts';
+import { type EntryId, ownerEntry } from '../guide/book.ts';
 import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
 import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -44,13 +46,13 @@ export function CityCard(props: {
 }) {
   const { view, city, locked, send, onOpen } = props;
   const { own } = city;
-  const owner = view.players[city.owner];
   if (!own)
     return (
       <section className="card">
-        <CardHead {...props} title={city.name} about={owner ? `civ:${owner.civ}` : 'guide:cities'} />
+        <CardHead {...props} title={city.name} about={ownerEntry(view, city.owner)} />
         <p>
-          {owner && `${CIVS[owner.civ].name} · `}size {city.size} · {city.hp}/{city.maxHp} health
+          {isSeat(city.owner) ? ownerLook(view, city.owner).name : 'Independent town'} · size {city.size} ·{' '}
+          {city.hp}/{city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
       </section>

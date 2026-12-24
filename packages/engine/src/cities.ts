@@ -34,7 +34,7 @@ export const MOODS: Record<Mood, { name: string; from: number; work: number; gro
   unhappy: { name: 'Unhappy', from: -4, work: -15, growth: 0.5 },
   unrest: { name: 'Unrest', from: Number.NEGATIVE_INFINITY, work: -35, growth: 0 },
 };
-const BASE_HAPPINESS = 5;
+const BASE_HAPPINESS = 4;
 const PER_CITIZEN = 0.6;
 /** Cities beyond this many make a country harder to keep happy. */
 const EASY_CITIES = 5;
@@ -85,8 +85,9 @@ export function empireOf(state: GameState, seat: number): Empire {
   }
   const kinds = new Set<string>();
   for (const t of state.tiles) {
-    if (t.o !== seat || !t.r || !t.i) continue;
+    if (t.o !== seat || !t.r) continue;
     const def = resourceDef(t.r);
+    // Some, such as pearls, need no improvement: owning the water is enough.
     if (def.kind === 'luxury' && def.improvement === t.i) kinds.add(t.r);
   }
   out.luxuries = kinds.size;

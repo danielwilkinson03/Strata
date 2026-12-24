@@ -1,10 +1,12 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { NATURAL_WONDERS } from './content/natural.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { TECH_IDS, type TechId, techCost, techDef } from './content/techs.ts';
 import {
   addYields,
+  FLOODPLAIN_YIELDS,
   featureDef,
   HILL_YIELDS,
   IMPROVEMENTS,
@@ -18,6 +20,8 @@ import { UNIT_IDS, UNITS, type UnitDef } from './content/units.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
+import { isTown, RAIDERS } from './world/owners.ts';
+import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
 export const CITY_SPACING = 4;
@@ -25,7 +29,9 @@ export const MAX_HP = 100;
 
 export const warKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
 export const atWar = (s: Pick<GameState, 'wars'>, a: number, b: number): boolean =>
-  a !== b && s.wars[warKey(a, b)] !== undefined;
+  a === RAIDERS || b === RAIDERS
+    ? a !== b && !isTown(a) && !isTown(b)
+    : a !== b && s.wars[warKey(a, b)] !== undefined;
 
 export const eraOf = (techs: readonly TechId[]): number =>
   techs.reduce((max, t) => Math.max(max, techDef(t).era), 0);
@@ -99,16 +105,22 @@ export const makeable = (state: GameState, city: City): Item[] =>
     ...WONDER_IDS.map((w) => `wonder:${w}` as const),
   ].filter((i) => canMake(state, city, i));
 
+/** Desert beside a river, such as the banks of the Nile, is some of the best farmland there is. */
+export const isFloodplain = (tile: Tile | ViewTile): boolean => tile.t === 'desert' && !!tile.rv && !tile.h;
+
 /** Yields of one tile for a player with these technologies. */
 export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
+  if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
   const out = addYields(noYields(), terrainDef(tile.t).yields);
   if (terrainDef(tile.t).impassable) return out;
   if (tile.h) addYields(out, HILL_YIELDS);
+  if (isFloodplain(tile)) addYields(out, FLOODPLAIN_YIELDS);
   if (tile.f) addYields(out, featureDef(tile.f).yields);
   if (tile.r && has(techs, resourceDef(tile.r).revealedBy)) addYields(out, resourceDef(tile.r).yields);
   if (tile.i) {
     const def = IMPROVEMENTS[tile.i];
     addYields(out, def.yields);
+    if (tile.i === 'farm' && tile.rv && techs.includes('irrigation')) addYields(out, { food: 1 });
     if (def.later && techs.includes(def.later.tech)) addYields(out, def.later.yields);
   }
   return out;
@@ -117,11 +129,18 @@ export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yie
 /** Whether a worker could build this here. The tile must also belong to the player. */
 export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: readonly TechId[]): boolean {
   const terrain = terrainDef(tile.t);
-  if (terrain.water || terrain.impassable || tile.i === what || !has(techs, IMPROVEMENTS[what].tech))
+  if (
+    terrain.water ||
+    terrain.impassable ||
+    tile.n ||
+    tile.i === what ||
+    !has(techs, IMPROVEMENTS[what].tech)
+  )
     return false;
   const resource = tile.r && has(techs, resourceDef(tile.r).revealedBy) ? resourceDef(tile.r) : null;
   if (resource?.improvement) return resource.improvement === what;
-  if (what === 'farm') return !tile.h && !tile.f && (tile.t === 'grassland' || tile.t === 'plains');
+  if (what === 'farm')
+    return !tile.h && !tile.f && (tile.t === 'grassland' || tile.t === 'plains' || isFloodplain(tile));
   if (what === 'mine') return !!tile.h && !tile.f;
   return false;
 }
@@ -188,7 +207,7 @@ export function findPath(q: PathQuery): number[] | null {
         if (closed.has(n) || (n !== q.to && q.blocked?.(n))) continue;
         const c = cost(n);
         if (c === null) continue;
-        const next = g + c;
+        const next = g + c + wadeCost(q.grid, at, n, q.tile(at), q.tile(n), q.mover);
         if (next < (best.get(n) ?? Number.POSITIVE_INFINITY)) {
           best.set(n, next);
           back.set(n, at);

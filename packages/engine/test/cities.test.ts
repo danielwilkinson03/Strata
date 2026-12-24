@@ -84,6 +84,15 @@ describe('buying with gold', () => {
     }
   });
 
+  it('does not spend gold that is promised to a town', () => {
+    const s = world();
+    act(s, 0, { type: 'produce', city: 'a', item: 'building:monument' });
+    s.players[0]!.plan.gifts = { 101: 490 };
+    expect(act(s, 0, { type: 'buy', city: 'a', on: true })).toEqual({ ok: false, error: 'too-poor' });
+    s.players[0]!.plan.gifts = { 101: 50 };
+    expect(act(s, 0, { type: 'buy', city: 'a', on: true }).ok).toBe(true);
+  });
+
   it('gives the gold back when a city shrinks and can no longer make what it paid for', () => {
     const s = world();
     // Nothing to eat and nothing in store, so the city loses a citizen before it builds.
@@ -162,9 +171,9 @@ describe('wonders', () => {
     s.players[2]!.met = [];
     s.players[0]!.met = s.players[0]!.met.filter((x) => x !== 2);
     endTurn(s);
-    const heard = (seat: number) => viewFor(s, seat).you.events.find((e) => e.type === 'wonder');
+    const heard = (seat: number) => viewFor(s, seat).you.events.find((e) => e.type === 'wonder-built');
     expect(heard(1)).toMatchObject({ seat: 0 });
-    expect(heard(2)).toEqual({ turn: 1, type: 'wonder', wonder: 'stonehenge', seat: null });
+    expect(heard(2)).toEqual({ turn: 1, type: 'wonder-built', wonder: 'stonehenge', seat: null });
     expect(viewFor(s, 2).wonders).toEqual([{ id: 'stonehenge', turn: 1 }]);
     expect(viewFor(s, 1).wonders).toEqual([{ id: 'stonehenge', turn: 1, seat: 0 }]);
   });
@@ -293,12 +302,15 @@ describe('citizens and happiness', () => {
     const c = s.cities.a!;
     c.size = 14;
     const mood = () => happinessOf(c, empireOf(s, 0));
-    expect(mood()).toMatchObject({ total: -3, mood: 'unhappy' });
+    expect(mood()).toMatchObject({ total: -4, mood: 'unhappy' });
     const sad = cityReport(s, c).yields.science;
     c.buildings = ['amphitheatre', 'baths'];
     Object.assign(s.tiles[1001]!, { o: 0, c: 'a', r: 'marble', i: 'quarry' });
-    expect(mood()).toMatchObject({ total: 1, mood: 'content' });
+    expect(mood()).toMatchObject({ total: 0, mood: 'content' });
     expect(cityReport(s, c).yields.science).toBeGreaterThan(sad);
+    // Pearls lie in the water, where nothing can be built, so owning them is enough.
+    Object.assign(s.tiles[1002]!, { o: 0, c: 'a', t: 'coast', r: 'pearls' });
+    expect(mood().total).toBe(1);
     war(s, 0, 1);
     expect(mood().total).toBe(0);
   });
@@ -372,7 +384,7 @@ describe('new requests are checked like any other', () => {
 describe('saved matches and content', () => {
   it('adds the new fields to a match saved before they existed', () => {
     const s = JSON.parse(serialize(world()));
-    s.version = 2;
+    s.version = 3;
     s.cities.a.making = 'building:castle';
     delete s.wonders;
     for (const c of Object.values<Record<string, unknown>>(s.cities))
