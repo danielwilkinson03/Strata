@@ -61,6 +61,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'specialists', city, jobs: { scientist: randomInt(rng, 3) } },
       order({ do: 'move', to: near }),
       order({ do: 'move', to: randomInt(rng, s.tiles.length) }),
+      order({ do: 'road', to: near }),
       order({ do: pick(['shoot', 'nuke']), to: near }),
       order({ do: 'improve', what: key(IMPROVEMENTS) }),
       order({ do: 'upgrade', into: key(UNITS) }),
@@ -116,6 +117,7 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
     if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';
+    if (!view.tiles[i]?.v) t.rd = 1;
   });
   s.sites = s.sites?.filter((x) => view.tiles[x.at]?.v) ?? null;
 }

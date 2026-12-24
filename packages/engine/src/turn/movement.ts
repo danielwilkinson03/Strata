@@ -20,18 +20,30 @@ import {
   unitStrength,
   XP,
 } from '../combat.ts';
+import { bestRoad, MOVE_PARTS } from '../content/roads.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { bordersOpen } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
-import { atWar, enterCost, findPath, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
+import { canPave } from '../roads.ts';
+import {
+  atWar,
+  fastestStep,
+  findPath,
+  isAircraft,
+  isMilitary,
+  slotOf,
+  stepCost,
+  unitsAt,
+  type Mover as Walker,
+} from '../rules.ts';
 import { movesOf, sightOf } from '../strength.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { citiesByTile, reveal, seesUnit, visibleTo } from '../vision.ts';
 import { isSeat, RAIDERS, techsOf } from '../world/owners.ts';
 import { sackCity, spared } from '../world/raiders.ts';
-import { crossing, wadeCost } from '../world/rivers.ts';
+import { crossing } from '../world/rivers.ts';
 import { inTruce, isPaidCamp, mayFight } from '../world/truces.ts';
 import { captureCity } from './capture.ts';
 
@@ -47,8 +59,23 @@ interface Mover {
   due: number;
 }
 
-export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Array): number[] | null {
-  const def = UNITS[u.type];
+/** What decides how fast a unit walks. Roads on an enemy's land are no help: they hold them. */
+const walkerOf = (state: GameState, u: Unit): Walker => ({
+  def: UNITS[u.type],
+  // Raiders and towns only know how to sail, and only in ships.
+  techs: isSeat(u.owner) || UNITS[u.type].domain === 'sea' ? techsOf(state, u.owner) : [],
+  shut: (o) => atWar(state, o, u.owner),
+});
+
+export function planPath(
+  state: GameState,
+  u: Unit,
+  to: number,
+  seen?: Uint8Array,
+  /** For someone building a road, who has to stay on land. */
+  byLand = false,
+): number[] | null {
+  const walker = walkerOf(state, u);
   const sight = seen ?? visibleTo(state, u.owner);
   const occupied = new Set(
     Object.values(state.units)
@@ -64,7 +91,8 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
     return findPath({
       grid: state.grid,
       tile: (i) => state.tiles[i]!,
-      mover: { def, techs: sailTechs(state, u) },
+      mover: walker,
+      fastest: fastestStep(state.tiles),
       from: u.at,
       to,
       blocked: (i) => {
@@ -91,11 +119,14 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
     }
     return t;
   };
+  if (byLand) walker.techs = p.techs.filter((t) => t !== 'sailing');
+  const fastest = fastestStep(p.known);
   const route = (blocked: (i: number) => boolean) =>
     findPath({
       grid: state.grid,
       tile: known,
-      mover: { def, techs: p.techs },
+      mover: walker,
+      fastest,
       from: u.at,
       to,
       ownCity: (i) => {
@@ -114,10 +145,6 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
   return route((i) => parked.has(i) || closed(i)) ?? route(closed);
 }
 
-/** What the owner's movers know. Raiders and towns only know how to sail, and only in ships. */
-const sailTechs = (state: GameState, u: Unit) =>
-  isSeat(u.owner) || UNITS[u.type].domain === 'sea' ? techsOf(state, u.owner) : [];
-
 /** Whether a unit may stand on land that belongs to `owner`. */
 function borderOpen(state: GameState, u: Unit, owner: number): boolean {
   if (owner === u.owner || atWar(state, owner, u.owner) || UNITS[u.type].crossesBorders) return true;
@@ -135,33 +162,51 @@ export function resolveMovement(state: GameState, rng: Rng): void {
   const schedule = (m: Mover, first = false): boolean => {
     const next = m.path[0];
     if (next === undefined) {
-      m.unit.order = null;
+      // Someone building a road still has work to do where they stopped.
+      if (m.unit.order?.do !== 'road') m.unit.order = null;
       return false;
     }
     const tile = state.tiles[next]!;
     const owner = m.unit.owner;
-    const def = UNITS[m.unit.type];
-    const who = { def, techs: sailTechs(state, m.unit) };
     const port = cities.get(next)?.owner;
-    const enter = enterCost(tile, who, port !== undefined && (port === owner || atWar(state, port, owner)));
-    const cost =
-      enter === null
-        ? null
-        : enter + wadeCost(state.grid, m.unit.at, next, state.tiles[m.unit.at], tile, who);
+    const cost = stepCost(
+      state.grid,
+      m.unit.at,
+      next,
+      state.tiles[m.unit.at],
+      tile,
+      walkerOf(state, m.unit),
+      port !== undefined && (port === owner || atWar(state, port, owner)),
+    );
     if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
-    const moves = movesOf(m.unit);
+    const moves = movesOf(m.unit) * MOVE_PARTS;
     if (!first && m.spent + cost > moves) return false;
     m.spent += cost;
     m.due = Math.min(1000, Math.round((m.spent / moves) * 1000));
     return true;
   };
 
+  /** Tells whether a tile still needs the road this unit is building. */
+  const roadWork = (u: Unit) => {
+    const grade = bestRoad(techsOf(state, u.owner));
+    return (i: number): boolean => !!grade && !cities.has(i) && canPave(state.tiles[i]!, u.owner, grade);
+  };
   const aboard = (u: Unit): Unit[] =>
     UNITS[u.type].carries && !cities.has(u.at) ? unitsAt(state, u.at).filter(isAircraft) : [];
   for (const u of Object.values(state.units)) {
-    if (u.order?.do !== 'move' || isAircraft(u)) continue;
+    const { order } = u;
+    if ((order?.do !== 'move' && order?.do !== 'road') || isAircraft(u)) continue;
+    const works = order.do === 'road' ? roadWork(u) : undefined;
+    if (order.do === 'road' && (order.to === u.at || works!(u.at))) continue;
     if (!sight.has(u.owner)) sight.set(u.owner, visibleTo(state, u.owner));
-    const path = planPath(state, u, u.order.to, sight.get(u.owner));
+    let path = planPath(state, u, order.to, sight.get(u.owner), !!works);
+    // Stops at the first tile that has no road yet, to build it there.
+    const gap = works ? (path?.findIndex(works) ?? -1) : -1;
+    if (gap >= 0) path = path!.slice(0, gap + 1);
+    // Land of others stays as it is. The player is told about it at the end.
+    const grade = bestRoad(techsOf(state, u.owner));
+    const wild = (i: number) => !cities.has(i) && !works!(i) && (state.tiles[i]!.rd ?? 0) < grade;
+    if (order.do === 'road' && path && [u.at, ...path].some(wild)) order.gap = true;
     if (!path?.length) {
       u.order = null;
       continue;
@@ -181,7 +226,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
 
   // A unit that got nowhere asks for new orders, instead of waiting behind the same obstacle forever.
   for (const [u, at] of started)
-    if (state.units[u.id] && u.order?.do === 'move' && u.at === at) {
+    if (state.units[u.id] && (u.order?.do === 'move' || u.order?.do === 'road') && u.at === at) {
       u.order = null;
       // One that works alone finds another way by itself.
       if (!u.auto) tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);

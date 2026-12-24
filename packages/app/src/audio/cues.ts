@@ -66,6 +66,7 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.stopped ? 'warning' : 'battle-guns';
     case 'level':
     case 'upgraded':
+    case 'road':
       return 'built';
     case 'wonder-built':
       return e.seat === seat ? 'triumph' : null;

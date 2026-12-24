@@ -1,7 +1,9 @@
 import {
   autoTask,
+  bestRoad,
   CIVS,
   knowsPact,
+  missingLinks,
   RAIDERS,
   tradePartners,
   UNITS,
@@ -225,6 +227,12 @@ export const TIPS: readonly Tip[] = [
     text: 'Workers improve land inside your borders. Send this one to a tile near your city, then choose what to build.',
     when: (m) => can(m, 'improve') && !m.unit!.order && cities(m).length > 0,
     done: (m) => mine(m).some((u) => u.order?.do === 'improve'),
+  },
+  {
+    id: 'road',
+    text: 'You can now build roads. Units go twice as fast on them, and trade along them earns more. Select a Worker in a city and send it to another one, or tap any place and choose to build a road on the way.',
+    when: (m) => can(m, 'improve') && !!bestRoad(m.view.you.techs) && missingLinks(m.view).length > 0,
+    done: (m) => mine(m).some((u) => u.order?.do === 'road'),
   },
   {
     id: 'work-alone',

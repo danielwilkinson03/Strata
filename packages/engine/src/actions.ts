@@ -12,6 +12,7 @@ import { PACT_IDS, PACTS } from './content/pacts.ts';
 import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
+import { bestRoad } from './content/roads.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
@@ -23,6 +24,7 @@ import { WONDERS } from './content/wonders.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
+import { canPave } from './roads.ts';
 import {
   atWar,
   autoTask,
@@ -97,6 +99,7 @@ function parseOrder(o: Record<string, unknown>): Order | null {
     case 'move':
     case 'shoot':
     case 'nuke':
+    case 'road':
       return isCount(o.to) ? { do: o.do, to: o.to } : null;
     case 'improve':
       return isKey(IMPROVEMENTS, o.what) ? { do: 'improve', what: o.what as ImprovementId } : null;
@@ -606,7 +609,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
-export function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null {
+export function checkOrder(state: GameState, u: Unit, order: Order, byLand = false): ActionError | null {
   const def = UNITS[u.type];
   const p = state.players[u.owner]!;
   const tile = state.tiles[u.at]!;
@@ -627,7 +630,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order): ActionError
       if (owners.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       if (known && known.camp && isPaidCamp(state, order.to, u.owner)) return 'paid-off';
       if (owners.length && def.kind === 'civilian') return 'not-allowed';
-      return planPath(state, u, order.to, seen)?.length ? null : 'cannot-reach';
+      return planPath(state, u, order.to, seen, byLand)?.length ? null : 'cannot-reach';
     }
     case 'shoot': {
       if (!def.ranged) return 'not-allowed';
@@ -665,6 +668,13 @@ export function checkOrder(state: GameState, u: Unit, order: Order): ActionError
         !inCity &&
         canImprove(tile, order.what, p.techs);
       return fine ? null : 'not-allowed';
+    }
+    case 'road': {
+      const grade = bestRoad(p.techs);
+      if (!grade || !def.can?.includes('improve') || !inGrid(state.grid, order.to)) return 'not-allowed';
+      if (order.to !== u.at) return checkOrder(state, u, { do: 'move', to: order.to }, true);
+      const inCity = Object.values(state.cities).some((c) => c.at === u.at);
+      return !inCity && canPave(tile, u.owner, grade) ? null : 'not-allowed';
     }
     case 'dig':
       // Someone standing here can see for themselves whether anything is still buried.
