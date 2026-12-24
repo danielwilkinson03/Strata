@@ -449,7 +449,7 @@ export class Art {
   mountain = () => this.get('mountain', mountain);
   feature = (f: FeatureId) => this.get(`feature:${f}`, () => feature(f));
   improvement = (i: ImprovementId) => this.get(`improvement:${i}`, () => improvement(i));
-  landmark = (k: 'wonder' | 'camp') => this.get(`landmark:${k}`, () => landmark(k));
+  landmark = (k: 'wonder' | 'camp' | 'dig') => this.get(`landmark:${k}`, () => landmark(k));
   river = (sides: number) => this.get(`river:${sides}`, () => river(sides));
   resource = (r: ResourceId) => this.get(`resource:${r}`, () => resource(r));
   unit = (t: UnitTypeId, main: string, accent: string) =>
