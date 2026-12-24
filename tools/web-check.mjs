@@ -89,13 +89,32 @@ try {
   let online = true;
   // The iPhone's browser reports every picture it was still unpacking when the page closed as refused.
   let leaving = false;
+  const loading = new Set();
+  let lastLoad = 0;
   const go = async (address) => {
     leaving = true;
+    loading.clear();
     await page.goto(address, { waitUntil: 'commit' });
     leaving = false;
     await page.waitForLoadState();
   };
+  /** Waits until nothing has loaded for a moment. Music does not count: its request stays open while it plays. */
+  const loaded = async () => {
+    for (let i = 0; loading.size || Date.now() - lastLoad < 500; i++) {
+      if (i > 300) throw new Error(`Still loading ${[...loading].map((r) => r.url()).join(', ')}`);
+      await page.waitForTimeout(100);
+    }
+  };
   const watch = () => {
+    page.on('request', (r) => {
+      if (r.resourceType() !== 'media' && r.url().startsWith('http')) loading.add(r);
+      lastLoad = Date.now();
+    });
+    for (const end of ['requestfinished', 'requestfailed'])
+      page.on(end, (r) => {
+        loading.delete(r);
+        lastLoad = Date.now();
+      });
     page.setDefaultTimeout(30_000);
     page.on('pageerror', (e) => leaving || problems.push(e.message));
     // Anything the browser rules above forbid is always a fault. Other trouble is, except where it is on purpose.
@@ -128,7 +147,9 @@ try {
   await go(`${HOME}?test`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   await page.getByText('Turn 2/').waitFor();
-  await page.waitForLoadState('networkidle');
+  // Long enough for the music to begin, so that this goes the same way on a fast and a slow computer.
+  await page.waitForTimeout(1500);
+  await loaded();
   // Closing the site is a more honest test than the browser's own offline switch, which not every browser applies
   // to the helper.
   online = false;
