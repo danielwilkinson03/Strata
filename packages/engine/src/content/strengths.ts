@@ -92,14 +92,14 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Golden Age of Athens',
     story:
       'In the 5th century BC, wealth and power made Athens a centre of the arts and of thought. The playwrights Aeschylus, Sophocles and Euripides all lived and worked there.',
-    effects: { people: 40 },
+    effects: { people: 40, capital: { culture: 2 } },
     sources: wiki('Fifth-century_Athens'),
   },
   china: {
     name: 'Imperial Examinations',
     story:
       'China chose officials by examination, on merit and not by birth. Under the Tang dynasty the examinations were first held systematically, and became the main path to high office.',
-    effects: { capital: { science: 1, culture: 1 } },
+    effects: { capital: { culture: 1 }, people: 20 },
     sources: wiki('Imperial_examination'),
   },
   ethiopia: {
