@@ -1,12 +1,17 @@
 import type { Rng } from '../rng.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { resolveAirMoves } from './air.ts';
 import { checkEliminated } from './capture.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
-import { resolveEconomy, resolveHealing } from './economy.ts';
+import { resolveEconomy } from './economy.ts';
+import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
+import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
+import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
+import { resolveCityFire } from './siege.ts';
 
 /** How many turns of news each player keeps. */
 const NEWS_TURNS = 12;
@@ -18,17 +23,26 @@ const NEWS_TURNS = 12;
 export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
+  const walls = new Map(Object.values(state.cities).map((c) => [c.id, c.hp]));
+
   resolveRanged(state, rng);
+  resolveNukes(state, rng);
   resolveMovement(state, rng);
+  resolveCityFire(state, rng);
+  resolveAirMoves(state);
+  resolvePillage(state);
   resolveFounding(state, rng);
   resolveWork(state);
+  resolveUpgrades(state);
+  resolveFallout(state);
   checkEliminated(state);
   resolveEconomy(state, rng);
 
   const units = Object.values(state.units);
   const moved = new Set(units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id));
   const fought = new Set(units.filter((u) => u.hp < (before.get(u.id)?.hp ?? 0)).map((u) => u.id));
-  resolveHealing(state, fought, moved);
+  resolveHealing(state, fought, moved, walls);
+  resolvePromotions(state);
 
   resolveDiplomacy(state);
   syncVision(state);

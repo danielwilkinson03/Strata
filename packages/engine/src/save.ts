@@ -7,12 +7,24 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type Saved = Record<string, unknown> & { version: number };
 
 /** MIGRATIONS[n] turns a version n match into version n + 1. */
-export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {};
+export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
+  // Units gained experience, and what players remember of a city gained its strength.
+  1: (old) => {
+    // biome-ignore lint/suspicious/noExplicitAny: an old match has no type any more
+    const s = old as any;
+    for (const u of Object.values<object>(s.units)) Object.assign(u, { xp: 0, perks: [], pick: null });
+    // Corrected as soon as the player next sees the city.
+    for (const p of s.players)
+      for (const k of p.known)
+        if (k?.city) k.city.strength = Math.round(12 + k.city.size + (k.city.maxHp - 100) / 3);
+    return s;
+  },
+};
 
 export const serialize = (state: GameState): string => JSON.stringify(state);
 

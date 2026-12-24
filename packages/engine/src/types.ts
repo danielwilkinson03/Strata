@@ -1,5 +1,6 @@
 import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
+import type { PerkId } from './content/perks.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
@@ -26,6 +27,8 @@ export interface Tile {
   c?: string;
   /** Improvement being built, and the turns of work left */
   w?: { i: ImprovementId; left: number };
+  /** Fallout from a nuclear weapon, and the turns until it fades */
+  x?: number;
 }
 
 /** What a player last saw on a tile, beyond the terrain, which never changes. */
@@ -33,6 +36,7 @@ export interface TileMemory {
   f?: FeatureId;
   i?: ImprovementId;
   o?: number;
+  x?: number;
   city?: CityGlimpse;
 }
 /** What anyone who sees a city can tell about it. */
@@ -43,15 +47,25 @@ export interface CityGlimpse {
   size: number;
   hp: number;
   maxHp: number;
+  /** Defence strength, including whoever is guarding it. */
+  strength: number;
   capital?: true;
 }
 
 export type Order =
   | { do: 'move'; to: number }
+  /** Shoot from a distance. For aircraft, fly out, strike and return. */
   | { do: 'shoot'; to: number }
+  /** Launch a nuclear weapon. */
+  | { do: 'nuke'; to: number }
   | { do: 'found' }
   | { do: 'improve'; what: ImprovementId }
+  /** Dig in. Aircraft and missiles simply stand by. */
   | { do: 'fortify' }
+  /** Fighters only: meet enemy aircraft that strike nearby. */
+  | { do: 'patrol' }
+  | { do: 'pillage' }
+  | { do: 'upgrade' }
   | { do: 'wait' }
   | { do: 'disband' };
 
@@ -62,6 +76,10 @@ export interface Unit {
   at: number;
   hp: number;
   order: Order | null;
+  xp: number;
+  perks: PerkId[];
+  /** The promotion chosen for this unit. It takes effect as the turn ends. */
+  pick: PerkId | null;
 }
 
 export type Item = `unit:${UnitTypeId}` | `building:${BuildingId}`;
@@ -113,6 +131,15 @@ export type GameEvent = { turn: number } & (
   | { type: 'broke'; unit: UnitTypeId }
   | { type: 'blocked'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
+  | { type: 'level'; unit: UnitTypeId; at: number }
+  | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
+  | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
+  | { type: 'pillaged'; what: ImprovementId; at: number; seat: number; gold: number }
+  | { type: 'lost-land'; what: ImprovementId; at: number; seat: number }
+  | { type: 'no-supply'; city: string; item: Item; at: number }
+  /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
+  | { type: 'nuke'; by: number; at?: number; stopped: boolean }
+  | { type: 'nuke-loss'; at: number; units: number; city?: string }
   | { type: 'finished' }
 );
 
@@ -166,6 +193,7 @@ export type Action =
   | { type: 'research'; tech: TechId }
   | { type: 'produce'; city: string; item: Item | null }
   | { type: 'order'; unit: string; order: Order | null }
+  | { type: 'promote'; unit: string; perk: PerkId | null }
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'confirm' };
@@ -180,7 +208,8 @@ export type ActionError =
   | 'not-allowed'
   | 'cannot-reach'
   | 'no-target'
-  | 'at-peace';
+  | 'at-peace'
+  | 'too-expensive';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
 export interface ViewTile {
@@ -190,6 +219,7 @@ export interface ViewTile {
   r?: ResourceId;
   i?: ImprovementId;
   o?: number;
+  x?: number;
   /** Own tiles only: the city that works it, and work in progress. */
   c?: string;
   w?: { i: ImprovementId; left: number };
@@ -202,8 +232,12 @@ export interface ViewUnit {
   owner: number;
   at: number;
   hp: number;
+  /** Everyone who sees a unit can tell what it is trained in. */
+  perks: PerkId[];
   /** Own units only. */
   order?: Order | null;
+  xp?: number;
+  pick?: PerkId | null;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -254,6 +288,8 @@ export interface View {
     /** Cost of each technology you could study now. */
     choices: { tech: TechId; cost: number }[];
     plan: { declare: number[]; peace: number[] };
+    /** Strategic resources: units they can support, and units that use them. */
+    supply: Partial<Record<ResourceId, { have: number; used: number }>>;
     events: GameEvent[];
   };
   ending: Ending | null;

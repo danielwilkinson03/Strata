@@ -9,7 +9,9 @@ import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { CITY_SPACING, canImprove, enterCost, findPath, parseItem, tileYields } from '../rules.ts';
+import { rangeOf } from '../strength.ts';
 import type { Action, Item, Order, View, ViewCity, ViewUnit } from '../types.ts';
+import { bestShot, commandAircraft, commandShips, type Forces, goodAttack, improveForces } from './forces.ts';
 
 export type BotPlan = Action[];
 
@@ -23,10 +25,18 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const enemies = new Set(view.players.filter((p) => p.atWar && p.alive).map((p) => p.seat));
   const foes = view.units.filter((u) => enemies.has(u.owner));
   const foeCities = view.cities.filter((c) => enemies.has(c.owner));
-  const army = mine.filter((u) => UNITS[u.type].kind === 'military' && u.type !== 'scout');
+  const ofDomain = (domain: 'land' | 'sea' | 'air') =>
+    mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);
+  const army = ofDomain('land').filter((u) => u.type !== 'scout');
+  const ships = ofDomain('sea');
+  const planes = ofDomain('air');
   const progress = view.turn / view.turnLimit;
   /** Tiles already promised to a unit this turn, so the bot does not get in its own way. */
-  const claimed = new Set<number>();
+  const claimed = new Set(
+    mine
+      .filter((u) => UNITS[u.type].kind === 'civilian' && u.order && u.order.do !== 'move')
+      .map((u) => u.at),
+  );
   const order = (u: ViewUnit, o: Order) => {
     plan.push({ type: 'order', unit: u.id, order: o });
     if (o.do === 'move') claimed.add(o.to);
@@ -76,10 +86,15 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   let settlers = mine.filter((u) => u.type === 'settler').length;
   let workers = mine.filter((u) => u.type === 'worker').length;
   let soldiers = army.length;
+  let navy = ships.length;
+  let wings = planes.length;
+  let siege = army.filter((u) => UNITS[u.type].role === 'siege').length;
   for (const c of myCities) {
     const p = parseItem(c.own!.making ?? ('' as Item));
     if (p.unit === 'settler') settlers++;
     else if (p.unit === 'worker') workers++;
+    else if (p.unit && UNITS[p.unit].domain === 'sea') navy++;
+    else if (p.unit && UNITS[p.unit].domain === 'air') wings++;
     else if (p.unit) soldiers++;
   }
   const wantCities = Math.min(8, 3 + Math.floor(progress * 12));
@@ -101,16 +116,30 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
       })
       .map((o) => {
         const def = UNITS[parseItem(o.item).unit!];
+        // Mostly front-line soldiers, some siege weapons to open cities, and a few crews once planes fly.
+        const wanted =
+          def.role === 'siege'
+            ? siege < soldiers / 4
+              ? 1.25
+              : 0.5
+            : def.role === 'antiair'
+              ? foes.some((u) => UNITS[u.type].domain === 'air')
+                ? 1.1
+                : 0.6
+              : 1;
         return {
           item: o.item,
-          power: Math.max(def.strength, (def.ranged?.strength ?? 0) * 0.95) * (0.9 + rng() * 0.2),
+          role: def.role,
+          power: Math.max(def.strength, (def.ranged?.strength ?? 0) * 0.95) * wanted * (0.85 + rng() * 0.3),
         };
       })
       .sort((a, b) => b.power - a.power)[0];
-    if (soldier && !guarded && (soldiers < myCities.length || enemies.size)) {
+    const recruit = () => {
       soldiers++;
-      return soldier.item;
-    }
+      if (soldier!.role === 'siege') siege++;
+      return soldier!.item;
+    };
+    if (soldier && !guarded && (soldiers < myCities.length || enemies.size)) return recruit();
     if (
       settlers === 0 &&
       myCities.length < wantCities &&
@@ -125,18 +154,47 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
       workers++;
       return 'unit:worker';
     }
-    if (soldier && soldiers < wantArmy && rng() < 0.6) {
-      soldiers++;
-      return soldier.item;
-    }
+    if (soldier && soldiers < wantArmy && rng() < 0.6) return recruit();
     const poor = view.you.income.gold < 1;
+    const special = poor ? null : chooseSpecial(options);
+    if (special) return special;
     const building = options
       .filter((o) => {
         const { building: b } = parseItem(o.item);
         return b && !(poor && BUILDINGS[b].upkeep > 0);
       })
       .sort((a, b) => a.cost - b.cost)[0];
-    return building?.item ?? (soldiers < wantArmy * 1.5 && !poor ? (soldier?.item ?? null) : null);
+    return building?.item ?? (soldier && soldiers < wantArmy * 1.5 && !poor ? recruit() : null);
+  }
+
+  /** Ships, aircraft and nuclear weapons, once the army at home is in order. */
+  function chooseSpecial(options: readonly { item: Item; cost: number }[]): Item | null {
+    if (soldiers < myCities.length) return null;
+    const strongest = (domain: 'sea' | 'air') =>
+      options
+        .flatMap((o) => {
+          const { unit } = parseItem(o.item);
+          if (!unit) return [];
+          const def = UNITS[unit];
+          if (def.domain !== domain || def.nuke || def.carries) return [];
+          return [
+            { item: o.item, v: Math.max(def.strength, def.ranged?.strength ?? 0) * (0.75 + rng() * 0.5) },
+          ];
+        })
+        .sort((a, b) => b.v - a.v)[0]?.item;
+    const ship = strongest('sea');
+    if (ship && navy < 1 + myCities.length * (enemies.size ? 0.6 : 0.35) && rng() < 0.5) {
+      navy++;
+      return ship;
+    }
+    const plane = strongest('air');
+    if (plane && wings < 1 + myCities.length * (enemies.size ? 0.9 : 0.5) && rng() < 0.6) {
+      wings++;
+      return plane;
+    }
+    const nukes = planes.filter((u) => UNITS[u.type].nuke).length;
+    const bomb = options.find((o) => UNITS[parseItem(o.item).unit ?? 'worker'].nuke);
+    return bomb && enemies.size && nukes < 1 && rng() < 0.12 ? bomb.item : null;
   }
 
   // Settlers
@@ -191,17 +249,38 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     .sort((a, b) => a.d - b.d)[0]?.c;
   const strike = army.filter((u) => !homeOf.has(u.id));
 
+  const forces: Forces = {
+    view,
+    rng,
+    mode,
+    enemies,
+    foes,
+    foeCities,
+    myCities,
+    target,
+    order,
+    go,
+    explore,
+    add: (a) => plan.push(a),
+  };
+  const busy = improveForces(forces, [...army, ...ships, ...planes]);
+  const free = (u: ViewUnit) => !busy.has(u.id);
+  commandShips(forces, ships.filter(free));
+  commandAircraft(forces, planes.filter(free));
+
   for (const u of mine) {
     const def = UNITS[u.type];
-    if (def.kind !== 'military' || (u.order && (mode === 'cover' || u.order.do !== 'fortify'))) continue;
+    if (def.kind !== 'military' || def.domain !== 'land' || busy.has(u.id)) continue;
+    if (u.order && (mode === 'cover' || u.order.do !== 'fortify')) continue;
     const home = homeOf.get(u.id);
-    const inRange = def.ranged
-      ? [...foes.map((f) => f.at), ...foeCities.map((c) => c.at)].filter(
-          (at) => tiles[at]?.v && distance(grid, u.at, at) <= def.ranged!.range,
-        )
-      : [];
-    if (inRange.length) {
-      order(u, { do: 'shoot', to: inRange[0]! });
+    const shot = bestShot(forces, u);
+    if (shot !== null) {
+      order(u, { do: 'shoot', to: shot });
+      continue;
+    }
+    const under = tiles[u.at]!;
+    if (under.i && under.o !== undefined && enemies.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
+      order(u, { do: 'pillage' });
       continue;
     }
     if (u.hp < 45) {
@@ -210,8 +289,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     }
     const prey = foes
       .filter((f) => distance(grid, u.at, f.at) <= (home ? 2 : 4) && !cityAt.has(f.at))
-      .filter((f) => def.strength * (u.hp / 100 + 0.4) > UNITS[f.type].strength * 0.8)
-      .filter((f) => !!terrainDef(tiles[f.at]!.t).water === (def.domain === 'sea'))
+      .filter((f) => !terrainDef(tiles[f.at]!.t).water && UNITS[f.type].domain === 'land')
+      .filter((f) => UNITS[f.type].kind === 'civilian' || goodAttack(forces, u, f.at))
       .sort((a, b) => a.hp - b.hp)[0];
     if (prey && !def.ranged && go(u, prey.at)) continue;
     if (home) {
@@ -222,12 +301,20 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     }
     if (target && strike.length >= 3 && u.type !== 'scout') {
       const d = distance(grid, u.at, target.at);
-      if (def.ranged && d > def.ranged.range) {
-        const spot = disc(grid, target.at, def.ranged.range).find(
-          (i) => distance(grid, i, target.at) === def.ranged!.range && !claimed.has(i) && canEnter(u, i),
+      const range = rangeOf(u);
+      if (range && d > range) {
+        const spot = disc(grid, target.at, range).find(
+          (i) => distance(grid, i, target.at) === range && !claimed.has(i) && canEnter(u, i),
         );
         if (spot !== undefined && go(u, spot)) continue;
-      } else if (!def.ranged && go(u, target.at)) continue;
+      } else if (!range) {
+        // Close in, and storm the walls once that is survivable. Until then, hold the gates.
+        const ready = d > 1 || goodAttack(forces, u, target.at) || target.hp < target.maxHp * 0.35;
+        if (ready ? go(u, target.at) : true) {
+          if (!ready && u.order?.do !== 'fortify') order(u, { do: 'fortify' });
+          continue;
+        }
+      }
     }
     const frontier = explore(u);
     if (frontier !== null && go(u, frontier)) continue;

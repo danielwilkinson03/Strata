@@ -1,5 +1,5 @@
 /** All map art is drawn by this code, so there are no outside assets to license. */
-import type { FeatureId, ImprovementId, ResourceId, TerrainId, UnitTypeId } from '@strata/engine';
+import type { FeatureId, ImprovementId, ResourceId, Role, TerrainId, UnitTypeId } from '@strata/engine';
 import { UNITS } from '@strata/engine';
 import { Graphics, type Renderer, type Texture } from 'pixi.js';
 
@@ -242,8 +242,29 @@ type Look =
   | 'gun'
   | 'tank'
   | 'ship'
-  | 'drone';
-const LOOKS: Record<UnitTypeId, Look> = {
+  | 'drone'
+  | 'plane'
+  | 'missile';
+/** Used for any unit without a look of its own below. */
+const ROLE_LOOKS: Record<Role, Look> = {
+  civilian: 'worker',
+  recon: 'scout',
+  melee: 'gun',
+  spear: 'spear',
+  ranged: 'gun',
+  siege: 'siege',
+  mounted: 'horse',
+  armour: 'tank',
+  antiair: 'siege',
+  helicopter: 'drone',
+  ship: 'ship',
+  submarine: 'ship',
+  carrier: 'ship',
+  fighter: 'plane',
+  bomber: 'plane',
+  missile: 'missile',
+};
+const LOOKS: Partial<Record<UnitTypeId, Look>> = {
   settler: 'settler',
   worker: 'worker',
   scout: 'scout',
@@ -315,6 +336,20 @@ function unit(type: UnitTypeId, main: string, accent: string): Graphics {
         .lineTo(0, -10)
         .lineTo(7, -1)
         .lineTo(0, -1),
+    plane: () =>
+      g.moveTo(0, -10).lineTo(0, 9).moveTo(-10, 2).lineTo(0, -4).lineTo(10, 2).moveTo(-4, 9).lineTo(4, 9),
+    missile: () =>
+      g
+        .moveTo(-3, 6)
+        .lineTo(-3, -5)
+        .lineTo(0, -11)
+        .lineTo(3, -5)
+        .lineTo(3, 6)
+        .closePath()
+        .moveTo(-3, 3)
+        .lineTo(-8, 9)
+        .moveTo(3, 3)
+        .lineTo(8, 9),
     drone: () =>
       g
         .moveTo(-8, -6)
@@ -326,7 +361,7 @@ function unit(type: UnitTypeId, main: string, accent: string): Graphics {
         .circle(8, -6, 3)
         .circle(-8, 6, 3),
   };
-  return lines[LOOKS[type]]().stroke(ink);
+  return lines[LOOKS[type] ?? ROLE_LOOKS[UNITS[type].role]]().stroke(ink);
 }
 
 function city(size: number, main: string): Graphics {

@@ -7,6 +7,7 @@ import {
   IMPROVEMENTS,
   type ImprovementId,
   itemCost,
+  movesOf,
   parseItem,
   researchCost,
   TECHS,
@@ -21,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { itemName, newsFor, orderText, plural, signed, yearText } from '../text.ts';
+import { ServiceOrders, strengthText, UnitService } from './game/UnitService.tsx';
 
 type Panel = 'research' | 'production' | 'players' | 'news' | null;
 interface Props {
@@ -63,7 +65,8 @@ export function Game({ match, act, onLeave }: Props) {
         view.cities.some((c) => c.own && c.at === tile);
       if (!own) {
         const shoot = targets(view, mine).includes(tile);
-        void send({ type: 'order', unit: mine.id, order: { do: shoot ? 'shoot' : 'move', to: tile } });
+        const how = !shoot ? 'move' : UNITS[mine.type].nuke ? 'nuke' : 'shoot';
+        void send({ type: 'order', unit: mine.id, order: { do: how, to: tile } });
         return;
       }
     }
@@ -362,7 +365,8 @@ function itemBlurb(item: Parameters<typeof itemCost>[0]): string {
     const u = UNITS[unit];
     if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';
     if (u.can?.includes('improve')) return 'Improves the land around your cities.';
-    return `Strength ${u.strength}${u.ranged ? `, ranged ${u.ranged.strength}` : ''}, moves ${u.moves}`;
+    const text = strengthText(unit);
+    return `${text[0]!.toUpperCase()}${text.slice(1)}${u.moves ? `, ${plural(u.moves, 'move')}` : ''}`;
   }
   const b = BUILDINGS[building!];
   const parts = [
@@ -437,10 +441,12 @@ function UnitCard(props: {
     <section className="card">
       <h3>{def.name}</h3>
       <p>
-        {unit.hp}/100 health · {plural(def.moves, 'move')}
-        {def.strength > 0 && ` · strength ${def.strength}`}
+        {unit.hp}/100 health
+        {def.moves > 0 && ` · ${plural(movesOf(unit), 'move')}`}
+        {def.kind === 'military' && ` · ${strengthText(unit.type)}`}
       </p>
       <p className="status">{orderText(unit.order)}</p>
+      <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
         {unit.order ? (
           <button type="button" disabled={locked} onClick={() => order(null)}>
@@ -464,11 +470,7 @@ function UnitCard(props: {
                 Build {IMPROVEMENTS[k].name.toLowerCase()}
               </button>
             ))}
-            {def.kind === 'military' && (
-              <button type="button" disabled={locked} onClick={() => order({ do: 'fortify' })}>
-                Fortify
-              </button>
-            )}
+            <ServiceOrders view={view} unit={unit} locked={locked} order={order} />
             <button type="button" disabled={locked} onClick={() => order({ do: 'wait' })}>
               Wait
             </button>

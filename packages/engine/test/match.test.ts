@@ -115,8 +115,10 @@ describe('content', () => {
       }
   });
   it('only refers to things that exist', () => {
-    for (const u of Object.values(UNITS))
+    for (const u of Object.values(UNITS)) {
       for (const t of [u.tech, u.obsolete]) if (t) expect(TECHS).toHaveProperty(t);
+      if (u.upgrade) expect(UNITS).toHaveProperty(u.upgrade);
+    }
   });
   it('records a source for every country', () => {
     for (const c of Object.values(CIVS)) {

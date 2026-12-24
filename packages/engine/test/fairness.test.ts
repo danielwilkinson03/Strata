@@ -4,9 +4,11 @@ import {
   applyAction,
   coverSeat,
   deserialize,
+  isAircraft,
   parseAction,
   seededRng,
   serialize,
+  slotOf,
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
@@ -62,7 +64,7 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'type']);
+      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players) if (!p.met) expect(p.score).toBeUndefined();
     v.tiles.forEach((t) => {
@@ -155,6 +157,9 @@ describe('turn rules', () => {
       { type: 'order', unit: 'abc', order: { do: 'move', to: -1 } },
       { type: 'order', unit: 'abc', order: { do: 'move', to: 1.5 } },
       { type: 'order', unit: 'abc', order: { do: 'improve', what: 'valueOf' } },
+      { type: 'order', unit: 'abc', order: { do: 'nuke', to: 'everywhere' } },
+      { type: 'promote', unit: 'abc', perk: 'constructor' },
+      { type: 'promote', unit: '__proto__', perk: null },
       { type: 'declare-war', seat: '1', on: true },
     ])
       expect(parseAction(bad)).toBeNull();
@@ -217,6 +222,7 @@ describe('nothing is wasted or stuck', () => {
     const { state } = arena([]);
     state.cities.a = { ...city('a', 0, 1000), making: 'unit:warrior', stock: { 'unit:warrior': 20 } };
     state.players[0]!.techs.push('mining', 'bronze-working', 'iron-working');
+    Object.assign(state.tiles[1000]!, { o: 0, r: 'iron' });
     endTurn(state);
     expect(state.cities.a.making).toBe('unit:swordsman');
     expect(state.cities.a.stock['unit:swordsman']).toBeGreaterThan(20);
@@ -296,7 +302,8 @@ describe('clashes', () => {
     playTo(s, 200);
     const seen = new Map<number, string[]>();
     for (const u of Object.values(s.units)) {
-      const kind = ['settler', 'worker'].includes(u.type) ? 'civilian' : 'military';
+      if (isAircraft(u)) continue;
+      const kind = slotOf(u);
       seen.set(u.at, [...(seen.get(u.at) ?? []), `${u.owner} ${kind}`]);
     }
     for (const here of seen.values()) {

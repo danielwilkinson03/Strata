@@ -1,15 +1,18 @@
+import { cityStrength } from './combat.ts';
 import { UNITS } from './content/units.ts';
-import { disc } from './hex.ts';
+import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
-import type { City, CityGlimpse, GameState, TileMemory } from './types.ts';
+import { sightOf } from './strength.ts';
+import type { City, CityGlimpse, GameState, TileMemory, Unit } from './types.ts';
 
-export const glimpse = (c: City): CityGlimpse => ({
+export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   id: c.id,
   name: c.name,
   owner: c.owner,
   size: c.size,
   hp: c.hp,
   maxHp: cityMaxHp(c),
+  strength: Math.round(cityStrength(state, c)),
   ...(c.capital ? { capital: true as const } : {}),
 });
 
@@ -17,7 +20,7 @@ export const glimpse = (c: City): CityGlimpse => ({
 export function visibleTo(state: GameState, seat: number): Uint8Array {
   const seen = new Uint8Array(state.tiles.length);
   for (const u of Object.values(state.units))
-    if (u.owner === seat) for (const t of disc(state.grid, u.at, UNITS[u.type].sight)) seen[t] = 1;
+    if (u.owner === seat) for (const t of disc(state.grid, u.at, sightOf(u))) seen[t] = 1;
   for (const c of Object.values(state.cities))
     if (c.owner === seat) for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
   state.tiles.forEach((t, i) => {
@@ -26,14 +29,30 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
   return seen;
 }
 
+const SONAR_RANGE = 3;
+
+/** Whether a seat can see a unit, given the tiles it can see. Submarines hide unless something is close. */
+export function seesUnit(state: GameState, seat: number, u: Unit, seen: Uint8Array): boolean {
+  if (u.owner === seat) return true;
+  if (!seen[u.at]) return false;
+  if (!UNITS[u.type].hidden) return true;
+  const near = (at: number, range: number) => distance(state.grid, at, u.at) <= range;
+  return (
+    Object.values(state.units).some(
+      (o) => o.owner === seat && near(o.at, UNITS[o.type].sonar ? SONAR_RANGE : 1),
+    ) || Object.values(state.cities).some((c) => c.owner === seat && near(c.at, 1))
+  );
+}
+
 function remember(state: GameState, seat: number, i: number, cities: Map<number, City>): void {
   const t = state.tiles[i]!;
   const m: TileMemory = {};
   if (t.f) m.f = t.f;
   if (t.i) m.i = t.i;
   if (t.o !== undefined) m.o = t.o;
+  if (t.x) m.x = t.x;
   const city = cities.get(i);
-  if (city) m.city = glimpse(city);
+  if (city) m.city = glimpse(state, city);
   state.players[seat]!.known[i] = m;
 }
 
@@ -68,7 +87,7 @@ export function syncVision(state: GameState): void {
         other.events.push({ turn: state.turn, type: 'met', seat: p.seat });
       }
     };
-    for (const u of Object.values(state.units)) if (seen[u.at]) meet(u.owner);
+    for (const u of Object.values(state.units)) if (seesUnit(state, p.seat, u, seen)) meet(u.owner);
     for (const c of Object.values(state.cities)) if (seen[c.at]) meet(c.owner);
   }
 }

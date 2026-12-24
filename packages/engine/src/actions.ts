@@ -4,14 +4,19 @@
  * against what that player may do and see. A rejected request changes nothing.
  */
 import { BUILDINGS } from './content/buildings.ts';
+import { PERKS, type PerkId } from './content/perks.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, terrainDef } from './content/terrain.ts';
 import { UNITS } from './content/units.ts';
 import { disc, distance, inGrid } from './hex.ts';
-import { atWar, CITY_SPACING, canImprove, canMake, canResearch } from './rules.ts';
+import { atWar, CITY_SPACING, canImprove, canMake, canResearch, isAircraft } from './rules.ts';
+import { rangeOf } from './strength.ts';
+import { supplyOf } from './supply.ts';
+import { canRebase } from './turn/air.ts';
 import { planPath } from './turn/movement.ts';
+import { canPillage, perkChoices, upgradeCost, upgradeFor } from './turn/service.ts';
 import type { Action, ActionError, ActionResult, GameState, Item, Order, Unit } from './types.ts';
-import { visibleTo } from './vision.ts';
+import { seesUnit, visibleTo } from './vision.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
 const isCount = (v: unknown): v is number =>
@@ -23,11 +28,15 @@ function parseOrder(o: Record<string, unknown>): Order | null {
   switch (o.do) {
     case 'move':
     case 'shoot':
+    case 'nuke':
       return isCount(o.to) ? { do: o.do, to: o.to } : null;
     case 'improve':
       return isKey(IMPROVEMENTS, o.what) ? { do: 'improve', what: o.what as ImprovementId } : null;
     case 'found':
     case 'fortify':
+    case 'patrol':
+    case 'pillage':
+    case 'upgrade':
     case 'wait':
     case 'disband':
       return { do: o.do };
@@ -59,6 +68,9 @@ export function parseAction(a: unknown): Action | null {
       const order = isRecord(a.order) ? parseOrder(a.order) : null;
       return order && { type: 'order', unit: a.unit, order };
     }
+    case 'promote':
+      if (!isId(a.unit) || !(a.perk === null || isKey(PERKS, a.perk))) return null;
+      return { type: 'promote', unit: a.unit, perk: a.perk as PerkId | null };
     case 'declare-war':
     case 'offer-peace':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
@@ -103,6 +115,13 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       unit.order = action.order;
       return OK;
     }
+    case 'promote': {
+      const unit = state.units[action.unit];
+      if (unit?.owner !== seat) return no('not-yours');
+      if (action.perk && !perkChoices(unit).includes(action.perk)) return no('not-allowed');
+      unit.pick = action.perk;
+      return OK;
+    }
     case 'declare-war':
     case 'offer-peace': {
       const list = action.type === 'declare-war' ? p.plan.declare : p.plan.peace;
@@ -126,10 +145,11 @@ function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null
   switch (order.do) {
     case 'move': {
       if (!inGrid(state.grid, order.to) || order.to === u.at) return 'cannot-reach';
+      if (isAircraft(u)) return canRebase(state, u, order.to) ? null : 'cannot-reach';
       const known = p.known[order.to];
       const seen = visibleTo(state, u.owner);
       const owners = Object.values(state.units).filter(
-        (o) => seen[o.at] && o.at === order.to && o.owner !== u.owner,
+        (o) => o.at === order.to && o.owner !== u.owner && seesUnit(state, u.owner, o, seen),
       );
       if (known && known.city && known.city.owner !== u.owner) {
         if (!atWar(state, u.owner, known.city.owner)) return 'at-peace';
@@ -141,12 +161,18 @@ function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null
     }
     case 'shoot': {
       if (!def.ranged) return 'not-allowed';
-      if (!inGrid(state.grid, order.to) || distance(state.grid, u.at, order.to) > def.ranged.range)
+      if (!inGrid(state.grid, order.to) || distance(state.grid, u.at, order.to) > rangeOf(u))
         return 'cannot-reach';
-      if (!visibleTo(state, u.owner)[order.to]) return 'no-target';
+      const seen = visibleTo(state, u.owner);
+      if (!seen[order.to]) return 'no-target';
       const enemy =
-        Object.values(state.units).some((o) => o.at === order.to && atWar(state, u.owner, o.owner)) ||
-        Object.values(state.cities).some((c) => c.at === order.to && atWar(state, u.owner, c.owner));
+        Object.values(state.units).some(
+          (o) =>
+            o.at === order.to &&
+            atWar(state, u.owner, o.owner) &&
+            !isAircraft(o) &&
+            seesUnit(state, u.owner, o, seen),
+        ) || Object.values(state.cities).some((c) => c.at === order.to && atWar(state, u.owner, c.owner));
       return enemy ? null : 'no-target';
     }
     case 'found': {
@@ -168,10 +194,51 @@ function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null
         canImprove(tile, order.what, p.techs);
       return fine ? null : 'not-allowed';
     }
+    case 'nuke':
+      return checkNuke(state, u, order.to);
     case 'fortify':
       return def.kind === 'military' ? null : 'not-allowed';
+    case 'patrol':
+      return isAircraft(u) && def.guardsAir ? null : 'not-allowed';
+    case 'pillage':
+      return canPillage(state, u) ? null : 'not-allowed';
+    case 'upgrade': {
+      const supply = supplyOf(state, u.owner);
+      const to = upgradeFor({ techs: p.techs, supply, onOwnLand: tile.o === u.owner }, u.type);
+      if (!to) return 'not-allowed';
+      // Gold already promised to other upgrades this turn is spoken for.
+      const promised = Object.values(state.units)
+        .filter((o) => o.owner === u.owner && o !== u && o.order?.do === 'upgrade')
+        .reduce((sum, o) => {
+          const other = upgradeFor({ techs: p.techs, supply, onOwnLand: true }, o.type);
+          return sum + (other ? upgradeCost(o.type, other, state.speed) : 0);
+        }, 0);
+      return p.gold - promised >= upgradeCost(u.type, to, state.speed) ? null : 'too-expensive';
+    }
     case 'wait':
     case 'disband':
       return null;
   }
+}
+
+/** A nuclear weapon needs an enemy in its blast, and may not touch anyone the player is at peace with. */
+function checkNuke(state: GameState, u: Unit, to: number): ActionError | null {
+  const { nuke } = UNITS[u.type];
+  if (!nuke) return 'not-allowed';
+  if (!inGrid(state.grid, to) || distance(state.grid, u.at, to) > nuke.range) return 'cannot-reach';
+  const p = state.players[u.owner]!;
+  if (!p.known[to]) return 'no-target';
+  const seen = visibleTo(state, u.owner);
+  const blast = new Set(disc(state.grid, to, nuke.blast));
+  const owners = new Set<number>();
+  for (const at of blast) {
+    const k = p.known[at];
+    if (k && k.o !== undefined) owners.add(k.o);
+    if (k && k.city) owners.add(k.city.owner);
+  }
+  for (const o of Object.values(state.units))
+    if (blast.has(o.at) && seesUnit(state, u.owner, o, seen)) owners.add(o.owner);
+  owners.delete(u.owner);
+  if ([...owners].some((o) => !atWar(state, u.owner, o))) return 'at-peace';
+  return owners.size ? null : 'no-target';
 }

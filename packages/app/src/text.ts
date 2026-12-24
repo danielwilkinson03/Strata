@@ -27,12 +27,20 @@ export function orderText(order: Order | null | undefined): string {
       return 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
+    case 'nuke':
+      return 'Launching when the turn ends';
+    case 'patrol':
+      return 'On patrol: meets enemy aircraft nearby';
+    case 'pillage':
+      return 'Pillaging when the turn ends';
+    case 'upgrade':
+      return 'Upgrading when the turn ends';
     case 'found':
       return 'Founding a city when the turn ends';
     case 'improve':
       return `Building a ${IMPROVEMENTS[order.what].name.toLowerCase()}`;
     case 'fortify':
-      return 'Fortified: +25% defence';
+      return 'Dug in and holding';
     case 'wait':
       return 'Waiting this turn';
     case 'disband':
@@ -111,6 +119,53 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'plain',
         at: e.at,
       };
+    case 'level':
+      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+    case 'upgraded':
+      return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
+    case 'upgrade-failed':
+      return {
+        text: `Your ${UNITS[e.unit].name} could not be upgraded. No gold was spent on it.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'pillaged':
+      return {
+        text: `You wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()} belonging to ${who(e.seat)} and took ${e.gold} gold.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'lost-land':
+      return {
+        text: `${who(e.seat)} wrecked your ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'no-supply':
+      return {
+        text: `${e.city} stopped making ${itemName(e.item)}: you do not have enough of what it needs. Its progress is kept.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'nuke': {
+      const by = e.by === view.seat ? 'You' : who(e.by);
+      return {
+        text: e.stopped
+          ? `${by} launched a nuclear weapon, but it was shot down.`
+          : `${by} used a nuclear weapon.`,
+        tone: 'bad',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'nuke-loss':
+      return {
+        text: `Nuclear blast or fallout: ${[
+          ...(e.city ? [`${e.city} was devastated`] : []),
+          ...(e.units ? [`you lost ${plural(e.units, 'unit')}`] : []),
+        ].join(' and ')}.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'finished':
       return null;
   }
@@ -127,6 +182,7 @@ export const ERRORS: Record<ClientError, string> = {
   'cannot-reach': 'There is no way to get there.',
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
+  'too-expensive': 'You do not have enough gold for that.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the person who made the match can start it.',

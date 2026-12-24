@@ -7,8 +7,8 @@ import { terrainDef } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
 import { type Grid, neighbours } from './hex.ts';
 import { DEFAULT_GRID, generateMap } from './mapgen.ts';
-import { type Rng, randomId, shuffle } from './rng.ts';
-import { MAX_HP } from './rules.ts';
+import { type Rng, shuffle } from './rng.ts';
+import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
@@ -78,9 +78,8 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
       return !t.water && !t.impassable;
     });
     START_UNITS.forEach((type, n) => {
-      const id = randomId(rng);
-      const at = n === 0 ? start : (near[n - 1] ?? start);
-      state.units[id] = { id, type, owner: seat, at, hp: MAX_HP, order: null };
+      const u = makeUnit(rng, type, seat, n === 0 ? start : (near[n - 1] ?? start));
+      state.units[u.id] = u;
     });
   });
   syncVision(state);
