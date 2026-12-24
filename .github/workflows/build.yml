@@ -192,6 +192,8 @@ jobs:
 
   download:
     name: Publish the app
+    # It does not wait for the web version. Once the server is updated, Android players need the new app whatever
+    # happens there.
     needs: [rules, app, android, server]
     # The server comes first, so that nobody can download an app it would turn away. The server job is skipped
     # until online play is set up, and that must not hold back the app.
