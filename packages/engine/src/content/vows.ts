@@ -1,5 +1,6 @@
 /** Promises one country can make to another in a deal. Every `story` states only what its `sources` say. */
 import { wiki } from './effects.ts';
+import type { LawId } from './laws.ts';
 
 export interface VowDef {
   name: string;
@@ -33,13 +34,39 @@ const DEFS = {
       'Around 432 BC, Athens shut the people of Megara out of the harbours and marketplaces of its empire. The ban was one of the disputes that came before the Peloponnesian War.',
     sources: wiki('Megarian_Decree'),
   },
+  vote: {
+    name: 'A vote on a rule',
+    blurb: 'A promise to vote a certain way when the World Council next decides about rules.',
+    story:
+      'Over dinner in New York around 20 June 1790, Alexander Hamilton and James Madison struck a bargain. The states’ war debts would be taken over, and the capital would move to the Potomac.',
+    sources: wiki('Compromise_of_1790'),
+  },
+  elect: {
+    name: 'A vote for a leader',
+    blurb: 'A promise to vote for one country when the World Council next elects its leader.',
+    story:
+      'Before the vote for Holy Roman Emperor in 1519, Charles of Spain and Francis I of France tried to outdo each other in bribing the electors. Charles was elected unanimously.',
+    sources: wiki('1519_imperial_election'),
+  },
 } as const satisfies Record<string, VowDef>;
 
 export type VowKind = keyof typeof DEFS;
 export const VOWS: Record<VowKind, VowDef> = DEFS;
 export const VOW_KINDS = Object.keys(DEFS) as VowKind[];
 
-/** A promise as a deal names it. An embargo also says against which seat. */
-export type VowKey = 'no-war' | 'no-spies' | `embargo:${number}`;
-export const parseVow = (key: VowKey): { kind: VowKind; on?: number } =>
-  key === 'no-war' || key === 'no-spies' ? { kind: key } : { kind: 'embargo', on: Number(key.slice(8)) };
+/**
+ * A promise as a deal names it. An embargo also says against which seat, a vote for a leader names the seat to
+ * elect, and a vote on a rule names the proposal and whether to vote for or against it.
+ */
+export type VowKey =
+  'no-war' | 'no-spies' | `embargo:${number}` | `elect:${number}` | `yes:${LawId}` | `no:${LawId}`;
+export const parseVow = (key: VowKey): { kind: VowKind; on?: number; law?: LawId; yes?: boolean } => {
+  const [kind, about] = key.split(':') as [string, string | undefined];
+  if (kind === 'yes' || kind === 'no') return { kind: 'vote', law: about as LawId, yes: kind === 'yes' };
+  return about === undefined ? { kind: kind as VowKind } : { kind: kind as VowKind, on: Number(about) };
+};
+/** Whether two promises are about the same vote, so that nobody can make both. */
+export function sameVote(a: VowKey, b: VowKey): boolean {
+  const [x, y] = [parseVow(a), parseVow(b)];
+  return x.kind === y.kind && (x.kind === 'elect' || (x.kind === 'vote' && x.law === y.law));
+}

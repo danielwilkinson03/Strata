@@ -9,6 +9,7 @@ import {
   type GameState,
   GOVERNMENTS,
   IMPROVEMENTS,
+  LAW_IDS,
   PERKS,
   POLICIES,
   parseAction,
@@ -46,7 +47,17 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
     resources: on ? [] : [key(RESOURCES)],
     treasures,
     cities: randomInt(rng, 6) ? [] : [anyCity],
-    vows: randomInt(rng, 3) ? [] : [pick(['no-war', 'no-spies', `embargo:${randomInt(rng, 5)}`])],
+    vows: randomInt(rng, 3)
+      ? []
+      : [
+          pick([
+            'no-war',
+            'no-spies',
+            `embargo:${randomInt(rng, 5)}`,
+            `elect:${randomInt(rng, 5)}`,
+            `${pick(['yes', 'no'])}:${pick(s.laws.agenda?.laws ?? LAW_IDS)}`,
+          ]),
+        ],
   });
   const item = pick([`unit:${key(UNITS)}`, `building:${key(BUILDINGS)}`, `wonder:${key(WONDERS)}`]);
   return parseAction(
@@ -82,6 +93,8 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'statement', seat: rival, say: pick(['praise', 'condemn', null]) },
       { type: 'accept', seat: rival, on },
       { type: 'vote', seat: rival },
+      { type: 'law-vote', law: pick(s.laws.agenda?.laws ?? LAW_IDS), yes: pick([true, false, null]) },
+      { type: 'coalition', against: rival, on },
       {
         type: 'spy',
         spy: pick(p.spies)?.id,

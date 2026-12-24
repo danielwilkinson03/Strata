@@ -1,6 +1,7 @@
 /** What a bot knows and has decided so far this turn. Every part of the bot reads it and adds to its plan. */
 import { MOVE_PARTS } from '../content/roads.ts';
 import { UNITS } from '../content/units.ts';
+import type { VowKey } from '../content/vows.ts';
 import { disc, distance } from '../hex.ts';
 import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
@@ -41,6 +42,8 @@ export interface Mind {
   gold: number;
   /** Countries it is making a deal with this turn, so it does not attack them as well. */
   talking: Set<number>;
+  /** Promises in deals accepted this turn. They are made when it ends. */
+  sold: VowKey[];
   /** Tiles already promised to a unit this turn, so the bot does not get in its own way. */
   claimed: Set<number>;
   occupied: ReadonlySet<number>;
@@ -139,6 +142,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     // Gold in last turn's offers may be taken up as this turn ends.
     gold: view.you.gold - view.you.plan.pledged,
     talking: new Set(),
+    sold: [],
     claimed,
     occupied,
     perilous: perils(view, enemies, mode === 'auto'),
