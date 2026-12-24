@@ -13,6 +13,8 @@ export function sendPilgrims(m: Mind): void {
   const left = view.turnLimit - view.turn;
   if (s.beliefs.length < MOST_BELIEFS && s.faith + s.faithIncome * left > s.beliefCost) return;
   const routes = new Set(myCities.flatMap((c) => (c.own!.trade ? [c.own!.trade] : [])));
+  // Its map may be out of date there, so it does not keep trying.
+  const shut = new Set(view.you.events.flatMap((e) => (e.type === 'pilgrims' && !e.arrived ? [e.city] : [])));
   const value = (c: ViewCity) => {
     const share = shareIn(view, c);
     // Traders keep a city that they visit, so the journey there pays for longer.
@@ -22,6 +24,7 @@ export function sendPilgrims(m: Mind): void {
   };
   // In a random order, so that no seat is always the first to be visited.
   const best = shuffle(m.rng, pilgrimGoals(view))
+    .filter((c) => !shut.has(c.name))
     .map((c) => ({ c, v: value(c) && m.guess(value(c)) }))
     .sort((a, b) => b.v - a.v)[0];
   if (best && best.v > 0) m.add({ type: 'pilgrims', city: best.c.id });
