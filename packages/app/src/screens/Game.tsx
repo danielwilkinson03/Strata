@@ -1,6 +1,7 @@
 import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMatchSound } from '../audio/useSound.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
@@ -12,7 +13,7 @@ import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
-import { CityCard, Production } from './game/City.tsx';
+import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
@@ -44,6 +45,7 @@ function useClock(): number {
 export function Game({ match, act, onLeave }: Props) {
   const { view } = match;
   const { you } = view;
+  useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const seenTurn = useRef(0);
@@ -124,7 +126,12 @@ export function Game({ match, act, onLeave }: Props) {
     seenTurn.current = 0;
     if (testing)
       Object.assign(window, {
-        strataTest: { screenOf: (t: number) => m.screenOf(t), view: () => latest.current },
+        strataTest: {
+          screenOf: (t: number) => m.screenOf(t),
+          view: () => latest.current,
+          open: (id: string) => setSelection({ city: id }),
+          send: (a: Action) => sender.current(a),
+        },
       });
     // The map is told how much the panels hide, so that it centres on the part in view.
     const watcher = new ResizeObserver(() => {
@@ -141,6 +148,8 @@ export function Game({ match, act, onLeave }: Props) {
   useEffect(() => {
     if (map.current) map.current.motion = !prefs.calm && !testing;
   }, [prefs.calm, testing]);
+  const sender = useRef(send);
+  sender.current = send;
   const latest = useRef(view);
   latest.current = view;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be shown the match again
@@ -183,6 +192,13 @@ export function Game({ match, act, onLeave }: Props) {
     } else {
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
+      const finished = view.you.events.flatMap((e) =>
+        e.type === 'wonder-built' && e.seat === view.seat && e.turn >= since && e.turn < view.turn
+          ? [e.wonder]
+          : [],
+      );
+      if (finished.length) opening.push({ at: 'wonder', ids: finished });
+      // Last, because the era screen covers everything else until it is closed.
       if (era !== null) opening.push({ at: 'era', era });
     }
     setPanels(opening);
@@ -258,9 +274,26 @@ export function Game({ match, act, onLeave }: Props) {
       case 'production': {
         const c = view.cities.find((o) => o.id === panel.city);
         return c?.own ? (
-          <Production key={key} {...rest} {...{ locked, send }} city={{ ...c, own: c.own }} />
+          <CitySheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            city={{ ...c, own: c.own }}
+            first={panel.tab ?? 'build'}
+          />
         ) : null;
       }
+      case 'wonder':
+        return (
+          <WonderSheet
+            key={key}
+            {...rest}
+            ids={panel.ids}
+            // Closing the story leaves the news of the turns the player missed.
+            onClose={() => setPanels((p) => p.slice(0, i))}
+            onBack={undefined}
+          />
+        );
       case 'country':
         return <Country key={key} {...rest} view={view} go={goTo} />;
       case 'rivals':
@@ -432,8 +465,8 @@ export function Game({ match, act, onLeave }: Props) {
         {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} onClose={deselect} />}
         {city && (
           <CityCard
-            {...{ view, city, locked, explain }}
-            onProduce={() => only({ at: 'production', city: city.id })}
+            {...{ view, city, locked, send, explain }}
+            onOpen={(tab) => only({ at: 'production', city: city.id, tab })}
             onClose={deselect}
           />
         )}

@@ -16,6 +16,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 2. Every action only edits that player's own plan. Nothing is rolled or revealed until the turn ends, so there is no result to undo.
 3. When the last player confirms, `nextStep` names what is left: each bot's plan, then the end of the turn. Each step is saved whole before the next. `nextStep` works this out from the saved match alone, so after a crash the server carries on where it stopped. An alarm is booked beforehand to make sure it does.
 4. `resolveTurn` in `engine/src/turn/index.ts` lists what happens, in order. To add a system, add a file and call it there.
+   How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
 ## Rules that keep it fair
@@ -24,8 +25,16 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
 - Bots get a `View` and return actions, like a player's app.
+- A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
+- A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
+
+## The world
+- `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
+- **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
+- Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
+- A land wonder sits on a mountain tile, so nothing can stand on it.
 
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.

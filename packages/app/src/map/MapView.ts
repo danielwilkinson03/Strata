@@ -1,4 +1,4 @@
-import { terrainDef, UNITS, type View, type ViewCity, type ViewUnit } from '@strata/engine';
+import { hostile, terrainDef, UNITS, type View, type ViewCity, type ViewUnit } from '@strata/engine';
 import {
   ACESFilmicToneMapping,
   BackSide,
@@ -703,9 +703,10 @@ export class MapView {
     const reach = new Set<number>();
     const danger = new Set<number>();
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
-      const atWar = new Set(view.players.filter((p) => p.atWar).map((p) => p.seat));
       const foes = new Set(
-        [...view.units, ...view.cities].filter((x) => atWar.has(x.owner)).map((x) => x.at),
+        [...view.units, ...view.cities]
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .map((x) => x.at),
       );
       for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);
       for (const t of targets(view, unit)) {
