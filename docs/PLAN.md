@@ -181,7 +181,7 @@ Daniel can change any of these.
 | 22 ✓ | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 ✓ | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
 | 24 ✓ | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
-| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Delivered in sets. The special units of piece 17 are the last set | `art`, `map/models`, `formation.ts` | nothing |
+| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Done: 82 models for six parts of the world. Left: the special units of piece 17, as the last set | `art`, `map/models`, `formation.ts` | nothing |
 
 ### Wave 5
 

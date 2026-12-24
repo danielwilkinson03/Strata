@@ -365,6 +365,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests and fortifying all help the defender.',
       'Units that shoot are not hit back, but are weak if someone reaches them. Units heal when they neither move nor fight, fastest inside a city.',
       'After you order an attack, the unit’s card shows what will probably happen. You can cancel until you end your turn.',
+      'Soldiers dress in the style of their part of the world, and change with the eras. Their dress makes them no stronger or weaker.',
     ],
   ],
   [
