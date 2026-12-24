@@ -1,0 +1,206 @@
+/**
+ * Tries the Android home screen widget on a virtual phone that is already running, against a real copy of the server:
+ * adding it, a new turn, time running out, tapping it and signing out. Pictures go to shots/.
+ * GitHub runs it from .github/workflows/android-widget.yml, which also shows how to build the app for it.
+ * Usage: npm run widget-check -- <the test build of the app>
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { _android } = createRequire(import.meta.url)('playwright');
+const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const PKG = 'io.github.danielwilkinson03.strata';
+const SERVER = 'http://localhost:8787';
+const adb = (...args) =>
+  execFileSync('adb', args, { maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+mkdirSync(path('shots'), { recursive: true });
+const shot = (name) =>
+  writeFileSync(
+    path(`shots/widget-${name}.png`),
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }),
+  );
+
+async function until(what, look, seconds = 60) {
+  const start = Date.now();
+  while (Date.now() - start < seconds * 1000) {
+    const found = await look();
+    if (found) {
+      console.log(`ok   ${what} (${Math.round((Date.now() - start) / 1000)} s)`);
+      return found;
+    }
+    await pause(500);
+  }
+  throw new Error(`This did not happen: ${what}`);
+}
+/** Everything with words on the screen, and where it is. */
+function screen() {
+  try {
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+  } catch {
+    // The screen was still moving.
+    return [];
+  }
+  return [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+    return {
+      text: / text="([^"]*)"/.exec(node)?.[1] ?? '',
+      id: / resource-id="([^"]*)"/.exec(node)?.[1] ?? '',
+      x: (x1 + x2) >> 1,
+      y: (y1 + y2) >> 1,
+    };
+  });
+}
+const see = (what, text, seconds) => until(what, () => screen().find((n) => text.test(n.text)), seconds);
+async function tap(what, text) {
+  const { x, y } = await see(what, text);
+  adb('shell', 'input', 'tap', String(x), String(y));
+}
+const home = () => adb('shell', 'input', 'keyevent', 'HOME');
+/** What Google's service does when a notification arrives. The phone only accepts it from Google, or from its root. */
+const push = () =>
+  adb(
+    'shell',
+    'am',
+    'broadcast',
+    '-a',
+    'com.google.android.c2dm.intent.RECEIVE',
+    '-n',
+    `${PKG}/.PushReceiver`,
+  );
+
+const server = spawn(
+  process.execPath,
+  [
+    path('node_modules/wrangler/bin/wrangler.js'),
+    'dev',
+    '--port',
+    '8787',
+    '--var',
+    'DEV_AUTH:1',
+    '--var',
+    'OWNER_EMAIL:ann@dev.invalid',
+    '--persist-to',
+    mkdtempSync(join(tmpdir(), 'strata-')),
+  ],
+  { cwd: path('packages/server'), stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
+);
+async function ask(who, where, body) {
+  const response = await fetch(`${SERVER}/api${where}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer dev.${who}` },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(`The server refused ${where}: ${data.error}`);
+  return data;
+}
+
+let failed = false;
+try {
+  await until('the server is up', () =>
+    fetch(`${SERVER}/api/health`).then(
+      (r) => r.ok,
+      () => false,
+    ),
+  );
+  const { update } = await ask('ann', '/matches', { name: 'Ann', speed: 'blitz' });
+  const { id } = update;
+  await ask('ben', `/matches/${id}/join`, { name: 'Ben' });
+  await ask('ann', `/matches/${id}/start`, {});
+  const confirm = (who, turn) =>
+    ask(who, `/matches/${id}/act`, { id: `confirm-${who}-${turn}`, turn, action: { type: 'confirm' } });
+
+  adb('root');
+  adb('wait-for-device');
+  adb('install', '-r', process.argv[2]);
+  adb('reverse', 'tcp:8787', 'tcp:8787');
+
+  adb('shell', 'am', 'start', '-n', `${PKG}/.WidgetGallery`);
+  await see('the gallery of sizes', /^Turn 42/);
+  shot('1-sizes');
+
+  adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+  const [device] = await _android.devices();
+  const page = await (await device.webView({ pkg: PKG })).page();
+  await page.goto('https://localhost/?as=ann');
+  await page.getByRole('button', { name: /^Play with friends/ }).click();
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await page.getByRole('button', { name: 'Add the widget' }).click();
+  await tap('the phone asks whether to add it', /^add (to home screen|automatically)$/i);
+  await page.getByRole('button', { name: 'Add the widget' }).waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Back' }).click();
+  home();
+  await see('the widget says it is your move', /^Your move$/);
+  await see('and in which match', /^Turn 1 · Ben$/);
+  const clock = () => screen().find((n) => n.id.endsWith('widget_clock'))?.text;
+  const first = await until('the time left', clock);
+  if (!/^(11:5\d|12:00):\d\d$/.test(first)) throw new Error(`The clock shows ${first}`);
+  await until('the clock runs', () => clock() !== first);
+  shot('2-your-move');
+
+  await confirm('ann', 1);
+  push();
+  await see('it says who is still playing', /^Waiting for Ben$/);
+  shot('3-waiting');
+
+  adb('shell', 'am', 'kill', PKG);
+  await confirm('ben', 1);
+  push();
+  await see('a new turn shows while the app is closed', /^Turn 2 · Ben$/);
+
+  // A match night, so that a turn runs out within minutes. No notification arrives this time.
+  const night = async (who, change) => ask(who, `/matches/${id}/night`, { id: `night-${who}`, change });
+  const { update: asked } = await night('ann', { do: 'propose', minutes: 2 });
+  await night('ben', { do: 'agree', night: asked.night.id });
+  push();
+  await until('the clock changes for a match night', () => /^0?[01]:\d\d$/.test(clock() ?? ''));
+  await see('when time runs out, it finds the next turn by itself', /^Turn 3 · Ben$/, 420);
+
+  shot('4-next-turn');
+
+  adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+  const again = await (await device.webView({ pkg: PKG })).page();
+  await again.goto('https://localhost/?as=ann');
+  await again.getByRole('button', { name: /^Play with friends/ }).waitFor();
+  home();
+  await tap('tapping the match', /^Turn \d+ · Ben$/);
+  await again.getByText(/^Turn \d+\//).waitFor();
+  console.log('ok   opens it in the app');
+  shot('5-opened');
+
+  await again.goto('https://localhost/?as=ann');
+  await again.getByRole('button', { name: /^Play with friends/ }).click();
+  await again.getByRole('button', { name: 'Sign out' }).click();
+  await again.getByRole('button', { name: 'Sign in with Google' }).waitFor();
+  home();
+  await see('signing out empties it', /^Open Strata and sign in/);
+  shot('6-signed-out');
+} catch (error) {
+  failed = true;
+  console.error(error);
+  try {
+    shot('failed');
+    console.log(
+      screen()
+        .flatMap((n) => (n.text ? [n.text] : []))
+        .join(' | '),
+    );
+    console.log(
+      adb('logcat', '-d', '-s', 'Strata', 'AndroidRuntime', 'Capacitor/Console')
+        .split('\n')
+        .slice(-40)
+        .join('\n'),
+    );
+  } catch {
+    // The phone itself is gone.
+  }
+} finally {
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

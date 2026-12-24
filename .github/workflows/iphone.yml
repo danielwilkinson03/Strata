@@ -71,6 +71,17 @@ jobs:
           xcodebuild build -project packages/app/ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/build" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" -skipPackagePluginValidation -quiet
+      - name: Check that the widget is inside, and draw it
+        run: |
+          widget="$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app/PlugIns/StrataWidget.appex"
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$widget/Info.plist")" = com.apple.widgetkit-extension
+          mkdir -p shots
+          cd packages/app/ios/App
+          swiftc Shared/WidgetData.swift StrataWidget/WidgetViews.swift "$GITHUB_WORKSPACE/tools/iphone/picture/main.swift" -o "$RUNNER_TEMP/draw"
+          "$RUNNER_TEMP/draw" "$GITHUB_WORKSPACE/shots/iphone-widget.png"
+          sips -Z 1400 -s format jpeg -s formatOptions 60 "$GITHUB_WORKSPACE/shots/iphone-widget.png" --out "$RUNNER_TEMP/widget.jpg" > /dev/null
+          # In the log itself, because Claude can read the log but cannot download the picture.
+          echo "PICTURE widget.jpg"; xxd -p "$RUNNER_TEMP/widget.jpg"; echo "END PICTURE"
       - name: Get the tool that taps the screen
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip
