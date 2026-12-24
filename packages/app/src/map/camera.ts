@@ -7,7 +7,7 @@ const MAX_ZOOM = 2.6;
 const TAP_SLOP = 12;
 const GLIDE_MS = 420;
 /** Screen points for each world unit when zoom is 1. A tile is then about as wide as a thumb. */
-const POINTS = 3.6;
+export const POINTS = 3.6;
 const FIELD = 28;
 const RAD = Math.PI / 180;
 
@@ -19,8 +19,8 @@ export class Camera {
   zoom = 1;
   width = 1;
   height = 1;
-  /** Space covered by the panels at the top and bottom, so "centre" means the visible part. */
-  readonly inset = { top: 70, bottom: 190 };
+  /** Space covered by the panels at the top and bottom. */
+  private readonly inset = { top: 70, bottom: 190 };
   private grid: Grid = { width: 1, height: 1 };
   private readonly fingers = new Map<number, Point>();
   private travelled = 0;
@@ -35,7 +35,18 @@ export class Camera {
     this.grid = grid;
   }
   get middle(): number {
+    return this.height / 2;
+  }
+  /** Middle of the part of the screen that no panel covers. */
+  private get clear(): number {
     return (this.inset.top + this.height - this.inset.bottom) / 2;
+  }
+  private goal: { tile: number; until: number } | null = null;
+  /** Panels often open just after the map starts moving somewhere, so it then aims again. */
+  setInset(top: number, bottom: number): void {
+    if (this.inset.top === top && this.inset.bottom === bottom) return;
+    Object.assign(this.inset, { top, bottom });
+    if (this.goal && performance.now() < this.goal.until) this.goTo(this.goal.tile, !!this.glide);
   }
   get busy(): boolean {
     return !!this.glide || Math.hypot(this.drift.x, this.drift.y) > 0.02;
@@ -84,7 +95,8 @@ export class Camera {
     return { x, y };
   }
   tileInMiddle(): number | null {
-    return tileUnder(this.grid, this.x, this.y);
+    const p = this.groundUnder({ x: this.width / 2, y: this.clear });
+    return tileUnder(this.grid, p.x, p.y);
   }
 
   /** The part of the ground that is on screen. */
@@ -112,7 +124,9 @@ export class Camera {
   /** Moves to a tile. The first time there is nothing to glide from, so it jumps. */
   goTo(tile: number, smooth = true): void {
     const to = tilePoint(this.grid, tile);
-    const by = { x: wrap(this.grid, to.x - this.x), y: to.y - this.y };
+    const aside = this.groundUnder({ x: this.width / 2, y: this.clear }).y - this.y;
+    const by = { x: wrap(this.grid, to.x - this.x), y: to.y - aside - this.y };
+    this.goal = { tile, until: performance.now() + 700 };
     this.drift = { x: 0, y: 0 };
     const far = Math.hypot(by.x, by.y) * this.zoom * POINTS > 2500;
     if (!smooth || !this.aimed || far) {
@@ -168,6 +182,7 @@ export class Camera {
     };
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
+      this.goal = null;
       this.travelled = this.fingers.size ? TAP_SLOP : 0;
       this.fingers.set(e.pointerId, at(e));
       this.drift = { x: 0, y: 0 };

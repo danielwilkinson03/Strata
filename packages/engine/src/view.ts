@@ -2,10 +2,13 @@
  * Builds what one player may see. This is the only thing that ever leaves the server, and it starts from an
  * empty object: anything not added here on purpose stays secret.
  */
+import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { yearOf } from './content/eras.ts';
 import { resourceDef } from './content/terrain.ts';
+import { WONDER_IDS } from './content/wonders.ts';
 import {
   atWar,
+  canMake,
   cultureNeeded,
   eraOf,
   foodNeeded,
@@ -16,9 +19,10 @@ import {
   scoreParts,
   studyOptions,
 } from './rules.ts';
-import { cityYields, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { cityReport, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
 import { visibleTo } from './vision.ts';
+import { townsFor } from './world/towns.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
 export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
@@ -28,9 +32,12 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   const tile = state.tiles[i]!;
   const out: ViewTile = { t: tile.t };
   if (tile.h) out.h = 1;
+  if (tile.rv) out.rv = tile.rv;
+  if (tile.n) out.n = tile.n;
   if (memory.f) out.f = memory.f;
   if (memory.i) out.i = memory.i;
   if (memory.o !== undefined) out.o = memory.o;
+  if (memory.camp) out.camp = 1;
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
     if (!need || p.techs.includes(need)) out.r = tile.r;
@@ -57,6 +64,8 @@ export function viewFor(state: GameState, seat: number): View {
   let science = 0;
   let culture = 0;
   const cities: ViewCity[] = [];
+  const empire = empireOf(state, seat);
+  const mine = Object.values(state.cities).filter((c) => c.owner === seat);
   p.known.forEach((memory, at) => {
     if (!memory || !memory.city) return;
     const own = state.cities[memory.city.id];
@@ -64,7 +73,8 @@ export function viewFor(state: GameState, seat: number): View {
       if (memory.city.owner !== seat) cities.push({ ...memory.city, at });
       return;
     }
-    const yields = cityYields(state, own);
+    const { yields, surplus, jobs, idle, happiness } = cityReport(state, own, empire);
+    const cost = own.making && itemCost(own.making, state.speed);
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
     culture += yields.culture;
@@ -75,13 +85,26 @@ export function viewFor(state: GameState, seat: number): View {
         food: own.food,
         foodNeeded: foodNeeded(own.size, state.speed),
         yields,
-        surplus: Math.round((yields.food - own.size * 2) * 10) / 10,
+        surplus,
         culture: own.culture,
         cultureNeeded: cultureNeeded(own.claimed, state.speed),
         making: own.making,
         stock: { ...own.stock },
         buildings: [...own.buildings],
         options: makeable(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
+        happiness,
+        slots: slotsOf(own),
+        chosen: chosenJobs(own),
+        specialists: jobs,
+        idle,
+        trade: own.trade,
+        route: own.route,
+        incoming: empire.incoming.get(own.id) ?? 0,
+        price:
+          own.making && cost && !own.paid && canMake(state, own, own.making)
+            ? buyPrice(own.making, cost, own.stock[own.making] ?? 0)
+            : null,
+        paid: own.paid ?? 0,
       },
     });
   });
@@ -92,6 +115,7 @@ export function viewFor(state: GameState, seat: number): View {
     turnLimit: state.turnLimit,
     year: yearOf(state.turn, state.turnLimit),
     speed: state.speed,
+    world: { ...state.world },
     grid: { ...state.grid },
     tiles,
     units: Object.values(state.units)
@@ -120,6 +144,7 @@ export function viewFor(state: GameState, seat: number): View {
         ...(met || over ? { score: scoreOf(state, o) } : {}),
       };
     }),
+    towns: townsFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,
@@ -134,9 +159,20 @@ export function viewFor(state: GameState, seat: number): View {
       research: p.research,
       progress: { ...p.progress },
       choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
-      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace] },
+      routes: {
+        used: mine.filter((c) => c.trade !== null).length,
+        limit: routeLimit(p.techs, mine),
+      },
+      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace], gifts: { ...p.plan.gifts } },
+      wonders: [...p.wonders],
       events: p.events.map((e) => ({ ...e })),
     },
+    wonders: WONDER_IDS.flatMap((id) => {
+      const built = state.wonders[id];
+      if (!built) return [];
+      const known = built.seat === seat || p.met.includes(built.seat);
+      return [{ id, turn: built.turn, ...(known ? { seat: built.seat } : {}) }];
+    }),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
     ...(over ? { history: state.history.map((h) => [...h]) } : {}),
   };
