@@ -10,6 +10,7 @@ import {
   seededRng,
   serialize,
   slotOf,
+  TRENCH_TURNS,
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
@@ -94,7 +95,12 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+      if (u.owner !== 0) {
+        const { dug, ...rest } = u;
+        expect(Object.keys(rest).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+        // Finished trenches can be seen. Digging that has only begun cannot.
+        expect([undefined, TRENCH_TURNS]).toContain(dug);
+      }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
       if (!p.met) {

@@ -2,6 +2,9 @@ import {
   autoTask,
   bestRoad,
   CIVS,
+  digsTrenches,
+  heldTiles,
+  hostile,
   knowsPact,
   missingLinks,
   tradePartners,
@@ -140,6 +143,44 @@ export const TIPS: readonly Tip[] = [
     id: 'war',
     text: 'You are at war. Red tiles are ones you can attack. Units on hills, in forests or fortified are harder to beat.',
     when: (m) => rivals(m).some((p) => p.atWar),
+  },
+  {
+    id: 'line',
+    text: 'An enemy soldier is close. Nobody can walk past a soldier: whoever comes next to one stops there. Attack with a friend on another side of it, and you hit harder.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      UNITS[unit.type].kind === 'military' &&
+      UNITS[unit.type].domain === 'land' &&
+      heldTiles(
+        view.grid,
+        (i) => view.tiles[i],
+        view.units.filter((u) => hostile(view, u.owner)),
+      ).has(unit.at),
+    done: (m) => m.view.you.events.some((e) => e.type === 'fight' && e.flank),
+  },
+  {
+    id: 'trenches',
+    text: 'Expecting a fight? Tap Fortify and stay put. After two turns this unit has trenches, which help much more. They are gone once it moves.',
+    hint: 'fortify',
+    when: (m) =>
+      rivals(m).some((p) => p.atWar) &&
+      !!m.unit &&
+      !m.unit.order &&
+      digsTrenches(m.unit.type) &&
+      UNITS[m.unit.type].kind === 'military',
+    done: (m) => mine(m).some((u) => !!u.dug),
+  },
+  {
+    id: 'fort',
+    text: 'Your Workers can build forts. Put one in a pass or on a border and keep a soldier in it, and it is very hard to get past.',
+    hint: 'fort',
+    when: (m) =>
+      can(m, 'improve') &&
+      !m.unit!.order &&
+      m.view.you.techs.includes('masonry') &&
+      rivals(m).some((p) => p.met) &&
+      m.view.turn > 25,
+    done: (m) => m.view.tiles.some((t) => t?.i === 'fort' && t.o === m.view.seat),
   },
   {
     id: 'met',

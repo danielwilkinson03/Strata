@@ -3,12 +3,14 @@ import {
   BELIEFS,
   type Bond,
   BUILDINGS,
+  digsTrenches,
   ERAS,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
   type ImprovementId,
   type Item,
+  inTrench,
   MISSIONS,
   type MissionId,
   NATURAL_WONDERS,
@@ -30,6 +32,7 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  TRENCH_TURNS,
   UNITS,
   type UnitTypeId,
   type View,
@@ -86,9 +89,17 @@ export function orderText(order: Order | null | undefined): string {
   }
 }
 
+/** How far a unit that holds its ground has come with its trenches. Null if that is not what it is doing. */
+function digText(u: Pick<ViewUnit, 'type' | 'order' | 'dug'>): string | null {
+  if (u.order?.do !== 'fortify' || !digsTrenches(u.type) || !u.dug) return null;
+  return inTrench(u)
+    ? 'Holding its trenches'
+    : `Digging trenches: ${plural(TRENCH_TURNS - u.dug, 'more turn')}`;
+}
+
 /** What a unit of your own is doing, and whether it chose that by itself. */
-export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
-  if (!u.auto) return orderText(u.order);
+export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto' | 'dug'>): string {
+  if (!u.auto) return digText(u) ?? orderText(u.order);
   const working = ['improve', 'dig', 'road'].includes(u.order?.do ?? '');
   if (autoTask(u.type) === 'explore')
     return `Exploring alone${u.order?.do === 'fortify' ? ': resting until it is fit again' : ''}`;
@@ -153,7 +164,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       const theirs = e.theirs ? `${whose(e.seat)} ${UNITS[e.theirs].name}` : `${whose(e.seat)} city`;
       const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
       return {
-        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,
+        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.${e.flank ? ' The attack came from more than one side.' : ''}`,
         tone: e.lost ? 'bad' : e.won ? 'good' : 'plain',
         at: e.at,
       };
@@ -214,7 +225,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${workName(e.what).toLowerCase()} belonging to ${who(e.seat)}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
+        text: `You wrecked a ${workName(e.what).toLowerCase()}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
@@ -532,6 +543,8 @@ export const ERRORS: Record<ClientError, string> = {
   offline: 'No connection. Nothing was lost. Please try again.',
 };
 
+/** A strength factor as people read it: 1.25 is +25%. */
+export const percent = (factor: number): string => `+${Math.round((factor - 1) * 100)}%`;
 export const range = ([low, high]: readonly [number, number]): string =>
   low === high ? `${low}` : `${low} to ${high}`;
 

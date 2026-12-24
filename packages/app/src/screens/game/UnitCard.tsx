@@ -6,6 +6,10 @@ import {
   hostile,
   IMPROVEMENTS,
   type ImprovementId,
+  IN_FORT,
+  IN_TRENCH,
+  inTrench,
+  mayBuild,
   movesOf,
   ownerLook,
   PERKS,
@@ -14,12 +18,13 @@ import {
   terrainDef,
   UNITS,
   type View,
+  type ViewTile,
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { roadsFor } from '../../map/reach.ts';
-import { plural, unitText, workName } from '../../text.ts';
+import { percent, plural, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
@@ -66,6 +71,14 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
   );
 };
 
+/** What a soldier stands in, and how much it helps. */
+const Shelter = ({ unit, tile }: { unit: ViewUnit; tile: ViewTile | null | undefined }) => {
+  const { kind, domain } = UNITS[unit.type];
+  if (kind !== 'military' || domain !== 'land') return null;
+  if (tile?.i === 'fort') return <p>In a fort: {percent(IN_FORT)} defence, and cannot be flanked.</p>;
+  return inTrench(unit) ? <p>In trenches: {percent(IN_TRENCH)} defence.</p> : null;
+};
+
 export function RivalUnitCard(props: {
   view: View;
   unit: ViewUnit;
@@ -82,6 +95,7 @@ export function RivalUnitCard(props: {
       </p>
       <Numbers unit={unit} />
       {unit.perks.length > 0 && <p>{unit.perks.map((p) => PERKS[p].name).join(', ')}</p>}
+      <Shelter unit={unit} tile={view.tiles[unit.at]} />
     </section>
   );
 }
@@ -104,8 +118,10 @@ export function UnitCard(props: {
   const automate = (on: boolean) => props.send({ type: 'automate', unit: unit.id, on });
   const inCity = view.cities.some((c) => c.at === unit.at);
   const jobs =
-    def.can?.includes('improve') && tile.o === view.seat && !inCity
-      ? (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter((k) => canImprove(tile, k, view.you.techs))
+    def.can?.includes('improve') && !inCity
+      ? (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter(
+          (k) => mayBuild(tile, view.seat, k) && canImprove(tile, k, view.you.techs),
+        )
       : [];
   const roads = roadsFor(view, unit);
   const grade = bestRoad(view.you.techs);
@@ -115,6 +131,7 @@ export function UnitCard(props: {
       <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
       <Numbers unit={unit} />
       <p className="status">{unitText(unit)}</p>
+      <Shelter unit={unit} tile={tile} />
       {tile.x && (
         <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
       )}
@@ -157,7 +174,9 @@ export function UnitCard(props: {
               <button
                 type="button"
                 key={k}
-                className="gold"
+                // Useful in few places, so it does not call for attention like the others.
+                className={k === 'fort' ? '' : 'gold'}
+                {...(k === 'fort' ? { 'data-hint': 'fort' } : {})}
                 disabled={locked}
                 onClick={() => order({ do: 'improve', what: k })}
               >

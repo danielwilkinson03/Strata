@@ -1,9 +1,12 @@
 import {
   bestRoad,
   distance,
+  enemiesOf,
   fastestStep,
   findPath,
+  heldTiles,
   hostile,
+  lineFor,
   MOVE_PARTS,
   type Mover,
   movesOf,
@@ -50,6 +53,18 @@ function closedTo(view: View, u: ViewUnit): (owner: number | undefined) => boole
     !open.has(o);
 }
 
+/** Where enemy soldiers in sight stop whoever comes by. */
+function heldIn(view: View): Set<number> {
+  const enemies = enemiesOf(view);
+  return heldTiles(
+    view.grid,
+    (i) => view.tiles[i],
+    view.units.filter((o) => enemies.has(o.owner)),
+  );
+}
+const foeAt = (view: View, at: number): boolean =>
+  [...view.units, ...view.cities].some((x) => x.at === at && hostile(view, x.owner));
+
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
   const m = mover(view, u);
@@ -65,13 +80,17 @@ export function reachable(view: View, u: ViewUnit): number[] {
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
+  const line = lineFor(u, heldIn(view), false)?.held;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
     queue.sort((a, b) => spent.get(b)! - spent.get(a)!);
     const at = queue.pop()!;
     if (at !== u.at && held.has(at)) continue;
+    // Beside an enemy soldier it can only stop or attack.
+    const halted = at !== u.at && !!line?.has(at);
     for (const n of neighbours(view.grid, at)) {
+      if (halted && !foeAt(view, n)) continue;
       const tile = view.tiles[n];
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
       if (cost === null) continue;
@@ -126,6 +145,7 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       from: u.at,
       to,
       ownCity: ownCityAt(view),
+      line: lineFor(u, heldIn(view), foeAt(view, to)),
       fastest: fastestStep(view.tiles),
       blocked: (i) => held.has(i) || closed(view.tiles[i]?.o),
     }) ?? []

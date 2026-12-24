@@ -200,8 +200,11 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
   if (what === 'farm')
     return !tile.h && !tile.f && (tile.t === 'grassland' || tile.t === 'plains' || isFloodplain(tile));
   if (what === 'mine') return !!tile.h && !tile.f;
-  return false;
+  return what === 'fort';
 }
+/** Whether a country's Workers may build this on somebody's land: on their own, and forts on nobody's too. */
+export const mayBuild = (tile: Tile | ViewTile, seat: number, what: ImprovementId): boolean =>
+  tile.o === seat || (what === 'fort' && tile.o === undefined);
 
 export interface Mover {
   def: UnitDef;
@@ -260,6 +263,13 @@ export function fastestStep(tiles: readonly ({ rd?: RoadGrade } | null | 0)[]): 
   return best ? ROADS[roadOf(best as RoadGrade)].parts : MOVE_PARTS;
 }
 
+export interface Line {
+  held: ReadonlySet<number>;
+  /** What stopping there costs: a whole turn of movement. */
+  cost: number;
+  /** The way ends in an attack, which nobody has to stop for. */
+  attack: boolean;
+}
 export interface PathQuery {
   grid: Grid;
   tile: (i: number) => Tile | ViewTile | null;
@@ -269,6 +279,8 @@ export interface PathQuery {
   /** Tiles to route around. The destination is never treated as blocked. */
   blocked?: (i: number) => boolean;
   ownCity?: (i: number) => boolean;
+  /** Where enemy soldiers would stop this unit. It goes around them if that is quicker. See `tactics.ts`. */
+  line?: Line | undefined;
   /** From `fastestStep`. Without it the search is right but slower. */
   fastest?: number;
 }
@@ -317,6 +329,7 @@ export function findPath(q: PathQuery): number[] | null {
         return path.reverse();
       }
       const here = q.tile(at);
+      const halt = at !== q.from && q.line?.held.has(at) ? q.line.cost : 0;
       for (const n of neighbours(grid, at)) {
         if (stamp[n] === closed) continue;
         const tile = q.tile(n);
@@ -325,7 +338,7 @@ export function findPath(q: PathQuery): number[] | null {
           stamp[n] = closed;
           continue;
         }
-        const next = best[at]! + cost;
+        const next = best[at]! + cost + (halt && n === q.to && q.line!.attack ? 0 : halt);
         if (stamp[n] !== open || next < best[n]!) {
           stamp[n] = open;
           best[n] = next;
@@ -339,11 +352,16 @@ export function findPath(q: PathQuery): number[] | null {
 }
 
 /** How many steps of a path a unit takes this turn. The first is always allowed, however hard it is. */
-export function stepsThisTurn(costs: readonly number[], moves: number): number {
+export function stepsThisTurn(
+  costs: readonly number[],
+  moves: number,
+  /** Whether it has to stop after this many steps. */
+  halts?: (steps: number) => boolean,
+): number {
   let spent = 0;
   let steps = 0;
   for (const c of costs) {
-    if (steps > 0 && spent + c > moves * MOVE_PARTS) break;
+    if (steps > 0 && (spent + c > moves * MOVE_PARTS || halts?.(steps))) break;
     spent += c;
     steps++;
   }

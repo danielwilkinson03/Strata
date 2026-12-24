@@ -68,7 +68,8 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
           t?.o === view.seat &&
           (tests === 'built' ? t.i === what : !t.i && !!t.r && resourceDef(t.r).improvement === what),
       ).length;
-    if (def.tech === tech) v += 2 + spots('waiting') * 6;
+    // A fort is no reason to study anything.
+    if (def.tech === tech && what !== 'fort') v += 2 + spots('waiting') * 6;
     if (def.later?.tech === tech) v += spots('built') * worth(m, def.later.yields) * 0.6;
   }
   // Culture learns only some policies, and only a few are in force at once.

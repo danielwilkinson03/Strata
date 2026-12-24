@@ -21,6 +21,8 @@ import {
   deedTurns,
   ERAS,
   FEATURES,
+  FLANK,
+  FORTIFIED,
   FRIEND,
   featureDef,
   flightTurns,
@@ -29,6 +31,8 @@ import {
   HILL_YIELDS,
   HOST_GOLD,
   IMPROVEMENTS,
+  IN_FORT,
+  IN_TRENCH,
   isSeat,
   isTown,
   itemCost,
@@ -38,6 +42,7 @@ import {
   MISSIONS,
   MOST_BELIEFS,
   MOST_CEDED,
+  MOST_FLANKS,
   MOST_GOOD,
   MOVE_PARTS,
   merchantRate,
@@ -75,6 +80,7 @@ import {
   TOWN_WAR_TURNS,
   TOWNS,
   TREASURES,
+  TRENCH_TURNS,
   TURN_LIMIT_MS,
   techDef,
   terrainDef,
@@ -91,7 +97,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, strengthText } from '../text.ts';
+import { capital, percent, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
@@ -305,6 +311,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'tactics',
+    'Tactics and forts',
+    [
+      `Flanking: when a soldier attacks another on land, each friend on another side of the enemy adds ${FLANK}% strength, for up to ${MOST_FLANKS} friends. Another side means beside the enemy, but not right beside the attacker. Allies who are in the same war count too. Cities cannot be flanked.`,
+      'Holding the line: nobody walks past an enemy soldier. A land unit that comes next to one stops there until the next turn, unless it attacks. So a few soldiers can close a pass. Scouts slip through, helicopters fly over, and Scouts do not hold a line themselves.',
+      `Digging in: Fortify gives ${percent(FORTIFIED)} defence at once. Keep a unit on foot or a gun dug in for ${TRENCH_TURNS} turns and it has trenches, which give ${percent(IN_TRENCH)} instead and last until it moves, even while it shoots. Everyone who sees the unit can see its trenches.`,
+      `Forts: with ${techDef(IMPROVEMENTS.fort.tech!).name}, Workers can build a fort on your own land or on land nobody owns, where there is no resource. Any land soldier inside has ${percent(IN_FORT)} defence at once and cannot be flanked. That goes for an enemy who gets in first, so keep someone there. Enemies can wreck an empty fort.`,
+      'Only the best of these three counts. Hills and forests help on top of it.',
+    ],
+  ],
+  [
     'alone',
     'Units that work alone',
     [
@@ -353,7 +370,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Fighting',
     [
       'You can only attack countries you are at war with. Send a unit onto an enemy to attack, or tap an enemy in range with a unit that shoots.',
-      'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests and fortifying all help the defender.',
+      'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests, trenches and forts all help the defender, and attacking from several sides helps you. See Tactics and forts.',
       'Units that shoot are not hit back, but are weak if someone reaches them. Units heal when they neither move nor fight, fastest inside a city.',
       'After you order an attack, the unit’s card shows what will probably happen. You can cancel until you end your turn.',
       'Soldiers dress in the style of their part of the world, and change with the eras. Their dress makes them no stronger or weaker.',
@@ -710,9 +727,16 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     add({
       id: `improvement:${id}`,
       name: d.name,
-      brief: yieldText(d.yields),
+      brief: id === 'fort' ? `${percent(IN_FORT)} defence for soldiers inside` : yieldText(d.yields),
+      body: story(d),
       facts: known([
         ['Gives', yieldText(d.yields)],
+        [
+          'Defence',
+          id === 'fort' && `${percent(IN_FORT)} for any land soldier inside, who cannot be flanked`,
+        ],
+        ['Where', id === 'fort' && 'Your own land or land nobody owns, without a resource'],
+        ['Building time', turnsText(d.turns, speed)],
         ['Later', d.later && `${yieldText(d.later.yields)} with ${techDef(d.later.tech).name}`],
       ]),
       links: some([
@@ -724,6 +748,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .map(([r]) => `resource:${r}` as const),
         ],
       ]),
+      sources: sources(d),
     });
 
   for (const [id, d] of listOf(ROADS))

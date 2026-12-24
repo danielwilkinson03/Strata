@@ -36,6 +36,7 @@ import {
   treasuresIn,
 } from './society.ts';
 import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
+import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
@@ -163,7 +164,7 @@ export function viewFor(state: GameState, seat: number): View {
     if (!out) return null;
     if (seen[i]) out.v = 1;
     if (tile.o === seat && tile.c) out.c = tile.c;
-    // Workers may build roads on land nobody owns.
+    // Workers may build roads and forts on land nobody owns.
     if (tile.w && (tile.o === seat || (tile.o === undefined && standing.has(i)))) out.w = { ...tile.w };
     return out;
   });
@@ -256,6 +257,8 @@ export function viewFor(state: GameState, seat: number): View {
         at: u.at,
         hp: u.hp,
         perks: [...u.perks],
+        // Trenches are there for all to see. Someone who has only begun to dig in gives nothing away.
+        ...(u.dug && (u.owner === seat || inTrench(u)) ? { dug: u.dug } : {}),
         ...(u.owner === seat
           ? {
               order: u.order && { ...u.order },

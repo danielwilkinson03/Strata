@@ -6,6 +6,7 @@ import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
 import { enterCost, fastestStep, findPath, type Mover, slotOf, stepCost, stepsThisTurn } from '../rules.ts';
 import { movesOf, rangeOf } from '../strength.ts';
+import { heldTiles, lineFor } from '../tactics.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
@@ -106,6 +107,17 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     });
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
+  const foes = view.units.filter((u) => enemies.has(u.owner));
+  /** Where enemy soldiers in sight stop whoever comes by. */
+  const held = heldTiles(grid, (i) => tiles[i], foes);
+  const foeAt = (i: number) => foes.some((f) => f.at === i) || enemies.has(cityAt.get(i)?.owner ?? view.seat);
+  /** How many steps of a path a unit takes this turn. */
+  const steps = (u: ViewUnit, path: readonly number[]): number =>
+    stepsThisTurn(
+      costs(u, path),
+      movesOf(u),
+      (n) => !!lineFor(u, held, false) && held.has(path[n - 1]!) && !foeAt(path[n]!),
+    );
   const plan: Action[] = [];
   const busy = new Set<string>();
   const claimed = new Set(
@@ -133,7 +145,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     myCities: view.cities.filter((c) => c.own),
     atWar,
     enemies,
-    foes: view.units.filter((u) => u.owner !== me && enemies.has(u.owner)),
+    foes: [...foes],
     foeCities: view.cities.filter((c) => atWar.has(c.owner)),
     target: undefined,
     // Gold in last turn's offers may be taken up as this turn ends.
@@ -185,6 +197,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
         from: u.at,
         to,
         fastest,
+        line: lineFor(u, held, foeAt(to)),
         ownCity: (i) => cityAt.get(i)?.owner === me,
         blocked: (i) => m.closed(u, i, avoid),
       });
@@ -203,14 +216,14 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       );
       const path = m.reach(u, to, parked);
       if (!path?.length || path.some((at) => !tiles[at])) return false;
-      return stepsThisTurn(costs(u, path), moves) === path.length;
+      return steps(u, path) === path.length;
     },
     sneak(u, to) {
       if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);
       const path = m.reach(u, to, m.perilous);
       if (!path?.length) return false;
       // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
-      const leg = path.slice(0, stepsThisTurn(costs(u, path), movesOf(u)));
+      const leg = path.slice(0, steps(u, path));
       return m.go(u, leg.findLast((i) => !claimed.has(i)) ?? leg[0]!);
     },
     canStand(u, at) {

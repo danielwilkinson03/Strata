@@ -64,6 +64,7 @@ export function pitchCamp(state: GameState, rng: Rng): void {
   const spots = state.tiles.flatMap((t, i) =>
     t.o === undefined &&
     openGround(state, i) &&
+    !t.i &&
     !state.finds.some((f) => f.at === i) &&
     !watched.some((seen) => seen[i]) &&
     far(i, cities, 6) &&
@@ -132,7 +133,7 @@ export function planRaiders(state: GameState, rng: Rng): void {
           goal(p.at, 3, 1);
       for (const i of disc(grid, u.at, ROAM)) {
         const t = state.tiles[i]!;
-        if (t.i && t.o !== undefined && isSeat(t.o)) goal(i, ROAM);
+        if (t.i && t.i !== 'fort' && t.o !== undefined && isSeat(t.o)) goal(i, ROAM);
       }
       for (const c of cities) if (c.hp < 60 || rng() < 0.3) goal(c.at, ROAM);
     }
