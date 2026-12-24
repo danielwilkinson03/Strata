@@ -1,0 +1,369 @@
+/**
+ * Loads the Blender models and draws many copies of each at once. Movement is worked out beforehand and
+ * kept as a picture of numbers, so a hundred marching soldiers cost about as much as one.
+ */
+import {
+  AnimationMixer,
+  type BufferGeometry,
+  Color,
+  DataTexture,
+  DynamicDrawUsage,
+  FloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Matrix4,
+  Mesh,
+  MeshDepthMaterial,
+  MeshStandardMaterial,
+  RGBADepthPacking,
+  type SkinnedMesh,
+  type Texture,
+} from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MEMORY, WORLD } from './glsl.ts';
+import type { Land } from './land.ts';
+
+/** Every model file in this folder is found by itself. Adding a file is all it takes to use it. */
+const FILES = import.meta.glob<string>('./models/**/*.glb', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+export const hasModel = (name: string): boolean => `./models/${name}.glb` in FILES;
+export const modelNames = (): string[] => Object.keys(FILES).map((f) => f.slice(9, -4));
+
+const FPS = 30;
+export interface Clip {
+  first: number;
+  frames: number;
+}
+/** Facts written into the file by art/blender. */
+export interface ModelInfo {
+  /** Figures in one unit. */
+  count?: number;
+  /** Space between them, in metres. */
+  space?: number;
+  /** How far into the attack the blow lands, from 0 to 1. */
+  hit?: number;
+  /** Follow the ground under every corner, for wide flat things such as fields. */
+  drape?: 1;
+  /** How high above the ground it flies. */
+  lift?: number;
+}
+export interface Model {
+  geometry: BufferGeometry;
+  map: Texture | null;
+  data: Texture | null;
+  normal: Texture | null;
+  bones: DataTexture | null;
+  clips: Record<string, Clip>;
+  info: ModelInfo;
+}
+
+const loader = new GLTFLoader();
+async function load(name: string): Promise<Model> {
+  const gltf = await loader.loadAsync(FILES[`./models/${name}.glb`]!);
+  let mesh: Mesh | null = null;
+  let info: ModelInfo = {};
+  gltf.scene.traverse((o) => {
+    if ((o as Mesh).isMesh) mesh = o as Mesh;
+    info = { ...info, ...(o.userData as ModelInfo) };
+  });
+  const m = mesh! as Mesh<BufferGeometry, MeshStandardMaterial>;
+  const out: Model = {
+    geometry: m.geometry,
+    map: m.material.map,
+    data: m.material.roughnessMap,
+    normal: m.material.normalMap,
+    bones: null,
+    clips: {},
+    info,
+  };
+  if (!(m as unknown as SkinnedMesh).isSkinnedMesh) {
+    m.updateWorldMatrix(true, false);
+    m.geometry.applyMatrix4(m.matrixWorld);
+    return out;
+  }
+  const { skeleton, bindMatrix } = m as unknown as SkinnedMesh;
+  const width = skeleton.bones.length * 3;
+  const rows: number[] = [];
+  const mixer = new AnimationMixer(gltf.scene);
+  const at = new Matrix4();
+  for (const clip of gltf.animations) {
+    const frames = Math.max(1, Math.round(clip.duration * FPS));
+    out.clips[clip.name] = { first: rows.length / width / 4, frames };
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    for (let f = 0; f <= frames; f++) {
+      mixer.setTime(Math.min(f / FPS, clip.duration - 1e-4));
+      gltf.scene.updateMatrixWorld(true);
+      skeleton.bones.forEach((bone, i) => {
+        at.multiplyMatrices(bone.matrixWorld, skeleton.boneInverses[i]!).multiply(bindMatrix);
+        const e = at.elements;
+        // Three rows of each matrix. The fourth is always the same.
+        for (let r = 0; r < 3; r++) rows.push(e[r]!, e[r + 4]!, e[r + 8]!, e[r + 12]!);
+      });
+    }
+  }
+  out.bones = new DataTexture(new Float32Array(rows), width, rows.length / width / 4, undefined, FloatType);
+  out.bones.needsUpdate = true;
+  return out;
+}
+
+const VERTEX_HEAD = /* glsl */ `
+attribute vec4 aPlace;
+attribute vec4 aState;
+attribute vec3 aMain;
+attribute vec3 aTrim;
+uniform float uCentre;
+uniform float uDrape;
+varying vec2 vPlace;
+varying float vFade;
+${WORLD}
+#ifdef MOVING
+attribute vec4 skinIndex;
+attribute vec4 skinWeight;
+uniform highp sampler2D uBones;
+mat4 boneAt(float i) {
+  int x = int(i + 0.5) * 3;
+  int y = int(aState.x + 0.5);
+  vec4 a = texelFetch(uBones, ivec2(x, y), 0);
+  vec4 b = texelFetch(uBones, ivec2(x + 1, y), 0);
+  vec4 c = texelFetch(uBones, ivec2(x + 2, y), 0);
+  return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
+}
+#endif
+vec3 turned(vec3 v) {
+  float s = sin(aPlace.z), c = cos(aPlace.z);
+  return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+}
+`;
+const PLACE_IT = /* glsl */ `
+vec3 transformed = position;
+#ifdef MOVING
+  transformed = (posed * vec4(transformed, 1.0)).xyz;
+#endif
+transformed = turned(transformed) * aPlace.w;
+vec2 standing = aPlace.xy;
+standing.x -= uWorld.x * floor((standing.x - uCentre) / uWorld.x + 0.5);
+vec2 under = standing + transformed.xz * uDrape;
+transformed += vec3(standing.x, max(groundAt(under), 0.0) + aState.y, standing.y);
+vPlace = transformed.xz;
+vFade = aState.z;
+`;
+const POSE = /* glsl */ `
+#ifdef MOVING
+  mat4 posed = boneAt(skinIndex.x) * skinWeight.x + boneAt(skinIndex.y) * skinWeight.y;
+  posed /= max(skinWeight.x + skinWeight.y, 1e-4);
+#endif
+`;
+const FADE = /* glsl */ `
+if (vFade < 0.995) {
+  vec2 cell = mod(gl_FragCoord.xy, 4.0);
+  float screen = fract(dot(floor(cell), vec2(0.7548, 0.5698)));
+  if (screen >= vFade) discard;
+}
+`;
+
+/** One figure or object to draw. x and y are its place in the world. */
+export interface Copy {
+  x: number;
+  y: number;
+  turn: number;
+  scale: number;
+  frame: number;
+  lift: number;
+  fade: number;
+  main: Color;
+  trim: Color;
+}
+const WHITE = new Color(1, 1, 1);
+export const copyOf = (c: Partial<Copy> & Pick<Copy, 'x' | 'y'>): Copy => ({
+  turn: 0,
+  scale: 1,
+  frame: 0,
+  lift: 0,
+  fade: 1,
+  main: WHITE,
+  trim: WHITE,
+  ...c,
+});
+
+/** Draws any number of copies of one model in a single go. */
+export class Crowd {
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  private room = 0;
+  private place!: InstancedBufferAttribute;
+  private state!: InstancedBufferAttribute;
+  private main!: InstancedBufferAttribute;
+  private trim!: InstancedBufferAttribute;
+
+  constructor(
+    readonly model: Model,
+    shared: Land['shared'],
+  ) {
+    const g = new InstancedBufferGeometry();
+    g.index = model.geometry.index;
+    for (const [k, v] of Object.entries(model.geometry.attributes)) g.setAttribute(k, v);
+    const uniforms = {
+      uBones: { value: model.bones },
+      uDrape: { value: model.info.drape ? 1 : 0 },
+    };
+    const defines = model.bones ? { MOVING: '' } : {};
+    const material = new MeshStandardMaterial({
+      map: model.map,
+      roughnessMap: model.data,
+      metalnessMap: model.data,
+      normalMap: model.normal,
+      roughness: 1,
+      metalness: 1,
+    });
+    material.defines = { ...material.defines, ...defines };
+    material.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, shared, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vMain;\nvarying vec3 vTrim;`,
+        )
+        .replace(
+          '#include <beginnormal_vertex>',
+          `${POSE}
+          vec3 objectNormal = normal;
+          #ifdef MOVING
+            objectNormal = mat3(posed) * objectNormal;
+          #endif
+          objectNormal = turned(objectNormal);
+          vMain = aMain;
+          vTrim = aTrim;`,
+        )
+        .replace('#include <begin_vertex>', PLACE_IT);
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\n${WORLD}${MEMORY}`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `${FADE}
+          #include <map_fragment>
+          float team = texture2D(roughnessMap, vRoughnessMapUv).r;
+          vec3 dyed = mix(vTrim, vMain, smoothstep(0.6, 0.9, team));
+          diffuseColor.rgb *= mix(vec3(1.0), dyed, smoothstep(0.2, 0.4, team));`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `#include <opaque_fragment>\ngl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);`,
+        );
+    };
+    const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    depth.defines = { ...depth.defines, ...defines };
+    depth.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, shared, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `${POSE}${PLACE_IT}`);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        .replace('#include <map_fragment>', `${FADE}\n#include <map_fragment>`);
+    };
+    this.mesh = new Mesh(g, material);
+    this.mesh.customDepthMaterial = depth;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.grow(16);
+  }
+
+  private grow(room: number): void {
+    this.room = room;
+    const g = this.mesh.geometry;
+    const make = (name: string, size: number) => {
+      const a = new InstancedBufferAttribute(new Float32Array(room * size), size);
+      a.setUsage(DynamicDrawUsage);
+      g.setAttribute(name, a);
+      return a;
+    };
+    // Old buffers belong to the graphics chip, so they have to be handed back.
+    g.dispose();
+    this.place = make('aPlace', 4);
+    this.state = make('aState', 4);
+    this.main = make('aMain', 3);
+    this.trim = make('aTrim', 3);
+  }
+
+  set(copies: readonly Copy[]): void {
+    if (copies.length > this.room) this.grow(Math.ceil(copies.length * 1.5));
+    copies.forEach((c, i) => {
+      this.place.setXYZW(i, c.x, c.y, c.turn, c.scale);
+      this.state.setXYZW(i, c.frame, c.lift, c.fade, 0);
+      this.main.setXYZ(i, c.main.r, c.main.g, c.main.b);
+      this.trim.setXYZ(i, c.trim.r, c.trim.g, c.trim.b);
+    });
+    for (const a of [this.place, this.state, this.main, this.trim]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, copies.length * a.itemSize);
+      a.needsUpdate = true;
+    }
+    this.mesh.geometry.instanceCount = copies.length;
+    this.mesh.visible = copies.length > 0;
+  }
+
+  destroy(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.mesh.customDepthMaterial?.dispose();
+    for (const t of [this.model.map, this.model.data, this.model.normal, this.model.bones]) t?.dispose();
+  }
+}
+
+/** Keeps the models a map uses. Each one loads the first time it is needed. */
+export class Library {
+  private readonly crowds = new Map<string, Crowd | 'loading'>();
+  constructor(
+    private readonly shared: Land['shared'],
+    private readonly add: (mesh: Mesh) => void,
+    private readonly arrived: () => void,
+  ) {}
+  private gone = false;
+  private waiting = 0;
+  /** Whether every model asked for so far has loaded. */
+  get ready(): boolean {
+    return this.waiting === 0;
+  }
+
+  get(name: string): Crowd | null {
+    const have = this.crowds.get(name);
+    if (have) return have === 'loading' ? null : have;
+    if (!hasModel(name)) return null;
+    this.crowds.set(name, 'loading');
+    this.waiting++;
+    load(name)
+      .then((model) => {
+        if (this.gone) return;
+        const crowd = new Crowd(model, this.shared);
+        crowd.set([]);
+        this.crowds.set(name, crowd);
+        this.add(crowd.mesh);
+      })
+      // A picture that will not load must never stop the game. It stays undrawn, and its flag still shows.
+      .catch((error) => console.warn(`Model ${name} did not load`, error))
+      .finally(() => {
+        this.waiting--;
+        if (!this.gone) this.arrived();
+      });
+    return null;
+  }
+
+  /** Draws exactly these copies and nothing else from this library's group. */
+  fill(copies: ReadonlyMap<string, Copy[]>, inGroup: (name: string) => boolean): void {
+    for (const [name, crowd] of this.crowds)
+      if (crowd !== 'loading' && inGroup(name) && !copies.has(name) && crowd.mesh.visible) crowd.set([]);
+    for (const [name, list] of copies) this.get(name)?.set(list);
+  }
+
+  destroy(): void {
+    this.gone = true;
+    for (const c of this.crowds.values()) if (c !== 'loading') c.destroy();
+    this.crowds.clear();
+  }
+}

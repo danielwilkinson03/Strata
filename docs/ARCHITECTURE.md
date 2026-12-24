@@ -6,7 +6,7 @@
 | `packages/engine` | The rules, as plain TypeScript with no server or screen code. |
 | `packages/match` | One match from lobby to final score: seats, saving, the 12-hour turn limit, moving to the next turn. |
 | `packages/server` | A Cloudflare Worker. Checks sign-in and gives each match its own small database (a Durable Object). |
-| `packages/app` | The phone app: React screens and a PixiJS map, wrapped by Capacitor for Android and iPhone. |
+| `packages/app` | The phone app: React screens and a 3D map drawn with Three.js, wrapped by Capacitor for Android and iPhone. |
 | `tools` | Bot simulations, automatic play-throughs with screenshots, save fixtures. |
 
 One language and one set of rules everywhere means the server, the bots and the app's previews cannot disagree. Cloudflare was chosen because its free plan needs no card, does not go to sleep, and can restore a database to any moment in the last 30 days.
@@ -37,6 +37,14 @@ One language and one set of rules everywhere means the server, the bots and the 
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
+
+## Drawing the map
+Everything is in `packages/app/src/map`, and works only from the view the player was sent.
+
+- `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
+- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands.
+- `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
+- `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. It lowers the sharpness by itself when frames come too slowly, draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.

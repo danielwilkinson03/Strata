@@ -1,6 +1,7 @@
 import type { Summary } from '@strata/match';
 import { useCallback, useEffect, useState } from 'react';
 import type { ClientError, OnlineClient } from '../client/client.ts';
+import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
@@ -152,8 +153,12 @@ export function Online(props: {
               void alerts
                 .forget()
                 .then(session.signOut)
-                .then(refresh, () =>
-                  setProblem('Signing out did not work. Check your connection and try again.'),
+                .then(
+                  () => {
+                    replays.clear();
+                    refresh();
+                  },
+                  () => setProblem('Signing out did not work. Check your connection and try again.'),
                 )
             }
           >
