@@ -33,6 +33,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
+- A road is part of the land: whoever sees the tile sees the road, and otherwise remembers it as it last was. Whether a trade route follows a road all the way, and so earns more, goes by the roads its owner knows of. Going by the real ones would reveal a road, or a gap in one, out of sight.
 - Offers, votes, spy orders and notices to end a treaty are plans, so the other side learns of them only when the turn ends. A deal is carried out whole or not at all, before anything else that turn can spend the gold.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
@@ -43,12 +44,15 @@ One language and one set of rules everywhere means the server, the bots and the 
 - `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
+- Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
+- Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
 ## Drawing the map
 Everything is in `packages/app/src/map`, and works only from the view the player was sent.
 
 - `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
+- `glsl.ts` draws roads and railways straight onto the ground, so they cost no triangles. `roads.ts` says which sides of a tile they leave by, and `scenery.ts` clears trees out of their way and puts bridges over rivers.
 - `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
