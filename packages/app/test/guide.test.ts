@@ -8,10 +8,14 @@ import {
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
+  MISSIONS,
   NATURAL_WONDERS,
   nextStep,
+  noTerms,
+  PACTS,
   PEOPLE,
   POLICIES,
+  PROJECTS,
   RESOURCES,
   runStep,
   seededRng,
@@ -21,6 +25,7 @@ import {
   TREASURES,
   techDef,
   UNITS,
+  VICTORIES,
   viewFor,
   WONDERS,
 } from '@strata/engine';
@@ -29,9 +34,10 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { firstStep, layoutTree, pathTo } from '../src/guide/tree.ts';
-import { timeLeft } from '../src/screens/game/shared.ts';
+import { rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
+import { newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -62,6 +68,10 @@ describe('the encyclopedia', () => {
       belief: BELIEFS,
       person: PEOPLE,
       treasure: TREASURES,
+      pact: PACTS,
+      mission: MISSIONS,
+      victory: VICTORIES,
+      project: PROJECTS,
     };
     for (const [kind, table] of Object.entries(tables))
       for (const id of Object.keys(table)) expect([...book.keys()]).toContain(`${kind}:${id}`);
@@ -201,5 +211,56 @@ describe('small things', () => {
     for (const u of Object.values(s.units))
       if (u.owner === 0) applyAction(s, 0, 1, { type: 'order', unit: u.id, order: { do: 'wait' } });
     expect(undecided(viewFor(s, 0))).toEqual([]);
+  });
+  it('points at an offer, a vote and an idle spy, each until it was looked at', () => {
+    const s = newMatch();
+    for (const p of s.players) p.met = [0, 1, 2, 3, 4].filter((o) => o !== p.seat);
+    expect(rivalNeeds(viewFor(s, 0), [])).toBeNull();
+    s.turn = 225;
+    s.players[0]!.proposals = { 2: { give: { ...noTerms(), gold: 9 }, take: noTerms(), pacts: [] } };
+    s.players[0]!.spies = [{ id: 'a', skill: 0, city: null, mission: null, due: null, next: null }];
+    const keys: string[] = [];
+    for (let need = rivalNeeds(viewFor(s, 0), keys); need; need = rivalNeeds(viewFor(s, 0), keys))
+      keys.push(need.key);
+    expect(keys).toEqual(['offer:2', 'vote', 'spies']);
+    const left = undecided(viewFor(s, 0)).join(' ');
+    expect(left).toContain('runs out when this turn ends');
+    expect(left).toContain('World Council');
+    expect(applyAction(s, 0, 225, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
+    expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
+  });
+  it('has news for everything that can happen between countries', () => {
+    const seat = 1;
+    const place = { city: 'Rome', at: 5 };
+    const events = [
+      { type: 'deal-offer', seat },
+      { type: 'deal', seat },
+      { type: 'deal-refused', seat },
+      { type: 'deal-failed', seat },
+      { type: 'deal-broken', seat, byMe: true },
+      { type: 'pact', pact: 'alliance', seat },
+      { type: 'pact-ending', pact: 'borders', seat, byMe: false, until: 9 },
+      { type: 'pact-ended', pact: 'truce', seat },
+      { type: 'ally-war', ally: 2, seat },
+      { type: 'spy-new' },
+      { type: 'spy-home', city: '' },
+      { type: 'spy-done', mission: 'plans', ...place, tech: 'mining' },
+      { type: 'spy-done', mission: 'gold', ...place, amount: 0 },
+      { type: 'spy-failed', mission: 'gold', ...place, caught: true },
+      { type: 'spied', mission: 'sabotage', ...place, worked: true, amount: 4, item: 'unit:warrior' },
+      { type: 'spied', mission: 'gold', ...place, worked: false, seat },
+      { type: 'project', project: 'mars', seat: null, lands: 80 },
+      { type: 'project', project: 'moon', seat: 0, ...place },
+      { type: 'ship-lost', seat: null },
+      { type: 'favourite', by: 0, of: 1, on: true },
+      { type: 'council', leader: null, again: false },
+      { type: 'council', leader: 1, again: true },
+    ] as const;
+    const view = viewFor(newMatch(), 0);
+    for (const e of events) {
+      const { text } = newsFor({ ...e, turn: 1 }, view)!;
+      expect(text, e.type).toMatch(/^[A-Z].*\.$/);
+      expect(text, e.type).not.toMatch(/undefined|null|NaN/);
+    }
   });
 });

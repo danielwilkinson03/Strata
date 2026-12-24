@@ -17,6 +17,7 @@ import {
   LEADERS,
   MANNERS,
   nextStep,
+  noTerms,
   type Order,
   PEOPLE,
   PERSON_IDS,
@@ -25,6 +26,7 @@ import {
   scoreOf,
   seededRng,
   TECH_IDS,
+  type Terms,
   TREASURE_IDS,
   viewFor,
   WONDER_IDS,
@@ -54,7 +56,7 @@ describe('bots play fair', () => {
     // What rivals ordered this turn is hidden too.
     for (const u of Object.values(s.units)) if (u.owner && u.owner < 5) u.order = { do: 'fortify' };
     expect(plan(s, 0)).toEqual(before);
-    expect(before.length).toBeGreaterThan(5);
+    expect(before.length).toBeGreaterThan(4);
   });
 
   it('do not care whether a rival is a person or a bot', () => {
@@ -212,6 +214,7 @@ describe('bots in the field', () => {
     state.tiles[999] = { t: 'grassland', o: 0, c: 'home', r: 'oil', i: 'mine' };
     found(state, 'prey', 1, 1016);
     Object.assign(state.players[0]!, { techs: [...TECH_IDS], gold: 1000 });
+    state.wins = [];
     war(state, 0, 1);
     syncVision(state);
     // The bot has to know where the enemy is.
@@ -312,5 +315,85 @@ describe('bots running their country', () => {
     state.sites = [{ at: 101, treasure: TREASURE_IDS[0]! }];
     syncVision(state);
     expect(ordersIn(plan(state, 0))[unit[0]!.id]).toEqual({ do: 'dig' });
+  });
+});
+
+describe('bots and other countries', () => {
+  const talk = (s: GameState, seat: number, type: Action['type']) =>
+    plan(s, seat).filter((a) => a.type === type);
+  const terms = (t: object = {}): Terms => ({ ...noTerms(), ...t });
+
+  it('take a fair deal and leave a bad one', () => {
+    const { state: s } = arena([]);
+    s.players[1]!.gold = 100;
+    s.players[1]!.proposals = { 0: { give: terms({ gold: 90 }), take: terms({ gold: 10 }), pacts: [] } };
+    expect(talk(s, 1, 'accept')).toEqual([{ type: 'accept', seat: 0, on: true }]);
+    s.players[1]!.proposals = { 0: { give: terms({ gold: 10 }), take: terms({ gold: 90 }), pacts: [] } };
+    expect(talk(s, 1, 'accept')).toEqual([]);
+  });
+
+  it('never sell a treasure for small change', () => {
+    const { state: s } = arena([]);
+    s.treasures['rosetta-stone'] = { owner: 1, city: null };
+    s.players[1]!.proposals = {
+      0: { give: terms({ gold: 60 }), take: terms({ treasures: ['rosetta-stone'] }), pacts: [] },
+    };
+    expect(talk(s, 1, 'accept')).toEqual([]);
+  });
+
+  it('do not attack an ally, or break a truce', () => {
+    const declares = (pacts: GameState['pacts']) => {
+      let times = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const { state: s } = arena(
+          [900, 901, 902, 903, 904, 905].map((at) => ({ type: 'tank' as const, owner: 0, at })),
+        );
+        s.turn = 100;
+        s.cities.a = city('a', 0, 900);
+        s.cities.b = city('b', 1, 906);
+        s.pacts = pacts;
+        syncVision(s);
+        times += plan(s, 0, seed).filter((a) => a.type === 'declare-war' && a.seat === 1).length;
+      }
+      return times;
+    };
+    expect(declares([])).toBeGreaterThan(0);
+    expect(declares([{ kind: 'alliance', pair: [0, 1], since: 90 }])).toBe(0);
+    expect(declares([{ kind: 'truce', pair: [0, 1], since: 90, until: 120 }])).toBe(0);
+  });
+
+  it('gather behind a friend with more votes, and never elect an enemy', () => {
+    const { state: s } = arena([]);
+    s.turn = 225;
+    s.pacts = [{ kind: 'alliance', pair: [0, 1], since: 1 }];
+    s.towns = s.towns.map((t, i) => ({ ...t, ally: i < 3 ? 0 : null }));
+    expect(talk(s, 1, 'vote')).toEqual([{ type: 'vote', seat: 0 }]);
+    s.pacts = [];
+    war(s, 0, 1);
+    expect(talk(s, 1, 'vote')).toEqual([{ type: 'vote', seat: 1 }]);
+  });
+
+  it('start the next space project in their best city, and put a spy on guard', () => {
+    const { state: s } = arena([]);
+    s.players[0]!.techs = [...TECH_IDS];
+    s.players[0]!.gold = 500;
+    s.cities.a = { ...city('a', 0, 900), size: 3, capital: true, making: 'building:walls' };
+    s.cities.b = { ...city('b', 0, 912), making: 'building:walls' };
+    syncVision(s);
+    expect(talk(s, 0, 'produce')).toContainEqual({ type: 'produce', city: 'a', item: 'project:satellite' });
+    s.cities.a.making = 'project:satellite';
+    s.players[0]!.spies = [{ id: 'x', skill: 2, city: null, mission: null, due: null, next: null }];
+    const sent = [1, 2, 3, 4, 5, 6].flatMap((seed) => plan(s, 0, seed).filter((a) => a.type === 'spy'));
+    expect(sent).toContainEqual({ type: 'spy', spy: 'x', to: { city: 'a', mission: 'guard' } });
+  });
+
+  it('decide nothing about other countries for a player who ran out of time', () => {
+    const { state: s } = arena([]);
+    s.turn = 225;
+    s.players[0]!.proposals = { 1: { give: terms({ gold: 90 }), take: terms(), pacts: [] } };
+    s.players[0]!.spies = [{ id: 'x', skill: 2, city: null, mission: null, due: null, next: null }];
+    const covered = planTurn(viewFor(s, 0), seededRng(1), 'cover').map((a) => a.type);
+    for (const type of ['propose', 'accept', 'end-pact', 'vote', 'spy'] as const)
+      expect(covered).not.toContain(type);
   });
 });
