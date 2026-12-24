@@ -20,6 +20,9 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Who may play online | Anyone who joins a match with its code is added to the friends list. Only Daniel can see the list or remove someone. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
 | Tied final score | The country with more technologies wins, then chance. |
+| How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Each player can choose every hour or only the last hour instead, or none at all. |
+| Do reminders pause overnight? | Yes, from 22:00 to 8:00 on the player's own clock, and one notification follows when that ends. Players can move or switch off these quiet hours, but not cover a whole 12-hour turn. |
+| Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
 ## Done: the foundation
@@ -29,6 +32,10 @@ Rules engine, four speeds, bots, saved matches, server, first playable app, Andr
 ## Done: piece 1, going online
 
 Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
+
+## Done: piece 9, turn notifications
+
+A notification for each new turn, reminders until the player confirms, quiet hours, a test button, and tapping one opens its match. Works on Android. iPhone needs an Apple push key and its app settings, which piece 14 adds.
 
 ## Wave 1: can all start now, side by side
 
@@ -48,12 +55,11 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Waits for |
 | --- | --- | --- | --- |
-| 9 | Turn notifications | "New turn" alerts, reminders that repeat until the player confirms, quiet hours | 1 |
 | 10 | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
-| 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones | 1, 6, 7 |
+| 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
 
 ## Wave 3: finishing
 

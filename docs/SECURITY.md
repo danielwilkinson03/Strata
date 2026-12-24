@@ -21,6 +21,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | Someone plays as another player | Require sign-in, and check on every request that the account owns that seat. Use an established sign-in service instead of storing passwords. |
 | A key leaks through the public repo | Keep keys in environment variables or GitHub secrets. If one is ever committed, replace it at once; deleting it is not enough. |
 | An outsider's pull request runs our automation | Never give secrets to automation triggered by outside contributions. Give each workflow the least access it needs. |
+| A notification reveals something | It shows on a locked phone, so it says only what everyone in the match knows. Signing out stops them, so the next person to use the phone never gets them. |
 | Personal details are exposed | Collect only what sign-in and notifications need. Ask for no phone permission the game does not use. |
 
 ## Accepted risks

@@ -1,0 +1,174 @@
+/** Turn notifications on this phone. The server decides when to send one and what it says. */
+import { Capacitor } from '@capacitor/core';
+import {
+  FirebaseMessaging,
+  Importance,
+  type NotificationActionPerformedEvent,
+} from '@capacitor-firebase/messaging';
+import type { AlertChange, Alerts, Answer, OnlineClient } from '../client/client.ts';
+import { recall, remember } from '../ui/storage.ts';
+
+/** `ask`: the phone has not asked the player yet. `denied`: only the phone's own settings can change it. */
+export type Permission = 'granted' | 'denied' | 'ask';
+export interface Arrived {
+  match: string;
+  title: string;
+}
+
+/** What differs between a real phone and a test in a browser. */
+interface Phone {
+  permission(): Promise<Permission>;
+  request(): Promise<Permission>;
+  /** Signs this phone up and returns the address the server should send to. */
+  register(): Promise<string>;
+  unregister(): Promise<void>;
+  /** Takes this match's notification off the phone's list. */
+  clear(match: string): Promise<void>;
+  /** `onTap`: the player tapped a notification. `onArrive`: one came while the app was open. */
+  listen(onTap: (match: string) => void, onArrive: (note: Arrived) => void): void;
+}
+
+/** The server names this kind too, in push.ts. Players can adjust it in their phone's settings. */
+const CHANNEL = 'turns';
+const REGISTER_MS = 20_000;
+
+const plain = (receive: string): Permission =>
+  receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'ask';
+const matchOf = (data: unknown): string => {
+  const { match } = (data ?? {}) as { match?: unknown };
+  return typeof match === 'string' ? match : '';
+};
+
+const real: Phone = {
+  permission: async () => plain((await FirebaseMessaging.checkPermissions()).receive),
+  request: async () => plain((await FirebaseMessaging.requestPermissions()).receive),
+  async register() {
+    if (Capacitor.getPlatform() === 'android')
+      await FirebaseMessaging.createChannel({
+        id: CHANNEL,
+        name: 'Your turn',
+        description: 'New turns, and reminders until you have played them',
+        importance: Importance.High,
+        vibration: true,
+      });
+    let done: (address: string) => void = () => {};
+    const address = new Promise<string>((resolve) => {
+      done = resolve;
+    });
+    const listener = await FirebaseMessaging.addListener('registered', (e) => done(e.installationId));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await FirebaseMessaging.register();
+      return await Promise.race([
+        address,
+        new Promise<never>((_, fail) => {
+          timer = setTimeout(() => fail(new Error('Google did not answer')), REGISTER_MS);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      void listener.remove();
+    }
+  },
+  unregister: () => FirebaseMessaging.unregister(),
+  async clear(match) {
+    const { notifications } = await FirebaseMessaging.getDeliveredNotifications();
+    const mine = notifications.filter((n) => n.tag === match || matchOf(n.data) === match);
+    if (mine.length > 0) await FirebaseMessaging.removeDeliveredNotifications({ notifications: mine });
+  },
+  listen(onTap, onArrive) {
+    void FirebaseMessaging.addListener('notificationActionPerformed', (e: NotificationActionPerformedEvent) =>
+      onTap(matchOf(e.notification.data)),
+    );
+    void FirebaseMessaging.addListener('notificationReceived', ({ notification }) =>
+      onArrive({ match: matchOf(notification.data), title: notification.title ?? '' }),
+    );
+  },
+};
+
+/** For tests in a browser, which send themselves `strata-note` events. Nothing real is ever sent. */
+function pretend(name: string): Phone {
+  const key = 'strata.pretend-permission';
+  const permission = async () => (localStorage.getItem(key) as Permission | null) ?? 'ask';
+  return {
+    permission,
+    async request() {
+      localStorage.setItem(key, 'granted');
+      return 'granted';
+    },
+    register: async () => `pretend-phone-${name}`,
+    unregister: async () => {},
+    clear: async () => {},
+    listen(onTap, onArrive) {
+      window.addEventListener('strata-note', (e) => {
+        const { tapped, ...note } = (e as CustomEvent<Arrived & { tapped: boolean }>).detail;
+        if (tapped) onTap(note.match);
+        else onArrive(note);
+      });
+    },
+  };
+}
+
+export class PhoneAlerts {
+  private readonly phone: Phone;
+  /** The time zone the server was last told, once this phone is signed up. */
+  private told: string | null = null;
+  private syncing: Promise<void> | null = null;
+
+  constructor(
+    testName: string | null,
+    private readonly client: OnlineClient,
+  ) {
+    this.phone = Capacitor.isNativePlatform() ? real : pretend(testName ?? 'nobody');
+  }
+
+  permission = (): Promise<Permission> => this.phone.permission();
+  listen: Phone['listen'] = (onTap, onArrive) => this.phone.listen(onTap, onArrive);
+  clear = (match: string): Promise<void> => this.phone.clear(match);
+
+  /** Asks the player, then signs this phone up if they agree. */
+  async turnOn(): Promise<Permission> {
+    const answer = await this.phone.request();
+    if (answer === 'granted') await this.sync();
+    return answer;
+  }
+
+  /**
+   * Makes sure the server can reach this phone and knows its time zone. Does nothing without permission or
+   * when nothing changed. Call it often: a failed try is repeated by the next call.
+   */
+  sync(): Promise<void> {
+    this.syncing ??= this.signUp().finally(() => {
+      this.syncing = null;
+    });
+    return this.syncing;
+  }
+  private async signUp(): Promise<void> {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (this.told === zone || (await this.phone.permission()) !== 'granted') return;
+    const phone = await this.phone.register();
+    remember('phone', phone);
+    const reply = await this.client.alerts({ phone, zone });
+    if (!reply.ok) throw new Error(reply.error);
+    this.told = zone;
+  }
+
+  /**
+   * Before signing out: the next person to use this phone must not get this player's notifications. Either
+   * the server or Google forgetting the phone is enough. Throws if neither could be reached.
+   */
+  async forget(): Promise<void> {
+    const phone = recall<string | null>('phone', null);
+    if (!phone) return;
+    const [server, google] = await Promise.allSettled([
+      this.client.alerts({ forget: phone }),
+      this.phone.unregister(),
+    ]);
+    if (google.status === 'rejected' && !(server.status === 'fulfilled' && server.value.ok))
+      throw new Error('Not connected');
+    this.told = null;
+    remember('phone', null);
+  }
+
+  choices = (change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> => this.client.alerts(change);
+}
