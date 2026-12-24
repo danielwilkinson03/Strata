@@ -91,6 +91,9 @@ map.show(view, {});
 map.centreOn(unit ? land[0]!.i : at);
 map.zoomTo(num('zoom', unit ? 2.6 : 1));
 map.pose = params.get('clip');
+const fixed = (key: string) => (params.has(key) ? num(key, 0) : undefined);
+map.holdSky({ hour: fixed('hour'), year: fixed('year'), wind: fixed('wind') });
+map.setSky(!params.has('clear'), params.has('hour'));
 // Plays turns until this player has a fight to see, and shows the last of them as the game would.
 if (params.has('fight')) {
   let before = view;

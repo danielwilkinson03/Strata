@@ -165,7 +165,7 @@ Daniel can change any of these.
 | 21 | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
 | 22 | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 ✓ | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
-| 24 | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
+| 24 ✓ | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
 | 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Delivered in sets. The special units of piece 17 are the last set | `art`, `map/models`, `formation.ts` | nothing |
 
 ### Wave 5
