@@ -187,9 +187,6 @@ try {
     .tap({ timeout: 1000 })
     .catch(() => {});
 
-  // By its heading: a card also names the country's allies and enemies.
-  const card = (name: string) =>
-    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   const trader = before.players[2]!;
   // By its heading: a card also names the country's allies and enemies.
   const card = (name: string) =>
