@@ -40,6 +40,8 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   const state = deserialize(base);
   state.tiles = state.tiles.map((): Tile => ({ t: 'grassland' }));
   state.sites = [];
+  state.places = [];
+  state.finds = [];
   state.units = {};
   for (const p of state.players) {
     p.civ = PLAIN[p.seat]!;

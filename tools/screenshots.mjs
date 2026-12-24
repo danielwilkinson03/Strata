@@ -170,21 +170,27 @@ try {
         t.includes('ready') ? 0 : Number(/(\d+) turns?/.exec(t)?.[1] ?? 999),
       );
       const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
+      // One Scout or Worker has to be left at the end, to show how a unit works alone.
+      const worker = rows.filter({ hasText: 'Worker' }).first();
+      const alone =
+        turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       const pick =
-        next === 'Choose production' &&
-        !waiting &&
-        city < 3 &&
-        turn > 15 &&
-        turn % 4 === 0 &&
-        (await settler.count())
-          ? settler
-          : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-            ? wonder
-            : next === 'Choose production'
-              ? (await jobs.count())
-                ? jobs
-                : rows.first()
-              : rows.last();
+        next === 'Choose production' && alone && (await worker.count())
+          ? worker
+          : next === 'Choose production' &&
+              !waiting &&
+              city < 3 &&
+              turn > 15 &&
+              turn % 4 === 0 &&
+              (await settler.count())
+            ? settler
+            : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
+              ? wonder
+              : next === 'Choose production'
+                ? (await jobs.count())
+                  ? jobs
+                  : rows.first()
+                : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }

@@ -41,6 +41,7 @@ import { noHarvest } from './turn/society.ts';
 import type { GameState, Race, View, ViewCity, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
@@ -58,6 +59,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.o !== undefined) out.o = memory.o;
   if (memory.x) out.x = memory.x;
   if (memory.camp) out.camp = 1;
+  if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
@@ -248,6 +250,7 @@ export function viewFor(state: GameState, seat: number): View {
       };
     }),
     towns: townsFor(state, seat),
+    places: placesFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,

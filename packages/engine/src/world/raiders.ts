@@ -67,6 +67,7 @@ export function pitchCamp(state: GameState, rng: Rng): void {
   const spots = state.tiles.flatMap((t, i) =>
     t.o === undefined &&
     openGround(state, i) &&
+    !state.finds.some((f) => f.at === i) &&
     !watched.some((seen) => seen[i]) &&
     far(i, cities, 6) &&
     far(i, units, 5) &&

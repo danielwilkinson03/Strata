@@ -14,6 +14,8 @@ import {
 import type { EntryId } from '../../guide/book.ts';
 import { plural } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
+import { creditOf, nameOf } from './Places.tsx';
+import type { Panel } from './shared.ts';
 import { CardHead } from './UnitCard.tsx';
 
 /** Explains a piece of land when nothing else is standing there. */
@@ -21,6 +23,7 @@ export function TileCard(props: {
   view: View;
   at: number;
   explain: (id: EntryId) => void;
+  open: (panel: Panel) => void;
   onClose: () => void;
 }) {
   const { view } = props;
@@ -44,17 +47,27 @@ export function TileCard(props: {
     <section className="card">
       <CardHead
         {...props}
-        title={tile.camp ? 'Raider camp' : wonder ? wonder.name : name.join(', ')}
+        title={
+          tile.camp
+            ? 'Raider camp'
+            : tile.find
+              ? 'Abandoned settlement'
+              : wonder
+                ? wonder.name
+                : name.join(', ')
+        }
         about={
           tile.camp
             ? 'guide:raiders'
-            : tile.n
-              ? `natural:${tile.n}`
-              : tile.r
-                ? `resource:${tile.r}`
-                : tile.f
-                  ? `land:${tile.f}`
-                  : `land:${tile.t}`
+            : tile.find
+              ? 'guide:exploring'
+              : tile.n
+                ? `natural:${tile.n}`
+                : tile.r
+                  ? `resource:${tile.r}`
+                  : tile.f
+                    ? `land:${tile.f}`
+                    : `land:${tile.t}`
         }
       />
       <p className="numbers">
@@ -75,7 +88,24 @@ export function TileCard(props: {
       {!!tile.dig && (
         <p>Something from the past lies buried here. A Worker can dig it up in {plural(tile.dig, 'turn')}.</p>
       )}
+      {tile.find && (
+        <p>The first to get here learns something, or finds gold or a map. Send a Scout or any other unit.</p>
+      )}
       {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
+      {view.places
+        .filter((p) => p.tiles.includes(props.at))
+        .map((p) => (
+          <button
+            type="button"
+            key={p.id}
+            className="line"
+            onClick={() => props.open({ at: 'place', id: p.id })}
+          >
+            {p.kind !== 'wonder' && `${nameOf(p)}. `}
+            {creditOf(view, p)}
+            {p.options && p.options.length > 1 && '. Tap to name it'}
+          </button>
+        ))}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
       {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
       {tile.w && (
