@@ -3,9 +3,11 @@ import {
   DEFAULT_DIFFICULTY,
   DEFAULT_WORLD,
   isDifficulty,
+  parseVictories,
   parseWorld,
   randomId,
   secureRng,
+  VICTORY_IDS,
 } from '@strata/engine';
 import { cleanName, isCiv, isSpeed } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
@@ -130,13 +132,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
-    // Apps from before there was a choice of map or bots do not send one.
+    // Apps from before there was a choice of map, bots or ways to win do not send one.
     const world = body.world === undefined ? DEFAULT_WORLD : parseWorld(body.world);
     const bots = body.bots ?? DEFAULT_DIFFICULTY;
-    if (!world || !isDifficulty(bots)) return fail('bad-request', 400);
+    const wins = body.wins === undefined ? VICTORY_IDS : parseVictories(body.wins);
+    if (!world || !wins || !isDifficulty(bots)) return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, body.speed, world, bots)
+        ? await match.create(matchId, uid, name, civ, body.speed, world, bots, wins)
         : await match.join(uid, name, civ);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.

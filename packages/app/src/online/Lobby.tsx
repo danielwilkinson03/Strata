@@ -1,4 +1,4 @@
-import { CIVS, type CivId, DIFFICULTIES, SEATS, SPEEDS } from '@strata/engine';
+import { CIVS, type CivId, DIFFICULTIES, SEATS, SPEEDS, VICTORIES } from '@strata/engine';
 import type { Lobby as LobbyState } from '@strata/match';
 import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
@@ -49,7 +49,11 @@ export function Lobby(props: {
       </header>
       <p>
         {SPEEDS[lobby.speed].name}, {SPEEDS[lobby.speed].turns} turns,{' '}
-        {DIFFICULTIES[lobby.bots].name.toLowerCase()} bots. Friends join with this code:
+        {DIFFICULTIES[lobby.bots].name.toLowerCase()} bots.{' '}
+        {lobby.wins.length
+          ? `Ways to win early: ${lobby.wins.map((w) => VICTORIES[w].name.toLowerCase()).join(', ')}.`
+          : 'Only conquest can end it early.'}{' '}
+        Friends join with this code:
       </p>
       <p className="code">{lobby.id}</p>
       <button type="button" className="big quiet" onClick={() => void invite(lobby.id).then(setCopied)}>

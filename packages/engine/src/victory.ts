@@ -31,10 +31,10 @@ export const flightTurns = (speed: GameState['speed']): number => scaled(12, spe
 /** Culture travels once books can be printed. Each later invention carries it further. */
 export const RENOWN_TECH: TechId = 'printing-press';
 export const RENOWN_BOOSTS: readonly { tech: TechId; percent: number }[] = [
-  { tech: 'photography', percent: 25 },
-  { tech: 'radio', percent: 50 },
-  { tech: 'television', percent: 50 },
-  { tech: 'internet', percent: 75 },
+  { tech: 'photography', percent: 40 },
+  { tech: 'radio', percent: 90 },
+  { tech: 'television', percent: 90 },
+  { tech: 'internet', percent: 130 },
 ];
 /** Percentages for how two countries get along. */
 export const RENOWN_TIES = { borders: 25, route: 25, government: 15, war: -50 } as const;

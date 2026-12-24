@@ -6,6 +6,7 @@ import type { Item, ViewCity } from '../types.ts';
 import { bestProject } from './cities.ts';
 import type { Mind } from './mind.ts';
 import { jobsLeft, type Site, separateSites } from './settling.ts';
+import { projectSite } from './victory.ts';
 
 const punch = (id: UnitTypeId): number =>
   Math.max(UNITS[id].strength, (UNITS[id].ranged?.strength ?? 0) * 0.95);
@@ -64,8 +65,16 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
   const strongest = Math.max(0, ...myCities.map((c) => c.own!.yields.production));
   const started = new Map<string, Item>();
 
+  const space = m.mode === 'play' && !poor ? projectSite(m) : null;
+
   for (const city of myCities) {
     const { making } = city.own!;
+    // The strongest city drops everything for the way to Mars. Its other work is kept for later.
+    if (city === space?.city && !exposed(city)) {
+      started.set(city.id, space.item);
+      m.add({ type: 'produce', city: city.id, item: space.item });
+      continue;
+    }
     // Whatever a city is making is dropped only when enemies are at the gate.
     if (making && !(m.mode === 'play' && skill.teamwork && exposed(city) && !making.startsWith('unit:')))
       continue;

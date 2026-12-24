@@ -9,6 +9,7 @@ import type { Rng } from '../rng.ts';
 import type { Action, View } from '../types.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
+import { runDeals } from './deals.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
@@ -17,6 +18,8 @@ import { chooseResearch } from './research.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
 import { runCountry } from './society.ts';
+import { runSpies } from './spies.ts';
+import { voteForLeader } from './victory.ts';
 
 export type BotPlan = Action[];
 
@@ -24,6 +27,8 @@ export type BotPlan = Action[];
 export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan {
   const m = createMind(view, rng, mode);
   chooseResearch(m);
+
+  if (mode === 'play') runDeals(m);
 
   // Looking for places to settle is slow, so it is skipped when nobody will go there.
   const settling =
@@ -48,6 +53,10 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   commandArmy(m, homes);
   commandScouts(m);
   commandWorkers(m);
-  if (mode === 'play') courtTowns(m);
+  if (mode === 'play') {
+    courtTowns(m);
+    runSpies(m);
+    voteForLeader(m);
+  }
   return m.plan;
 }
