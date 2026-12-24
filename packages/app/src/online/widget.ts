@@ -97,14 +97,15 @@ export class PhoneWidget {
     await this.phone?.disconnect();
   }
 
-  /** Before signing out: empties the widget. */
-  async forget(): Promise<void> {
+  /** Empties the widget, then signs out. Until that is done, nothing may connect it again. */
+  async leave(signOut: () => Promise<void>): Promise<void> {
     this.leaving = true;
     try {
       await this.syncing?.catch(() => {});
       const key = (await this.phone?.disconnect())?.key;
       // If this does not get through, no harm is done: nobody has the key any more.
       if (key) await this.client.widget(key);
+      await signOut();
     } finally {
       this.leaving = false;
     }

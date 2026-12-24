@@ -102,6 +102,8 @@ it('stops at signing out, at removal, and for the oldest of many phones', async 
   const { id } = (await people().list('')).find((p) => p.name === 'eve')!;
   await people().setRemoved(id, true, 'dev:owner');
   expect((await look(later[9]!)).status).toBe(401);
+  await people().setRemoved(id, false, 'dev:owner');
+  expect((await look(later[9]!)).status).toBe(401);
 });
 
 it('still shows the other matches when one cannot be opened', async () => {

@@ -190,8 +190,7 @@ export function Online(props: {
             onClick={() =>
               void alerts
                 .forget()
-                .then(() => widget.forget())
-                .then(session.signOut)
+                .then(() => widget.leave(session.signOut))
                 .then(
                   () => {
                     replays.clear();

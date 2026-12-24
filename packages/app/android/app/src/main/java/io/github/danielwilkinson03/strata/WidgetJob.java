@@ -53,7 +53,7 @@ public class WidgetJob extends JobService {
         long next = Long.MAX_VALUE;
         for (WidgetData.Match m : matches) if (m.deadline() > now) next = Math.min(next, m.deadline());
         if (next == Long.MAX_VALUE) jobs.cancel(TIME_UP);
-        else jobs.schedule(job(context, TIME_UP).setMinimumLatency(next - now + NEXT_TURN_MS).build());
+        else jobs.schedule(job(context, TIME_UP).setMinimumLatency(next - now).build());
     }
 
     static void stop(Context context) {
@@ -73,7 +73,8 @@ public class WidgetJob extends JobService {
     public boolean onStartJob(JobParameters params) {
         if (params.getJobId() == TIME_UP) {
             TurnWidget.draw(this);
-            now(this);
+            JobScheduler jobs = getSystemService(JobScheduler.class);
+            jobs.schedule(online(this, NOW).setMinimumLatency(NEXT_TURN_MS).build());
             return false;
         }
         new Thread(() -> {

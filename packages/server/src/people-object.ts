@@ -131,6 +131,8 @@ export class PeopleObject extends DurableObject<Env> {
         owner,
       )
       .toArray()[0];
+    // Coming back later takes a new key, so one that got into the wrong hands is of no use then either.
+    if (row && removed) this.ctx.storage.sql.exec('DELETE FROM widgets WHERE uid = ?', row.uid);
     if (row) this.tellBackups();
     return row?.uid ?? null;
   }
