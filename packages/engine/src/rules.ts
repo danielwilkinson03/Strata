@@ -1,0 +1,208 @@
+/** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
+import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { SPEEDS, type SpeedId } from './content/speeds.ts';
+import { TECH_IDS, type TechId, techCost, techDef } from './content/techs.ts';
+import {
+  addYields,
+  featureDef,
+  HILL_YIELDS,
+  IMPROVEMENTS,
+  type ImprovementId,
+  noYields,
+  resourceDef,
+  terrainDef,
+  type Yields,
+} from './content/terrain.ts';
+import { UNIT_IDS, UNITS, type UnitDef } from './content/units.ts';
+import { distance, type Grid, neighbours } from './hex.ts';
+import type { City, GameState, Item, Player, Tile, Unit, ViewTile } from './types.ts';
+
+export const CITY_RADIUS = 3;
+export const CITY_SPACING = 4;
+export const MAX_HP = 100;
+
+export const warKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+export const atWar = (s: Pick<GameState, 'wars'>, a: number, b: number): boolean =>
+  a !== b && s.wars[warKey(a, b)] !== undefined;
+
+export const eraOf = (techs: readonly TechId[]): number =>
+  techs.reduce((max, t) => Math.max(max, techDef(t).era), 0);
+
+export const scaled = (cost: number, speed: SpeedId): number =>
+  Math.max(1, Math.round(cost * SPEEDS[speed].cost));
+
+export const researchCost = (tech: TechId, speed: SpeedId): number => scaled(techCost(tech), speed);
+
+export const canResearch = (known: readonly TechId[], tech: TechId): boolean =>
+  !known.includes(tech) && techDef(tech).needs.every((n) => known.includes(n));
+export const researchable = (known: readonly TechId[]): TechId[] =>
+  TECH_IDS.filter((t) => canResearch(known, t));
+
+export function parseItem(item: Item): { unit?: keyof typeof UNITS; building?: keyof typeof BUILDINGS } {
+  const [kind, id] = item.split(':');
+  if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };
+  if (kind === 'building' && Object.hasOwn(BUILDINGS, id!)) return { building: id as keyof typeof BUILDINGS };
+  return {};
+}
+export function itemCost(item: Item, speed: SpeedId): number {
+  const { unit, building } = parseItem(item);
+  return scaled(unit ? UNITS[unit].cost : BUILDINGS[building!].cost, speed);
+}
+
+const has = (techs: readonly TechId[], t: TechId | undefined): boolean => !t || techs.includes(t);
+
+export function canMake(state: GameState, city: City, item: Item): boolean {
+  const techs = state.players[city.owner]!.techs;
+  const { unit, building } = parseItem(item);
+  const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
+  if (unit) {
+    const def = UNITS[unit];
+    if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
+    if (def.population && city.size <= def.population) return false;
+    return def.domain === 'land' || coastal();
+  }
+  if (building) {
+    const def = BUILDINGS[building];
+    if (city.buildings.includes(building) || !has(techs, def.tech)) return false;
+    if (def.needs && !(city.buildings as string[]).includes(def.needs)) return false;
+    return !def.coastal || coastal();
+  }
+  return false;
+}
+export const makeable = (state: GameState, city: City): Item[] =>
+  [...UNIT_IDS.map((u) => `unit:${u}` as const), ...BUILDING_IDS.map((b) => `building:${b}` as const)].filter(
+    (i) => canMake(state, city, i),
+  );
+
+/** Yields of one tile for a player with these technologies. */
+export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
+  const out = addYields(noYields(), terrainDef(tile.t).yields);
+  if (terrainDef(tile.t).impassable) return out;
+  if (tile.h) addYields(out, HILL_YIELDS);
+  if (tile.f) addYields(out, featureDef(tile.f).yields);
+  if (tile.r && has(techs, resourceDef(tile.r).revealedBy)) addYields(out, resourceDef(tile.r).yields);
+  if (tile.i) {
+    const def = IMPROVEMENTS[tile.i];
+    addYields(out, def.yields);
+    if (def.later && techs.includes(def.later.tech)) addYields(out, def.later.yields);
+  }
+  return out;
+}
+
+/** Whether a worker could build this here. The tile must also belong to the player. */
+export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: readonly TechId[]): boolean {
+  const terrain = terrainDef(tile.t);
+  if (terrain.water || terrain.impassable || tile.i === what || !has(techs, IMPROVEMENTS[what].tech))
+    return false;
+  const resource = tile.r && has(techs, resourceDef(tile.r).revealedBy) ? resourceDef(tile.r) : null;
+  if (resource?.improvement) return resource.improvement === what;
+  if (what === 'farm') return !tile.h && !tile.f && (tile.t === 'grassland' || tile.t === 'plains');
+  if (what === 'mine') return !!tile.h && !tile.f;
+  return false;
+}
+
+export interface Mover {
+  def: UnitDef;
+  techs: readonly TechId[];
+}
+/** Movement points to enter a tile, or null if this unit can never enter it. */
+export function enterCost(tile: Tile | ViewTile, m: Mover, hasOwnCity = false): number | null {
+  const terrain = terrainDef(tile.t);
+  if (terrain.impassable) return null;
+  if (terrain.water) {
+    if (tile.t === 'ocean' && !m.techs.includes('navigation')) return null;
+    if (m.def.domain === 'land' && !m.techs.includes('sailing')) return null;
+    return 1;
+  }
+  if (m.def.domain === 'sea') return hasOwnCity ? 1 : null;
+  return tile.h || (tile.f && featureDef(tile.f).rough) ? 2 : 1;
+}
+
+export interface PathQuery {
+  grid: Grid;
+  tile: (i: number) => Tile | ViewTile | null;
+  mover: Mover;
+  from: number;
+  to: number;
+  /** Tiles to route around. The destination is never treated as blocked. */
+  blocked?: (i: number) => boolean;
+  ownCity?: (i: number) => boolean;
+}
+
+/** Cheapest route from what the player knows. Unseen tiles count as open ground. Excludes the start. */
+export function findPath(q: PathQuery): number[] | null {
+  if (q.from === q.to) return [];
+  const cost = (i: number): number | null => {
+    const tile = q.tile(i);
+    return tile ? enterCost(tile, q.mover, q.ownCity?.(i)) : 1;
+  };
+  if (cost(q.to) === null) return null;
+  const best = new Map([[q.from, 0]]);
+  const back = new Map<number, number>();
+  const buckets: number[][] = [];
+  const push = (i: number, f: number) => {
+    buckets[f] ??= [];
+    buckets[f].push(i);
+  };
+  const closed = new Set<number>();
+  push(q.from, distance(q.grid, q.from, q.to));
+  for (let f = 0; f < buckets.length; f++) {
+    const bucket = buckets[f];
+    if (!bucket) continue;
+    while (bucket.length) {
+      const at = bucket.pop()!;
+      if (closed.has(at)) continue;
+      closed.add(at);
+      if (at === q.to) {
+        const path = [at];
+        for (let p = back.get(at)!; p !== q.from; p = back.get(p)!) path.push(p);
+        return path.reverse();
+      }
+      const g = best.get(at)!;
+      for (const n of neighbours(q.grid, at)) {
+        if (closed.has(n) || (n !== q.to && q.blocked?.(n))) continue;
+        const c = cost(n);
+        if (c === null) continue;
+        const next = g + c;
+        if (next < (best.get(n) ?? Number.POSITIVE_INFINITY)) {
+          best.set(n, next);
+          back.set(n, at);
+          push(n, next + distance(q.grid, n, q.to));
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** How far a unit gets along a path this turn. The first step is always allowed. */
+export function stepsThisTurn(costs: readonly number[], moves: number): number {
+  let spent = 0;
+  let steps = 0;
+  for (const c of costs) {
+    if (steps > 0 && spent + c > moves) break;
+    spent += c;
+    steps++;
+  }
+  return steps;
+}
+
+export const foodNeeded = (size: number, speed: SpeedId): number =>
+  scaled(14 + 7 * (size - 1) + (size - 1) ** 1.6, speed);
+
+export const cityMaxHp = (city: Pick<City, 'buildings'>): number =>
+  100 + 3 * city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].defence ?? 0), 0);
+
+export const isMilitary = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].kind === 'military';
+
+export const unitsAt = (state: Pick<GameState, 'units'>, at: number): Unit[] =>
+  Object.values(state.units).filter((u) => u.at === at);
+
+export function scoreOf(state: GameState, p: Player): number {
+  if (!p.alive) return 0;
+  let score = p.techs.length * 4;
+  for (const c of Object.values(state.cities))
+    if (c.owner === p.seat) score += 5 + c.size * 3 + c.buildings.length * 2;
+  for (const t of state.tiles) if (t.o === p.seat) score += 1;
+  return score;
+}

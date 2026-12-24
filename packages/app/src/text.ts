@@ -1,0 +1,140 @@
+import {
+  BUILDINGS,
+  CIVS,
+  ERAS,
+  type GameEvent,
+  IMPROVEMENTS,
+  type Item,
+  type Order,
+  parseItem,
+  TECHS,
+  UNITS,
+  type View,
+} from '@strata/engine';
+import type { ClientError } from './client/client.ts';
+
+export const itemName = (item: Item): string => {
+  const { unit, building } = parseItem(item);
+  return unit ? UNITS[unit].name : BUILDINGS[building!].name;
+};
+export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
+export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export function orderText(order: Order | null | undefined): string {
+  switch (order?.do) {
+    case 'move':
+      return 'Moving when the turn ends';
+    case 'shoot':
+      return 'Shooting when the turn ends';
+    case 'found':
+      return 'Founding a city when the turn ends';
+    case 'improve':
+      return `Building a ${IMPROVEMENTS[order.what].name.toLowerCase()}`;
+    case 'fortify':
+      return 'Fortified: +25% defence';
+    case 'wait':
+      return 'Waiting this turn';
+    case 'disband':
+      return 'Leaving your service when the turn ends';
+    default:
+      return 'Needs orders';
+  }
+}
+
+export interface News {
+  text: string;
+  tone: 'good' | 'bad' | 'plain';
+  at?: number;
+}
+export function newsFor(e: GameEvent, view: View): News | null {
+  const who = (seat: number) => {
+    const p = view.players[seat]!;
+    return `${p.name} (${CIVS[p.civ].name})`;
+  };
+  switch (e.type) {
+    case 'founded':
+      return { text: `${e.city} was founded.`, tone: 'good', at: e.at };
+    case 'built':
+      return { text: `${e.city} finished: ${itemName(e.item)}.`, tone: 'good', at: e.at };
+    case 'learned':
+      return { text: `Your people learned ${TECHS[e.tech].name}.`, tone: 'good' };
+    case 'era':
+      return { text: `You have entered the ${ERAS[e.era]!.name}.`, tone: 'good' };
+    case 'met':
+      return { text: `You met ${who(e.seat)}.`, tone: 'plain' };
+    case 'fight': {
+      const mine = e.mine ? `Your ${UNITS[e.mine].name}` : 'Your city';
+      const theirs = e.theirs ? `${who(e.seat)}'s ${UNITS[e.theirs].name}` : `${who(e.seat)}'s city`;
+      const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
+      return {
+        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,
+        tone: e.lost ? 'bad' : e.won ? 'good' : 'plain',
+        at: e.at,
+      };
+    }
+    case 'took-city':
+      return { text: `You captured ${e.city} from ${who(e.from)}.`, tone: 'good', at: e.at };
+    case 'lost-city':
+      return { text: `${who(e.to)} captured ${e.city}.`, tone: 'bad', at: e.at };
+    case 'captured':
+      return { text: `You captured a ${UNITS[e.unit].name}.`, tone: 'good', at: e.at };
+    case 'lost-unit':
+      return { text: `Your ${UNITS[e.unit].name} was captured.`, tone: 'bad', at: e.at };
+    case 'found-failed':
+      return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
+    case 'war':
+      return e.byMe
+        ? { text: `You are now at war with ${who(e.seat)}.`, tone: 'plain' }
+        : { text: `${who(e.seat)} declared war on you. They can attack when this turn ends.`, tone: 'bad' };
+    case 'peace':
+      return { text: `You are at peace with ${who(e.seat)}.`, tone: 'good' };
+    case 'peace-offer':
+      return { text: `${who(e.seat)} offers you peace.`, tone: 'plain' };
+    case 'covered':
+      return { text: 'You ran out of time, so a bot finished that turn for you.', tone: 'bad' };
+    case 'eliminated':
+      return e.seat === view.seat
+        ? { text: 'Your country has fallen.', tone: 'bad' }
+        : { text: `${who(e.seat)} is out of the match.`, tone: 'plain' };
+    case 'broke':
+      return { text: `You ran out of gold, so a ${UNITS[e.unit].name} left.`, tone: 'bad' };
+    case 'blocked':
+      return {
+        text: `Your ${UNITS[e.unit].name} could not move: the way is blocked.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'switched':
+      return {
+        text: `${e.city}: ${itemName(e.from)} is outdated. ${e.to ? `Its progress moved to ${itemName(e.to)}.` : 'Its progress became gold.'}`,
+        tone: 'plain',
+        at: e.at,
+      };
+    case 'finished':
+      return null;
+  }
+}
+
+export const ERRORS: Record<ClientError, string> = {
+  'bad-request': 'That did not work. Please try again.',
+  'wrong-turn': 'The turn had already ended, so that was not used.',
+  'already-confirmed': 'You have already ended this turn.',
+  'match-over': 'This match is over.',
+  eliminated: 'Your country is out of this match.',
+  'not-yours': 'That is no longer yours.',
+  'not-allowed': 'You cannot do that there.',
+  'cannot-reach': 'There is no way to get there.',
+  'no-target': 'There is no enemy there.',
+  'at-peace': 'You are at peace with them. Declare war first.',
+  'not-found': 'No match was found with that code.',
+  'not-a-member': 'You are not in this match.',
+  'not-the-host': 'Only the person who made the match can start it.',
+  'already-started': 'That match has already started.',
+  'not-started': 'The match has not started yet.',
+  'match-full': 'That match is full.',
+  'country-taken': 'Someone already picked that country.',
+  'sign-in-needed': 'Please sign in again.',
+  'server-error': 'The game server had a problem. Nothing was lost. Please try again.',
+  offline: 'No connection. Nothing was lost. Please try again.',
+};

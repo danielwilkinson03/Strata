@@ -1,0 +1,31 @@
+{
+  "name": "strata",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/server/tsconfig.json && tsc -p packages/app/tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "dev:server": "npm run dev -w @strata/server",
+    "dev:app": "npm run dev -w @strata/app",
+    "build:android": "npm run sync:android -w @strata/app",
+    "build": "npm run build -w @strata/app",
+    "shots": "node tools/screenshots.mjs",
+    "online-check": "node tools/online-check.mjs",
+    "simulate": "node tools/simulate.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  }
+}

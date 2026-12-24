@@ -1,0 +1,324 @@
+/**
+ * Moves every unit at once. Each unit's steps are spread evenly over the turn, so a unit with 4 moves takes
+ * two steps in the time a unit with 2 moves takes one. Steps that finish at the same moment are settled
+ * together, and nothing here depends on which player confirmed first.
+ *
+ * Clashes:
+ * - Enemies who reach the same tile, or try to swap tiles, fight. If both live, nobody gets the tile.
+ * - Players at peace who reach the same empty tile: chance picks who gets it. The others stop short.
+ * - Moving into an enemy or an enemy city attacks it.
+ */
+import { bury, cityStrength, damage, reportFight, targetAt, tell, unitStrength } from '../combat.ts';
+import { terrainDef } from '../content/terrain.ts';
+import { UNITS } from '../content/units.ts';
+import { type Rng, shuffle } from '../rng.ts';
+import { atWar, enterCost, findPath, isMilitary, unitsAt } from '../rules.ts';
+import type { City, GameState, Unit } from '../types.ts';
+import { knownTile } from '../view.ts';
+import { citiesByTile, reveal, visibleTo } from '../vision.ts';
+import { captureCity } from './capture.ts';
+
+interface Mover {
+  unit: Unit;
+  /** Who gave the order. A unit captured on the way stops at once. */
+  owner: number;
+  path: number[];
+  spent: number;
+  /** When the next step finishes, from 0 to 1000. */
+  due: number;
+}
+
+export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Array): number[] | null {
+  const p = state.players[u.owner]!;
+  const def = UNITS[u.type];
+  const sight = seen ?? visibleTo(state, u.owner);
+  const occupied = new Set(
+    Object.values(state.units)
+      .filter((o) => o.owner !== u.owner && sight[o.at])
+      .map((o) => o.at),
+  );
+  return findPath({
+    grid: state.grid,
+    tile: (i) => knownTile(state, u.owner, i),
+    mover: { def, techs: p.techs },
+    from: u.at,
+    to,
+    ownCity: (i) => {
+      const k = p.known[i];
+      return !!k && k.city?.owner === u.owner;
+    },
+    blocked: (i) => {
+      const k = p.known[i];
+      if (occupied.has(i) || (k && k.city && k.city.owner !== u.owner)) return true;
+      return !!k && k.o !== undefined && !borderOpen(state, u, k.o);
+    },
+  });
+}
+
+/** Whether a unit may stand on land that belongs to `owner`. */
+function borderOpen(state: GameState, u: Unit, owner: number): boolean {
+  if (owner === u.owner || atWar(state, owner, u.owner) || UNITS[u.type].crossesBorders) return true;
+  return state.tiles[u.at]!.o === owner;
+}
+
+export function resolveMovement(state: GameState, rng: Rng): void {
+  const cities = citiesByTile(state);
+  const sight = new Map<number, Uint8Array>();
+  let movers: Mover[] = [];
+  const started = new Map<Unit, number>();
+
+  /** Sets when the next step finishes, or drops the mover if it cannot take one this turn. */
+  const schedule = (m: Mover, first = false): boolean => {
+    const next = m.path[0];
+    if (next === undefined) {
+      m.unit.order = null;
+      return false;
+    }
+    const tile = state.tiles[next]!;
+    const owner = m.unit.owner;
+    const def = UNITS[m.unit.type];
+    const cost = enterCost(
+      tile,
+      { def, techs: state.players[owner]!.techs },
+      cities.get(next)?.owner === owner,
+    );
+    if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
+    if (!first && m.spent + cost > def.moves) return false;
+    m.spent += cost;
+    m.due = Math.min(1000, Math.round((m.spent / def.moves) * 1000));
+    return true;
+  };
+
+  for (const u of Object.values(state.units)) {
+    if (u.order?.do !== 'move') continue;
+    if (!sight.has(u.owner)) sight.set(u.owner, visibleTo(state, u.owner));
+    const path = planPath(state, u, u.order.to, sight.get(u.owner));
+    if (!path?.length) {
+      u.order = null;
+      continue;
+    }
+    const m: Mover = { unit: u, owner: u.owner, path, spent: 0, due: 0 };
+    started.set(u, u.at);
+    if (schedule(m, true)) movers.push(m);
+    else u.order = null;
+  }
+
+  while (movers.length) {
+    const due = Math.min(...movers.map((m) => m.due));
+    const batch = movers.filter((m) => m.due === due);
+    const moved = settle(state, batch, rng, cities);
+    movers = movers.filter((m) => isActive(state, m) && (m.due !== due || (moved.has(m) && schedule(m))));
+  }
+
+  // A unit that got nowhere asks for new orders, instead of waiting behind the same obstacle forever.
+  for (const [u, at] of started)
+    if (state.units[u.id] && u.order?.do === 'move' && u.at === at) {
+      u.order = null;
+      tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
+    }
+}
+
+const isActive = (state: GameState, m: Mover): boolean =>
+  !!state.units[m.unit.id] && m.unit.owner === m.owner;
+
+/** Settles all steps that finish at the same moment. Returns the movers that took their step. */
+function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, City>): Set<Mover> {
+  const moved = new Set<Mover>();
+  const waiting = new Set(batch);
+  const to = (m: Mover): number => m.path[0]!;
+  const live = (m: Mover): boolean => isActive(state, m);
+  const stop = (m: Mover, keepOrder = true): void => {
+    waiting.delete(m);
+    if (!keepOrder) m.unit.order = null;
+  };
+  const step = (m: Mover): void => {
+    const u = m.unit;
+    u.at = m.path.shift()!;
+    waiting.delete(m);
+    moved.add(m);
+    for (const other of unitsAt(state, u.at))
+      if (other.owner !== u.owner && !isMilitary(other)) {
+        const from = other.owner;
+        other.owner = u.owner;
+        other.order = null;
+        tell(state, u.owner, { type: 'captured', unit: other.type, at: u.at } as never);
+        tell(state, from, { type: 'lost-unit', unit: other.type, at: u.at } as never);
+      }
+    reveal(state, u.owner, u.at, UNITS[u.type].sight, cities);
+  };
+  const enemyCity = (u: Unit, at: number): boolean => {
+    const c = cities.get(at);
+    return !!c && c.owner !== u.owner;
+  };
+  /** What stops this unit from simply stepping onto its next tile. */
+  const blocker = (m: Mover): 'none' | 'friend' | 'foreign' | 'enemy' => {
+    const at = to(m);
+    if (enemyCity(m.unit, at)) return atWar(state, m.unit.owner, cities.get(at)!.owner) ? 'enemy' : 'foreign';
+    let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
+    for (const o of unitsAt(state, at)) {
+      if (o.owner === m.unit.owner) {
+        if (isMilitary(o) === isMilitary(m.unit)) result = 'friend';
+      } else if (!atWar(state, o.owner, m.unit.owner)) return 'foreign';
+      else if (isMilitary(o) || !isMilitary(m.unit)) return 'enemy';
+    }
+    return result;
+  };
+
+  // Enemies trying to swap places meet halfway and fight. Friends trying to swap simply do.
+  for (const m of shuffle(rng, batch)) {
+    if (!waiting.has(m) || !live(m)) continue;
+    const other = [...waiting].find((o) => o !== m && live(o) && to(o) === m.unit.at && to(m) === o.unit.at);
+    if (!other) continue;
+    if (other.unit.owner === m.unit.owner) {
+      if (isMilitary(other.unit) !== isMilitary(m.unit)) continue;
+      if (blockedByOthers(state, m, other) || blockedByOthers(state, other, m)) continue;
+      step(m);
+      step(other);
+    } else if (atWar(state, m.unit.owner, other.unit.owner) && isMilitary(m.unit) && isMilitary(other.unit)) {
+      duel(state, m.unit, other.unit, to(m), rng);
+      for (const x of [m, other]) if (!live(x) || (live(m) && live(other))) stop(x, false);
+    }
+  }
+
+  // Let everyone move whose way is clear, repeating because each step may clear the way for another.
+  for (let progress = true; progress; ) {
+    progress = false;
+    const byTile = Map.groupBy([...waiting].filter(live), to);
+    for (const [at, group] of shuffle(rng, [...byTile])) {
+      const open = group.filter((m) => waiting.has(m) && live(m) && blocker(m) === 'none');
+      if (!open.length) continue;
+      const winner = contest(state, open, at, rng);
+      for (const m of open) {
+        if (!live(m)) waiting.delete(m);
+        else if (m.unit.owner !== winner) stop(m, false);
+      }
+      for (const military of [true, false]) {
+        const mine = open
+          .filter((m) => m.unit.owner === winner && live(m) && isMilitary(m.unit) === military)
+          .sort((a, b) => b.unit.hp - a.unit.hp);
+        const first = mine[0];
+        if (first) step(first);
+      }
+      progress = true;
+    }
+  }
+
+  // Whoever is still blocked by an enemy attacks. Everyone else stops here for this turn.
+  const attacks = Map.groupBy(
+    [...waiting].filter((m) => live(m) && blocker(m) === 'enemy' && isMilitary(m.unit)),
+    to,
+  );
+  for (const [at, group] of shuffle(rng, [...attacks])) {
+    const attackers = group.filter(live);
+    if (!attackers.length) continue;
+    const taker = assault(
+      state,
+      attackers.map((m) => m.unit),
+      at,
+      rng,
+    );
+    for (const m of attackers) {
+      waiting.delete(m);
+      if (live(m)) m.unit.order = null;
+    }
+    if (!taker) continue;
+    const city = cities.get(at);
+    if (city && city.owner !== taker.owner) captureCity(state, city, taker, rng);
+    const m = attackers.find((x) => x.unit === taker)!;
+    step(m);
+    moved.delete(m);
+  }
+  return moved;
+}
+
+function blockedByOthers(state: GameState, m: Mover, swap: Mover): boolean {
+  return unitsAt(state, m.path[0]!).some(
+    (o) => o !== swap.unit && (o.owner !== m.unit.owner || isMilitary(o) === isMilitary(m.unit)),
+  );
+}
+
+/** One round of fighting between two moving units. */
+function duel(state: GameState, a: Unit, b: Unit, at: number, rng: Rng): void {
+  const [sa, sb] = [unitStrength(state, a, false), unitStrength(state, b, false)];
+  const [da, db] = [damage(sa, sb, rng), damage(sb, sa, rng)];
+  a.hp -= db;
+  b.hp -= da;
+  reportFight(
+    state,
+    { seat: a.owner, unit: a, dealt: da, dead: a.hp <= 0 },
+    { seat: b.owner, unit: b, dealt: db, dead: b.hp <= 0 },
+    at,
+  );
+  for (const u of [a, b]) if (u.hp <= 0) bury(state, u);
+}
+
+/** Decides which seat gets an empty tile that several units reach at once. Null if nobody does. */
+function contest(state: GameState, open: Mover[], at: number, rng: Rng): number | null {
+  const seats = shuffle(rng, [...new Set(open.map((m) => m.unit.owner))]);
+  let holder: number | null = seats[0]!;
+  const champion = (seat: number): Unit | undefined =>
+    open
+      .map((m) => m.unit)
+      .filter((u) => u.owner === seat && u.hp > 0 && isMilitary(u))
+      .sort((a, b) => unitStrength(state, b, false) - unitStrength(state, a, false))[0];
+  for (const seat of seats.slice(1)) {
+    if (holder === null) break;
+    if (!atWar(state, holder, seat)) continue;
+    const [a, b] = [champion(holder), champion(seat)];
+    if (!a || !b) {
+      if (b) holder = seat;
+      continue;
+    }
+    duel(state, a, b, at, rng);
+    if (a.hp > 0 && b.hp > 0) holder = null;
+    else if (b.hp > 0) holder = seat;
+    else if (a.hp <= 0) holder = null;
+  }
+  return holder;
+}
+
+/** All attackers strike one tile together. Returns the unit that moves in, if the way is now clear. */
+function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Unit | null {
+  const target = targetAt(state, attackers[0]!.owner, at);
+  if (!target) return null;
+  const share = Math.sqrt(attackers.length);
+  const defence = target.city ? cityStrength(state, target.city) : unitStrength(state, target.unit!, true);
+  const seat = target.city?.owner ?? target.unit!.owner;
+  const blows = attackers.map((u) => ({
+    u,
+    power: unitStrength(state, u, false),
+    dealt: damage(unitStrength(state, u, false), defence, rng),
+    taken: Math.max(1, Math.round(damage(defence, unitStrength(state, u, false), rng) / share)),
+  }));
+  for (const b of blows) {
+    if (target.city) target.city.hp = Math.max(0, target.city.hp - b.dealt);
+    else target.unit!.hp -= b.dealt;
+    b.u.hp -= b.taken;
+  }
+  const beaten = target.city ? target.city.hp <= 0 : target.unit!.hp <= 0;
+  for (const b of blows) {
+    reportFight(
+      state,
+      { seat: b.u.owner, unit: b.u, dealt: b.dealt, dead: b.u.hp <= 0 },
+      { seat, unit: target.unit ?? null, dealt: b.taken, dead: beaten },
+      at,
+    );
+    if (b.u.hp <= 0) bury(state, b.u);
+  }
+  if (target.unit && beaten) bury(state, target.unit);
+  if (!beaten) return null;
+  const canStand = (u: Unit) => UNITS[u.type].domain === 'land' || !!terrainDef(state.tiles[at]!.t).water;
+  const able = blows.filter((b) => b.u.hp > 0 && canStand(b.u));
+  if (!able.length) return null;
+  // The strongest survivor moves in. Equal strength is settled by chance.
+  const top = Math.max(...able.map((b) => b.power));
+  const taker = shuffle(
+    rng,
+    able.filter((b) => b.power === top),
+  )[0]!.u;
+  const stillHeld = unitsAt(state, at).some((o) => o.owner !== taker.owner && isMilitary(o));
+  if (!target.city && stillHeld) return null;
+  if (unitsAt(state, at).some((o) => o.owner !== taker.owner && !atWar(state, o.owner, taker.owner)))
+    return null;
+  return taker;
+}

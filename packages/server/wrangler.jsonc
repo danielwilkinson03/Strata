@@ -1,0 +1,16 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "strata",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "MATCHES", "class_name": "MatchObject" },
+      { "name": "USERS", "class_name": "UserObject" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject"] }],
+  "observability": { "enabled": true },
+  // Sign-in stays switched off until FIREBASE_PROJECT_ID is set. DEV_AUTH must never appear in this file.
+  "vars": { "FIREBASE_PROJECT_ID": "" }
+}

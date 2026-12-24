@@ -1,0 +1,137 @@
+/**
+ * Builds what one player may see. This is the only thing that ever leaves the server, and it starts from an
+ * empty object: anything not added here on purpose stays secret.
+ */
+import { yearOf } from './content/eras.ts';
+import { resourceDef } from './content/terrain.ts';
+import {
+  atWar,
+  eraOf,
+  foodNeeded,
+  itemCost,
+  makeable,
+  researchable,
+  researchCost,
+  scoreOf,
+} from './rules.ts';
+import { cityYields, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import type { GameState, View, ViewCity, ViewTile } from './types.ts';
+import { visibleTo } from './vision.ts';
+
+/** A tile as the player knows it, or null if they have never seen it. */
+export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
+  const p = state.players[seat]!;
+  const memory = p.known[i];
+  if (!memory) return null;
+  const tile = state.tiles[i]!;
+  const out: ViewTile = { t: tile.t };
+  if (tile.h) out.h = 1;
+  if (memory.f) out.f = memory.f;
+  if (memory.i) out.i = memory.i;
+  if (memory.o !== undefined) out.o = memory.o;
+  if (tile.r) {
+    const need = resourceDef(tile.r).revealedBy;
+    if (!need || p.techs.includes(need)) out.r = tile.r;
+  }
+  return out;
+}
+
+export function viewFor(state: GameState, seat: number): View {
+  const p = state.players[seat]!;
+  const seen = visibleTo(state, seat);
+  const over = !!state.ending;
+  const tiles = state.tiles.map((tile, i) => {
+    const out = knownTile(state, seat, i);
+    if (!out) return null;
+    if (seen[i]) out.v = 1;
+    if (tile.o === seat) {
+      if (tile.c) out.c = tile.c;
+      if (tile.w) out.w = { ...tile.w };
+    }
+    return out;
+  });
+
+  let gold = -upkeep(state, seat);
+  let science = 0;
+  let culture = 0;
+  const cities: ViewCity[] = [];
+  p.known.forEach((memory, at) => {
+    if (!memory || !memory.city) return;
+    const own = state.cities[memory.city.id];
+    if (own?.owner !== seat) {
+      if (memory.city.owner !== seat) cities.push({ ...memory.city, at });
+      return;
+    }
+    const yields = cityYields(state, own);
+    gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
+    science += yields.science;
+    culture += yields.culture;
+    cities.push({
+      ...memory.city,
+      at,
+      own: {
+        food: own.food,
+        foodNeeded: foodNeeded(own.size, state.speed),
+        yields,
+        surplus: Math.round((yields.food - own.size * 2) * 10) / 10,
+        making: own.making,
+        stock: { ...own.stock },
+        buildings: [...own.buildings],
+        options: makeable(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
+      },
+    });
+  });
+
+  return {
+    seat,
+    turn: state.turn,
+    turnLimit: state.turnLimit,
+    year: yearOf(state.turn, state.turnLimit),
+    speed: state.speed,
+    grid: { ...state.grid },
+    tiles,
+    units: Object.values(state.units)
+      .filter((u) => u.owner === seat || seen[u.at])
+      .map((u) => ({
+        id: u.id,
+        type: u.type,
+        owner: u.owner,
+        at: u.at,
+        hp: u.hp,
+        ...(u.owner === seat ? { order: u.order && { ...u.order } } : {}),
+      })),
+    cities,
+    players: state.players.map((o) => {
+      const met = o.seat === seat || p.met.includes(o.seat);
+      return {
+        seat: o.seat,
+        kind: o.kind,
+        name: o.name,
+        civ: o.civ,
+        // Public to everyone: names, countries and who is still in the match.
+        alive: o.alive,
+        met,
+        atWar: atWar(state, seat, o.seat),
+        offersPeace: p.offers[o.seat] !== undefined,
+        ...(met || over ? { score: scoreOf(state, o) } : {}),
+      };
+    }),
+    you: {
+      confirmed: p.confirmed,
+      gold: p.gold,
+      income: {
+        gold: Math.round(gold * 10) / 10,
+        science: Math.round(science * 10) / 10,
+        culture: Math.round(culture * 10) / 10,
+      },
+      techs: [...p.techs],
+      era: eraOf(p.techs),
+      research: p.research,
+      progress: { ...p.progress },
+      choices: researchable(p.techs).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
+      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace] },
+      events: p.events.map((e) => ({ ...e })),
+    },
+    ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
+  };
+}
