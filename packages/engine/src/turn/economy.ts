@@ -113,7 +113,11 @@ export function cityReport(
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
   const end = city.route ? state.cities[city.route] : undefined;
-  if (end) addYields(total, routeYields(end.owner !== city.owner, end.size, era, empire.merchants));
+  if (end)
+    addYields(
+      total,
+      routeYields(end.owner !== city.owner, end.size, era, empire.merchants, empire.roads.get(city.id)),
+    );
   total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
   addYields(total, empire.everywhere);
   const percent = addYields(noYields(), empire.everywherePercent);

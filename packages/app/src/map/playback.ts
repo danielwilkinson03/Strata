@@ -4,9 +4,14 @@
  */
 import {
   distance,
+  fastestStep,
   findPath,
   type GameEvent,
   type Grid,
+  hostile,
+  MOVE_PARTS,
+  type Mover,
+  stepCost,
   UNITS,
   type View,
   type ViewCity,
@@ -72,18 +77,41 @@ const endedTurn = (v: Pick<View, 'turn' | 'ending'>): number => (v.ending ? v.tu
 export const follows = (before: Moment, after: View): boolean =>
   before.seat === after.seat && !before.over && before.turn === endedTurn(after);
 
+/** Someone else's knowledge is not known, so everyone is taken to know what this player does. */
+const walker = (view: View, u: ViewUnit): Mover => ({
+  def: UNITS[u.type],
+  techs: view.you.techs,
+  shut: (o) => (u.owner === view.seat ? hostile(view, o) : o === view.seat && hostile(view, u.owner)),
+});
+
+/** Whether a unit could have walked up to a tile this turn. The step onto the tile itself is free. */
+function walks(view: View, u: ViewUnit, to: number): boolean {
+  const { moves } = UNITS[u.type];
+  if (distance(view.grid, u.at, to) <= moves + 1) return true;
+  const path = [u.at, ...pathOf(view, u, to)];
+  if (path.length < 3) return false;
+  let spent = 0;
+  for (let k = 1; k < path.length - 1; k++) {
+    const [a, b] = [path[k - 1]!, path[k]!];
+    spent += stepCost(view.grid, a, b, view.tiles[a], view.tiles[b], walker(view, u), true) ?? 999;
+  }
+  return spent <= moves * MOVE_PARTS;
+}
+
 function pathOf(view: View, u: ViewUnit, to: number): number[] {
   if (UNITS[u.type].domain === 'air') return [to];
+  const fastest = fastestStep(view.tiles);
   const path = findPath({
     grid: view.grid,
     tile: (i) => view.tiles[i] ?? null,
-    mover: { def: UNITS[u.type], techs: view.you.techs },
+    mover: walker(view, u),
     from: u.at,
     to,
+    fastest,
     ownCity: () => true,
     blocked: () => false,
   });
-  return path && path.length <= UNITS[u.type].moves + 1 ? path : [to];
+  return path && path.length <= (UNITS[u.type].moves * MOVE_PARTS) / fastest + 1 ? path : [to];
 }
 
 const NEAR = 5;
@@ -114,10 +142,9 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       .map((u) => {
         const end = now.get(u.id)?.at;
         const ordered = u.order && 'to' in u.order && u.order.to === e.at;
-        const reach = ranged ? range : UNITS[u.type].moves + 1;
-        return { u, end, ordered, far: distance(grid, u.at, e.at), reach };
+        return { u, end, ordered, far: distance(grid, u.at, e.at) };
       })
-      .filter((x) => x.far <= x.reach)
+      .filter((x) => (ranged ? x.far <= range : walks(after, x.u, e.at)))
       .sort((a, b) => Number(!!b.ordered) - Number(!!a.ordered) || a.far - b.far)[0];
     let from: number | null = null;
     if (attacker) {
