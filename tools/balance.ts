@@ -150,8 +150,10 @@ function table(title: string, rows: readonly Row[], key: (row: Row) => string): 
 /** Splits seats into thirds by how they compare with the others in their match. */
 const third = (f: (s: SeatResult) => number) => (row: Row) => {
   const all = row.r.seats.map(f);
-  const p = 1 + all.filter((x) => x > f(row.s)).length;
-  return p === 1 ? '1 best in the match' : p === 5 ? '3 worst in the match' : '2 between';
+  const mine = f(row.s);
+  // Ties count, because the two closest rivals are always equally close.
+  if (mine === Math.max(...all)) return '1 best in the match';
+  return mine === Math.min(...all) ? '3 worst in the match' : '2 between';
 };
 
 function report(results: readonly Result[]): void {

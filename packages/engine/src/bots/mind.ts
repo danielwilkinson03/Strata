@@ -177,7 +177,11 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       if (distance(grid, u.at, to) > moves) return false;
       const who = { def: UNITS[u.type], techs: view.you.techs };
       let [from, spent] = [u.at, 0];
-      const path = m.reach(u, to);
+      // The server goes around friends who stay where they are, so their tiles do not count as a way through.
+      const parked = new Set(
+        mine.filter((o) => o !== u && slotOf(o) === slotOf(u) && o.order?.do !== 'move').map((o) => o.at),
+      );
+      const path = m.reach(u, to, parked);
       for (const [n, at] of (path ?? []).entries()) {
         const [here, next] = [tiles[from], tiles[at]];
         if (!here || !next) return false;

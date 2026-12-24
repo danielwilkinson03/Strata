@@ -76,7 +76,7 @@ export function chooseTarget(m: Mind): ViewCity | undefined {
       (c.wonders?.length ?? 0) * 2 +
       // A city already worn down is worth finishing.
       (1 - c.hp / c.maxHp) * 6 +
-      (c.hp < c.maxHp * 0.35 ? 6 : 0) -
+      (m.view.tiles[c.at]?.v && c.hp < c.maxHp * 0.35 ? 6 : 0) -
       (c.maxHp - 100) * 0.03 -
       (guards / scale) * 1.5 -
       d
@@ -99,7 +99,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
   if (m.skill.teamwork) {
     if (target) storm(target, false);
     // Ships, aircraft and allies wear down other cities too. Whoever is close enough walks in.
-    for (const c of m.foeCities) if (c !== target && c.hp < c.maxHp * 0.5) storm(c, true);
+    for (const c of m.foeCities) if (c !== target && tiles[c.at]?.v && c.hp < c.maxHp * 0.5) storm(c, true);
   }
 
   for (const u of ready()) {

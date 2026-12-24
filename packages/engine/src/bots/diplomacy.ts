@@ -47,7 +47,9 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
       // Even a war that goes well ends one day, so nobody is at war for a whole match.
       const weary = rng() < 0.03 / (manner.war * m.pace);
       // Nobody makes peace with a city about to fall.
-      const winning = power > theirs && m.foeCities.some((c) => c.owner === p.seat && c.hp < c.maxHp * 0.4);
+      const winning =
+        power > theirs &&
+        m.foeCities.some((c) => c.owner === p.seat && view.tiles[c.at]?.v && c.hp < c.maxHp * 0.4);
       const wants = !winning && (strike.length < 2 || wantsPeace(m, p) || weary);
       const tempted = !winning && rng() < 0.1 / (manner.war * m.pace ** 0.5);
       if (p.offersPeace ? wants || tempted : wants && rng() < 0.3)
@@ -61,7 +63,7 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     const close = view.cities.some((c) => c.owner === p.seat && myCities.some((o) => near(m, o, c, 12)));
     if (!close || attack < theirs || power < theirs * 1.5) continue;
     // Treaties make war less likely. Someone about to win makes it more likely.
-    const mood = (p.pacts?.length ? 0.35 : 1) * (nearlyWon(p) ? 3 : 1);
+    const mood = (p.pacts?.length ? 0.35 : 1) * (nearlyWon(m, p) ? 3 : 1);
     const chance =
       (0.07 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.5)) * mood;
     if (rng() < chance) {

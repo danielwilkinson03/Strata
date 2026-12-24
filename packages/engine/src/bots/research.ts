@@ -13,7 +13,7 @@ import {
 import { UNIT_IDS, UNITS } from '../content/units.ts';
 import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
 import { DIG_TECH } from '../society.ts';
-import { RENOWN_TECH } from '../victory.ts';
+import { RENOWN_TECH, RENOWN_WIN_TECH } from '../victory.ts';
 import { worth } from './cities.ts';
 import type { Mind } from './mind.ts';
 import { countryValues } from './society.ts';
@@ -81,6 +81,9 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
     v += Math.max(0, price(g.effects) - price(now.effects, true)) * 0.7 + more * cities * 3;
   }
   if (tech === DIG_TECH || tech === RENOWN_TECH) v += 6 * scale;
+  // The last step of a culture victory, for a country that is already admired abroad.
+  if (tech === RENOWN_WIN_TECH && view.wins.includes('culture'))
+    v += (view.players[view.seat]!.race?.favourites ?? 0) * 12 * scale;
   if (tech === 'sailing') v += 5;
   if (tech === 'currency' || tech === 'compass' || tech === 'economics') v += 6 * manner.trade * scale;
   // Every discovery adds to the score, and older ones are cheap.
