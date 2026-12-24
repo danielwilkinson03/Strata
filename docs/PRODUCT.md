@@ -8,11 +8,11 @@ Five countries start in an early era and grow through history into the future ov
 
 ## How turns work
 - Everyone plays the same turn at the same time. Each player makes their decisions and confirms.
-- Anything that affects or could clash with another player, such as moving an army, is an order. Orders can be changed until the player confirms, and everyone's happen together when the turn ends. <!-- verify -->
-- Nobody sees what other players did this turn until it ends, so waiting to confirm last gives no advantage. <!-- verify -->
+- Anything that affects or could clash with another player, such as moving an army, is an order. Orders can be changed until the player confirms, and everyone's happen together when the turn ends.
+- Nobody sees what other players did this turn until it ends, so waiting to confirm last gives no advantage.
 - Actions that affect only a player's own country can take effect at once, and are then final. <!-- verify -->
 - Once all players have confirmed, the match moves to the next turn.
-- Each match has a time limit per turn, chosen when it is created. If a player runs out of time, a bot finishes that turn for them, and they take over again when they return. <!-- verify -->
+- Each player has 12 hours to confirm a turn, counted from when the turn starts, at every match speed. After that a bot finishes and confirms the turn for them, and they take over again from the next turn.
 - A confirmed turn cannot be reopened.
 - Players may take several turns spread through a day, or sit down together and play turns back-to-back. Both must work well, so the next turn should start promptly after the last player confirms.
 
@@ -26,7 +26,7 @@ Five countries start in an early era and grow through history into the future ov
 When two ideas conflict, the one higher on this list wins.
 
 1. **Progress is sacred.** A match is never lost, whatever happens to a phone, the app or the server.
-2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. When two players' moves clash in the same turn, who tapped first must not decide it. <!-- verify -->
+2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. When two players' moves clash in the same turn, who tapped first must not decide it.
 3. **What's done is done.** Players live with their results. There are no do-overs.
 4. **Real history beats invention.** Use real landmarks, artifacts, people and eras. The future era has no history to draw on, so build it from real science and plausible technology. <!-- verify -->
 5. **Room to build beats a quick finish.** Players need time to develop a country. Even the fastest speed must keep every era and the full set of features. <!-- verify -->
@@ -42,7 +42,6 @@ When two ideas conflict, the one higher on this list wins.
 Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
-- The time limits on offer, and whether a match may have none.
 - How each kind of clash is settled, such as two players claiming the same tile.
 - The exact speed options, and how many turns each one has.
 - How often reminders repeat, and whether they pause overnight.
