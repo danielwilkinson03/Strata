@@ -1,6 +1,7 @@
 import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMatchSound } from '../audio/useSound.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
@@ -44,6 +45,7 @@ function useClock(): number {
 export function Game({ match, act, onLeave }: Props) {
   const { view } = match;
   const { you } = view;
+  useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const seenTurn = useRef(0);

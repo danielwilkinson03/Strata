@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTitleMusic } from './audio/useSound.ts';
 import type { Client } from './client/client.ts';
 import { onlineClient } from './client/online.ts';
 import { practiceClient } from './client/practice.ts';
@@ -24,6 +25,7 @@ export function App() {
   }, []);
   const [place, setPlace] = useState<'home' | 'online'>('home');
   const [open, setOpen] = useState<{ client: Client; id: string } | null>(null);
+  useTitleMusic(open === null);
 
   if (open) return <Match client={open.client} id={open.id} onLeave={() => setOpen(null)} />;
   if (place === 'online' && online)
