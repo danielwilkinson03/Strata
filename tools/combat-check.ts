@@ -123,6 +123,13 @@ try {
     if (u?.order?.do !== what) throw new Error(`Expected ${what}, got ${JSON.stringify(u?.order)}`);
   };
 
+  const endTurn = async () => {
+    await button(/^End turn/).tap();
+    const anyway = button('End turn anyway');
+    await page.waitForTimeout(300);
+    if (await anyway.isVisible()) await anyway.tap();
+  };
+
   const url = server.resolvedUrls!.local[0]!;
   await page.goto(url);
   await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
@@ -156,7 +163,7 @@ try {
   await expectOrder(scene.bomber.id, 'shoot');
   await shot('23-air-strike');
 
-  await button(/^End turn/).tap();
+  await endTurn();
   await page.getByText(/^Turn 101\//).waitFor();
   await shot('24-results');
   const tank = await unit(scene.tank.id);
@@ -165,19 +172,22 @@ try {
   if (archer && archer.type === 'archer') throw new Error('The upgrade did not happen');
 
   if (await close.isVisible()) await close.tap();
-  const foe = (await view()).units
-    .filter((u: { owner: number }) => u.owner === 1)
-    .find((u: { at: number }) => {
-      const d = distance(scene.state.grid, u.at, scene.home);
-      return d > 1 && d <= 6;
-    });
-  if (!foe) throw new Error('No enemy left to aim at');
+  const foes = (await view()).units.filter((u: { owner: number; at: number }) => {
+    const d = distance(scene.state.grid, u.at, scene.home);
+    return u.owner === 1 && d > 1 && d <= 6;
+  });
   await select(scene.home, 'Atomic Bomb');
   await shot('25-atomic-bomb');
-  await tapTile(foe.at);
+  // Some may be under a panel, or too close to a country at peace.
+  for (const foe of foes) {
+    if ((await unit(scene.bomb.id)).order) break;
+    if (!(await page.locator('.card h3', { hasText: 'Atomic Bomb' }).isVisible()))
+      await select(scene.home, 'Atomic Bomb');
+    await tapTile(foe.at);
+  }
   await expectOrder(scene.bomb.id, 'nuke');
   await shot('26-launch');
-  await button(/^End turn/).tap();
+  await endTurn();
   await page.getByText(/^Turn 102\//).waitFor();
   if (await unit(scene.bomb.id)) throw new Error('The bomb is still there');
   await shot('27-fallout');

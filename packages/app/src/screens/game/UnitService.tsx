@@ -14,7 +14,7 @@ import {
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
-import { range } from '../../text.ts';
+import { plural, range } from '../../text.ts';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
 interface Props {
@@ -28,7 +28,12 @@ interface Props {
 function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
   const { order } = unit;
   if (order?.do === 'nuke')
-    return <p className="preview">Used once. It wrecks everything in the blast and leaves fallout behind.</p>;
+    return (
+      <p className="preview">
+        Used once. It wrecks everything within {plural(UNITS[unit.type].nuke!.blast, 'tile')} of the target
+        and leaves fallout behind.
+      </p>
+    );
   if (order?.do !== 'move' && order?.do !== 'shoot') return null;
   const p = previewFight(view, unit, order.to);
   if (!p) return null;
@@ -47,7 +52,11 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
         Attack on {name} ({hp} health):
       </strong>{' '}
       likely to deal {range(p.dealt)}
-      {p.taken[1] > 0 ? ` and take ${range(p.taken)}.` : ' and take nothing.'}
+      {p.taken[1] > 0
+        ? ` and take ${range(p.taken)}.`
+        : UNITS[unit.type].domain === 'air'
+          ? ' and meets no defences you can see.'
+          : ' and take nothing.'}
       {p.wins && (target.city ? ' That breaks its defences.' : ' That destroys it.')}
       {p.risky && ' Your unit may be lost.'}
     </p>

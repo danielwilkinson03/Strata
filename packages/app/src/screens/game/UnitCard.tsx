@@ -49,6 +49,7 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
       <Amount icon="health" label="of 100 health" value={unit.hp} />
       {def.moves > 0 && <Amount icon="moves" label="moves" value={movesOf(unit)} />}
       {def.strength > 0 && !def.nuke && <Amount icon="strength" label="strength" value={def.strength} />}
+      {def.nuke && <Amount icon="ranged" label="range in tiles" value={`${def.nuke.range} tiles`} />}
       {def.ranged && (
         <Amount
           icon="ranged"
