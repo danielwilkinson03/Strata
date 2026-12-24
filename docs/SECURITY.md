@@ -12,6 +12,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | Risk | Rule |
 |---|---|
 | A match is lost or damaged | Save each action completely or not at all. Keep automatic backups away from the live server, and test restoring one before the first release. |
+| A backup is read by a stranger or used to undo a turn | Encrypt it before it leaves the server. Never put one in this repo, its workflow logs or its artifacts. A restore may only replace a match that is gone or cannot be opened. |
 | An altered app sends illegal moves | The server checks every action: who sent it, whether it is for the current turn, whether that player has already confirmed and whether the rules allow it. |
 | A player sees hidden information | The server removes it before sending. This also covers other players' actions and orders in the current turn, notifications, error messages and logs a player can see. |
 | A player replays a turn for a better result | The server records each result as it happens. Closing, reinstalling or going offline never rolls it back. |
@@ -21,6 +22,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | Someone plays as another player | Require sign-in, and check on every request that the account owns that seat. Use an established sign-in service instead of storing passwords. |
 | A key leaks through the public repo | Keep keys in environment variables or GitHub secrets. If one is ever committed, replace it at once; deleting it is not enough. |
 | An outsider's pull request runs our automation | Never give secrets to automation triggered by outside contributions. Give each workflow the least access it needs. |
+| A notification reveals something | It shows on a locked phone, so it says only what everyone in the match knows. Signing out stops them, so the next person to use the phone never gets them. |
 | Personal details are exposed | Collect only what sign-in and notifications need. Ask for no phone permission the game does not use. |
 
 ## Accepted risks

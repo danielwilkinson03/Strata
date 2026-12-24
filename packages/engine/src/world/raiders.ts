@@ -6,13 +6,13 @@ import { tell, unitStrength } from '../combat.ts';
 import { MAP_SIZES } from '../content/maps.ts';
 import type { TechId } from '../content/techs.ts';
 import { terrainDef } from '../content/terrain.ts';
-import { UNIT_IDS, UNITS, type UnitTypeId } from '../content/units.ts';
+import { type Role, UNIT_IDS, UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
-import { type Rng, randomId, randomInt } from '../rng.ts';
-import { cityMaxHp, isMilitary, MAX_HP, scaled, unitsAt } from '../rules.ts';
+import { type Rng, randomInt } from '../rng.ts';
+import { cityMaxHp, isAircraft, isMilitary, makeUnit, scaled, unitsAt } from '../rules.ts';
 import { planPath } from '../turn/movement.ts';
 import type { Camp, City, GameState, Unit } from '../types.ts';
-import { visibleTo } from '../vision.ts';
+import { seesUnit, visibleTo } from '../vision.ts';
 import { calendarEra, isSeat, RAIDERS, techsOf } from './owners.ts';
 import { befriendNear } from './towns.ts';
 
@@ -24,24 +24,22 @@ const RAIDERS_PER_CAMP = 3;
 const CAPTIVITY = 10;
 const ROAM = 7;
 
+/** Only what an army in the field would march with. */
+const SOLDIERS: readonly Role[] = ['melee', 'spear', 'ranged', 'siege', 'mounted', 'armour'];
+
 /** Soldiers an army with these technologies would field today. */
-export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTypeId[] =>
-  UNIT_IDS.filter((id) => {
+export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTypeId[] => {
+  const known = (id: UnitTypeId) => !UNITS[id].tech || techs.includes(UNITS[id].tech);
+  return UNIT_IDS.filter((id) => {
     const u = UNITS[id];
-    return (
-      u.kind === 'military' &&
-      u.domain === 'land' &&
-      id !== 'scout' &&
-      !u.ranged === !ranged &&
-      (!u.tech || techs.includes(u.tech)) &&
-      !(u.obsolete && techs.includes(u.obsolete))
-    );
+    return SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known);
   });
+};
 
 export function addUnit(state: GameState, type: UnitTypeId, owner: number, at: number, rng: Rng): Unit {
-  const id = randomId(rng);
-  state.units[id] = { id, type, owner, at, hp: MAX_HP, order: null };
-  return state.units[id];
+  const u = makeUnit(rng, type, owner, at);
+  state.units[u.id] = u;
+  return u;
 }
 
 function sendRaider(state: GameState, at: number, rng: Rng): void {
@@ -93,7 +91,9 @@ export function planRaiders(state: GameState, rng: Rng): void {
   const { grid } = state;
   const calm = state.turn <= scaled(CALM_START, state.speed);
   const seen = visibleTo(state, RAIDERS);
-  const prey = Object.values(state.units).filter((u) => isSeat(u.owner) && seen[u.at] && !spared(state, u));
+  const prey = Object.values(state.units).filter(
+    (u) => isSeat(u.owner) && !isAircraft(u) && seesUnit(state, RAIDERS, u, seen) && !spared(state, u),
+  );
   const cities = Object.values(state.cities).filter((c) => isSeat(c.owner));
   const guarded = new Set<number>();
 
@@ -124,10 +124,10 @@ export function planRaiders(state: GameState, rng: Rng): void {
       if (d <= reach) goals.push({ at, d: d - bonus });
     };
     if (!calm) {
-      const mine = unitStrength(state, u, false);
+      const mine = unitStrength(state, u, 'attack');
       // Judged as if they had no orders. What a player has ordered this turn is still a secret.
       for (const p of prey)
-        if (!isMilitary(p) || mine > unitStrength(state, { ...p, order: null }, true) * 0.75)
+        if (!isMilitary(p) || mine > unitStrength(state, { ...p, order: null }, 'defend') * 0.75)
           goal(p.at, 3, 1);
       for (const i of disc(grid, u.at, ROAM)) {
         const t = state.tiles[i]!;

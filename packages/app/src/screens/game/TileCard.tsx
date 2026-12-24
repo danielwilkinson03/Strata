@@ -65,6 +65,12 @@ export function TileCard(props: {
           {fits && tile.i !== fits && `, best used with a ${IMPROVEMENTS[fits].name.toLowerCase()}`}
         </p>
       )}
+      {tile.x && (
+        <p data-tone="bad">
+          Nuclear fallout: nothing can be worked here, and units take 10 damage a turn, for{' '}
+          {plural(tile.x, 'more turn')}.
+        </p>
+      )}
       {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
       {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
