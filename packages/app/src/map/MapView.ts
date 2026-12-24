@@ -19,7 +19,6 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  Vector3,
   WebGLRenderer,
 } from 'three';
 import { Icons, type Picture } from './art/index.ts';
@@ -42,7 +41,9 @@ import {
   scenesBetween,
 } from './playback.ts';
 import { reachable, routeOf, targets } from './reach.ts';
-import { type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
+import { eraByYear, type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
+import { type Hold, lampAt, lightAt, NOON, Sky } from './sky.ts';
+import { CLOUD_HEIGHT, Weather } from './weather.ts';
 
 /** Zoomed out further than this, figures become flags alone. */
 const FLAG_ZOOM = 0.5;
@@ -55,7 +56,6 @@ const FPS = 30;
 const MOMENT_MS = 2500;
 const INK = '#101a23';
 const GOLD = '#ffe28a';
-const SUN = new Vector3(-0.66, 0.62, 0.3).normalize();
 
 export interface Selection {
   unit?: string;
@@ -93,9 +93,9 @@ interface Spark {
 const ease = (t: number): number => t * t * (3 - 2 * t);
 /** How much work each frame is. `test` is for automatic checks, which have no graphics chip. */
 const LEVELS = {
-  best: { detail: 2.1, shadow: 2048, mesh: 200, sharpest: 3 },
-  light: { detail: 1.3, shadow: 1024, mesh: 120, sharpest: 1.5 },
-  test: { detail: 0.7, shadow: 512, mesh: 60, sharpest: 0.8 },
+  best: { detail: 2.1, shadow: 2048, mesh: 200, sharpest: 3, drops: 3600, clouds: true },
+  light: { detail: 1.3, shadow: 1024, mesh: 120, sharpest: 1.5, drops: 1500, clouds: false },
+  test: { detail: 0.7, shadow: 512, mesh: 60, sharpest: 0.8, drops: 300, clouds: false },
 } as const;
 export type MapQuality = keyof typeof LEVELS;
 
@@ -118,6 +118,11 @@ export class MapView {
   private readonly pen: CanvasRenderingContext2D;
   private readonly scene = new Scene();
   private readonly sun = new DirectionalLight(0xffe2b8, 4.6);
+  private readonly heaven = new HemisphereLight(0xa9c8f0, 0x5a5236, 0.62);
+  /** Towards the sun or the moon. */
+  private readonly shining = NOON.clone();
+  private readonly sky = new Sky();
+  private readonly weather: Weather;
   private readonly land: Land;
   private readonly library: Library;
   private readonly icons: Icons;
@@ -175,7 +180,7 @@ export class MapView {
     this.icons = new Icons(Math.min(window.devicePixelRatio, 3));
 
     this.land = new Land(r, { detail: this.level.detail });
-    this.land.shared.uSun.value.copy(SUN);
+    this.weather = new Weather(this.land.shared, this.level.drops);
     this.library = new Library(
       this.land.shared,
       (m) => this.scene.add(m),
@@ -185,9 +190,8 @@ export class MapView {
       },
     );
     this.scene.add(this.land.ground, this.land.water, this.sun, this.sun.target);
-    this.scene.add(new HemisphereLight(0xa9c8f0, 0x5a5236, 0.62));
+    this.scene.add(this.heaven, this.weather.clouds, this.weather.drops);
     this.scene.environment = skyLight(r);
-    this.scene.environmentIntensity = 0.4;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(this.level.shadow);
     this.sun.shadow.bias = -0.0006;
@@ -231,6 +235,7 @@ export class MapView {
     clearTimeout(this.calm);
     this.watcher.disconnect();
     this.land.destroy();
+    this.weather.destroy();
     this.library.destroy();
     this.scene.environment?.dispose();
     this.sun.shadow.dispose();
@@ -254,6 +259,20 @@ export class MapView {
     return this.motionOn;
   }
 
+  private weatherOn = true;
+  private nightOn = true;
+  /** Turns the weather with its seasons, and the change of day and night, on or off. */
+  setSky(weather: boolean, night: boolean): void {
+    this.weatherOn = weather;
+    this.nightOn = night;
+    this.wake();
+  }
+  /** Fixes the hour, the season and the clouds. Only the gallery does so. */
+  holdSky(hold: Hold): void {
+    this.sky.hold = hold;
+    this.wake();
+  }
+
   /** Tells the map how much of its top and bottom the panels cover, in screen points. */
   setInset(top: number, bottom: number): void {
     this.camera.setInset(top, bottom);
@@ -265,6 +284,7 @@ export class MapView {
     this.view = view;
     this.selection = selection;
     this.camera.setGrid(view.grid);
+    this.sky.setTurn(view.turn, !this.motion);
     if (last !== view) {
       const ended = !!last && (last.turn !== view.turn || !!last.ending !== !!view.ending);
       if (last) {
@@ -859,7 +879,7 @@ export class MapView {
       this.lastFrame = now;
       this.sharpen();
       this.draw(ms);
-      const quick = !!this.playing || this.camera.busy || this.effects.busy;
+      const quick = !!this.playing || this.camera.busy || this.effects.busy || this.passing;
       // Loading makes any phone stutter, which says nothing about how fast it draws.
       if (quick && this.library.ready) this.learn(gap);
       if (quick) this.ask();
@@ -868,6 +888,10 @@ export class MapView {
     });
   }
 
+  /** Whether the sky is moving on because a turn ended. */
+  private get passing(): boolean {
+    return this.motion && (this.weatherOn || this.nightOn) && this.sky.busy;
+  }
   private get level() {
     return LEVELS[this.quality];
   }
@@ -935,6 +959,7 @@ export class MapView {
       this.clock += ms / 1000;
       for (const a of this.actors.values()) a.time += ms / 1000;
     }
+    if (this.motion) this.sky.advance(ms);
     this.advance(ms);
     this.effects.advance(ms);
     const { camera } = this;
@@ -943,6 +968,17 @@ export class MapView {
     const w = camera.window;
     const [width, depth] = [w.right - w.left, w.bottom - w.top];
     this.land.frame(camera.x, (w.top + w.bottom) / 2, width + 12, depth + 24, camera.unit, this.clock);
+    this.lightUp();
+    this.weather.frame(
+      this.weatherOn && this.motion,
+      this.level.clouds && !lean,
+      camera.x,
+      (w.top + w.bottom) / 2,
+      width,
+      depth,
+      camera.zoom,
+      camera.pitch,
+    );
     this.shine(w);
     this.stand(w);
     this.muster(w);
@@ -977,16 +1013,37 @@ export class MapView {
     else this.finish();
   }
 
+  /** Sets every light for the hour. Without movement it is always noon, because nothing may change by itself. */
+  private lightUp(): void {
+    const { sky, sun, heaven, shining } = this;
+    const { uSun, uSky, uWind, uCast, uTint, uLamp, uWorld } = this.land.shared;
+    const light = lightAt(this.nightOn && this.motion ? sky.hour : 0.5);
+    shining.copy(light.from);
+    sun.color.copy(light.colour);
+    sun.intensity = light.strength;
+    heaven.color.copy(light.skyColour);
+    heaven.intensity = 0.62 * light.sky;
+    this.scene.environmentIntensity = 0.4 * light.sky;
+    uSun.value.copy(shining);
+    uTint.value.copy(light.tint);
+    // A rival's own era is secret, so all lamps follow the calendar.
+    uLamp.value.copy(lampAt(light.night, eraByYear(this.view!.year)));
+    uSky.value.set(this.weatherOn && this.motion ? 1 : 0, light.night, sky.year, this.weatherOn ? 1 : 0);
+    // The pattern of the clouds repeats after one trip round the globe, and small numbers stay exact.
+    uWind.value.set(-sky.wind % uWorld.value.x, (sky.wind * 0.3) % uWorld.value.x);
+    uCast.value.set(shining.x, shining.z).multiplyScalar(CLOUD_HEIGHT / shining.y);
+  }
+
   /** Fits the shadow picture to what is on screen. */
   private shine(w: Camera['window']): void {
-    const { sun, camera } = this;
+    const { sun, camera, shining } = this;
     const reach = Math.max(w.right - w.left, (w.bottom - w.top) * 0.9) * 0.56 + 10;
     const middle = { x: camera.x, y: (w.top + w.bottom) / 2 };
     // Whole steps of the shadow picture, so that edges do not crawl while the map moves.
     const step = (reach * 2) / this.level.shadow;
     const [x, y] = [Math.round(middle.x / step) * step, Math.round(middle.y / step) * step];
     sun.target.position.set(x, 0, y);
-    sun.position.set(x + SUN.x * 300, SUN.y * 300, y + SUN.z * 300);
+    sun.position.set(x + shining.x * 300, shining.y * 300, y + shining.z * 300);
     const c = sun.shadow.camera;
     if (Math.abs(c.right - reach) > reach * 0.04) {
       c.left = c.bottom = -reach;
@@ -1345,7 +1402,7 @@ function skyLight(renderer: WebGLRenderer) {
         void main() {
           float h = normalize(vUp).y;
           vec3 c = h > 0.0 ? mix(vec3(0.95, 0.90, 0.80), vec3(0.25, 0.45, 0.80), pow(h, 0.55)) : vec3(0.24, 0.23, 0.18);
-          float sun = max(dot(normalize(vUp), normalize(vec3(${SUN.toArray().join(',')}))), 0.0);
+          float sun = max(dot(normalize(vUp), normalize(vec3(${NOON.toArray().join(',')}))), 0.0);
           gl_FragColor = vec4(c + vec3(1.0, 0.85, 0.6) * pow(sun, 60.0) * 6.0, 1.0);
         }`,
     }),
