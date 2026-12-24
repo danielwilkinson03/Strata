@@ -17,7 +17,37 @@
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		57A7A0022F00000000000001 /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000B /* HomeWidgetPlugin.swift */; };
+		57A7A0022F00000000000002 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000C /* WidgetData.swift */; };
+		57A7A0022F00000000000003 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000C /* WidgetData.swift */; };
+		57A7A0022F00000000000004 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000D /* WidgetViews.swift */; };
+		57A7A0022F00000000000005 /* TurnWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000E /* TurnWidget.swift */; };
+		57A7A0022F00000000000006 /* StrataWidget.appex in Embed the widget */ = {isa = PBXBuildFile; fileRef = 57A7A0022F0000000000000F /* StrataWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		57A7A0022F00000000000014 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 57A7A0022F0000000000001E;
+			remoteInfo = StrataWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		57A7A0022F00000000000015 /* Embed the widget */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				57A7A0022F00000000000006 /* StrataWidget.appex in Embed the widget */,
+			);
+			name = "Embed the widget";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -31,6 +61,13 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		57A7A0022F0000000000000B /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
+		57A7A0022F0000000000000C /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
+		57A7A0022F0000000000000D /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
+		57A7A0022F0000000000000E /* TurnWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnWidget.swift; sourceTree = "<group>"; };
+		57A7A0022F00000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		57A7A0022F00000000000011 /* StrataWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StrataWidget.entitlements; sourceTree = "<group>"; };
+		57A7A0022F0000000000000F /* StrataWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StrataWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,6 +79,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57A7A0022F00000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +93,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				57A7A0022F0000000000001F /* Shared */,
+				57A7A0022F00000000000020 /* StrataWidget */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				57A7A0022F0000000000000F /* StrataWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +115,7 @@
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				57A7A0022F0000000000000B /* HomeWidgetPlugin.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -76,6 +124,25 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		57A7A0022F0000000000001F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				57A7A0022F0000000000000C /* WidgetData.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		57A7A0022F00000000000020 /* StrataWidget */ = {
+			isa = PBXGroup;
+			children = (
+				57A7A0022F0000000000000E /* TurnWidget.swift */,
+				57A7A0022F0000000000000D /* WidgetViews.swift */,
+				57A7A0022F00000000000010 /* Info.plist */,
+				57A7A0022F00000000000011 /* StrataWidget.entitlements */,
+			);
+			path = StrataWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -89,10 +156,12 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				57A7A0012F00000000000001 /* Google settings */,
+				57A7A0022F00000000000015 /* Embed the widget */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				57A7A0022F00000000000017 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -101,6 +170,22 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		57A7A0022F0000000000001E /* StrataWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57A7A0022F00000000000021 /* Build configuration list for PBXNativeTarget "StrataWidget" */;
+			buildPhases = (
+				57A7A0022F00000000000018 /* Sources */,
+				57A7A0022F00000000000016 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StrataWidget;
+			productName = StrataWidget;
+			productReference = 57A7A0022F0000000000000F /* StrataWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -135,6 +220,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				57A7A0022F0000000000001E /* StrataWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -179,12 +265,32 @@
 			files = (
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				57A7A0022F00000000000001 /* HomeWidgetPlugin.swift in Sources */,
+				57A7A0022F00000000000002 /* WidgetData.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57A7A0022F00000000000018 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				57A7A0022F00000000000003 /* WidgetData.swift in Sources */,
+				57A7A0022F00000000000004 /* WidgetViews.swift in Sources */,
+				57A7A0022F00000000000005 /* TurnWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		57A7A0022F00000000000017 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 57A7A0022F0000000000001E /* StrataWidget */;
+			targetProxy = 57A7A0022F00000000000014 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -353,6 +459,52 @@
 			};
 			name = Release;
 		};
+		57A7A0022F00000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = StrataWidget/StrataWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = StrataWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.danielwilkinson03.strata.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		57A7A0022F00000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = StrataWidget/StrataWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = StrataWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.danielwilkinson03.strata.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -370,6 +522,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		57A7A0022F00000000000021 /* Build configuration list for PBXNativeTarget "StrataWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A7A0022F00000000000022 /* Debug */,
+				57A7A0022F00000000000023 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

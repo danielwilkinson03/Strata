@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { randomId, secureRng } from '@strata/engine';
 import { PEOPLE_ID } from './backup-key.ts';
 import { backups, type Env, missed } from './env.ts';
+import { WIDGET_KEY_LENGTH } from './widget.ts';
 
 /** What the owner sees about each friend. Account ids and email addresses are never part of it. */
 export interface Person {
@@ -26,6 +27,14 @@ export interface PeopleBackup {
 }
 export type Standing = 'friend' | 'removed' | 'stranger';
 
+/** A player's phones, old ones included. The app fetches a new key if its own has gone. */
+const MAX_WIDGETS = 10;
+/** Only this is kept, so that reading the database would not give anyone a key. */
+async function hashOf(key: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * The friends list: who may use this server. There is one for the whole game. People get on it by joining a
  * friend's match with its code, and only the owner can take them off.
@@ -36,6 +45,9 @@ export class PeopleObject extends DurableObject<Env> {
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS people (
       uid TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, joined INTEGER NOT NULL,
       removed INTEGER NOT NULL DEFAULT 0
+    )`);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS widgets (
+      hash TEXT PRIMARY KEY, uid TEXT NOT NULL, made INTEGER NOT NULL
     )`);
   }
 
@@ -119,6 +131,8 @@ export class PeopleObject extends DurableObject<Env> {
         owner,
       )
       .toArray()[0];
+    // Coming back later takes a new key, so one that got into the wrong hands is of no use then either.
+    if (row && removed) this.ctx.storage.sql.exec('DELETE FROM widgets WHERE uid = ?', row.uid);
     if (row) this.tellBackups();
     return row?.uid ?? null;
   }
@@ -131,5 +145,30 @@ export class PeopleObject extends DurableObject<Env> {
     if (before === uid) return null;
     sql.exec('INSERT OR REPLACE INTO phones VALUES (?, ?)', phone, uid);
     return before ?? null;
+  }
+
+  /** Makes a key with which a phone's home screen widget can look up this player's matches, and nothing else. */
+  async addWidget(uid: string): Promise<string> {
+    const key = randomId(secureRng(), WIDGET_KEY_LENGTH);
+    const hash = await hashOf(key);
+    const { sql } = this.ctx.storage;
+    sql.exec('INSERT INTO widgets VALUES (?, ?, ?)', hash, uid, Date.now());
+    sql.exec(
+      `DELETE FROM widgets WHERE uid = ?1 AND hash NOT IN
+         (SELECT hash FROM widgets WHERE uid = ?1 ORDER BY made DESC, rowid DESC LIMIT ?2)`,
+      uid,
+      MAX_WIDGETS,
+    );
+    return key;
+  }
+  async dropWidget(key: string, uid: string): Promise<void> {
+    this.ctx.storage.sql.exec('DELETE FROM widgets WHERE hash = ? AND uid = ?', await hashOf(key), uid);
+  }
+  /** Whose widget this is, or null if the key is not valid or the owner of the game removed that player. */
+  async widgetOwner(key: string): Promise<string | null> {
+    const row = this.ctx.storage.sql
+      .exec<{ uid: string }>('SELECT uid FROM widgets WHERE hash = ?', await hashOf(key))
+      .toArray()[0];
+    return row && this.standing(row.uid) !== 'removed' ? row.uid : null;
   }
 }

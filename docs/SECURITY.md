@@ -26,6 +26,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | An outsider's pull request runs our automation | Never give secrets to automation triggered by outside contributions. Give each workflow the least access it needs. |
 | Someone reads a private message | The server checks for every request and every live update who may read it, and answers as if it did not exist. Messages never go into logs, notifications or backups. |
 | A notification reveals something | It shows on a locked phone, so it says only what everyone in the match knows. Signing out stops them, so the next person to use the phone never gets them. |
+| A widget's key is taken from a phone | It can only read whose turn it is in that player's matches: no moves, no messages and nothing hidden. The server keeps only a hash of it. Signing out or being removed ends it. |
 | Someone slips code into the web version | The page may only run its own code and Google's sign-in helper, and only talk to the game server and Google. `tools/online/web.mjs` sets this. |
 | Personal details are exposed | Collect only what sign-in and notifications need. Keep sign-in tokens and internet addresses out of the server's logs. Ask for no phone permission the game does not use. |
 
