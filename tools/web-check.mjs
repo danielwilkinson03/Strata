@@ -87,12 +87,20 @@ try {
   const context = await browser.newContext(phone);
   page = await context.newPage();
   let online = true;
+  // The iPhone's browser reports every picture it was still unpacking when the page closed as refused.
+  let leaving = false;
+  const go = async (address) => {
+    leaving = true;
+    await page.goto(address, { waitUntil: 'commit' });
+    leaving = false;
+    await page.waitForLoadState();
+  };
   const watch = () => {
     page.setDefaultTimeout(30_000);
-    page.on('pageerror', (e) => problems.push(e.message));
+    page.on('pageerror', (e) => leaving || problems.push(e.message));
     // Anything the browser rules above forbid is always a fault. Other trouble is, except where it is on purpose.
     page.on('console', (m) => {
-      if (m.type() === 'error' && (online || /Content Security Policy/.test(m.text())))
+      if (m.type() === 'error' && ((online && !leaving) || /Content Security Policy/.test(m.text())))
         problems.push(`${m.text()} (${m.location().url})`);
     });
   };
@@ -100,7 +108,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const HOME = `http://localhost:${PORT}/`;
 
-  await page.goto(`${HOME}?test`);
+  await go(`${HOME}?test`);
   await page.getByText('Put Strata on your home screen').waitFor();
   await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`) });
   await page.getByRole('button', { name: /^New practice match/ }).tap();
@@ -117,7 +125,7 @@ try {
 
   // Open it once more, so that every file has passed through the helper. Then again with no connection at all.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
-  await page.goto(`${HOME}?test`);
+  await go(`${HOME}?test`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   await page.getByText('Turn 2/').waitFor();
   await page.waitForLoadState('networkidle');
@@ -126,7 +134,7 @@ try {
   online = false;
   site.closeAllConnections();
   await new Promise((done) => site.close(done));
-  await page.goto(`${HOME}?test`);
+  await go(`${HOME}?test`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   await page.getByText('Turn 2/').waitFor();
   step('it opens without a connection, and the match is still there');
@@ -151,7 +159,7 @@ try {
     return route.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' });
   });
   await visitor.route('https://apis.google.com/**', (route) => route.abort());
-  await page.goto(HOME);
+  await go(HOME);
   await page.getByRole('button', { name: /^Play with friends/ }).tap();
   await button('Sign in with Google').tap();
   await Promise.race([
@@ -164,7 +172,7 @@ try {
   if (asked.pathname !== '/__/auth/handler' || asked.searchParams.get('providerId') !== 'google.com')
     throw new Error('Signing in did not lead to Google');
   step('"Sign in with Google" leads to Google');
-  await page.goto(HOME);
+  await go(HOME);
   await page.getByRole('heading', { name: 'Play with friends' }).waitFor();
   step('coming back from Google opens "Play with friends"');
   await visitor.close();
@@ -172,7 +180,7 @@ try {
 
   if (kind === 'chromium') {
     // Exactly what Google hands to a browser.
-    await page.goto(HOME);
+    await go(HOME);
     const devtools = await context.newCDPSession(page);
     const registered = new Promise((done) =>
       devtools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
@@ -224,7 +232,7 @@ try {
     if (text.includes(script)) writeFileSync(join(dist, f), text.replaceAll(script, 'index-next.js'));
   }
   renameSync(join(dist, 'assets', script), join(dist, 'assets', 'index-next.js'));
-  await page.goto(HOME);
+  await go(HOME);
   const kept = () =>
     page.evaluate(async () =>
       (await (await caches.open('strata-files')).keys()).map((r) => new URL(r.url).pathname),
@@ -237,7 +245,7 @@ try {
   }
   site.closeAllConnections();
   await new Promise((done) => site.close(done));
-  await page.goto(HOME);
+  await go(HOME);
   await page.getByRole('button', { name: /^Continue practice/ }).waitFor();
   step('a new release replaces the old one, and also opens without a connection');
 } catch (error) {
