@@ -28,6 +28,7 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
 - `unit=archer&civ=japan` shows it in that country's dress.
 - `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
   in it, and `walls` surrounds it.
+- `hour=0` shows midnight (0.5 is noon), `year=0` midwinter in the north, `wind=300` other clouds, and `clear` no weather.
 
 A model is used as soon as its file exists. Nothing else has to be registered. Until then the map shows the
 closest thing it has.
