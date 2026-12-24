@@ -447,7 +447,9 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    // This player defends itself so little that it may have lost its capital by now.
+    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
+    const home = mine.find((c) => c.capital) ?? mine[0];
     home.buildings.push('museum');
     me.techs = [...new Set([...me.techs, 'philosophy', 'currency', 'scientific-method'])];
     me.society.policies = ['corvee', 'scribes', 'coinage'];
@@ -518,7 +520,9 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    // This player defends itself so little that it may have lost its capital by now.
+    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
+    const home = mine.find((c) => c.capital) ?? mine[0];
     home.wonders = [...new Set([...home.wonders, 'taj-mahal'])];
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
