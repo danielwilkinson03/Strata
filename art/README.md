@@ -45,6 +45,7 @@ City styles are `mediterranean`, `desert`, `east-asian`, `south-asian`, `mesoame
 
 ## Sizes
 - Everything stands on z = 0, is centred on x = 0, y = 0 and **faces -Y**, which is towards the player.
+  The game turns improvements and camps by up to 60 degrees either way.
 - In **metres**, a person is 1.85 tall. A whole unit, with all its figures, has to fit in a circle 6 metres
   across, so big things are made smaller than life: a tank about 4 long, a ship 5 to 6, an aircraft 4.5 to 5.5.
 - In **tile units**, a tile measures 10 from its middle to a corner. A house is about 2.4 wide and 2 to 3.2 high.
@@ -68,6 +69,7 @@ Always pass `limit=` to `save`, which removes the triangles that matter least.
 | Improvement | 1,500 | 512 | 250 KB |
 | Tree or stone | 420 | 256 | 60 KB |
 
+The map draws only the outside of a surface, though Blender's preview shows both sides: give flat parts some thickness.
 One model has one material and at most 32 bones. No see-through parts: glass is a dark shiny surface.
 
 ## Look

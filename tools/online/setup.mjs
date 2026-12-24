@@ -84,6 +84,19 @@ async function googleSettings() {
   // Google only lists a web client (type 3) once Google sign-in is switched on.
   if (!client?.oauth_client?.some((c) => c.client_type === 3))
     throw new Needed('Switch on Google sign-in in Firebase, under Authentication.');
+  // Asks Google to check a notification without sending it.
+  const push = await fetch(`https://fcm.googleapis.com/v1/projects/${key.project_id}/messages:send`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      validate_only: true,
+      message: { topic: 'check', notification: { title: 'Check' } },
+    }),
+  });
+  if (!push.ok)
+    console.log(
+      `::warning title=Notifications will not be sent::Google answered ${push.status} to a trial one`,
+    );
   return { project: key.project_id, google: Buffer.from(JSON.stringify(settings)).toString('hex') };
 }
 

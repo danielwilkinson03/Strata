@@ -113,7 +113,11 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const put = (model: string, x = 0, y = 0, turn = 0, scale = 1, lift = 0) => {
     if (hasModel(model)) out.push({ model, copy: copyOf({ x: at.x + x, y: at.y + y, turn, scale, lift }) });
   };
-  const sixth = (Math.floor(random() * 6) * Math.PI) / 3;
+  const roll = random();
+  const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
+  // What people build never turns its back on the player.
+  const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
+  const built = !!t.i || !!t.camp;
   if (t.n) put(`natural/${t.n}`);
   const extra = extras.get(i);
   if (extra) put(extra);
@@ -130,21 +134,20 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
             : t.t === 'plains'
               ? 'dry'
               : 'broadleaf';
-    const open = !!t.i;
-    for (const p of strew(random, open ? 9 : 24, 2.15, open ? 5.8 : 3.0))
+    for (const p of strew(random, built ? 9 : 24, 2.15, built ? 6 : 3.0))
       put(pick(WOODS[kind]!, random()), p.x, p.y, random() * 6.28, 0.85 + random() * 0.5);
   }
   if (t.f === 'marsh')
-    for (const p of strew(random, 9, 2.6, 2.5))
+    for (const p of strew(random, 9, 2.6, built ? 6 : 2.5))
       put('nature/reeds', p.x, p.y, random() * 6.28, 0.8 + random() * 0.5);
   if (t.f === 'oasis') {
-    put('nature/oasis', 0, 0, sixth);
-    for (const p of strew(random, 6, 2.4, 5))
+    if (!built) put('nature/oasis', 0, 0, sixth);
+    for (const p of strew(random, 6, 2.4, built ? 7.1 : 5))
       put('nature/palm', p.x * 0.85, p.y * 0.85, random() * 6.28, 0.8 + random() * 0.4);
   }
-  if (t.i) put(`improvements/${t.i}`, 0, 0, sixth);
+  if (t.i) put(`improvements/${t.i}`, 0, 0, front);
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
-  if (t.camp) put('improvements/raider-camp', 0, 0, sixth);
+  if (t.camp) put('improvements/raider-camp', 0, 0, front);
   // Loose stones and single trees keep open country from looking bare.
   if (!t.f && !t.i && !t.n && !t.camp && colOf(view.grid, i) >= 0) {
     const row = rowOf(view.grid, i);

@@ -1,6 +1,6 @@
 import { CIVS, type CivId, SEATS, SPEEDS } from '@strata/engine';
 import type { Lobby as LobbyState } from '@strata/match';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
 import { useBack } from '../ui/back.ts';
 import { invite } from './invite.ts';
@@ -11,6 +11,8 @@ export function Lobby(props: {
   onStart: () => void;
   onBack: () => void;
   onChange: (name: string, civ: CivId | null) => void;
+  /** Shown below the seats, such as the offer to turn on notifications. */
+  note?: ReactNode;
 }) {
   const { lobby } = props;
   const [choosing, setChoosing] = useState(false);
@@ -74,6 +76,7 @@ export function Lobby(props: {
       ) : (
         <p className="note">{lobby.seats[0]!.name} starts the match.</p>
       )}
+      {props.note}
     </main>
   );
 }
