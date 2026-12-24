@@ -39,13 +39,17 @@ async function until(what, look, seconds = 60) {
 }
 /** Everything with words on the screen, and where it is. */
 function screen() {
+  let xml;
   try {
-    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+    xml = adb(
+      'shell',
+      'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml > /dev/null && cat /sdcard/ui.xml',
+    );
   } catch {
     // The screen was still moving.
     return [];
   }
-  return [...adb('shell', 'cat', '/sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([node]) => {
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
     return {
       text: / text="([^"]*)"/.exec(node)?.[1] ?? '',
