@@ -91,8 +91,12 @@ describe('playing online', () => {
       world,
       bots: 'easy',
       wins: [],
+      disasters: false,
     });
-    expect(made).toMatchObject({ status: 200, update: { kind: 'lobby', world, bots: 'easy', wins: [] } });
+    expect(made).toMatchObject({
+      status: 200,
+      update: { kind: 'lobby', world, bots: 'easy', wins: [], disasters: false },
+    });
   });
 
   it('sends live updates to each player, and stays silent about what rivals are doing', async () => {
@@ -347,6 +351,7 @@ describe('keeping people out', () => {
       { name: 'x', speed: 'quick', world: { type: 'moon', size: 'small' } },
       { name: 'x', speed: 'quick', bots: 'unbeatable' },
       { name: 'x', speed: 'quick', wins: ['luck'] },
+      { name: 'x', speed: 'quick', disasters: 'often' },
     ])
       expect((await call('hal', '/matches', body)).status).toBe(400);
     expect((await call('hal', '/matches', { name: 'x'.repeat(5000), speed: 'quick' })).status).toBe(400);

@@ -99,7 +99,12 @@ ivec4 dotAt(sampler2D from, vec2 c) {
   col = ((col % w) + w) % w;
   return ivec4(texelFetch(from, ivec2(col, row), 0) * 255.0 + 0.5);
 }
-ivec4 tileAt(vec2 c) { return dotAt(uTiles, c); }
+ivec4 tileAt(vec2 c) { return dotAt(uTiles, c) & ivec4(255, 63, 255, 63); }
+/** What nature has done to a tile: dried it out, made it richer, put it under water or covered it in ash. */
+vec4 woesOf(vec2 c) {
+  ivec4 t = dotAt(uTiles, c);
+  return vec4((t.w >> 6) & 1, (t.w >> 7) & 1, (t.y >> 6) & 1, (t.y >> 7) & 1);
+}
 bool has(ivec4 t, int flag) { return (t.z & flag) != 0; }
 `;
 
@@ -215,7 +220,7 @@ vec3 drawBorders(vec3 c, vec2 p, float strength) {
     c = mix(c, uOwners[who], 1.0 - smoothstep(wide, wide + uPixel, border));
   }
   int mark = dotAt(uMarks, middle).x;
-  if (mark != 0) {
+  if ((mark & 7) != 0) {
     float rim = 1e3;
     for (int i = 1; i < 7; i++) {
       int next = dotAt(uMarks, middle + around(i)).x;
@@ -229,6 +234,18 @@ vec3 drawBorders(vec3 c, vec2 p, float strength) {
     if ((mark & 1) != 0) c = mix(c, vec3(1.0), 0.13 + 0.18 * glow + 0.7 * rimLine);
     if ((mark & 2) != 0) c = mix(c, vec3(0.95, 0.12, 0.05), 0.30 + 0.30 * glow + 0.6 * rimLine);
     if ((mark & 4) != 0) c = mix(c, vec3(1.0, 0.70, 0.22), 0.30 * glow + 0.9 * rimLine);
+  }
+  // Land where a disaster is expected is striped, so that it never looks like a target.
+  if ((mark & 8) != 0) {
+    float rim = 1e3;
+    for (int i = 1; i < 7; i++)
+      if ((dotAt(uMarks, middle + around(i)).x & 8) == 0) rim = min(rim, APOTHEM - dot(from, around(i) / W));
+    float thick = max(0.42, uPixel * 1.6);
+    float line = 1.0 - smoothstep(thick, thick + uPixel, rim);
+    float soft = max(0.04, uPixel * 0.3);
+    float wave = abs(fract((p.x + p.y) * 0.22) - 0.5);
+    float stripe = smoothstep(0.25 - soft, 0.25 + soft, wave);
+    c = mix(c, vec3(1.0, 0.42, 0.06), max(0.10 + 0.32 * stripe, 0.85 * line));
   }
   return c;
 }

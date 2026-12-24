@@ -1,5 +1,6 @@
 import {
   hostile,
+  isVolcano,
   techDef,
   terrainDef,
   UNITS,
@@ -47,6 +48,7 @@ import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
 import type { Lens } from './lenses.ts';
 import { type Copy, copyOf, hasModel, Library } from './models.ts';
+import { type Crater, cratersOf, stir, WOE_MS } from './nature.ts';
 import { coloursOf } from './owners.ts';
 import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
@@ -79,6 +81,8 @@ const FILM_MS = 7000;
 const SCAFFOLD = 'film/scaffold';
 /** Until this era people build scaffolds from wood, and later from steel. */
 const TIMBER_ERA = 4;
+/** Milliseconds between puffs of smoke over a volcano. */
+const FUME_MS = 260;
 /** Zoomed out further than this, names of rivers and mountains would only be in the way. */
 const PLACE_ZOOM = 0.42;
 const PLACE_COLOURS = { river: '#c3e6ff', range: '#f3ead7', desert: '#ffe0a6', wonder: '#ffe28a' } as const;
@@ -188,6 +192,10 @@ export class MapView {
   private routes: { points: Point[]; chosen: boolean; attack: boolean }[] = [];
   private sparks: Spark[] = [];
   private readonly effects = new Effects();
+  /** Smoke over volcanoes. It never keeps the map awake by itself, unlike the effects of a playback. */
+  private readonly fumes = new Effects();
+  private craters: Crater[] = [];
+  private sinceFume = 0;
   private missiles: { x: number; y: number; height: number; tail: Point; kind: Shot }[] = [];
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -342,7 +350,10 @@ export class MapView {
 
   show(view: View, selection: Selection): void {
     const last = this.view;
-    if (this.view !== view) this.placeNames = placeLabels(view);
+    if (this.view !== view) {
+      this.placeNames = placeLabels(view);
+      this.craters = cratersOf(view);
+    }
     this.view = view;
     this.selection = selection;
     this.camera.setGrid(view.grid);
@@ -618,6 +629,7 @@ export class MapView {
         taken: rest.flatMap((s) => s.taken),
         launched: rest.flatMap((s) => s.launched),
         blasts: rest.flatMap((s) => s.blasts),
+        woes: rest.flatMap((s) => s.woes),
       });
     if (guided && this.pendingCentre === null) this.pendingCentre = this.camera.tileInMiddle();
     this.stage = {
@@ -760,6 +772,22 @@ export class MapView {
         },
         end: () => {
           for (const w of late) this.rest(w.id);
+        },
+      });
+
+    // Nature strikes once everyone has moved, as it does in the rules.
+    if (s.woes.length)
+      parts.push({
+        ms: WOE_MS,
+        start: () => {
+          for (const w of s.woes)
+            stir(
+              this.effects,
+              w.kind,
+              tilePoint(g, w.at),
+              w.tiles.map((i) => tilePoint(g, i)),
+              !!view.tiles[w.at] && isVolcano(view.tiles[w.at]!),
+            );
         },
       });
 
@@ -1038,7 +1066,7 @@ export class MapView {
     this.routes = [];
     // During a playback the marks would point at things that have not happened yet.
     if (this.playing || this.filming) {
-      this.land.mark({ reach: [], danger: [], chosen: [], lens: null });
+      this.land.mark({ reach: [], danger: [], chosen: [], threat: [], lens: null });
       return;
     }
     const unit = view.units.find((u) => u.id === this.selection.unit);
@@ -1057,7 +1085,14 @@ export class MapView {
         danger.add(t);
       }
     }
-    this.land.mark({ reach, danger, chosen: at === undefined ? [] : [at], lens: this.lens?.tiles ?? null });
+    const threat = (view.disasters ?? []).flatMap((d) => d.tiles);
+    this.land.mark({
+      reach,
+      danger,
+      chosen: at === undefined ? [] : [at],
+      threat,
+      lens: this.lens?.tiles ?? null,
+    });
     for (const u of view.units) {
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
@@ -1200,6 +1235,7 @@ export class MapView {
     this.roll(ms);
     this.tick(ms);
     this.effects.advance(ms);
+    this.smoulder(ms);
     const { camera } = this;
     camera.advance(ms);
     camera.aim();
@@ -1225,6 +1261,25 @@ export class MapView {
     this.renderer.render(this.scene, camera.lens);
     this.paintSigns(w);
     this.frames++;
+  }
+
+  /** Lets volcanoes on screen smoke: a wisp from most, and a dark column from one about to erupt. */
+  private smoulder(ms: number): void {
+    if (!this.motion || this.camera.zoom < FLAG_ZOOM) {
+      this.fumes.clear();
+      return;
+    }
+    this.fumes.advance(ms);
+    this.sinceFume += ms;
+    if (this.sinceFume < FUME_MS) return;
+    this.sinceFume = 0;
+    const { width, height } = this.camera;
+    for (const c of this.craters) {
+      const s = this.camera.toScreen(c.x, c.y, c.height);
+      if (s.x < -40 || s.y < -40 || s.x > width + 40 || s.y > height + 40) continue;
+      if (c.angry) this.fumes.burst('rumble', c.x, c.y, c.height);
+      else if (Math.random() < 0.4) this.fumes.burst('wisp', c.x, c.y, c.height);
+    }
   }
 
   private advance(ms: number): void {
@@ -1487,6 +1542,7 @@ export class MapView {
           attack: false,
         });
       for (const r of this.routes) this.paintRoute(r);
+      this.paintWarnings(near, spot, onScreen);
     }
 
     for (const m of this.missiles) {
@@ -1513,6 +1569,7 @@ export class MapView {
       pen.fill();
     }
 
+    this.fumes.draw(pen, spot, POINTS);
     this.effects.draw(pen, spot, POINTS);
 
     // Farther signs first, so nearer ones lie on top.
@@ -1649,6 +1706,35 @@ export class MapView {
       pen.fillText(note, 0, 13.6);
     }
     pen.restore();
+  }
+
+  /** Signs over land where a disaster is expected, with the turns left if there is more than this one. */
+  private paintWarnings(
+    near: number,
+    spot: (x: number, y: number, rise: number) => Point,
+    onScreen: (p: Point) => boolean,
+  ): void {
+    const { pen } = this;
+    const view = this.view!;
+    for (const d of view.disasters ?? []) {
+      const p = tilePoint(view.grid, d.tiles[0]!);
+      const s = spot(p.x, p.y - 2, 5);
+      if (!onScreen(s)) continue;
+      const icon = this.icons.disaster(d.kind);
+      const size = this.icons.sizeOf(icon) * near * 1.2;
+      pen.drawImage(icon, s.x - size / 2, s.y - size / 2, size, size);
+      const turns = d.strikes - view.turn + 1;
+      if (turns < 2) continue;
+      pen.font = '800 14px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.lineJoin = 'round';
+      pen.lineWidth = 4;
+      pen.strokeStyle = INK;
+      pen.strokeText(`${turns} turns`, s.x, s.y + size * 0.62);
+      pen.fillStyle = GOLD;
+      pen.fillText(`${turns} turns`, s.x, s.y + size * 0.62);
+    }
   }
 
   /** Names of rivers, ranges, deserts and wonders. One that would cover a city's name or another is left out. */

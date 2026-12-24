@@ -41,6 +41,7 @@ import { CHART, HEXES, MEMORY, ROADS, SKY, WORLD } from './glsl.ts';
 import { type Lens, SHADE_IDS, SHADES } from './lenses.ts';
 import colourPicture from './models/ground/colour.webp?url';
 import shapePicture from './models/ground/shape.webp?url';
+import { aftermath } from './nature.ts';
 import { coloursOf } from './owners.ts';
 import { roadsAcross } from './roads.ts';
 
@@ -324,6 +325,26 @@ void main() {
   outSight = vec4(seen / max(known, 1e-4), known / all, fallout / max(known, 1e-4), lamps * lamps);
 }`;
 
+const woesFragment = /* glsl */ `
+${PLACE}
+layout(location = 0) out vec4 outWoes;
+void main() {
+  vec2 p = placeOf();
+  vec2 q = wander(p);
+  vec2 c0 = nearest(q);
+  float base = dot(q - c0, q - c0);
+  float all = 0.0;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 7; i++) {
+    vec2 c = c0 + around(i);
+    vec2 away = q - c;
+    float w = exp((base - dot(away, away)) / 34.0);
+    all += w;
+    sum += w * woesOf(c);
+  }
+  outWoes = sum / all;
+}`;
+
 /** Loads the stacked squares made by art/blender/sets/ground.py into one layered picture. */
 async function layers(url: string, colour: boolean): Promise<DataArrayTexture> {
   const image = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' });
@@ -418,6 +439,18 @@ landColour *= mix(0.62, 1.0, smoothstep(0.02, 0.34, height));
 // Fallout scorches the ground and leaves a sickly dust.
 float ruined = smoothstep(0.25, 0.7, texture2D(uSight, worldUv(spot)).b + (mid.r - 0.5) * 0.3);
 landColour = mix(landColour, mix(vec3(0.045, 0.04, 0.035), vec3(0.30, 0.32, 0.10), smoothstep(0.45, 0.8, mid.b)), ruined * 0.82);
+// Drought bleaches and cracks the ground, richer soil is dark and moist, and ash lies grey over everything.
+vec4 woes = texture2D(uWoes, worldUv(spot));
+float parched = smoothstep(0.25, 0.75, woes.r + (mid.b - 0.5) * 0.5);
+float cracks = smoothstep(0.80, 0.97, texture2D(uNoise, spot / uWorld.x * 97.0).g);
+landColour = mix(landColour, vec3(0.44, 0.33, 0.17) * (0.55 + 1.1 * dot(landColour, vec3(0.8, 1.4, 0.3))) * (1.0 - 0.45 * cracks), parched * 0.8);
+float fertile = smoothstep(0.3, 0.8, woes.g + (mid.r - 0.5) * 0.7);
+landColour = mix(landColour, landColour * vec3(0.60, 0.70, 0.50), fertile * 0.75);
+float ashen = smoothstep(0.25, 0.7, woes.a + (mid.b - 0.5) * 0.6);
+landColour = mix(landColour, vec3(0.115, 0.108, 0.105) * (0.7 + 0.6 * mid.r), ashen * 0.85);
+float soaked = smoothstep(0.35, 0.62, woes.b + (mid.r - 0.5) * 0.45) * smoothstep(1.7, 1.0, height);
+landColour = mix(landColour, vec3(0.075, 0.150, 0.155) * (0.8 + 0.5 * mid.r), soaked * 0.88);
+landSlope *= 1.0 - soaked;
 // Hollows are darker than crests.
 float hollow = (hl + hr + hu + hd) * 0.25 - height;
 landColour *= clamp(1.0 - hollow * 1.5, 0.6, 1.18);
@@ -540,6 +573,7 @@ export class Land {
     uSight: { value: null as Texture | null },
     uSoilA: { value: null as Texture | null },
     uSoilB: { value: null as Texture | null },
+    uWoes: { value: null as Texture | null },
     uNoise: { value: null as Texture | null },
     uGroundColour: { value: null as Texture | null },
     uGroundShape: { value: null as Texture | null },
@@ -570,6 +604,7 @@ export class Land {
     soilA: WebGLRenderTarget;
     soilB: WebGLRenderTarget;
     sight: WebGLRenderTarget;
+    woes: WebGLRenderTarget;
     small: WebGLRenderTarget;
   }[] = [];
   private readonly painter = new Mesh(new PlaneGeometry(2, 2));
@@ -579,6 +614,7 @@ export class Land {
   private readonly copier: ShaderMaterial;
   private lastShape: Uint8Array | null = null;
   private lastSight: Uint8Array | null = null;
+  private lastWoes: Uint8Array | null = null;
   private heights: { data: Float32Array; width: number; height: number } | null = null;
 
   constructor(
@@ -601,6 +637,7 @@ export class Land {
       picture(soilFragment, { uPart: { value: 0 } }),
       picture(soilFragment, { uPart: { value: 1 } }),
       picture(sightFragment),
+      picture(woesFragment),
     ];
     this.copier = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -633,6 +670,7 @@ export class Land {
           precision highp sampler2DArray;
           in vec2 vPlace;
           uniform sampler2D uSoilB;
+          uniform sampler2D uWoes;
           uniform sampler2DArray uGroundColour;
           uniform sampler2DArray uGroundShape;
           uniform vec2 uDot;
@@ -640,7 +678,10 @@ export class Land {
         )
         .replace('#include <map_fragment>', LAND_COLOUR)
         .replace('#include <normal_fragment_maps>', LAND_NORMAL)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.97, 0.6, w[4]);')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = mix(mix(0.97, 0.6, w[4]), 0.12, soaked);',
+        )
         .replace(
           '#include <opaque_fragment>',
           `#include <opaque_fragment>
@@ -760,6 +801,8 @@ export class Land {
     // What each tile looks like, to tell which parts of the world have to be painted again.
     const shape = new Uint8Array(view.tiles.length * 3);
     const sight = new Uint8Array(view.tiles.length);
+    const woes = new Uint8Array(view.tiles.length);
+    const { water, ash } = aftermath(view);
     view.tiles.forEach((t, i) => {
       const extra = t as (ViewTile & { x?: number }) | null;
       let flags = 0;
@@ -772,12 +815,18 @@ export class Land {
         else if (t.f && t.f !== 'oasis') flags |= WOODED;
         if (t.i === 'farm') flags |= FARMED;
         if (extra?.x) flags |= FALLOUT;
-        if (cities.has(i) || extra?.n) flags |= FLAT;
+        if (cities.has(i) || extra?.n || t.vo) flags |= FLAT;
         if (cities.has(i)) flags |= LIT;
-        // A natural wonder is a model of its own, so the ground under it stays low.
-        if (extra?.n && kind === 8) kind = 3;
+        // A natural wonder or volcano is a model of its own, so the ground under it stays low.
+        if ((extra?.n || t.vo) && kind === 8) kind = 3;
+        woes[i] = (t.dr ? 1 : 0) | (t.rs ? 2 : 0) | (water.has(i) ? 4 : 0) | (ash.has(i) ? 8 : 0);
       }
-      data.set([kind, t?.o === undefined ? 0 : slot(t.o), flags, extra?.rv ?? 0], i * 4);
+      // The numbers for the owner and the rivers leave two bits free each, which say what nature has done.
+      const owner = t?.o === undefined ? 0 : slot(t.o);
+      data.set(
+        [kind, owner | ((woes[i]! >> 2) << 6), flags, (extra?.rv ?? 0) | ((woes[i]! & 3) << 6)],
+        i * 4,
+      );
       shape.set([kind, flags & ~(VISIBLE | FALLOUT | LIT), extra?.rv ?? 0], i * 3);
       sight[i] =
         (kind ? 1 : 0) | (flags & VISIBLE ? 2 : 0) | (flags & FALLOUT ? 4 : 0) | (flags & LIT ? 8 : 0);
@@ -785,7 +834,8 @@ export class Land {
     this.tiles!.needsUpdate = true;
     this.paintRoads(view);
     const to = this.targets[0]!;
-    const [heights, soilA, soilB, seen] = this.materials as [
+    const [heights, soilA, soilB, seen, nature] = this.materials as [
+      ShaderMaterial,
       ShaderMaterial,
       ShaderMaterial,
       ShaderMaterial,
@@ -800,6 +850,9 @@ export class Land {
     }
     const looked = this.changed(this.lastSight, sight, 1);
     if (looked.length) this.run(seen, to.sight, looked);
+    const struck = this.changed(this.lastWoes, woes, 1);
+    if (struck.length) this.run(nature, to.woes, struck);
+    this.lastWoes = woes;
     this.lastShape = shape;
     this.lastSight = sight;
   }
@@ -817,11 +870,12 @@ export class Land {
     this.roads!.needsUpdate = true;
   }
 
-  /** Lights up tiles: where a unit can go, whom it can attack, and what is chosen. */
+  /** Lights up tiles: where a unit can go, whom it can attack, what is chosen, and where nature will strike. */
   mark(tiles: {
     reach: Iterable<number>;
     danger: Iterable<number>;
     chosen: Iterable<number>;
+    threat: Iterable<number>;
     /** Colours of the map view that is on, or null. */
     lens: Lens['tiles'] | null;
   }): void {
@@ -833,6 +887,7 @@ export class Land {
     for (const t of tiles.chosen) data[t * 4]! |= 4;
     for (const [t, shade] of tiles.lens ?? []) data[t * 4 + 1] = SHADE_IDS.indexOf(shade) + 1;
     this.shared.uLens.value = tiles.lens ? 1 : 0;
+    for (const t of tiles.threat) data[t * 4]! |= 8;
     this.marks.needsUpdate = true;
   }
 
@@ -874,6 +929,7 @@ export class Land {
       soilA: make(0.6, false),
       soilB: make(0.6, false),
       sight: make(0.4, false),
+      woes: make(0.4, false),
       small: new WebGLRenderTarget(Math.round(w / 2), Math.round(h / 2), { depthBuffer: false }),
     };
     this.targets[0] = t;
@@ -881,8 +937,9 @@ export class Land {
     u.uSoilA.value = t.soilA.texture;
     u.uSoilB.value = t.soilB.texture;
     u.uSight.value = t.sight.texture;
+    u.uWoes.value = t.woes.texture;
     u.uDot.value.set(w / t.shape.width, h / t.shape.height);
-    this.lastShape = this.lastSight = null;
+    this.lastShape = this.lastSight = this.lastWoes = null;
   }
 
   /** Paints one picture of the world, or only some parts of it. Parts are in shares of the whole. */
@@ -979,7 +1036,7 @@ export class Land {
 
   /** After the phone has thrown away graphics memory, everything is painted again. */
   forget(): void {
-    this.lastShape = this.lastSight = null;
+    this.lastShape = this.lastSight = this.lastWoes = null;
   }
   private dropTargets(): void {
     for (const t of this.targets) for (const x of Object.values(t)) x.dispose();

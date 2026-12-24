@@ -4,8 +4,12 @@
  */
 import {
   createMatch,
+  DISASTERS,
+  type DisasterKind,
+  disc,
   distance,
   neighbourIn,
+  neighbours,
   nextStep,
   runStep,
   seededRng,
@@ -92,6 +96,31 @@ if (unit) {
   Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
 }
 
+// Warns of a disaster near the city. `play()` then lets it strike, and `woe=...&after` shows what it leaves.
+const woe = params.get('woe') as DisasterKind | null;
+let struck: View | null = null;
+if (woe) {
+  view.disasters = [];
+  view.you.events = [];
+  const spot = land[woe === 'hurricane' ? 6 : 10]!.i;
+  const tiles = [...(woe === 'eruption' ? neighbours(view.grid, spot) : disc(view.grid, spot, 1))].filter(
+    (i) => view.tiles[i],
+  );
+  for (const i of disc(view.grid, spot, 2)) if (view.tiles[i]) view.tiles[i].v = 1;
+  if (woe === 'eruption') view.tiles[spot] = { t: 'mountain', vo: 'etna', v: 1 };
+  if (woe === 'flood') for (const i of tiles) Object.assign(view.tiles[i]!, { rv: 9, h: undefined });
+  struck = structuredClone(view);
+  view.disasters = [{ kind: woe, tiles, strikes: view.turn + DISASTERS[woe].warning - 1 }];
+  struck.turn += 1;
+  struck.you.events = [
+    { type: 'disaster', turn: view.turn, kind: woe, at: spot, tiles, hurt: 1, land: 2, soil: 2, cities: [] },
+  ];
+  tiles.forEach((i, n) => {
+    const t = struck!.tiles[i]!;
+    if (woe === 'drought') t.dr = 5;
+    else if (DISASTERS[woe].soil && n % 2) t.rs = 2;
+  });
+}
 // Roads (1) or railways (2) from the city in three directions, across whatever is in the way.
 const rd = num('roads', 0);
 if (rd)
@@ -110,7 +139,7 @@ const map = new MapView(
   null,
   (params.get('quality') ?? 'best') as MapQuality,
 );
-map.show(view, {});
+map.show(struck && params.has('after') ? struck : view, {});
 map.centreOn(unit ? land[0]!.i : at);
 map.zoomTo(num('zoom', unit ? 2.6 : 1));
 map.pose = params.get('clip');
@@ -133,6 +162,7 @@ if (params.has('fight')) {
     before = after;
   }
 }
+if (struck && !params.has('after')) Object.assign(window, { play: () => map.show(struck, {}) });
 // Films a wonder that the city has.
 const film = params.get('film');
 if (film) map.startFilm(film as NonNullable<typeof home.wonders>[number], (step) => console.log(step));
