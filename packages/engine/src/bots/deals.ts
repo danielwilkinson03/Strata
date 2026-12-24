@@ -38,7 +38,7 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
   const mine = view.players[view.seat]!.score ?? 1;
   const ratio = (p.score ?? mine) / Math.max(1, mine);
   if (id === 'peace') return wantsPeace(m, p) ? 400 * m.pace : -60 * scale * manner.war;
-  if (nearlyWon(p)) return -500;
+  if (nearlyWon(m, p)) return -500;
   if (id === 'borders') return 8 * scale * (1.4 - manner.war * 0.5);
   // Science helps whoever is behind to catch up.
   if (id === 'research') return 12 * scale * (ratio > 1.5 ? 0.4 : 1);
@@ -49,8 +49,12 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
 }
 
 /** Whether everyone can see that this country is about to win. */
-export const nearlyWon = (p: ViewPlayer): boolean =>
-  !!p.race && (p.race.lands !== undefined || p.race.projects.length >= 3 || p.race.favourites >= 3);
+export const nearlyWon = (m: Mind, p: ViewPlayer): boolean =>
+  !!p.race &&
+  (p.race.lands !== undefined ||
+    p.race.projects.length >= 3 ||
+    // A culture victory also takes a late technology. Nobody can tell who has it, so this goes by the date.
+    (p.race.favourites >= 3 && m.progress > 0.65));
 
 export function runDeals(m: Mind): void {
   const { view, rng } = m;

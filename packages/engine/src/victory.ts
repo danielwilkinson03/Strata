@@ -31,11 +31,13 @@ export const flightTurns = (speed: GameState['speed']): number => scaled(12, spe
 /** Culture travels once books can be printed. Each later invention carries it further. */
 export const RENOWN_TECH: TechId = 'printing-press';
 export const RENOWN_BOOSTS: readonly { tech: TechId; percent: number }[] = [
-  { tech: 'photography', percent: 40 },
-  { tech: 'radio', percent: 90 },
-  { tech: 'television', percent: 90 },
-  { tech: 'internet', percent: 130 },
+  { tech: 'photography', percent: 30 },
+  { tech: 'radio', percent: 60 },
+  { tech: 'television', percent: 80 },
+  { tech: 'internet', percent: 160 },
 ];
+/** Being the favourite everywhere wins the match only for a country that can reach the whole world. */
+export const RENOWN_WIN_TECH: TechId = 'internet';
 /** Percentages for how two countries get along. */
 export const RENOWN_TIES = { borders: 25, route: 25, government: 15, war: -50 } as const;
 
@@ -78,9 +80,9 @@ export const isFavourite = (state: GameState, seat: number, other: number): bool
 
 // ---- Diplomacy: the World Council ----
 
-/** The council first meets when three quarters of the match have been played, and then every twentieth. */
+/** The council first meets when four fifths of the match have been played, and then every twenty-fifth. */
 export const councilTurns = (turnLimit: number): number[] =>
-  [0.75, 0.8, 0.85, 0.9, 0.95, 1].map((share) => Math.round(turnLimit * share));
+  [0.8, 0.84, 0.88, 0.92, 0.96, 1].map((share) => Math.round(turnLimit * share));
 export const nextCouncil = (state: Pick<GameState, 'wins' | 'turn' | 'turnLimit'>): number | null =>
   state.wins.includes('diplomacy')
     ? (councilTurns(state.turnLimit).find((t) => t >= state.turn) ?? null)
@@ -114,6 +116,7 @@ export function winners(state: GameState, elected: number | null): { seat: numbe
     else if (
       state.wins.includes('culture') &&
       alive.length > 1 &&
+      p.techs.includes(RENOWN_WIN_TECH) &&
       alive.every((o) => o.seat === p.seat || isFavourite(state, p.seat, o.seat))
     )
       out.push({ seat: p.seat, how: 'culture' });

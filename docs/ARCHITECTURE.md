@@ -60,6 +60,14 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
+## Balance
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, leader's manner and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+
+- Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
+- Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
+- How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
+- `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.
+
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
 - `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.
@@ -107,7 +115,7 @@ Google's settings file and the address Google hands the player back to are added
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
 
 ## Saved matches
-The whole match is one JSON text of about 170 KB, and at most about 420 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
+The whole match is one JSON text of about 170 KB, and at most about 550 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
 The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
 
@@ -131,6 +139,6 @@ Text size, tips already read and the turn last seen are kept by `packages/app/sr
 
 ## Limits of the free plan
 - The day's allowance is shared by all matches, so a player can have at most 1,000 actions accepted in a turn, and a refused one saves nothing. Nobody plays anywhere near that. It keeps a broken app from using up everyone's share.
-- Late in the largest match, the saved match is about 420 KB (the database allows 2 MB) and its backup about 60 KB (Firestore allows 1 MB).
-- Measured on Cloudflare on 2026-12-24 with a 150-turn Quick match of five Hard bots: every turn finished and nothing was cut off. Ending a turn took up to 0.23 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.21 seconds for a typical new turn and 0.48 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
+- Late in the largest match, the saved match is about 550 KB (the database allows 2 MB) and its backup about 70 KB (Firestore allows 1 MB).
+- Measured on Cloudflare on 2026-12-24 with a full Quick match of five Hard bots, after the balancing: every turn finished and nothing was cut off. Ending a turn took up to 0.85 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.24 seconds for a typical new turn and 1.9 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

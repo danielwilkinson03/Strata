@@ -2,6 +2,7 @@
 import { type Jobs, routeYields, tradePartners } from '../cities.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import { SPECIALIST_IDS, type SpecialistId } from '../content/specialists.ts';
+import { TECH_IDS } from '../content/techs.ts';
 import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { WONDERS, type WonderDef } from '../content/wonders.ts';
@@ -10,16 +11,26 @@ import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import type { Mind } from './mind.ts';
 
-const WEIGHT: Yields = { food: 1.6, production: 2, gold: 1.1, science: 1.7, culture: 1.1 };
+const WEIGHT: Yields = { food: 1.6, production: 2, gold: 0.8, science: 1.7, culture: 1.1 };
 /** What a point of score at the end is worth, next to a point of yield every turn. */
 const POINT = 6;
 
-export const worth = (m: Mind, y: Partial<Yields> | undefined): number =>
-  y ? YIELD_KEYS.reduce((sum, k) => sum + (y[k] ?? 0) * WEIGHT[k] * (m.manner.tastes[k] ?? 1), 0) : 0;
+export function worth(m: Mind, y: Partial<Yields> | undefined): number {
+  if (!y) return 0;
+  // Once there is nothing left to discover, science is of no more use.
+  const done = m.view.you.techs.length === TECH_IDS.length;
+  return YIELD_KEYS.reduce(
+    (sum, k) => sum + (y[k] ?? 0) * (done && k === 'science' ? 0.05 : WEIGHT[k]) * (m.manner.tastes[k] ?? 1),
+    0,
+  );
+}
 
-const percentOf = (city: ViewCity, percent: Partial<Yields> | undefined): Partial<Yields> => {
+/** What a city would gain from a percentage. It counts on top of what the city makes before the others. */
+export const percentOf = (city: ViewCity, percent: Partial<Yields> | undefined): Partial<Yields> => {
   const out: Partial<Yields> = {};
-  if (percent) for (const k of YIELD_KEYS) out[k] = (city.own!.yields[k] * (percent[k] ?? 0)) / 100;
+  const { yields, percent: now } = city.own!;
+  if (percent)
+    for (const k of YIELD_KEYS) out[k] = (yields[k] * (percent[k] ?? 0)) / Math.max(25, 100 + now[k]);
   return out;
 };
 
@@ -114,7 +125,7 @@ function assignJobs(m: Mind, city: ViewCity): void {
   const taste = m.manner.tastes;
   const rank: Record<SpecialistId, number> = {
     merchant: m.view.you.income.gold < 5 ? 9 : 1 * (taste.gold ?? 1),
-    scholar: 5 * (taste.science ?? 1),
+    scholar: worth(m, { science: 3 }),
     engineer: 4 * (taste.production ?? 1),
     artist: (yields.culture < 5 ? 3 : 1) * (taste.culture ?? 1),
   };

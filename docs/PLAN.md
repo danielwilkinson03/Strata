@@ -46,8 +46,8 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Do bots have characters? | Six manners, such as Conqueror or Trader, one for each leader. Everyone can look them up. They change what a bot prefers, not what it gets. |
 | How a match is won | Conquest, or the highest score after the last turn. Science, culture and diplomacy can win it earlier, and each of those can be switched off when the match is made. If two countries win in the same turn, the higher score decides, then more technologies, then chance. |
 | Science victory | Four space projects in order: a satellite, a Moon landing, an orbital station and a Mars expedition, which then flies for 12 turns at standard speed. It is lost if the city that launched it falls. Everyone hears about each project. |
-| Culture victory | Wonders, treasures on display and settled artists make renown abroad from the Printing Press on. It wins once a country's renown in every other country has passed all the culture that country ever made. |
-| Diplomatic victory | A World Council votes six times in the last quarter of the match. Each country has 2 votes, and 2 more for each allied town. More than 60% elects a leader, and being elected twice in a row wins. Votes are secret until the turn ends, then public. |
+| Culture victory | Wonders, treasures on display and settled artists make renown abroad from the Printing Press on. It wins once a country's renown in every other country has passed all the culture that country ever made, and only for a country that knows the Internet, so nobody wins this way halfway through. |
+| Diplomatic victory | A World Council votes six times in the last fifth of the match. Each country has 2 votes, and 2 more for each allied town. More than 60% elects a leader, and being elected twice in a row wins. Votes are secret until the turn ends, then public. |
 | Treaties | Open borders, shared research, alliance and peace. Ending one takes 5 turns' notice at standard speed, and every peace starts with a truce of 10 turns. An attack on one ally is a war with both. A country can have 2 allies and 2 research partners. |
 | Trading | An offer made this turn is seen next turn, and carried out when that turn ends, completely or not at all. Gold in an open offer is set aside. Nobody can ask for something they have not seen, because the answer would give it away. |
 | Spies | Up to 4, one for each of four technologies. A successful mission is noticed, but not who did it. About half of those that fail are caught, and then the other country learns who sent them. |
@@ -84,6 +84,14 @@ An iPhone app that builds and plays in the simulator, and a web version for iPho
 
 Treaties, alliances, deals, spies and three more ways to win, with bots that use all of it and the screens under Rivals.
 
+## Done: piece 15, balance
+
+A tool that plays hundreds of bot matches at once (`npm run balance`), and the changes it led to: real choices between governments, wins that come late in the match, more even starts, and bots that finish the wars they begin.
+
+## Done: piece 16, release check
+
+A security review, whole online matches at every speed with the server cut off again and again, limits on graphics memory, and a finished Android build signed with one permanent key. How it runs and feels on a real phone is for Daniel to check.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -110,8 +118,8 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers |
 | --- | --- | --- |
-| 15 | Balance | Hundreds of bot matches at every speed, tuned so no country or start has an edge |
-| 16 | Release check | Long matches on real phones, a security review, battery and speed checks, a permanently signed Android build |
+| 15 ✓ | Balance | Hundreds of bot matches at every speed, tuned so no country or start has an edge |
+| 16 ✓ | Release check | Long online matches, a security review, battery and speed checks, a permanently signed Android build |
 
 ## Rules for working side by side
 

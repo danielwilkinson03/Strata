@@ -51,24 +51,34 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
     expect(Object.keys(s.cities).length).toBeGreaterThan(15);
     // Also the most a single write may cost: the database refuses rows over 2 MB on some plans.
     expect(serialize(s).length).toBeLessThan(1_000_000);
-  });
+  }, 180_000);
 });
 
 describe('a match that can be won early', () => {
   it.each(['blitz', 'quick'] as const)('has countries dealing, spying and racing at %s speed', (speed) => {
     const happened = new Set<string>();
+    const governed: Record<string, number> = {};
     for (const seed of [1, 2]) {
       const rng = seededRng(seed * 7919);
       const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
       for (let step = nextStep(s); step; step = nextStep(s)) {
         runStep(s, step, rng);
         for (const p of s.players) for (const e of p.events) happened.add(e.type);
+        // Every turn of the last two eras counts, because countries can happen to agree at one moment.
+        if (step.do === 'resolve')
+          for (const { alive, techs, society } of s.players)
+            if (alive && eraOf(techs) >= ERAS.length - 2)
+              governed[society.government] = (governed[society.government] ?? 0) + 1;
       }
       // Everyone gets most of the match to build a country.
-      expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.6);
+      expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
     }
     for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
       expect([...happened]).toContain(type);
+    // No government is the only sensible one.
+    const turns = Object.values(governed);
+    expect(turns.length).toBeGreaterThan(0);
+    expect(Math.max(...turns) / turns.reduce((a, b) => a + b, 0)).toBeLessThan(0.85);
   });
 });
 

@@ -2,7 +2,7 @@
 A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. The goal is a finished, full-featured game they can play together, not a prototype or a commercial release. It must be built to run on Android and iPhone; it is tested on Android first, on a Google Pixel 9 Pro.
 
 ## Status
-The foundation works: rules, bots, server, a playable app and an Android build. What comes next, and who can work on what at the same time, is in `docs/PLAN.md`.
+The game is complete and online for Android. The iPhone version is still to come. What was decided, and what is left, is in `docs/PLAN.md`.
 
 ## Commands
 Needs Node 24 (22 works for everything except the Android step).
@@ -14,6 +14,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - 3D models: `/opt/blender/bin/python art/blender/build.py <set>`. Setup, names, sizes and limits are in `art/README.md`. Look at a model in the game with `npm run dev:app` and `/gallery.html`.
 - Backups of the live matches: the "Check match backups" workflow on GitHub checks them daily and can put back lost matches. See "Backups" in `docs/ARCHITECTURE.md`.
 - Bot matches with statistics, for balance work: `npm run simulate -- standard 3 earth large hard` (speed, matches, map, size, difficulty). To see which bots are better, `npm run duel -- hard normal quick 6` lets two levels share the same matches. A folder with an older copy of the repository works in place of a level.
+- Balance: `npm run balance -- blitz,quick 20 all` plays 20 matches at each of those speeds on each map, on all processor cores, and shows whether any country, start or government has an edge. See "Balance" in `docs/ARCHITECTURE.md`.
 - Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes two minutes. Name pieces to redo only those: `npm run audio -- marble tap`. What to install is at the top of `tools/audio/build.ts`.
 - iPhone: `npm run build:ios`, then open `packages/app/ios/App/App.xcodeproj` in Xcode. Needs a Mac, so normally let GitHub's "Build and try the iPhone app" do it. It plays a practice match in the iPhone simulator, following `tools/iphone`.
 - Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk

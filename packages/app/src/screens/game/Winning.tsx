@@ -4,6 +4,7 @@ import {
   PROJECT_IDS,
   PROJECTS,
   RENOWN_TECH,
+  RENOWN_WIN_TECH,
   techDef,
   VICTORIES,
   type View,
@@ -129,6 +130,8 @@ function Culture({ view }: { view: View }) {
         {techs.includes(RENOWN_TECH)
           ? `Your wonders, treasures on display and settled artists make ${Math.round(renown)} renown a turn. It has to grow past all the culture the other country ever made.`
           : `Your culture starts to travel once you know ${techDef(RENOWN_TECH).name}.`}
+        {!techs.includes(RENOWN_WIN_TECH) &&
+          ` You can only win this way once you know ${techDef(RENOWN_WIN_TECH).name}.`}
       </p>
       <h4>Your renown abroad</h4>
       <div className="meters">

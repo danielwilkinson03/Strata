@@ -175,8 +175,8 @@ function Rule({ view, locked, send, about }: Shared) {
       {s.policies.length === 0 && <p className="note">You have not learned a policy yet.</p>}
       {s.chosen.length > slots && (
         <p className="note">
-          Your next government has room for {slots}. Switch off the ones you can do without, or the first{' '}
-          {slots} below stay.
+          {GOVERNMENTS[s.next ?? s.government].name} has room for {slots}. Switch off the ones you can do
+          without, or the first {slots} below stay.
         </p>
       )}
       {s.policies.length > slots && (
