@@ -64,6 +64,7 @@ try {
 
   const waits = [];
   let failures = 0;
+  let lost = 0;
   while (view.turn <= TURNS && failures < 5 && view.players[0].alive) {
     const { turn } = view;
     // The bot's moves go first, so that the clock only runs for the confirmation that ends the turn.
@@ -71,6 +72,11 @@ try {
     await send('/play', { turn, actions: moves });
     const started = performance.now();
     const update = await send('/play', { turn, actions: [{ type: 'confirm' }] });
+    // A new web address answers "not found" now and then for its first few minutes. That is not the match.
+    if (trouble.startsWith('HTTP 404') && lost++ < 60) {
+      await pause(2000);
+      continue;
+    }
     if (update?.view.turn > turn) {
       waits.push(performance.now() - started);
       view = update.view;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
 import { createMind } from '../src/bots/mind.ts';
 import { findSites } from '../src/bots/settling.ts';
+import { countryValues } from '../src/bots/society.ts';
 import {
   type Action,
   applyAction,
@@ -11,6 +12,7 @@ import {
   type Difficulty,
   distance,
   type GameState,
+  GOVERNMENTS,
   LEADERS,
   MANNERS,
   nextStep,
@@ -20,6 +22,7 @@ import {
   scoreOf,
   seededRng,
   TECH_IDS,
+  TREASURE_IDS,
   viewFor,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
@@ -40,6 +43,10 @@ describe('bots play fair', () => {
     for (const u of Object.values(s.units)) if (!shown.has(u.id)) u.hp = 3;
     for (const p of s.players)
       if (p.seat) Object.assign(p, { gold: 9999, research: 'masonry', plan: { ...p.plan, declare: [0] } });
+    // So is how they run their country, and what lies buried.
+    for (const p of s.players)
+      if (p.seat) Object.assign(p.society, { culture: 500, policies: ['corvee'], goal: 'scribes' });
+    for (const site of s.sites ?? []) site.treasure = TREASURE_IDS[0]!;
     // What rivals ordered this turn is hidden too.
     for (const u of Object.values(s.units)) if (u.owner && u.owner < 5) u.order = { do: 'fortify' };
     expect(plan(s, 0)).toEqual(before);
@@ -224,5 +231,55 @@ describe('bots in the field', () => {
     expect(ordersIn(actions).u1).toEqual({ do: 'move', to: 1011 });
     for (const action of actions.filter((a) => a.type === 'order'))
       expect(applyAction(state, 0, state.turn, action).ok).toBe(true);
+  });
+});
+
+describe('bots running their country', () => {
+  /** Seat 0 well into a match, knowing everything, with a country that likes what `civ` likes. */
+  const realm = (civ: 'mali' | 'china') => {
+    const s = newMatch(0);
+    playTo(s, 120);
+    Object.assign(s, { bots: 'hard' });
+    const p = s.players[0]!;
+    p.civ = civ;
+    p.techs = [...TECH_IDS];
+    p.society.policies = ['corvee', 'scribes', 'coinage', 'open-fields', 'press-freedom', 'free-trade'];
+    Object.assign(p.society, { chosen: [], goal: null });
+    return s;
+  };
+
+  it('choose a better government, fill its places and set a goal', () => {
+    const actions = plan(realm('china'), 0);
+    const change = actions.find((a) => a.type === 'government');
+    const { slots } = GOVERNMENTS[change!.government!];
+    expect(slots).toBeGreaterThanOrEqual(5);
+    expect(actions.find((a) => a.type === 'policies')?.active).toHaveLength(Math.min(slots, 6));
+    expect(actions.some((a) => a.type === 'learn-policy')).toBe(true);
+  });
+
+  it('value the same policy by their own taste', () => {
+    const price = (civ: 'mali' | 'china') => {
+      const m = createMind(viewFor(realm(civ), 0), seededRng(1), 'play');
+      const value = countryValues(m);
+      return value({ everywhere: { gold: 2 } }) / value({ everywhere: { science: 2 } });
+    };
+    expect(price('mali')).toBeGreaterThan(price('china') * 1.4);
+  });
+
+  it('leave the country of an absent player as they arranged it', () => {
+    const s = realm('china');
+    const actions = planTurn(viewFor(s, 0), seededRng(1), 'cover');
+    for (const type of ['government', 'policies', 'learn-policy', 'belief', 'person'])
+      expect(actions.some((a) => a.type === type)).toBe(false);
+  });
+
+  it('send a worker to dig up what is buried at home', () => {
+    const { state, unit } = arena([{ type: 'worker', owner: 0, at: 101 }]);
+    state.players[0]!.techs = [...TECH_IDS];
+    state.cities = { home: city('home', 0, 100) };
+    state.tiles[101]!.o = 0;
+    state.sites = [{ at: 101, treasure: TREASURE_IDS[0]! }];
+    syncVision(state);
+    expect(ordersIn(plan(state, 0))[unit[0]!.id]).toEqual({ do: 'dig' });
   });
 });

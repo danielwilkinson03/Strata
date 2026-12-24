@@ -35,6 +35,7 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   base ??= serialize(newMatch(5));
   const state = deserialize(base);
   state.tiles = state.tiles.map((): Tile => ({ t: 'grassland' }));
+  state.sites = [];
   state.units = {};
   for (const p of state.players) {
     p.known = state.tiles.map(() => 0);
