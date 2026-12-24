@@ -9,6 +9,7 @@ import type { Rng } from '../rng.ts';
 import type { Action, View } from '../types.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
+import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
@@ -61,6 +62,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     runStanding(m);
     runSpies(m);
     voteForLeader(m);
+    voteOnLaws(m);
+    answerCalls(m);
   }
   return m.plan;
 }

@@ -55,6 +55,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
+- World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
+- Deals are settled before the council votes, so a vote promised on the last turn still counts. The rules are in `laws.ts` and `coalitions.ts`, and what happens at the end of a turn in the files of the same names in `turn/`.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
 

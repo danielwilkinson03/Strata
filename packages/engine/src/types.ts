@@ -1,11 +1,14 @@
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
+import type { Coalition } from './coalitions.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
+import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { GovernmentId } from './content/governments.ts';
+import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
 import type { MissionId } from './content/missions.ts';
 import type { NamedKind, PlaceKind } from './content/names.ts';
@@ -26,6 +29,7 @@ import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Grid } from './hex.ts';
+import type { Laws } from './laws.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Council } from './victory.ts';
@@ -368,6 +372,22 @@ export type GameEvent = { turn: number } & (
       soil: number;
       cities: string[];
     }
+  /** What the World Council votes on next, and on which turn. */
+  | { type: 'agenda'; laws: LawId[]; on: number }
+  /** `repeal` is set if the vote was on ending a law. */
+  | { type: 'law'; law: LawId; repeal: boolean; passed: boolean }
+  /** `against` did something that lets others join forces. Told to everyone who has met all it is about. */
+  | { type: 'call'; against: number; why: CallId; until: number; victim?: number; city?: string }
+  /** `seat` will be part of a coalition, or has changed its mind. */
+  | { type: 'joined'; seat: number; against: number; on: boolean }
+  /** `mine` is set for its members. `lapsed`: too few joined, or the reason is gone. */
+  | {
+      type: 'coalition';
+      against: number;
+      end: 'formed' | 'lapsed' | 'won' | 'failed';
+      mine: boolean;
+      gold?: number;
+    }
 );
 
 /** Diplomacy chosen for this turn. Seats and towns are both named by their owner number. Hidden until it ends. */
@@ -386,6 +406,10 @@ export interface Plan {
   words: Record<number, Say>;
   /** Embargoes to start or lift, by seat. */
   embargo: Record<number, boolean>;
+  /** Coalitions to join or leave, by the seat they are against. */
+  join: Record<number, boolean>;
+  /** Votes for or against what the World Council decides this turn. */
+  laws: Partial<Record<LawId, boolean>>;
   /** Gold set aside: offers made last turn that may be taken up, and what running deals cost this turn. */
   pledged: number;
   /** Who should lead the World Council, on a turn when it votes. */
@@ -494,6 +518,9 @@ export interface GameState {
   embargoes: Embargo[];
   statements: Statement[];
   council: Council;
+  laws: Laws;
+  /** Calls to join forces and the coalitions that came of them. */
+  coalitions: Coalition[];
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
   ending: Ending | null;
@@ -524,6 +551,10 @@ export type Action =
   | { type: 'embargo'; seat: number; on: boolean }
   | { type: 'statement'; seat: number; say: Say | null }
   | { type: 'vote'; seat: number | null }
+  /** Vote for or against a proposal about rules, or null to stay out of it. */
+  | { type: 'law-vote'; law: LawId; yes: boolean | null }
+  /** Join those who stand up to a country, or leave again before they go to war. */
+  | { type: 'coalition'; against: number; on: boolean }
   | { type: 'spy'; spy: string; to: { city: string; mission: MissionId } | 'home' | null }
   | { type: 'government'; government: GovernmentId | null }
   | { type: 'learn-policy'; policy: PolicyId }
@@ -552,6 +583,7 @@ export type ActionError =
   | 'all-explored'
   | 'at-peace'
   | 'embargo'
+  | 'law'
   | 'treaty';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
@@ -691,8 +723,18 @@ export interface Race {
   mine?: { have: number; need: number; gain: number };
   /** Its renown in your country, and what it takes. Left out for yourself. */
   theirs?: { have: number; need: number };
-  /** Votes in the World Council, once it is about to meet for the first time. */
-  votes?: number;
+  /** Votes in the World Council. */
+  votes: number;
+}
+/** A call to join forces, or a coalition, as far as this player has heard. */
+export interface ViewCoalition extends Omit<Coalition, 'members'> {
+  cityName?: string;
+  /** Members this player has met, and themselves. */
+  members: number[];
+  /** How many more there are. */
+  others: number;
+  /** This player could join. */
+  open: boolean;
 }
 export interface ViewSpy extends Omit<Spy, 'report'> {
   /** The city's name and place, as last known. */
@@ -803,6 +845,8 @@ export interface View {
     leader: number | null;
     last: Council['last'];
   } | null;
+  laws: Laws;
+  coalitions: ViewCoalition[];
   ending: Ending | null;
   /** Every seat's score turn by turn. Only sent once the match is over. */
   history?: number[][];

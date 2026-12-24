@@ -66,6 +66,7 @@ describe('hidden information', () => {
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
         // What this player offered them stays, because it is this player's to know.
         const own = p.proposals[0];
+        Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         if (own) p.proposals[0] = own;
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;

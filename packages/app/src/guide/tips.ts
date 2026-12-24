@@ -192,6 +192,20 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.spies.some((s) => s.next || s.city),
   },
   {
+    id: 'coalition',
+    text: 'Someone went too far, and others can join forces against them. Open Rivals, then Council, to see the aim and the reward.',
+    hint: 'rivals',
+    when: (m) => m.view.coalitions.some((c) => c.open),
+    done: (m) => Object.keys(m.view.you.plan.join).length > 0,
+  },
+  {
+    id: 'laws',
+    text: 'The World Council will vote on rules that count for everyone. Open Rivals, then Council, to read them. Until the vote, you can bargain for votes under Treaties and trade.',
+    hint: 'rivals',
+    when: (m) => !!m.view.laws.agenda,
+    done: (m) => Object.keys(m.view.you.plan.laws).length > 0,
+  },
+  {
     id: 'winning',
     text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
     hint: 'rivals',
