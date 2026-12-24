@@ -85,6 +85,11 @@ class SqlStore implements Store {
   addAction(seat: number, id: string, turn: number, at: number, action: string): void {
     this.storage.sql.exec('INSERT INTO actions VALUES (?, ?, ?, ?, ?)', seat, id, turn, at, action);
   }
+  countActions(seat: number, turn: number): number {
+    return this.storage.sql
+      .exec<{ n: number }>('SELECT COUNT(*) AS n FROM actions WHERE turn = ? AND seat = ?', turn, seat)
+      .one().n;
+  }
   addSnapshot(turn: number, state: string): void {
     this.storage.sql.exec('INSERT OR REPLACE INTO snapshots VALUES (?, ?)', turn, state);
     this.storage.sql.exec('DELETE FROM snapshots WHERE turn <= ?', turn - SNAPSHOTS_KEPT);

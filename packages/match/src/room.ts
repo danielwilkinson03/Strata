@@ -34,6 +34,11 @@ import type { Store } from './store.ts';
 
 /** After this many turns in a row with no real player, the clock stops until someone comes back. */
 export const IDLE_TURNS_BEFORE_PAUSE = 3;
+/**
+ * Far more than anyone needs in one turn. It keeps an altered or broken app from filling the server, which all
+ * matches share. Ending the turn is always possible.
+ */
+export const ACTIONS_PER_TURN = 2000;
 const META_VERSION = 5;
 
 interface Seat {
@@ -93,7 +98,8 @@ export type RoomError =
   | 'not-started'
   | 'away'
   | 'match-full'
-  | 'country-taken';
+  | 'country-taken'
+  | 'too-many';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
 
 export interface Lobby {
@@ -186,6 +192,8 @@ export class Room {
     try {
       return this.store.atomically(() => {
         const result = work();
+        // A refusal changed nothing, so there is nothing to save.
+        if ((result as RoomResult | undefined)?.ok === false) return result;
         this.store.write('meta', JSON.stringify(this.meta));
         if (this.game) this.store.write('state', serialize(this.game));
         return result;
@@ -384,6 +392,8 @@ export class Room {
     const action = parseAction(request.action);
     if (!action) return no('bad-request');
     const game = this.game;
+    if (action.type !== 'confirm' && this.store.countActions(seat, game.turn) >= ACTIONS_PER_TURN)
+      return no('too-many');
     return this.change(() => {
       const result = applyAction(game, seat, turn, action);
       if (!result.ok) return result;

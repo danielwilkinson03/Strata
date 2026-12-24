@@ -391,6 +391,7 @@ export const ERRORS: Record<ClientError, string> = {
   away: 'A bot is playing for you. Come back first.',
   'match-full': 'That match is full.',
   'country-taken': 'Someone already picked that country.',
+  'too-many': 'That is more than one turn can hold. You can still end your turn.',
   'sign-in-needed': 'Please sign in again.',
   'not-invited': 'You need a match code from a friend to play online.',
   'update-needed': 'This version of the game is out of date. Please get the newest one.',

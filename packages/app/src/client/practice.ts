@@ -38,6 +38,9 @@ class PhoneStore implements Store {
     return false;
   }
   addAction(): void {}
+  countActions(): number {
+    return 0;
+  }
   addSnapshot(): void {}
 }
 

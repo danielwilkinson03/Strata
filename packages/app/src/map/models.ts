@@ -33,6 +33,13 @@ export const hasModel = (name: string): boolean => `./models/${name}.glb` in FIL
 export const modelNames = (): string[] => Object.keys(FILES).map((f) => f.slice(9, -4));
 
 const FPS = 30;
+/**
+ * Graphics memory the models may take up, in bytes. Late in a match a player can scroll past more than a hundred
+ * kinds, about 1.7 GB in all, and a phone closes an app that keeps them. Whatever is on screen always stays.
+ */
+const ROOM = 350e6;
+/** A model that was drawn this recently, in milliseconds, is probably needed again at once. */
+const FRESH = 8000;
 export interface Clip {
   first: number;
   frames: number;
@@ -191,6 +198,9 @@ export const copyOf = (c: Partial<Copy> & Pick<Copy, 'x' | 'y'>): Copy => ({
 
 /** Draws any number of copies of one model in a single go. */
 export class Crowd {
+  /** When it was last asked for. */
+  used = 0;
+  readonly bytes: number;
   readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
   private room = 0;
   private place!: InstancedBufferAttribute;
@@ -202,6 +212,7 @@ export class Crowd {
     readonly model: Model,
     shared: Land['shared'],
   ) {
+    this.bytes = this.textures.reduce((sum, t) => sum + sizeOf(t), 0);
     const g = new InstancedBufferGeometry();
     g.index = model.geometry.index;
     for (const [k, v] of Object.entries(model.geometry.attributes)) g.setAttribute(k, v);
@@ -308,12 +319,29 @@ export class Crowd {
     this.mesh.visible = copies.length > 0;
   }
 
+  /** One picture may serve as two, so each is listed once. */
+  private get textures(): Texture[] {
+    const { map, data, normal, bones } = this.model;
+    return [...new Set([map, data, normal, bones])].filter((t) => t !== null);
+  }
+
   destroy(): void {
+    this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.mesh.customDepthMaterial?.dispose();
-    for (const t of [this.model.map, this.model.data, this.model.normal, this.model.bones]) t?.dispose();
+    for (const t of this.textures) {
+      t.dispose();
+      // The unpacked picture is as big again, and waits a long time to be cleared away by itself.
+      if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
+    }
   }
+}
+
+/** Graphics memory a picture takes, in bytes. Its smaller copies for use from afar add a third. */
+function sizeOf(t: Texture): number {
+  const { width, height } = t.image as { width: number; height: number };
+  return width * height * (t.type === FloatType ? 16 : 4) * (t.generateMipmaps ? 4 / 3 : 1);
 }
 
 /** Keeps the models a map uses. Each one loads the first time it is needed. */
@@ -331,9 +359,19 @@ export class Library {
     return this.waiting === 0;
   }
 
+  /** The model if it is there, without loading it or keeping it for longer. */
+  peek(name: string): Crowd | null {
+    const have = this.crowds.get(name);
+    return have && have !== 'loading' ? have : null;
+  }
+
   get(name: string): Crowd | null {
     const have = this.crowds.get(name);
-    if (have) return have === 'loading' ? null : have;
+    if (have === 'loading') return null;
+    if (have) {
+      have.used = performance.now();
+      return have;
+    }
     if (!hasModel(name)) return null;
     this.crowds.set(name, 'loading');
     this.waiting++;
@@ -342,8 +380,10 @@ export class Library {
         if (this.gone) return;
         const crowd = new Crowd(model, this.shared);
         crowd.set([]);
+        crowd.used = performance.now();
         this.crowds.set(name, crowd);
         this.add(crowd.mesh);
+        this.tidy();
       })
       // A picture that will not load must never stop the game. It stays undrawn, and its flag still shows.
       .catch((error) => console.warn(`Model ${name} did not load`, error))
@@ -359,6 +399,20 @@ export class Library {
     for (const [name, crowd] of this.crowds)
       if (crowd !== 'loading' && inGroup(name) && !copies.has(name) && crowd.mesh.visible) crowd.set([]);
     for (const [name, list] of copies) this.get(name)?.set(list);
+  }
+
+  /** Makes room by letting go of what has been off screen the longest. It loads again when it is needed. */
+  private tidy(): void {
+    const loaded = [...this.crowds].flatMap(([name, c]) => (c === 'loading' ? [] : [{ name, crowd: c }]));
+    let bytes = loaded.reduce((sum, { crowd }) => sum + crowd.bytes, 0);
+    const old = performance.now() - FRESH;
+    for (const { name, crowd } of loaded.sort((a, b) => a.crowd.used - b.crowd.used)) {
+      if (bytes <= ROOM) return;
+      if (crowd.mesh.visible || crowd.used > old) continue;
+      crowd.destroy();
+      this.crowds.delete(name);
+      bytes -= crowd.bytes;
+    }
   }
 
   destroy(): void {

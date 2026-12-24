@@ -1079,7 +1079,7 @@ export class MapView {
   /** Flags have to clear whatever flies. */
   private liftOf(a: Actor): number {
     const name = this.modelOf(a);
-    const lift = (name && this.library.get(name)?.model.info.lift) || 0;
+    const lift = (name && this.library.peek(name)?.model.info.lift) || 0;
     return lift && lift + 2;
   }
   /** Land units at sea are shown in a boat. */
