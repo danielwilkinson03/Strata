@@ -127,11 +127,7 @@ export function UnitCard(props: {
         ) : unit.order ? (
           <>
             {roads.along !== null && (
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => order({ do: 'road', to: roads.along! })}
-              >
+              <button type="button" disabled={locked} onClick={() => order({ do: 'road', to: roads.along! })}>
                 Build a {road} on the way
               </button>
             )}

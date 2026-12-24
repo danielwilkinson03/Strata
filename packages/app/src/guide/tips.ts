@@ -135,6 +135,12 @@ export const TIPS: readonly Tip[] = [
     when: (m) => rivals(m).some((p) => p.met),
   },
   {
+    id: 'chat',
+    text: 'You are playing with friends. Tap here to write to everyone, or to one of them in private.',
+    hint: 'chat',
+    when: (m) => m.view.turn > 1 && m.view.players.some((p) => p.kind === 'human' && p.seat !== m.view.seat),
+  },
+  {
     id: 'offer',
     text: 'Another country offers you a deal. Open Rivals to read it. It runs out when this turn ends.',
     hint: 'rivals',

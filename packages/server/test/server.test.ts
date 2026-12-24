@@ -104,7 +104,7 @@ describe('playing online', () => {
         }),
       );
       expect(response.status).toBe(101);
-      const got: { at: number; update: MatchUpdate }[] = [];
+      const got: { at: number; update?: MatchUpdate; chat?: object }[] = [];
       response.webSocket!.addEventListener('message', (e) => {
         got.push(JSON.parse(e.data as string));
       });
@@ -114,7 +114,8 @@ describe('playing online', () => {
     const dee = await open('dee');
     // Long enough to notice a message that should not have come.
     const wait = () => new Promise((done) => setTimeout(done, 50));
-    await vi.waitFor(() => expect(dee).toHaveLength(1), PATIENCE);
+    // The match, and what players wrote to each other.
+    await vi.waitFor(() => expect(dee).toHaveLength(2), PATIENCE);
     const { units } = viewOf(await call('eli', `/matches/${id}`));
     const mine = units.find((u) => u.owner === 1)!;
     const order = { type: 'order', unit: mine.id, order: { do: 'wait' } };
@@ -122,16 +123,16 @@ describe('playing online', () => {
       (await call('eli', `/matches/${id}/act`, { id: 'eli-order-1', turn: 1, action: order })).status,
     ).toBe(200);
     await wait();
-    expect(dee).toHaveLength(1);
+    expect(dee).toHaveLength(2);
     // Cloudflare clears a quiet match from memory while phones stay connected. That must not break the silence.
     await evictDurableObject(bindings.MATCHES.getByName(id));
     await call('eli', `/matches/${id}`);
     await wait();
-    expect(dee).toHaveLength(1);
+    expect(dee).toHaveLength(2);
     await confirm('eli', id, 1);
     await confirm('dee', id, 1);
-    await vi.waitFor(() => expect(dee.at(-1)!.update.view.turn).toBe(2), PATIENCE);
-    expect(dee.every((m) => m.update.view.seat === 0)).toBe(true);
+    await vi.waitFor(() => expect(dee.at(-1)!.update?.view.turn).toBe(2), PATIENCE);
+    expect(dee.every((m) => m.chat || m.update?.view.seat === 0)).toBe(true);
   });
 });
 
