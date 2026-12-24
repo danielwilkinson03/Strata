@@ -269,6 +269,8 @@ export class Room {
         this.meta.deadline = this.now() + this.limitMs;
       this.meta.night = null;
       for (const s of this.meta.seats) s.holiday = null;
+      // The match may have been waiting for someone whose days are no longer known.
+      this.arrange();
       if (this.game) this.store.addSnapshot(this.game.turn, serialize(this.game));
     });
   }

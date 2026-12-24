@@ -265,6 +265,15 @@ describe('match nights', () => {
   });
 });
 
+it('starts the clock of a restored match that was waiting because everyone was away', () => {
+  const { room, clock } = setup(['ann', 'ben']);
+  for (const uid of ['ann', 'ben']) room.setHoliday(uid, { from: T0, to: T0 + 9 * DAY });
+  expect(update(room, 'ann').deadline).toBeNull();
+  const put = new Room(new MemoryStore(), seededRng(1), () => clock.now);
+  put.restore(room.backup()!);
+  expect(put.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
+});
+
 describe('days away', () => {
   const away = (from: number, to: number): Holiday => ({ from, to });
 
