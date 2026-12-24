@@ -84,17 +84,17 @@ class Server {
 function delegate(view: View): Action[] {
   const goal = TECH_IDS.findLast((t) => !view.you.techs.includes(t));
   const city = view.cities.find((c) => c.own && c.own.queue.length < 2);
-  const { making, queue, options } = city?.own ?? { making: null, queue: [], options: [] };
-  const next = options.find(
-    (o) => o.item.startsWith('building:') && o.item !== making && !queue.includes(o.item),
+  const own = city?.own;
+  const next = own?.options.find(
+    ({ item }) => item.startsWith('building:') && item !== own.making && !own.queue.includes(item),
   );
-  return [
-    ...(goal && !view.you.goal ? [{ type: 'goal', tech: goal } as const] : []),
-    ...(city && next ? [{ type: 'queue', city: city.id, items: [...queue, next.item] } as const] : []),
-    ...view.units
-      .filter((u) => u.owner === view.seat && autoTask(u.type) && !u.auto)
-      .map((u) => ({ type: 'automate', unit: u.id, on: true }) as const),
-  ];
+  const out: Action[] = [];
+  if (goal && !view.you.goal) out.push({ type: 'goal', tech: goal });
+  if (city && own && next) out.push({ type: 'queue', city: city.id, items: [...own.queue, next.item] });
+  for (const u of view.units)
+    if (u.owner === view.seat && autoTask(u.type) && !u.auto)
+      out.push({ type: 'automate', unit: u.id, on: true });
+  return out;
 }
 const leftAlone = (view: View, a: Action): boolean =>
   a.type === 'research' ||
