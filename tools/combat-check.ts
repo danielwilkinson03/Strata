@@ -1,0 +1,195 @@
+/**
+ * Puts a staged late-game battle into the built app at the Pixel 9 Pro's size and plays it by tapping: an
+ * attack with its preview, an air strike, a promotion, an upgrade and a nuclear launch. Pictures go to
+ * shots/. Usage: npm run build && npm run combat-check
+ */
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import {
+  createMatch,
+  disc,
+  distance,
+  type GameState,
+  makeUnit,
+  nextStep,
+  runStep,
+  seededRng,
+  serialize,
+  TECH_IDS,
+  terrainDef,
+  type UnitTypeId,
+  viewFor,
+} from '@strata/engine';
+import { preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+mkdirSync(path('shots'), { recursive: true });
+
+function stage() {
+  const rng = seededRng(21);
+  const s: GameState = createMatch({ speed: 'quick', seats: [] }, rng);
+  while (s.turn < 100) runStep(s, nextStep(s)!, rng);
+  Object.assign(s.players[0]!, {
+    kind: 'human',
+    name: 'Ann',
+    gold: 5000,
+    techs: [...TECH_IDS],
+    research: null,
+  });
+  s.wars = { '0-1': s.turn };
+  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  for (const u of Object.values(s.units)) {
+    if (distance(s.grid, u.at, home.at) <= 6) delete s.units[u.id];
+    else if (u.owner === 0) u.order = { do: 'fortify' };
+  }
+  const land = disc(s.grid, home.at, 4).filter((i) => {
+    const t = terrainDef(s.tiles[i]!.t);
+    return i !== home.at && !t.water && !t.impassable && !Object.values(s.cities).some((c) => c.at === i);
+  });
+  const place = (type: UnitTypeId, owner: number, at: number, xp = 0) => {
+    const u = makeUnit(rng, type, owner, at, xp);
+    s.units[u.id] = u;
+    return u;
+  };
+  const own = land.filter((i) => s.tiles[i]!.o === 0);
+  const tank = place('modern-tank', 0, own[0]!, 12);
+  const beside = land.find((i) => distance(s.grid, i, tank.at) === 1 && i !== own[1])!;
+  const foe = place('infantry', 1, beside);
+  const archer = place('archer', 0, own.find((i) => i !== beside && i !== tank.at)!);
+  const far = land.filter((i) => distance(s.grid, i, home.at) === 3 && i !== archer.at)[0]!;
+  const prey = place('artillery', 1, far);
+  place('infantry', 1, land.filter((i) => distance(s.grid, i, home.at) === 4)[2]!);
+  const bomber = place('stealth-bomber', 0, home.at);
+  const bomb = place('atomic-bomb', 0, home.at);
+  place('jet-fighter', 0, home.at);
+  return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb };
+}
+
+const scene = stage();
+if (!viewFor(scene.state, 0).units.some((u) => u.id === scene.prey.id))
+  throw new Error('Scene is out of sight');
+const meta = {
+  version: 1,
+  id: 'practice',
+  status: 'playing',
+  speed: 'quick',
+  seats: [{ uid: 'me', name: 'Ann', civ: scene.state.players[0]!.civ }],
+  deadline: null,
+  active: true,
+  idleTurns: 0,
+};
+const saved = JSON.stringify({ meta: JSON.stringify(meta), state: serialize(scene.state) });
+
+const server = await preview({ root: path('packages/app'), preview: { port: 4198 } });
+const browser = await chromium.launch();
+const problems: string[] = [];
+try {
+  const page = await browser.newPage({
+    viewport: { width: 427, height: 952 },
+    deviceScaleFactor: 3,
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', (e: Error) => problems.push(e.message));
+  const shot = async (name: string) => {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${path('shots')}/${name}.png` });
+  };
+  const tapTile = async (tile: number) => {
+    // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+    const at = await page.evaluate((t: number) => (window as any).strataTest.screenOf(t), tile);
+    await page.touchscreen.tap(at.x, at.y);
+    await page.waitForTimeout(250);
+  };
+  const button = (name: string | RegExp) => page.getByRole('button', { name }).first();
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  const view = () => page.evaluate(() => (window as any).strataTest.view());
+  // biome-ignore lint/suspicious/noExplicitAny: read from the page
+  const unit = async (id: string) => (await view()).units.find((u: any) => u.id === id);
+  /** Taps a tile until the unit's card is open, since taps step through everything standing there. */
+  const select = async (at: number, title: string) => {
+    for (let i = 0; i < 6; i++) {
+      await tapTile(at);
+      if (await page.locator('.card h3', { hasText: title }).isVisible()) return;
+    }
+    throw new Error(`Could not select ${title}`);
+  };
+  const expectOrder = async (id: string, what: string) => {
+    const u = await unit(id);
+    if (u?.order?.do !== what) throw new Error(`Expected ${what}, got ${JSON.stringify(u?.order)}`);
+  };
+
+  const url = server.resolvedUrls!.local[0]!;
+  await page.goto(url);
+  await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
+  await page.goto(`${url}?test&seed=5`);
+  await button(/^Continue practice/).tap();
+  await page.waitForFunction(() => 'strataTest' in window);
+  await page.waitForTimeout(700);
+  const close = page.getByRole('button', { name: 'Close news' });
+  if (await close.isVisible()) await close.tap();
+
+  await select(scene.tank.at, 'Modern Tank');
+  await tapTile(scene.foe.at);
+  await expectOrder(scene.tank.id, 'move');
+  await page.locator('.preview').waitFor();
+  await shot('20-attack-preview');
+  await button('Promote').tap();
+  await shot('21-promotions');
+  await button(/^Assault/).tap();
+  await page.getByText('Learning Assault').waitFor();
+
+  await select(scene.archer.at, 'Archer');
+  await shot('22-upgrade');
+  await button(/^Upgrade to/).tap();
+  await expectOrder(scene.archer.id, 'upgrade');
+
+  await select(scene.home, 'Stealth Bomber');
+  await tapTile(scene.prey.at);
+  await expectOrder(scene.bomber.id, 'shoot');
+  await shot('23-air-strike');
+
+  await button(/^End turn/).tap();
+  await page.getByText(/^Turn 101\//).waitFor();
+  await shot('24-results');
+  const tank = await unit(scene.tank.id);
+  if (tank && !tank.perks.includes('assault')) throw new Error('The promotion was lost');
+  const archer = await unit(scene.archer.id);
+  if (archer && archer.type === 'archer') throw new Error('The upgrade did not happen');
+
+  if (await close.isVisible()) await close.tap();
+  const foe = (await view()).units
+    .filter((u: { owner: number }) => u.owner === 1)
+    .find((u: { at: number }) => {
+      const d = distance(scene.state.grid, u.at, scene.home);
+      return d > 1 && d <= 6;
+    });
+  if (!foe) throw new Error('No enemy left to aim at');
+  await select(scene.home, 'Atomic Bomb');
+  await shot('25-atomic-bomb');
+  await tapTile(foe.at);
+  await expectOrder(scene.bomb.id, 'nuke');
+  await shot('26-launch');
+  await button(/^End turn/).tap();
+  await page.getByText(/^Turn 102\//).waitFor();
+  if (await unit(scene.bomb.id)) throw new Error('The bomb is still there');
+  await shot('27-fallout');
+} catch (error) {
+  problems.push(String(error));
+  await browser
+    .contexts()[0]
+    ?.pages()[0]
+    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+} finally {
+  await browser.close();
+  await server.close();
+}
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exit(1);
+}
+console.log('Attack, promotion, upgrade, air strike and nuclear launch all worked. Pictures are in shots/.');
+process.exit(0);

@@ -15,6 +15,11 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Several units attack one target | All hits land together. The strongest surviving attacker moves in. |
 | Two archers shoot each other | Both shots land, even if both units are lost. |
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
+| Scarce resources | Each improved source supports 3 units. A country that loses one keeps its units, but they fight at three quarters strength. |
+| Promotions and upgrades | Chosen during the turn, and they take effect as it ends, so rivals learn nothing early. |
+| Cities under attack | A city with walls shoots at one enemy within 2 tiles each turn. With 3 enemy units at its gates it cannot repair itself. Nobody can work land an enemy stands on. |
+| Aircraft | They strike from a city or carrier. Fighters on patrol and anti-air units meet them first, and a plane that is shot down drops nothing. |
+| Nuclear weapons | All launch at once, even if their base is hit the same turn. They never harm a country at peace with whoever launched. Everyone hears who used one. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
 | Tied final score | The country with more technologies wins, then chance. |
@@ -33,7 +38,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 1 | Going online | Google sign-in, an invited-friends list, automatic server deployment, create and join screens for online matches, reconnecting | `packages/server`, `packages/app/src/online` |
 | 2 | History and technology | The full technology tree, more countries and leaders, era stories, with a source for every fact | `engine/src/content/techs.ts`, `civs.ts`, `eras.ts` |
 | 3 | Cities and wonders | Real landmarks as wonders, more buildings, specialists, buying with gold, happiness, trade routes | `content/buildings.ts`, new `content/wonders.ts`, `turn/economy.ts` |
-| 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
+| 4 | Units and combat (done) | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
 | 6 | Look of the map | Terrain, city and unit art, movement and battle animation, turn replay | `packages/app/src/map` |
 | 7 | Screens and guidance | City, technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility | `packages/app/src/screens` |

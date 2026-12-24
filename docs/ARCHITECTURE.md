@@ -23,6 +23,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Error messages may only depend on what the player can see.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
+- `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
+- Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.

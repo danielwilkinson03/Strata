@@ -71,7 +71,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
           {unit.perks.length > 0 && ` · ${unit.perks.map((p) => PERKS[p].name).join(', ')}`}
         </p>
       )}
-      {def.resource && supply && supply.used > supply.have && (
+      {def.resource && !def.nuke && supply && supply.used > supply.have && (
         <p data-tone="bad">
           Short of {resourceDef(def.resource).name.toLowerCase()}: fights at three quarters strength.
         </p>

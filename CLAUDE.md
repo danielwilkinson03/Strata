@@ -8,7 +8,7 @@ The foundation works: rules, bots, server, a playable app and an Android build. 
 Needs Node 24 (22 works for everything except the Android step).
 - Install: `npm ci`
 - Everything that must pass before a commit: `npm run check` (lint, types and all tests, including a full-length match at every speed). `npm run format` fixes formatting.
-- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run online-check` plays an online match between two phones and a real local server. Both need Playwright.
+- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run combat-check` plays a staged late-game battle. `npm run online-check` plays an online match between two phones and a real local server. All three need Playwright.
 - Run it by hand: `npm run dev:server`, and in another terminal `VITE_SERVER_URL=http://localhost:8787 npm run dev:app`. Then open `http://localhost:5173/?as=ann`.
 - Bot matches with statistics, for balance work: `npm run simulate -- standard 3`
 - Android: `npm run build:android`, then `./gradlew assembleDebug` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
