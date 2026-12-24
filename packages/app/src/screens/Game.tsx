@@ -81,7 +81,7 @@ export function Game({ match, act, onLeave }: Props) {
   const [previous, setPrevious] = useState<string | null>(null);
 
   useEffect(() => {
-    const m = new MapView(host.current!, (tile) => tap.current(tile));
+    const m = new MapView(host.current!, (tile) => tap.current(tile), match.id);
     map.current = m;
     // A fresh map has not been pointed at anything yet.
     seenTurn.current = 0;
@@ -90,7 +90,7 @@ export function Game({ match, act, onLeave }: Props) {
         strataTest: { screenOf: (t: number) => m.screenOf(t), view: () => latest.current },
       });
     return () => m.destroy();
-  }, []);
+  }, [match.id]);
   const latest = useRef(view);
   latest.current = view;
   useEffect(() => map.current?.show(view, selection), [view, selection]);
