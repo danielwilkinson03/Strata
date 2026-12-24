@@ -14,7 +14,8 @@ import { DIFFICULTIES, type Skill } from './skill.ts';
 export interface Mind {
   view: View;
   rng: Rng;
-  mode: 'play' | 'cover';
+  /** `cover` finishes a turn for a player, and `auto` only plans for their units that work alone. */
+  mode: 'play' | 'cover' | 'auto';
   skill: Skill;
   manner: Manner;
   plan: Action[];
@@ -56,6 +57,8 @@ export interface Mind {
   dig(u: ViewUnit): void;
   /** Whether the unit may be given a new order now. */
   free(u: ViewUnit): boolean;
+  /** Whether something stops this unit from passing through a tile: a stranger, a border or a danger to avoid. */
+  closed(u: ViewUnit, at: number, avoid?: ReadonlySet<number>): boolean;
   reach(u: ViewUnit, to: number, avoid?: ReadonlySet<number>): number[] | null;
   go(u: ViewUnit, to: number): boolean;
   /** Whether it gets all the way there this turn, as far as the bot can see. */
@@ -67,7 +70,7 @@ export interface Mind {
   guess(value: number): number;
 }
 
-export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind {
+export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   // Units and cities are copied, because planned shots lower the health the bot expects to find.
   const view: View = {
     ...given,
@@ -77,8 +80,8 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
   const me = view.seat;
   const { grid, tiles } = view;
   // Someone standing in for a person plays carefully and well, whatever level the bots are at.
-  const skill = DIFFICULTIES[mode === 'cover' ? 'hard' : view.bots];
-  const manner = mode === 'cover' ? NEUTRAL : MANNERS[LEADERS[view.players[me]!.civ]];
+  const skill = DIFFICULTIES[mode === 'play' ? view.bots : 'hard'];
+  const manner = mode === 'play' ? MANNERS[LEADERS[view.players[me]!.civ]] : NEUTRAL;
   const mine = view.units.filter((u) => u.owner === me);
   const military = (domain: 'land' | 'sea' | 'air') =>
     mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);
@@ -126,7 +129,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
     talking: new Set(),
     claimed,
     occupied,
-    perilous: perils(view, enemies),
+    perilous: perils(view, enemies, mode === 'auto'),
     convoys: [],
     escorted: new Set(),
     spokenFor: new Set(),
@@ -142,7 +145,24 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       if (u.order?.do === 'fortify') busy.add(u.id);
       else m.order(u, { do: 'fortify' });
     },
-    free: (u) => !busy.has(u.id) && (mode === 'play' || !u.order),
+    free: (u) => !busy.has(u.id) && (mode === 'auto' ? !!u.auto : mode === 'play' || !u.order),
+    closed(u, i, avoid) {
+      // Bots move whoever is in the way. Here the player's other units stay where they are.
+      const parked = (o: ViewUnit) =>
+        o.at === i && o !== u && o.order?.do !== 'move' && !m.free(o) && slotOf(o) === slotOf(u);
+      if (mode === 'auto' && mine.some(parked)) return true;
+      const c = cityAt.get(i);
+      const o = tiles[i]?.o;
+      if (occupied.has(i) || avoid?.has(i) || (c && c.owner !== me)) return true;
+      return (
+        o !== undefined &&
+        o !== me &&
+        !enemies.has(o) &&
+        !open.has(o) &&
+        !UNITS[u.type].crossesBorders &&
+        tiles[u.at]?.o !== o
+      );
+    },
     reach(u, to, avoid) {
       const def = UNITS[u.type];
       return findPath({
@@ -152,19 +172,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
         from: u.at,
         to,
         ownCity: (i) => cityAt.get(i)?.owner === me,
-        blocked: (i) => {
-          const c = cityAt.get(i);
-          const o = tiles[i]?.o;
-          if (occupied.has(i) || avoid?.has(i) || (c && c.owner !== me)) return true;
-          return (
-            o !== undefined &&
-            o !== me &&
-            !enemies.has(o) &&
-            !open.has(o) &&
-            !def.crossesBorders &&
-            tiles[u.at]?.o !== o
-          );
-        },
+        blocked: (i) => m.closed(u, i, avoid),
       });
     },
     go(u, to) {
@@ -219,7 +227,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
 /** Turns for which a place where someone was attacked is avoided. */
 const GRUDGE = 10;
 
-function perils(view: View, enemies: Enemies): Set<number> {
+function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
   const out = new Set<number>();
   const near = (at: number, steps: number) => {
     for (const i of disc(view.grid, at, steps)) out.add(i);
@@ -229,6 +237,7 @@ function perils(view: View, enemies: Enemies): Set<number> {
       near(u.at, Math.max(2, rangeOf(u)));
   view.tiles.forEach((t, i) => {
     if (t?.camp) near(i, 3);
+    if (fallout && t?.x) out.add(i);
   });
   for (const e of view.you.events)
     if (

@@ -74,6 +74,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         gold: 20,
         techs: [...STARTING_TECHS],
         research: null,
+        goal: null,
         progress: {},
         spareScience: 0,
         met: [],
