@@ -25,8 +25,9 @@ concurrency:
 jobs:
   simulator:
     name: Play the app in the iPhone simulator
-    runs-on: macos-26
-    timeout-minutes: 25
+    # GitHub has more of its older Intel Macs to spare than of the newer ones.
+    runs-on: macos-26-intel
+    timeout-minutes: 50
     env:
       MAESTRO_CLI_NO_ANALYTICS: 1
     steps:

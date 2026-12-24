@@ -20,6 +20,14 @@ const ownCityAt = (view: View) => {
   return (i: number) => own.has(i);
 };
 
+/** Countries that let your units cross their land. */
+export const openTo = (view: View): Set<number> =>
+  new Set(
+    view.players
+      .filter((p) => p.pacts?.some((x) => x.kind === 'borders' || x.kind === 'alliance'))
+      .map((p) => p.seat),
+  );
+
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
   const m = mover(view, u);
@@ -31,6 +39,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
       .map((x) => x.at)
       .filter((at) => at !== u.at && distance(view.grid, u.at, at) <= rebaseRange(u));
   const own = ownCityAt(view);
+  const open = openTo(view);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
@@ -52,6 +61,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
         o !== u.owner &&
         !hostile(view, o) &&
         !m.def.crossesBorders &&
+        !open.has(o) &&
         view.tiles[u.at]?.o !== o
       )
         continue;

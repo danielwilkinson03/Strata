@@ -8,6 +8,7 @@ import { PERSON_KIND_IDS } from './content/people.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
+import { dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import {
   atWar,
   canMake,
@@ -33,10 +34,11 @@ import {
   treasureRoom,
   treasuresIn,
 } from './society.ts';
-import { supplyOf } from './supply.ts';
+import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, View, ViewCity, ViewTile } from './types.ts';
+import type { GameState, Race, View, ViewCity, ViewPlayer, ViewTile } from './types.ts';
+import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { townsFor } from './world/towns.ts';
 
@@ -63,6 +65,57 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   return out;
 }
 
+/** How a player stands with another they have met. Everything here changes only as a turn ends. */
+function relations(state: GameState, seat: number, other: number): Partial<ViewPlayer> {
+  const p = state.players[seat]!;
+  // Neither player learns of a country they have not met.
+  const known = (list: number[]) => list.filter((s) => s === seat || p.met.includes(s));
+  const between = (a: number, b: number) => [seat, other].includes(a) && [seat, other].includes(b);
+  const sent = state.players[other]!.proposals[seat];
+  const proposal = p.proposals[other];
+  return {
+    allies: known(partnersOf(state, other, 'alliance')),
+    wars: known(
+      state.players.map((o) => o.seat).filter((s) => atWar(state, other, s) && state.players[s]!.alive),
+    ),
+    pacts: state.pacts
+      .filter((x) => between(...x.pair))
+      .map(({ kind, until }) => ({ kind, ...(until === undefined ? {} : { until }) })),
+    flows: state.flows
+      .filter((f) => between(f.from, f.to))
+      .map(({ from, gold, resource, until }) => ({
+        mine: from === seat,
+        ...(gold ? { gold } : {}),
+        ...(resource ? { resource } : {}),
+        until,
+      })),
+    ...(proposal ? { proposal: structuredClone(proposal) } : {}),
+    ...(sent ? { sent: structuredClone(sent) } : {}),
+  };
+}
+
+/** How close a country is to winning early, as far as those who have met it can tell. */
+function raceOf(state: GameState, seat: number, other: number): Race {
+  const [me, them] = [state.players[seat]!, state.players[other]!];
+  const rest = state.players.filter((o) => o.alive && o.seat !== other);
+  return {
+    projects: [...them.projects],
+    ...(them.ship ? { lands: them.ship.lands } : {}),
+    favourites: rest.filter((o) => isFavourite(state, other, o.seat)).length,
+    ...(seat === other
+      ? {}
+      : {
+          mine: {
+            have: Math.round(me.society.renown[other]!),
+            need: Math.round(them.society.total),
+            gain: Math.round(renownOf(state, seat) * (100 + renownTies(state, seat, other))) / 100,
+          },
+          theirs: { have: Math.round(them.society.renown[seat]!), need: Math.round(me.society.total) },
+        }),
+    ...(state.wins.includes('diplomacy') ? { votes: votesOf(state, other) } : {}),
+  };
+}
+
 export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
@@ -79,7 +132,7 @@ export function viewFor(state: GameState, seat: number): View {
   });
 
   const supply = supplyOf(state, seat);
-  let gold = -upkeep(state, seat);
+  let gold = dealIncome(state, seat) - upkeep(state, seat);
   let science = 0;
   let culture = 0;
   let faith = 0;
@@ -136,6 +189,14 @@ export function viewFor(state: GameState, seat: number): View {
     });
   });
 
+  // As the last turn ended. What the owner chose since then is a secret.
+  const reports = new Map(p.spies.flatMap((spy) => (spy.city && spy.report ? [[spy.city, spy.report]] : [])));
+  for (const c of cities) {
+    const report = reports.get(c.id);
+    if (report) c.spied = structuredClone(report);
+  }
+  const next = nextCouncil(state);
+
   return {
     seat,
     turn: state.turn,
@@ -171,6 +232,8 @@ export function viewFor(state: GameState, seat: number): View {
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,
         ...(met || over ? { score: scoreOf(state, o), government: o.society.government } : {}),
+        ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
+        ...(met ? { race: raceOf(state, seat, o.seat) } : {}),
       };
     }),
     towns: townsFor(state, seat),
@@ -192,8 +255,20 @@ export function viewFor(state: GameState, seat: number): View {
         used: mine.filter((c) => c.trade !== null).length,
         limit: routeLimit(p.techs, mine, empire.society.routes),
       },
-      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace], gifts: { ...p.plan.gifts } },
+      plan: structuredClone(p.plan),
       wonders: [...p.wonders],
+      sources: sourcesOf(state, seat),
+      goods: goodsOf(state, seat),
+      spies: p.spies.map(({ report: _, ...spy }) => {
+        const at = spy.city ? p.known.findIndex((k) => k && k.city?.id === spy.city) : -1;
+        const seen = p.known[at];
+        return {
+          ...structuredClone(spy),
+          ...(seen && seen.city ? { where: { name: seen.city.name, at } } : {}),
+        };
+      }),
+      spiesAllowed: spiesAllowed(p.techs),
+      renown: renownOf(state, seat),
       society: {
         ...structuredClone(p.society),
         policyCost: policyCost(p.society.policies.length, state.speed),
@@ -219,6 +294,15 @@ export function viewFor(state: GameState, seat: number): View {
       const known = built.seat === seat || p.met.includes(built.seat);
       return [{ id, turn: built.turn, ...(known ? { seat: built.seat } : {}) }];
     }),
+    wins: [...state.wins],
+    council: state.wins.includes('diplomacy')
+      ? {
+          next,
+          needed: votesNeeded(state),
+          leader: state.council.leader,
+          last: structuredClone(state.council.last),
+        }
+      : null,
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
     ...(over ? { history: state.history.map((h) => [...h]) } : {}),
   };

@@ -17,12 +17,14 @@ import {
   type Yields,
 } from './content/terrain.ts';
 import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
+import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import { type Rng, randomId } from './rng.ts';
 import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
+import { canStartProject } from './victory.ts';
 import { isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
@@ -64,6 +66,7 @@ interface ParsedItem {
   readonly unit?: keyof typeof UNITS;
   readonly building?: keyof typeof BUILDINGS;
   readonly wonder?: WonderId;
+  readonly project?: ProjectId;
 }
 const parsed = new Map<Item, ParsedItem>();
 export function parseItem(item: Item): ParsedItem {
@@ -71,7 +74,7 @@ export function parseItem(item: Item): ParsedItem {
   if (!out) {
     out = readItem(item);
     // Only real items are kept, so that made-up names sent by an app cannot fill the memory.
-    if (out.unit || out.building || out.wonder) parsed.set(item, out);
+    if (out.unit || out.building || out.wonder || out.project) parsed.set(item, out);
   }
   return out;
 }
@@ -80,10 +83,12 @@ function readItem(item: Item): ParsedItem {
   if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };
   if (kind === 'building' && Object.hasOwn(BUILDINGS, id!)) return { building: id as keyof typeof BUILDINGS };
   if (kind === 'wonder' && Object.hasOwn(WONDERS, id!)) return { wonder: id as WonderId };
+  if (kind === 'project' && Object.hasOwn(PROJECTS, id!)) return { project: id as ProjectId };
   return {};
 }
 export function itemCost(item: Item, speed: SpeedId): number {
-  const { unit, building, wonder } = parseItem(item);
+  const { unit, building, wonder, project } = parseItem(item);
+  if (project) return scaled(PROJECTS[project].cost, speed);
   return scaled(unit ? UNITS[unit].cost : wonder ? wonderCost(wonder) : BUILDINGS[building!].cost, speed);
 }
 
@@ -105,7 +110,7 @@ export function replacementFor(
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
   const techs = state.players[city.owner]!.techs;
-  const { unit, building, wonder } = parseItem(item);
+  const { unit, building, wonder, project } = parseItem(item);
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
   if (unit) {
     const def = UNITS[unit];
@@ -127,13 +132,14 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     if (state.wonders[wonder] || !has(techs, tech)) return false;
     return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
   }
-  return false;
+  return !!project && canStartProject(state, city.owner, project);
 }
 export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
   return [
     ...UNIT_IDS.map((u) => `unit:${u}` as const),
     ...BUILDING_IDS.map((b) => `building:${b}` as const),
     ...WONDER_IDS.map((w) => `wonder:${w}` as const),
+    ...PROJECT_IDS.map((p) => `project:${p}` as const),
   ].filter((i) => canMake(state, city, i, supply));
 }
 

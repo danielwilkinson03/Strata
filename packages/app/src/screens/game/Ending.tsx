@@ -1,8 +1,14 @@
-import { CIVS, type View } from '@strata/engine';
+import { CIVS, type VictoryId, type View } from '@strata/engine';
 import { useState } from 'react';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { ScoreTable } from './Country.tsx';
 import type { Place } from './shared.ts';
+
+const HOW: Record<VictoryId, string> = {
+  science: 'the Mars Expedition has landed.',
+  culture: 'the favourite culture in every other country.',
+  diplomacy: 'elected leader of the World Council twice in a row.',
+};
 
 export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; onLeave: () => void }) {
   const ending = view.ending!;
@@ -38,7 +44,9 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
         {won ? 'You' : `${winner.name} of ${CIVS[winner.civ].name}`}{' '}
         {ending.reason === 'time'
           ? `${won ? 'have' : 'has'} the highest score after ${view.turn} turns.`
-          : `${won ? 'are' : 'is'} the last country standing.`}
+          : ending.reason === 'conquest'
+            ? `${won ? 'are' : 'is'} the last country standing.`
+            : `${won ? 'have' : 'has'} won on turn ${view.turn}: ${HOW[ending.reason]}`}
       </p>
       {history.length > 1 && (
         <>

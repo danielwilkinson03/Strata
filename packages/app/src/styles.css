@@ -384,7 +384,7 @@ input {
 }
 .meters {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: fit-content(42%) 1fr;
   align-items: center;
   gap: 6px 10px;
   margin-top: 8px;
@@ -1279,5 +1279,40 @@ summary {
   margin-top: 8px;
 }
 .choices .row {
+  background: var(--raised);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.chips legend {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+}
+.chips [aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--raised);
+  font-weight: 700;
+}
+.terms dt {
+  flex: none;
+}
+.terms div:last-child {
+  font-weight: inherit;
+}
+.chips + .note {
+  margin-top: 12px;
+}
+.rival .row {
   background: var(--raised);
 }

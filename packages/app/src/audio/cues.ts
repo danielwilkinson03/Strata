@@ -50,6 +50,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'upgrade-failed':
     case 'no-supply':
     case 'lost-land':
+    case 'deal-failed':
+    case 'deal-broken':
+    case 'spy-failed':
     case 'sacked':
     case 'pillaged':
       return 'warning';
@@ -82,6 +85,27 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'person':
     case 'treasure':
       return 'triumph';
+    case 'deal-offer':
+      return 'met';
+    case 'deal':
+      return 'peace';
+    case 'ally-war':
+      return 'war';
+    case 'pact-ending':
+      return e.byMe ? null : 'warning';
+    case 'spied':
+      return e.worked ? 'warning' : 'learned';
+    case 'spy-new':
+    case 'spy-done':
+      return 'learned';
+    case 'project':
+      return e.seat === seat ? 'triumph' : e.project === 'mars' ? 'warning' : null;
+    case 'ship-lost':
+      return e.seat === seat ? 'loss' : null;
+    case 'favourite':
+      return (e.by === seat) === e.on ? 'triumph' : 'warning';
+    case 'council':
+      return e.leader === seat ? 'triumph' : e.leader === null ? null : 'warning';
     case 'war':
     case 'peace':
     case 'era':

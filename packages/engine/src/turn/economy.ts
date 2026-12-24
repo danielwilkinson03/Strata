@@ -17,6 +17,7 @@ import { SPECIALIST_IDS, specialistYields } from '../content/specialists.ts';
 import { type TechId, techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNITS, type UnitTypeId } from '../content/units.ts';
+import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
@@ -54,6 +55,7 @@ import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
 import { heldByEnemy } from './siege.ts';
 import { type Harvest, noHarvest } from './society.ts';
+import { resolveProjects } from './victory.ts';
 import { resolveWonders } from './wonders.ts';
 
 const FREE_UNITS = 4;
@@ -176,6 +178,7 @@ export function resolveEconomy(state: GameState, rng: Rng): Harvest[] {
     return { city, y, surplus, jobs };
   });
   const wonders: { city: City; wonder: WonderId }[] = [];
+  const projects: { city: City; project: ProjectId }[] = [];
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   const harvest = state.players.map(noHarvest);
   for (const { city, y, surplus, jobs } of all) {
@@ -189,10 +192,11 @@ export function resolveEconomy(state: GameState, rng: Rng): Harvest[] {
     t.gold += y.gold;
     t.science += y.science;
     grow(state, city, surplus);
-    t.gold += build(state, city, y.production, society.making, rng, wonders);
+    t.gold += build(state, city, y.production, society.making, rng, { wonders, projects });
     city.culture = round1(city.culture + y.culture);
   }
   resolveWonders(state, wonders, rng);
+  resolveProjects(state, projects, rng);
   for (const { city } of shuffle(rng, all)) expand(state, city);
   for (const p of state.players) {
     if (!p.alive) continue;
@@ -222,7 +226,7 @@ function build(
   production: number,
   faster: Empire['society']['making'],
   rng: Rng,
-  wonders: { city: City; wonder: WonderId }[],
+  finished: { wonders: { city: City; wonder: WonderId }[]; projects: { city: City; project: ProjectId }[] },
 ): number {
   const { paid, making } = city;
   delete city.paid;
@@ -245,10 +249,14 @@ function build(
   const done = (city.stock[item] ?? 0) + paceOf(production, item, faster);
   city.stock[item] = round1(done);
   if (done < cost) return 0;
-  const { unit, building, wonder } = parseItem(item);
+  const { unit, building, wonder, project } = parseItem(item);
+  if (project) {
+    finished.projects.push({ city, project });
+    return 0;
+  }
   if (wonder) {
     // Others may finish the same wonder this turn, so it is handed out once every city has built.
-    wonders.push({ city, wonder });
+    finished.wonders.push({ city, wonder });
     return 0;
   }
   if (unit) {

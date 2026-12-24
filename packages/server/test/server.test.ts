@@ -85,8 +85,14 @@ describe('playing online', () => {
   it('plays on the map that was asked for', async () => {
     const world = { type: 'earth', size: 'small' };
     await admit('wren');
-    const made = await call('wren', '/matches', { name: 'Wren', speed: 'blitz', world, bots: 'easy' });
-    expect(made).toMatchObject({ status: 200, update: { kind: 'lobby', world, bots: 'easy' } });
+    const made = await call('wren', '/matches', {
+      name: 'Wren',
+      speed: 'blitz',
+      world,
+      bots: 'easy',
+      wins: [],
+    });
+    expect(made).toMatchObject({ status: 200, update: { kind: 'lobby', world, bots: 'easy', wins: [] } });
   });
 
   it('sends live updates to each player, and stays silent about what rivals are doing', async () => {
@@ -274,6 +280,7 @@ describe('keeping people out', () => {
       { name: 'x', speed: 'quick', civ: 'constructor' },
       { name: 'x', speed: 'quick', world: { type: 'moon', size: 'small' } },
       { name: 'x', speed: 'quick', bots: 'unbeatable' },
+      { name: 'x', speed: 'quick', wins: ['luck'] },
     ])
       expect((await call('hal', '/matches', body)).status).toBe(400);
     expect((await call('hal', '/matches', { name: 'x'.repeat(5000), speed: 'quick' })).status).toBe(400);

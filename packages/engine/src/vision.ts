@@ -1,4 +1,5 @@
 import { UNITS } from './content/units.ts';
+import { partnersOf } from './diplomacy.ts';
 import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
 import { digTurns } from './society.ts';
@@ -17,25 +18,32 @@ export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
 });
 
-/** Tiles a seat can see right now: around its units and cities, and across its own land. */
+/** Tiles a seat can see right now: around its units and cities, across its own land, and what allies see. */
 export function visibleTo(state: GameState, seat: number): Uint8Array {
   const seen = new Uint8Array(state.tiles.length);
+  const eyes = new Set([seat, ...partnersOf(state, seat, 'alliance')]);
   for (const u of Object.values(state.units))
-    if (u.owner === seat) for (const t of disc(state.grid, u.at, sightOf(u))) seen[t] = 1;
+    if (eyes.has(u.owner)) for (const t of disc(state.grid, u.at, sightOf(u))) seen[t] = 1;
   for (const c of Object.values(state.cities))
-    if (c.owner === seat) {
+    if (eyes.has(c.owner)) {
       for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
       // Traders bring back news of the city they visit.
       const end = c.route ? state.cities[c.route] : undefined;
       if (end) seen[end.at] = 1;
     }
   state.tiles.forEach((t, i) => {
-    if (t.o === seat) for (const n of disc(state.grid, i, 1)) seen[n] = 1;
+    if (t.o !== undefined && eyes.has(t.o)) for (const n of disc(state.grid, i, 1)) seen[n] = 1;
   });
   // Allied towns share what they see around them.
   for (const t of state.towns) {
     const city = state.cities[t.city];
-    if (t.ally === seat && city?.owner === t.owner) for (const n of disc(state.grid, city.at, 3)) seen[n] = 1;
+    if (t.ally !== null && eyes.has(t.ally) && city?.owner === t.owner)
+      for (const n of disc(state.grid, city.at, 3)) seen[n] = 1;
+  }
+  // Only the country a spy works for sees what the spy sees. Allies are not told.
+  for (const spy of state.players[seat]?.spies ?? []) {
+    const city = spy.city ? state.cities[spy.city] : undefined;
+    if (city) for (const n of disc(state.grid, city.at, 2)) seen[n] = 1;
   }
   return seen;
 }

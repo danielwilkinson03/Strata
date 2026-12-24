@@ -16,11 +16,14 @@ import {
   COLLECTION,
   DIFFICULTIES,
   DIG_TECH,
+  dealTurns,
   ERAS,
   FEATURES,
   FRIEND,
   featureDef,
+  flightTurns,
   GOVERNMENTS,
+  GUARD_ODDS,
   HILL_YIELDS,
   HOST_GOLD,
   IMPROVEMENTS,
@@ -29,17 +32,30 @@ import {
   itemCost,
   LEADERS,
   MANNERS,
+  MISSIONS,
   MOST_BELIEFS,
+  missionTurns,
   NATURAL_WONDERS,
+  noticeTurns,
   ON_DISPLAY,
+  PACT_IDS,
+  PACTS,
+  type PactDef,
   PEOPLE,
   PERSON_KINDS,
   POLICIES,
+  PROJECT_IDS,
+  PROJECTS,
+  RENOWN_BOOSTS,
+  RENOWN_TECH,
+  RENOWN_TIES,
   RESOURCES,
   researchCost,
   resourceDef,
   SETTINGS,
+  SKILL_ODDS,
   SPEEDS,
+  SPY_TECHS,
   type SpeedId,
   TECHS,
   TERRAIN,
@@ -49,8 +65,10 @@ import {
   TURN_LIMIT_MS,
   techDef,
   terrainDef,
+  truceTurns,
   UNITS,
   UNITS_PER_SOURCE,
+  VICTORIES,
   type View,
   WONDERS,
   type WonderDef,
@@ -58,7 +76,7 @@ import {
 } from '@strata/engine';
 import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
-import { buildingEffects, effectText, settleText, wonderEffects } from './effects.ts';
+import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
@@ -75,6 +93,10 @@ export const SECTIONS = [
   ['belief', 'Beliefs', 'culture'],
   ['person', 'Great people', 'people'],
   ['treasure', 'Treasures', 'wonder'],
+  ['pact', 'Treaties', 'book'],
+  ['mission', 'Spy missions', 'sight'],
+  ['victory', 'Ways to win', 'done'],
+  ['project', 'Space projects', 'science'],
   ['civ', 'Countries', 'country'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
@@ -129,6 +151,10 @@ const ROLE_NAMES = {
   missile: 'missiles',
 };
 const HOURS = TURN_LIMIT_MS / 3_600_000;
+const DEAL_TURNS = dealTurns('standard');
+const NOTICE = noticeTurns('standard');
+const TRUCE_TURNS = truceTurns('standard');
+const FLIGHT = flightTurns('standard');
 const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
   [
     'start',
@@ -316,6 +342,36 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'treaties',
+    'Treaties and alliances',
+    [
+      `Treaties are part of a deal: open Rivals and tap Treaties and trade. Both countries must agree. They run until one side ends them, which takes ${NOTICE} turns at standard speed, so nobody is caught out.`,
+      `Every peace starts with a truce of ${TRUCE_TURNS} turns at standard speed, in which neither side can declare war on the other.`,
+      `Allies see what the other sees, cross each other’s land and cannot attack each other. If someone declares war on one, the other is at war with them too. If you start a war yourself, your allies stay out of it. You can have ${PACTS.alliance.most} allies.`,
+      'Everyone who has met a country can see whom it is allied and at war with.',
+    ],
+  ],
+  [
+    'deals',
+    'Trading with countries',
+    [
+      'You can offer gold, resources, treasures and treaties, and ask for gold, resources and treaties in return. They see your offer when the turn ends, and have one turn to accept it.',
+      `Gold and treasures change hands at once. Gold by the turn and resources are delivered for ${DEAL_TURNS} turns at standard speed. You can only ask for a resource you have seen on their land.`,
+      'A deal is carried out completely or not at all. If one side can no longer keep its part when the turn ends, nothing changes hands. Gold you owe this turn, or have offered, is set aside, so you cannot spend it by accident. If someone cannot pay or deliver what they owe each turn, that deal ends. You can only promise as much gold each turn as you earn, and you cannot pass on what you receive from others.',
+      'War ends every deal and treaty between the two sides.',
+    ],
+  ],
+  [
+    'spies',
+    'Spies',
+    [
+      `Your first spy comes with ${techDef(SPY_TECHS[0]!).name}, and three later technologies bring one more each. Send them from Rivals, under Spies. The journey is part of the mission.`,
+      `A spy gets better with each success, up to twice, and each time adds ${SKILL_ODDS} to the chance in a hundred. A spy of yours set to catch others takes ${GUARD_ODDS} away from every foreign spy in that city.`,
+      'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, and you wait a while for a new one.',
+      'Allies cannot spy on each other.',
+    ],
+  ],
+  [
     'raiders',
     'Raiders',
     [
@@ -344,8 +400,37 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'winning',
     'Winning the match',
     [
-      'The match ends when only one country is left, or after its last turn, when the highest score wins.',
+      'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
+      'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
+      'If two countries win in the same turn, the one with the higher score takes it.',
       'Score comes from technologies, cities, citizens, buildings, wonders, culture and land. Your own is explained under Country. A tie goes to the country with more technologies.',
+    ],
+  ],
+  [
+    'space',
+    'Winning by science',
+    [
+      `Finish four space projects in order: ${PROJECT_IDS.map((id) => PROJECTS[id].name).join(', ')}. Each needs its own technology, and any city can make them. They cannot be bought.`,
+      `The Mars Expedition then flies for ${FLIGHT} turns at standard speed. You win when it lands. If the city that launched it falls before that, the expedition is lost and has to be made again.`,
+      'Every country hears when a project is finished, and when an expedition leaves.',
+    ],
+  ],
+  [
+    'renown',
+    'Winning by culture',
+    [
+      `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display and settled great artists make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
+      `Renown grows ${RENOWN_TIES.borders}% faster where you have open borders, ${RENOWN_TIES.route}% faster along a trade route, and ${RENOWN_TIES.government}% faster under the same government. War halves it.`,
+      'When your renown in a country passes all the culture that country ever made, your culture is its favourite. You win once that is true in every other country still in the match. Making a lot of culture yourself is the best defence.',
+    ],
+  ],
+  [
+    'council',
+    'Winning by diplomacy',
+    [
+      'The World Council first meets when three quarters of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
+      'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
+      'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
     ],
   ],
   [
@@ -382,6 +467,11 @@ const builds = [
     later: undefined,
   })),
   ...listOf(POLICIES).map(([id, d]) => ({ id: `policy:${id}` as EntryId, tech: d.tech, later: undefined })),
+  ...listOf(PROJECTS).map(([id, d]) => ({ id: `project:${id}` as EntryId, tech: d.tech, later: undefined })),
+  ...PACT_IDS.map((id) => {
+    const d: PactDef = PACTS[id];
+    return { id: `pact:${id}` as EntryId, tech: d.tech, later: undefined };
+  }),
   ...listOf(IMPROVEMENTS).map(([id, d]) => ({
     id: `improvement:${id}` as EntryId,
     tech: d.tech,
@@ -679,6 +769,69 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Made by', listOf(PEOPLE).flatMap(([p, o]) => (o.work === id ? [`person:${p}` as const] : []))],
         ['How it works', ['guide:treasures']],
       ]),
+      sources: d.sources,
+    });
+
+  for (const id of PACT_IDS) {
+    const d: PactDef = PACTS[id];
+    add({
+      id: `pact:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.blurb, ...story(d)],
+      facts: known([['How many', d.most && `${d.most} at once`]]),
+      links: some([
+        ['Needs', tech(d.tech)],
+        ['How it works', ['guide:treaties']],
+      ]),
+      sources: d.sources,
+    });
+  }
+  for (const [id, d] of listOf(MISSIONS)) {
+    const turns = missionTurns(id, speed);
+    add({
+      id: `mission:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.blurb, ...story(d)],
+      facts: [
+        [
+          'Where',
+          { home: 'Your own cities', rival: 'Cities of other countries', town: 'Independent towns' }[d.where],
+        ],
+        ['Takes', turns === null ? 'As long as you like' : `${turns} turns`],
+        ...(turns === null ? [] : [['Chance', `${d.odds}% for a new spy`] as const]),
+      ],
+      links: [['How it works', ['guide:spies']]],
+      sources: d.sources,
+    });
+  }
+  for (const [id, d] of listOf(VICTORIES))
+    add({
+      id: `victory:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.blurb, ...story(d)],
+      links: some([
+        ['Space projects', id === 'science' ? PROJECT_IDS.map((x) => `project:${x}` as const) : []],
+        [
+          'How it works',
+          [({ science: 'guide:space', culture: 'guide:renown', diplomacy: 'guide:council' } as const)[id]],
+        ],
+      ]),
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(PROJECTS))
+    add({
+      id: `project:${id}`,
+      name: d.name,
+      brief: projectText(id),
+      body: story(d),
+      facts: [['Cost', `${itemCost(`project:${id}`, speed)} production`]],
+      links: [
+        ['Needs', tech(d.tech)],
+        ['How it works', ['guide:space']],
+      ],
       sources: d.sources,
     });
 

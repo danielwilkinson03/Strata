@@ -269,12 +269,10 @@ try {
   await close();
   await button('Rivals').tap();
   await shot('10-rivals');
-  const towns = page.getByText('Independent towns');
-  if (await towns.count()) {
-    await towns.scrollIntoViewIfNeeded();
-    await page.locator('.sheet .list').evaluate((e) => e.scrollTo(0, e.scrollHeight));
-    await shot('11-towns');
-  }
+  await page.getByRole('tab', { name: 'Towns' }).tap();
+  await shot('11-towns');
+  await page.getByRole('tab', { name: 'Winning' }).tap();
+  await shot('12-winning');
   await close();
   await button('Country').tap();
   await shot('13-country');
@@ -335,7 +333,16 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  await page.getByText('While you were away').waitFor();
+  // A wonder finished in those turns is announced first, on top.
+  const away = page.getByText('While you were away');
+  const wonder = page.getByText('You finished a world wonder');
+  await away.waitFor({ state: 'attached' });
+  await page.waitForTimeout(600);
+  while (!(await away.isVisible()) && (await wonder.isVisible())) {
+    await button('Close').last().tap();
+    await page.waitForTimeout(600);
+  }
+  await away.waitFor();
   await shot('25-away');
   await button('Close').last().tap();
   // A country further on, with great people to welcome and treasures to show.

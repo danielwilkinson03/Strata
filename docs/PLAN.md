@@ -44,7 +44,13 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
 | How clever are bots? | Easy, Normal or Hard, chosen with the match. Harder bots only plan better: they get no extra gold, no discounts and no secrets. A bot finishing a turn for a person always plays carefully, at any level. |
 | Do bots have characters? | Six manners, such as Conqueror or Trader, one for each leader. Everyone can look them up. They change what a bot prefers, not what it gets. |
-| How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
+| How a match is won | Conquest, or the highest score after the last turn. Science, culture and diplomacy can win it earlier, and each of those can be switched off when the match is made. If two countries win in the same turn, the higher score decides, then more technologies, then chance. |
+| Science victory | Four space projects in order: a satellite, a Moon landing, an orbital station and a Mars expedition, which then flies for 12 turns at standard speed. It is lost if the city that launched it falls. Everyone hears about each project. |
+| Culture victory | Wonders, treasures on display and settled artists make renown abroad from the Printing Press on. It wins once a country's renown in every other country has passed all the culture that country ever made. |
+| Diplomatic victory | A World Council votes six times in the last quarter of the match. Each country has 2 votes, and 2 more for each allied town. More than 60% elects a leader, and being elected twice in a row wins. Votes are secret until the turn ends, then public. |
+| Treaties | Open borders, shared research, alliance and peace. Ending one takes 5 turns' notice at standard speed, and every peace starts with a truce of 10 turns. An attack on one ally is a war with both. A country can have 2 allies and 2 research partners. |
+| Trading | An offer made this turn is seen next turn, and carried out when that turn ends, completely or not at all. Gold in an open offer is set aside. Nobody can ask for something they have not seen, because the answer would give it away. |
+| Spies | Up to 4, one for each of four technologies. A successful mission is noticed, but not who did it. About half of those that fail are caught, and then the other country learns who sent them. |
 
 ## Done: the foundation
 
@@ -74,6 +80,10 @@ An iPhone app that builds and plays in the simulator, and a web version for iPho
 
 14 governments, 31 policies, 10 beliefs, 52 great people and 36 treasures, each with its story and source, and the Culture screen.
 
+## Done: piece 11, diplomacy and victory
+
+Treaties, alliances, deals, spies and three more ways to win, with bots that use all of it and the screens under Rivals.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -91,7 +101,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | # | Piece | What it delivers | Waits for |
 | --- | --- | --- | --- |
 | 10 ✓ | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
-| 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
+| 11 ✓ | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 ✓ | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
 | 14 ✓ | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
