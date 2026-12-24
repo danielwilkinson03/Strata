@@ -12,7 +12,7 @@ const home = `https://${authDomain}/`;
 
 const browser = await webkit.launch();
 try {
-  const page = await browser.newPage(devices['iPhone 15 Pro']);
+  const page = await browser.newPage({ ...devices['iPhone 15 Pro'], locale: 'en-US' });
   page.setDefaultTimeout(60_000);
   const button = (name) => page.getByRole('button', { name, exact: true });
 
@@ -34,7 +34,7 @@ try {
   await page.waitForURL((url) => url.hostname === 'accounts.google.com');
   // If Google did not know this address, it would show an error here in place of the box for an email address.
   try {
-    await page.locator('input[type="email"]').waitFor({ timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Email or phone' }).waitFor({ timeout: 30_000 });
   } catch {
     const said = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600);
     throw new Error(`Google's page (${new URL(page.url()).pathname}) says: ${said}`);
