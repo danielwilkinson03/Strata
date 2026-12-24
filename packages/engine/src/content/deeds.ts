@@ -49,7 +49,6 @@ const DONE = {
   },
   policies: { one: 'Learn a policy', many: 'Learn # policies', short: 'policies' },
   people: { one: 'Attract a great person', many: 'Attract # great people', short: 'great people' },
-  projects: { one: 'Finish a space project', many: 'Finish # space projects', short: 'space projects' },
 } as const satisfies Record<string, DeedDef>;
 
 /** Counted turn by turn from the news, because nothing else remembers them. */
@@ -163,7 +162,7 @@ export const TASKS: Partial<Record<TechId, readonly [deed: Deed, n: number]>> = 
   'dna-structure': ['people', 5],
   'green-revolution': ['land:farm', 24],
   satellites: ['missions', 9],
-  spaceflight: ['projects', 1],
+  spaceflight: ['aircraft', 3],
 
   microchips: ['building:research-lab', 1],
   internet: ['building:research-lab', 2],
@@ -173,7 +172,7 @@ export const TASKS: Partial<Record<TechId, readonly [deed: Deed, n: number]>> = 
   'satellite-navigation': ['ships', 4],
   'gene-editing': ['people', 7],
   'machine-learning': ['building:research-lab', 4],
-  'reusable-rockets': ['projects', 2],
+  'reusable-rockets': ['aircraft', 5],
 
   'fusion-power': ['building:power-plant', 2],
   'autonomous-robotics': ['building:factory', 6],
@@ -182,5 +181,5 @@ export const TASKS: Partial<Record<TechId, readonly [deed: Deed, n: number]>> = 
   'neural-interfaces': ['people', 8],
   'orbital-solar': ['building:spaceport', 1],
   'asteroid-mining': ['land:mine', 24],
-  'mars-settlement': ['projects', 3],
+  'mars-settlement': ['building:spaceport', 4],
 };

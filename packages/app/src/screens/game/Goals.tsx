@@ -60,7 +60,7 @@ export function Goals({ view, locked, send }: { view: View; locked: boolean; sen
         <p className="note empty">
           {view.ending || next === null
             ? 'There are no more goals to come in this match.'
-            : next <= view.turn + 1
+            : !view.cities.some((c) => c.own)
               ? 'Found a city, and your people will soon suggest goals to aim for.'
               : `New goals to choose from come on turn ${next}.`}
         </p>

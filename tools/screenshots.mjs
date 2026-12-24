@@ -174,34 +174,35 @@ try {
       // Enough soldiers that no rival can simply walk in.
       const soldiers = now.units.filter((u) => u.owner === now.seat && u.type !== 'settler').length;
       const soldier = rows.filter({ hasText: /strength \d/i }).last();
-      // One of these is sent to work alone later on.
-      const helper = now.units.some((u) => u.owner === now.seat && ['worker', 'scout'].includes(u.type));
-      const worker = rows.filter({ hasText: 'Worker' }).first();
       // The one that takes the fewest turns, because rivals race for the same wonders.
       const offered = page.locator('.sheet [data-kind=wonder]');
       const waits = (await offered.allTextContents()).map((t) =>
         t.includes('ready') ? 0 : Number(/(\d+) turns?/.exec(t)?.[1] ?? 999),
       );
       const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
+      // One Scout or Worker has to be left at the end, to show how a unit works alone.
+      const worker = rows.filter({ hasText: 'Worker' }).first();
+      const alone =
+        turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       const pick =
-        next === 'Choose production' &&
-        !waiting &&
-        city < 3 &&
-        turn > 15 &&
-        turn % 4 === 0 &&
-        (await settler.count())
-          ? settler
-          : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-            ? wonder
-            : next === 'Choose production'
-              ? turn > 50 && !helper && (await worker.count())
-                ? worker
-                : soldiers < city * 3 && (await soldier.count())
+        next === 'Choose production' && alone && (await worker.count())
+          ? worker
+          : next === 'Choose production' &&
+              !waiting &&
+              city < 3 &&
+              turn > 15 &&
+              turn % 4 === 0 &&
+              (await settler.count())
+            ? settler
+            : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
+              ? wonder
+              : next === 'Choose production'
+                ? soldiers < city * 3 && (await soldier.count())
                   ? soldier
                   : (await jobs.count())
                     ? jobs
                     : rows.first()
-              : rows.last();
+                : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }

@@ -2,15 +2,24 @@
 import { tell } from '../combat.ts';
 import { AIMS, type AimDef } from '../content/aims.ts';
 import type { CountedDeed } from '../content/deeds.ts';
-import { deedCounter, fittingAims, openTasks, stageAt, stageEnd, taskOf, useHeadStarts } from '../deeds.ts';
+import {
+  deedCounter,
+  fittingAims,
+  openTasks,
+  stageEnd,
+  stageToOffer,
+  taskOf,
+  useHeadStarts,
+} from '../deeds.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import type { GameEvent, GameState, Player } from '../types.ts';
 
 /** The deed that a piece of news stands for, if any. */
 function deedIn(e: GameEvent): CountedDeed | null {
   switch (e.type) {
+    // Wearing down a city is not a battle won. Taking one is a deed of its own.
     case 'fight':
-      return e.won && !e.lost ? 'battles' : null;
+      return e.won && !e.lost && e.theirs ? 'battles' : null;
     case 'camp-cleared':
       return 'camps';
     case 'took-city':
@@ -32,8 +41,14 @@ export function resolveDeeds(state: GameState, rng: Rng): void {
 
 function resolvePlayer(state: GameState, p: Player, rng: Rng): void {
   const { deeds, seat } = p;
+  // However many units join in, it is one battle.
+  const fields = new Set<number>();
   for (const e of p.events) {
     const deed = e.turn === state.turn && deedIn(e);
+    if (e.type === 'fight' && deed) {
+      if (fields.has(e.at)) continue;
+      fields.add(e.at);
+    }
     if (deed) deeds.tally[deed] = (deeds.tally[deed] ?? 0) + 1;
   }
   const count = deedCounter(state, seat);
@@ -61,13 +76,8 @@ function resolvePlayer(state: GameState, p: Player, rng: Rng): void {
     tell(state, seat, { type: 'aim-missed', aim: aim.id } as never);
   }
 
-  const next = stageAt(state.turn + 1, state.turnLimit);
-  if (next === null || next <= deeds.stage || !count('cities')) return;
-  // A match that began before there were goals, or a country without a city, may join a stage late. With less
-  // than half of it left, it waits for the next one.
-  const start = next ? stageEnd(next - 1, state.turnLimit) : 0;
-  const end = stageEnd(next, state.turnLimit);
-  if (end - state.turn < (end - start) / 2) return;
+  const next = stageToOffer(deeds, state.turn, state.turnLimit);
+  if (next === null || deeds.aim || !count('cities')) return;
   const fitting = shuffle(rng, fittingAims(state, seat, next, count));
   deeds.stage = next;
   deeds.offer = KINDS.flatMap((kind) => fitting.find((id) => AIMS[id].kind === kind) ?? []);

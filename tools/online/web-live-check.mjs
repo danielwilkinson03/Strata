@@ -31,15 +31,19 @@ try {
   await page.goto(home);
   await page.getByRole('button', { name: /^Play with friends/ }).tap();
   await button('Sign in with Google').tap();
-  await page.waitForURL((url) => url.hostname === 'accounts.google.com');
   // If Google did not know this address, it would show an error here in place of the box for an email address.
   try {
+    await page.waitForURL((url) => url.hostname === 'accounts.google.com', { waitUntil: 'commit' });
     await page.getByRole('textbox', { name: 'Email or phone' }).waitFor({ timeout: 30_000 });
   } catch {
-    // Google may name whoever runs the project, and this log is public.
-    const text = (await page.locator('body').innerText()).replace(/\S+@\S+/g, '(email)');
-    const said = text.replace(/\s+/g, ' ').slice(0, 600);
-    throw new Error(`Google's page (${new URL(page.url()).pathname}) says: ${said}`);
+    // Only Google's own error code is repeated. The rest of its page, and even its address, may name people, and this
+    // log is public.
+    const text = await page
+      .locator('body')
+      .innerText()
+      .catch(() => '');
+    const code = /Error \d{3}: [a-z_]+/.exec(text)?.[0] ?? 'no error code';
+    throw new Error(`${new URL(page.url()).hostname} did not ask for an email address (${code})`);
   }
   console.log('"Sign in with Google" opens Google\'s own page.');
 } finally {

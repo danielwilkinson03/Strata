@@ -56,6 +56,8 @@ export interface MapSizeDef {
   towns: number;
   /** The most raider camps there can be at once. */
   camps: number;
+  /** Abandoned settlements between countries, besides those near each start. */
+  finds: number;
 }
 export const MAP_SIZES = {
   small: {
@@ -65,6 +67,7 @@ export const MAP_SIZES = {
     wonders: 4,
     towns: 4,
     camps: 4,
+    finds: 3,
   },
   standard: {
     name: 'Standard',
@@ -73,6 +76,7 @@ export const MAP_SIZES = {
     wonders: 6,
     towns: 6,
     camps: 6,
+    finds: 4,
   },
   large: {
     name: 'Large',
@@ -81,6 +85,7 @@ export const MAP_SIZES = {
     wonders: 9,
     towns: 8,
     camps: 9,
+    finds: 6,
   },
 } as const satisfies Record<string, MapSizeDef>;
 export type MapSizeId = keyof typeof MAP_SIZES;

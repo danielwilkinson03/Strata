@@ -421,6 +421,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'exploring',
+    'Exploring and finds',
+    [
+      'The first country to find a river, mountain range or desert gives it a name, and everyone who has met that country sees it on the map. Your people pick a real one from in or near your country’s own lands. You can choose another one once, from the place itself or under More, Discoveries.',
+      'Real landmarks keep their own names, such as natural wonders, and the Sahara and the Andes on the Earth map. Whoever finds one first gets the credit. If two countries find a place in the same turn, it goes to the one that saw more of it.',
+      'Abandoned settlements lie here and there. The first unit to end its turn on one finds old writings, gold or a map of the area. Every country has equally good ones near its start, so a Scout sent out early pays off.',
+    ],
+  ],
+  [
     'raiders',
     'Raiders',
     [

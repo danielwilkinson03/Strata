@@ -108,8 +108,6 @@ export function deedCounter(state: GameState, seat: number): (deed: Deed) => num
         return p.society.policies.length;
       case 'people':
         return p.society.met;
-      case 'projects':
-        return p.projects.length;
       default:
         return p.deeds.tally[deed as CountedDeed] ?? 0;
     }
@@ -159,8 +157,21 @@ export function stageAt(turn: number, turnLimit: number): number | null {
   const at = STAGES.findIndex((_, i) => turn <= stageEnd(i, turnLimit));
   return at < 0 ? null : at;
 }
-/** The next turn on which goals are offered, for a country that is not working on one. */
+/**
+ * The stage for which a country gets goals to choose from as this turn ends, or null. A match that began
+ * before there were goals, or a country without a city, may join a stage late. With less than half of it left,
+ * it waits for the next one.
+ */
+export function stageToOffer(d: Deeds, turn: number, turnLimit: number): number | null {
+  const stage = stageAt(turn + 1, turnLimit);
+  if (stage === null || stage <= d.stage) return null;
+  const start = stage ? stageEnd(stage - 1, turnLimit) : 0;
+  const end = stageEnd(stage, turnLimit);
+  return end - turn < (end - start) / 2 ? null : stage;
+}
+/** The next turn on which goals are offered to a country that has a city and is not working on a goal. */
 export function nextOffer(d: Deeds, turn: number, turnLimit: number): number | null {
+  if (stageToOffer(d, turn, turnLimit) !== null) return turn + 1;
   const stage = STAGES.findIndex((_, i) => i > d.stage && lastBefore(STAGES[i]!.from, turnLimit) >= turn);
   return stage < 0 ? null : lastBefore(STAGES[stage]!.from, turnLimit) + 1;
 }
@@ -183,9 +194,10 @@ export function fittingAims(
 ): AimId[] {
   const p = state.players[seat]!;
   const done = p.society.honours.map((h) => h.aim);
+  const towns = state.towns.filter((t) => t.met.includes(seat) && state.cities[t.city]?.owner === t.owner);
   const fits: Partial<Record<AimId, () => boolean>> = {
     shores: () => count('coasts') > 0,
-    patron: () => state.towns.some((t) => t.met.includes(seat) && state.cities[t.city]?.owner === t.owner),
+    patron: () => aimTarget('patron', stage, count('friends'), state.speed) <= towns.length,
     accords: () => p.met.length > 1,
     conquest: () => p.met.length > 0,
     markets: () => p.met.length > 0 || count('cities') > 1,

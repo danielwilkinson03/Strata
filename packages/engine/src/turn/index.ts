@@ -4,6 +4,8 @@ import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
+import { resolveFinds } from '../world/finds.ts';
+import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
@@ -42,6 +44,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
   buryLate(state, rng);
+  settleNames(state);
   const landings = findLandings(state);
   const walls = new Map(Object.values(state.cities).map((c) => [c.id, c.hp]));
 
@@ -57,6 +60,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const wounded = woundedSince(state, before);
   resolvePillage(state);
   resolveCamps(state, rng);
+  resolveFinds(state);
   resolveFounding(state, rng);
   resolveWork(state);
   resolveDigs(state);
@@ -81,6 +85,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveDiplomacy(state);
   endWarRoutes(state);
   syncVision(state);
+  findPlaces(state, rng);
   findWonders(state);
   watchShips(state);
   resolveRenown(

@@ -17,10 +17,14 @@ import {
   deedCounter,
   deserialize,
   effectsOf,
+  fittingAims,
   type GameState,
   HEAD_START,
   headStart,
   IMPROVEMENTS,
+  newDeeds,
+  nextOffer,
+  openTasks,
   parseAction,
   pathTo,
   researchCost,
@@ -154,6 +158,9 @@ describe('head starts', () => {
     p.events.push(
       { ...fight, turn: s.turn, won: true, lost: false } as never,
       { ...fight, turn: s.turn, won: false, lost: true } as never,
+      // A second unit in the same battle, and a city worn down but not taken.
+      { ...fight, turn: s.turn, won: true, lost: false } as never,
+      { ...fight, at: 9, theirs: null, turn: s.turn, won: true, lost: false } as never,
     );
     next(s);
     next(s);
@@ -172,6 +179,28 @@ describe('head starts', () => {
 });
 
 describe('personal goals', () => {
+  it('says when the next goals come', () => {
+    const { turns } = SPEEDS.standard;
+    const fresh = newDeeds();
+    expect(nextOffer(fresh, 1, turns)).toBe(2);
+    // Too late to join the first stage, so it waits for the second.
+    expect(nextOffer(fresh, 60, turns)).toBe(stageEnd(0, turns) + 1);
+    // Whoever had goals in this stage gets the next ones when it is over.
+    expect(nextOffer({ ...fresh, stage: 0 }, 5, turns)).toBe(stageEnd(0, turns) + 1);
+    expect(nextOffer({ ...fresh, stage: 3 }, 299, turns)).toBeNull();
+  });
+
+  it('never suggests more friendly towns than the country knows', () => {
+    const s = newMatch(5);
+    const known = s.towns.slice(0, 2);
+    for (const t of s.towns) t.met = known.includes(t) ? [0] : [];
+    const offered = (friends: number) =>
+      fittingAims(s, 0, 2, (d) => (d === 'friends' ? friends : 0)).includes('patron');
+    expect(known.length).toBe(2);
+    expect(offered(0)).toBe(true);
+    expect(offered(1)).toBe(false);
+  });
+
   it('splits every match into stages without a gap, and leaves the last era free', () => {
     for (const { turns } of Object.values(SPEEDS)) {
       const stages = Array.from({ length: turns }, (_, i) => stageAt(i + 1, turns));
@@ -327,7 +356,7 @@ describe('fairness of deeds and goals', () => {
 
 describe('matches that began before deeds existed', () => {
   it('get head starts and goals from the next turn on', () => {
-    const file = new URL('./fixtures/match-v9.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v10.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     for (const p of s.players) {
       expect(p.deeds).toEqual({ tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null });
@@ -336,10 +365,14 @@ describe('matches that began before deeds existed', () => {
     const known = s.players.map((p) => p.techs.length);
     endTurn(s);
     for (const p of s.players) {
-      expect(Object.keys(p.deeds.starts).length).toBeGreaterThan(0);
+      // Everything already done counts at once, and nothing else does.
+      const count = deedCounter(s, p.seat);
+      const due = openTasks(p).filter((t) => count(TASKS[t]![0]) >= taskOf(t, s.speed)!.n);
+      expect(due).toEqual([]);
       for (const t of p.deeds.waiting) expect(canResearch(p.techs, t)).toBe(false);
       expect(p.techs.length).toBeLessThan(known[p.seat]! + 4);
     }
+    expect(s.players.filter((p) => Object.keys(p.deeds.starts).length).length).toBeGreaterThan(2);
     // Turn 140 is early in the third stage, so everyone still gets goals for it.
     const from = s.turn;
     for (let n = 0; n < 4; n++) endTurn(s);
