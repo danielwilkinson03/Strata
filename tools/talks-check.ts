@@ -199,7 +199,9 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
 
   const enemy = before.players[4]!;
-  const card = (name: string) => page.locator('.sheet .rival').filter({ hasText: name }).first();
+  // By its heading: a card also names the country's allies and enemies.
+  const card = (name: string) =>
+    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   await card(enemy.name).locator('.trust').tap();
   await page.getByText('What people remember').waitFor();
   await shot('54b-reputation');
