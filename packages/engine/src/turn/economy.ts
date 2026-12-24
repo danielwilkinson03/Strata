@@ -1,8 +1,21 @@
+import {
+  type Empire,
+  empireOf,
+  type Happiness,
+  HOST_GOLD,
+  happinessOf,
+  type Jobs,
+  MOODS,
+  placeCitizens,
+  routeYields,
+} from '../cities.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
+import { SPECIALIST_IDS, specialistYields } from '../content/specialists.ts';
 import { type TechId, techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
-import { UNITS } from '../content/units.ts';
+import { UNITS, type UnitTypeId } from '../content/units.ts';
+import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import {
@@ -29,15 +42,30 @@ import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
 import { heldByEnemy } from './siege.ts';
+import { resolveWonders } from './wonders.ts';
 
 const FREE_UNITS = 4;
 export const WEALTH_RATE = 0.25;
 
+const round1 = (n: number): number => Math.round(n * 10) / 10;
 const worth = (y: Yields): number =>
   y.food * 2.1 + y.production * 2 + y.gold + y.science * 1.6 + y.culture * 1.3;
 
-/** What a city makes each turn. Citizens always work the most useful tiles. */
-export function cityYields(state: GameState, city: City): Yields {
+export interface CityReport {
+  yields: Yields;
+  /** Food gained or lost each turn, after everyone has eaten. */
+  surplus: number;
+  jobs: Jobs;
+  idle: number;
+  happiness: Happiness;
+}
+
+/** What a city makes each turn. Citizens on the land always work the most useful tiles. */
+export function cityReport(
+  state: GameState,
+  city: City,
+  empire: Empire = empireOf(state, city.owner),
+): CityReport {
   const techs = state.players[city.owner]!.techs;
   const centre = tileYields({ ...state.tiles[city.at]!, i: undefined, f: undefined }, techs);
   const total = addYields(noYields(), {
@@ -48,24 +76,45 @@ export function cityYields(state: GameState, city: City): Yields {
     culture: centre.culture + 1,
   });
   const held = heldByEnemy(state, city.owner);
-  const work = disc(state.grid, city.at, CITY_RADIUS)
+  const land = disc(state.grid, city.at, CITY_RADIUS)
     .filter((i) => i !== city.at && state.tiles[i]!.c === city.id && !held.has(i))
     .map((i) => tileYields(state.tiles[i]!, techs))
-    .sort((a, b) => worth(b) - worth(a))
-    .slice(0, city.size);
-  for (const y of work) addYields(total, y);
+    // Nobody is sent to bare rock or ice that gives nothing.
+    .filter((y) => worth(y) > 0)
+    .sort((a, b) => worth(b) - worth(a));
+  const { jobs, farmers, idle } = placeCitizens(city, land.length);
+  for (const y of land.slice(0, farmers)) addYields(total, y);
+  const era = eraOf(techs);
+  for (const k of SPECIALIST_IDS)
+    for (let n = jobs[k] ?? 0; n > 0; n--) addYields(total, specialistYields(k, era));
   total.science += city.size * 0.6;
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
-  const percent = noYields();
+  const end = city.route ? state.cities[city.route] : undefined;
+  if (end) addYields(total, routeYields(end.owner !== city.owner, end.size, era));
+  total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
+  addYields(total, empire.everywhere);
+  const percent = addYields(noYields(), empire.everywherePercent);
   for (const b of city.buildings) {
     addYields(total, BUILDINGS[b].yields);
     addYields(percent, BUILDINGS[b].percent);
   }
-  for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * (1 + percent[k] / 100) * 10) / 10;
+  for (const w of city.wonders) {
+    addYields(total, WONDERS[w].yields);
+    addYields(percent, WONDERS[w].percent);
+  }
+  const happiness = happinessOf(city, empire);
+  const mood = MOODS[happiness.mood];
+  for (const k of YIELD_KEYS) {
+    if (k !== 'food') percent[k] += mood.work;
+    total[k] = round1(total[k] * Math.max(0, 1 + percent[k] / 100));
+  }
+  // Help from friendly towns arrives whole: moods and buildings do not change it.
   if (city.id === homeOf(state, city.owner)) addYields(total, townGifts(state, city.owner));
-  for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * 10) / 10;
-  return total;
+  for (const k of YIELD_KEYS) total[k] = round1(total[k]);
+  const spare = total.food - city.size * 2;
+  const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
+  return { yields: total, surplus, jobs, idle, happiness };
 }
 
 /** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
@@ -82,21 +131,25 @@ export function upkeep(state: GameState, seat: number): number {
   return cost;
 }
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
-
 export function resolveEconomy(state: GameState, rng: Rng): void {
+  const empires = state.players.map((p) => empireOf(state, p.seat));
   // Independent towns look after themselves: see world/towns.ts.
   const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
-  const all = countries.map((city) => ({ city, y: cityYields(state, city) }));
+  const all = countries.map((city) => {
+    const { yields: y, surplus } = cityReport(state, city, empires[city.owner]);
+    return { city, y, surplus };
+  });
+  const wonders: { city: City; wonder: WonderId }[] = [];
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
-  for (const { city, y } of all) {
+  for (const { city, y, surplus } of all) {
     const t = totals[city.owner]!;
     t.gold += y.gold;
     t.science += y.science;
-    grow(state, city, y.food - city.size * 2);
-    t.gold += build(state, city, y.production, rng);
+    grow(state, city, surplus);
+    t.gold += build(state, city, y.production, rng, wonders);
     city.culture = round1(city.culture + y.culture);
   }
+  resolveWonders(state, wonders, rng);
   for (const { city } of shuffle(rng, all)) expand(state, city);
   for (const p of state.players) {
     if (!p.alive) continue;
@@ -119,7 +172,21 @@ function grow(state: GameState, city: City, surplus: number): void {
 }
 
 /** Adds production to the current item. Returns gold instead when the city has nothing to make. */
-function build(state: GameState, city: City, production: number, rng: Rng): number {
+function build(
+  state: GameState,
+  city: City,
+  production: number,
+  rng: Rng,
+  wonders: { city: City; wonder: WonderId }[],
+): number {
+  const { paid, making } = city;
+  delete city.paid;
+  // A city that shrank this turn may be too small for the Settler it paid for. Then the gold comes back.
+  if (paid && making && !canMake(state, city, making)) {
+    city.making = null;
+    return paid + production * WEALTH_RATE;
+  }
+  if (paid && making) city.stock[making] = itemCost(making, state.speed);
   modernize(state, city);
   const item = city.making;
   if (!item || !canMake(state, city, item)) {
@@ -133,7 +200,12 @@ function build(state: GameState, city: City, production: number, rng: Rng): numb
   const done = (city.stock[item] ?? 0) + production;
   city.stock[item] = round1(done);
   if (done < cost) return 0;
-  const { unit, building } = parseItem(item);
+  const { unit, building, wonder } = parseItem(item);
+  if (wonder) {
+    // Others may finish the same wonder this turn, so it is handed out once every city has built.
+    wonders.push({ city, wonder });
+    return 0;
+  }
   if (unit) {
     const def = UNITS[unit];
     const slot = slotOf({ type: unit });
@@ -146,7 +218,7 @@ function build(state: GameState, city: City, production: number, rng: Rng): numb
     });
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
-    const made = makeUnit(rng, unit, city.owner, at);
+    const made = makeUnit(rng, unit, city.owner, at, trainingOf(city, unit));
     state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else city.buildings.push(building!);
@@ -155,6 +227,12 @@ function build(state: GameState, city: City, production: number, rng: Rng): numb
   tell(state, city.owner, { type: 'built', city: city.name, item, at: city.at } as never);
   return Math.min(done - cost, production) * WEALTH_RATE;
 }
+
+/** What a new unit has learned before its first fight. */
+const trainingOf = (city: City, unit: UnitTypeId): number =>
+  UNITS[unit].kind === 'military' && !UNITS[unit].nuke
+    ? city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].xp ?? 0), 0)
+    : 0;
 
 function expand(state: GameState, city: City): void {
   const need = cultureNeeded(city.claimed, state.speed);

@@ -10,6 +10,8 @@ import { seesUnit, visibleTo } from '../vision.ts';
 
 const BESIEGERS = 3;
 const WALL_RANGE = 2;
+/** Barracks help a city hold out, but only real fortifications have guns or archers on them. */
+const hasWalls = (city: City): boolean => city.buildings.some((b) => (BUILDINGS[b].defence ?? 0) >= 12);
 
 /** Tiles an enemy soldier or ship stands on. Citizens cannot work them. A hidden submarine is not noticed. */
 export function heldByEnemy(state: GameState, seat: number): Set<number> {
@@ -29,7 +31,7 @@ export function isBesieged(state: GameState, city: City): boolean {
 export function resolveCityFire(state: GameState, rng: Rng): void {
   const hits: (() => void)[] = [];
   for (const city of Object.values(state.cities)) {
-    if (city.hp <= 0 || !city.buildings.some((b) => BUILDINGS[b].defence)) continue;
+    if (city.hp <= 0 || !hasWalls(city)) continue;
     const near = Object.values(state.units).filter(
       (u) =>
         atWar(state, city.owner, u.owner) &&

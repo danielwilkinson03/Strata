@@ -53,9 +53,9 @@ function isStopped(state: GameState, by: number, to: number, rng: Rng): boolean 
 
 /** Returns the seats that lost something. */
 function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng): Set<number> {
-  const hurt = new Map<number, { units: number; city?: string }>();
+  const hurt = new Map<number, { units: number; hurt: number; land: number; city?: string }>();
   const loss = (seat: number) => {
-    if (!hurt.has(seat)) hurt.set(seat, { units: 0 });
+    if (!hurt.has(seat)) hurt.set(seat, { units: 0, hurt: 0, land: 0 });
     return hurt.get(seat)!;
   };
   const fair = (owner: number | undefined) =>
@@ -67,19 +67,22 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     for (const u of unitsAt(state, at)) {
       if (!state.units[u.id] || !fair(u.owner)) continue;
       u.hp -= isMilitary(u) ? Math.round(45 + 60 * near + rng() * 15) : 100;
-      if (u.hp > 0) continue;
-      loss(u.owner).units += 1;
-      bury(state, u);
+      if (u.hp > 0) loss(u.owner).hurt += 1;
+      else {
+        loss(u.owner).units += 1;
+        bury(state, u);
+      }
     }
     if (city) {
       city.size = Math.max(1, Math.round(city.size * (1 - 0.55 * near)));
-      city.hp = Math.max(0, Math.round(city.hp - cityMaxHp(city) * 0.9 * near));
+      city.hp = Math.max(0, Math.round(city.hp - cityMaxHp(state, city) * 0.9 * near));
       city.buildings = city.buildings.filter(() => rng() > 0.35 * near);
-      city.hp = Math.min(city.hp, cityMaxHp(city));
+      city.hp = Math.min(city.hp, cityMaxHp(state, city));
       loss(city.owner).city = city.name;
     }
     const tile = state.tiles[at]!;
     if (unitsAt(state, at).some((u) => !fair(u.owner))) continue;
+    if (tile.o !== undefined && !city) loss(tile.o).land += 1;
     delete tile.w;
     delete tile.i;
     delete tile.f;

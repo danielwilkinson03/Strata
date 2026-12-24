@@ -12,6 +12,8 @@ export interface Forces {
   view: View;
   rng: Rng;
   mode: 'play' | 'cover';
+  /** Gold left after this turn's purchases. */
+  gold: number;
   enemies: Enemies;
   foes: readonly ViewUnit[];
   foeCities: readonly ViewCity[];
@@ -164,7 +166,7 @@ export function improveForces(f: Forces, units: readonly ViewUnit[]): Set<string
   const busy = new Set<string>();
   if (f.mode === 'cover') return busy;
   const { view } = f;
-  let budget = view.you.gold * 0.7;
+  let budget = f.gold * 0.7;
   const used = new Map<string, number>();
   for (const u of units) {
     const choices = u.pick ? [] : perkChoices({ type: u.type, xp: u.xp ?? 0, perks: u.perks });
@@ -183,7 +185,7 @@ export function improveForces(f: Forces, units: readonly ViewUnit[]): Set<string
     }
     budget -= offer.cost;
     busy.add(u.id);
-    f.order(u, { do: 'upgrade' });
+    f.order(u, { do: 'upgrade', into: offer.to });
   }
   return busy;
 }

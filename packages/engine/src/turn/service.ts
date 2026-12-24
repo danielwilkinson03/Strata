@@ -33,13 +33,12 @@ export function resolvePromotions(state: GameState): void {
 export const upgradeCost = (from: UnitTypeId, to: UnitTypeId, speed: GameState['speed']): number =>
   scaled(15 + Math.max(0, UNITS[to].cost - UNITS[from].cost) * 0.6, speed);
 
-/** The best unit this one could become today, or null. It must be on its own country's land or in port. */
-export function upgradeFor(
-  facts: { techs: Player['techs']; supply: Supply; onOwnLand: boolean },
-  type: UnitTypeId,
-): UnitTypeId | null {
-  if (!facts.onOwnLand) return null;
-  const ready = upgradesOf(type).filter((id) => {
+type Needs = { techs: Player['techs']; supply: Supply; onOwnLand: boolean };
+
+/** Everything this unit could become today. It must be on its own country's land or in port. */
+export function upgradesFor(facts: Needs, type: UnitTypeId): UnitTypeId[] {
+  if (!facts.onOwnLand) return [];
+  return upgradesOf(type).filter((id) => {
     const { tech, resource } = UNITS[id];
     if (tech && !facts.techs.includes(tech)) return false;
     // A unit already using the resource only passes its share on.
@@ -47,28 +46,31 @@ export function upgradeFor(
     const s = facts.supply[resource];
     return !!s && s.used < s.have;
   });
-  return ready.at(-1) ?? null;
 }
 
-/** What is left once the upgrades already ordered this turn have taken their gold and resources. */
-export function afterUpgrades(
-  units: readonly Pick<Unit | ViewUnit, 'type' | 'order'>[],
-  techs: Player['techs'],
-  have: { supply: Supply; gold: number },
-  speed: GameState['speed'],
-): { supply: Supply; gold: number } {
-  const supply = structuredClone(have.supply);
-  let { gold } = have;
-  for (const u of units) {
-    if (u.order?.do !== 'upgrade') continue;
-    const to = upgradeFor({ techs, supply, onOwnLand: true }, u.type);
-    if (!to) continue;
-    gold -= upgradeCost(u.type, to, speed);
-    const { resource } = UNITS[to];
-    if (resource && resource !== UNITS[u.type].resource) supply[resource]!.used += 1;
+type Ordered = readonly Pick<Unit | ViewUnit, 'type' | 'order'>[];
+const upgrades = (units: Ordered) =>
+  units.flatMap((u) => (u.order?.do === 'upgrade' ? [{ from: u.type, into: u.order.into }] : []));
+
+/** What is left once the upgrades already ordered this turn have taken their share. */
+export function supplyLeft(units: Ordered, supply: Supply): Supply {
+  const out = structuredClone(supply);
+  for (const { from, into } of upgrades(units)) {
+    const s = out[UNITS[into].resource as keyof Supply];
+    if (s && UNITS[into].resource !== UNITS[from].resource) s.used += 1;
   }
-  return { supply, gold };
+  return out;
 }
+
+/** Gold not yet promised to a town or to an upgrade. `units` are the player's own. */
+export const freeGold = (
+  p: { gold: number; plan: Player['plan'] },
+  units: Ordered,
+  speed: GameState['speed'],
+): number =>
+  p.gold -
+  Object.values(p.plan.gifts).reduce((sum, g) => sum + g, 0) -
+  upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */
 export function upgradeOffer(
@@ -76,32 +78,33 @@ export function upgradeOffer(
   u: ViewUnit,
 ): { to: UnitTypeId; cost: number; affordable: boolean } | null {
   const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
-  const left = afterUpgrades(others, view.you.techs, view.you, view.speed);
-  const to = upgradeFor(
-    { techs: view.you.techs, supply: left.supply, onOwnLand: view.tiles[u.at]?.o === view.seat },
+  const to = upgradesFor(
+    {
+      techs: view.you.techs,
+      supply: supplyLeft(others, view.you.supply),
+      onOwnLand: view.tiles[u.at]?.o === view.seat,
+    },
     u.type,
-  );
+  ).at(-1);
   if (!to) return null;
   const cost = upgradeCost(u.type, to, view.speed);
-  return { to, cost, affordable: left.gold >= cost };
+  return { to, cost, affordable: freeGold(view.you, others, view.speed) >= cost };
 }
 
 export function resolveUpgrades(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (u.order?.do !== 'upgrade') continue;
+    const to = u.order.into;
     u.order = null;
     const p = state.players[u.owner];
     if (!p) continue;
-    const to = upgradeFor(
-      {
-        techs: p.techs,
-        supply: supplyOf(state, u.owner),
-        onOwnLand: state.tiles[u.at]!.o === u.owner,
-      },
-      u.type,
-    );
-    const cost = to && upgradeCost(u.type, to, state.speed);
-    if (!to || cost === null || p.gold < cost) {
+    const facts = {
+      techs: p.techs,
+      supply: supplyOf(state, u.owner),
+      onOwnLand: state.tiles[u.at]!.o === u.owner,
+    };
+    const cost = upgradeCost(u.type, to, state.speed);
+    if (!upgradesFor(facts, u.type).includes(to) || p.gold < cost) {
       tell(state, u.owner, { type: 'upgrade-failed', unit: u.type, at: u.at } as never);
       continue;
     }

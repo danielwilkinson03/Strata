@@ -29,7 +29,7 @@ export function resolveHealing(
     u.hp = Math.min(MAX_HP, u.hp + rate + helped);
   }
   for (const c of Object.values(state.cities)) {
-    const max = cityMaxHp(c);
+    const max = cityMaxHp(state, c);
     if (c.hp >= max || isBesieged(state, c)) continue;
     c.hp = Math.min(max, c.hp + (c.hp < (walls.get(c.id) ?? 0) ? 5 : 12));
   }

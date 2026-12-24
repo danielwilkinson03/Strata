@@ -15,12 +15,13 @@ import {
   UNITS,
   type UnitTypeId,
   type View,
+  WONDERS,
 } from '@strata/engine';
 import type { ClientError } from './client/client.ts';
 
 export const itemName = (item: Item): string => {
-  const { unit, building } = parseItem(item);
-  return unit ? UNITS[unit].name : BUILDINGS[building!].name;
+  const { unit, building, wonder } = parseItem(item);
+  return unit ? UNITS[unit].name : wonder ? WONDERS[wonder].name : BUILDINGS[building!].name;
 };
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
@@ -40,7 +41,7 @@ export function orderText(order: Order | null | undefined): string {
     case 'pillage':
       return 'Pillaging when the turn ends';
     case 'upgrade':
-      return 'Upgrading when the turn ends';
+      return `Becoming a ${UNITS[order.into].name} when the turn ends`;
     case 'found':
       return 'Founding a city when the turn ends';
     case 'improve':
@@ -166,10 +167,29 @@ export function newsFor(e: GameEvent, view: View): News | null {
         text: `Nuclear blast or fallout: ${[
           ...(e.city ? [`${e.city} was devastated`] : []),
           ...(e.units ? [`you lost ${plural(e.units, 'unit')}`] : []),
-        ].join(' and ')}.`,
+          ...(e.hurt ? [`${plural(e.hurt, 'unit')} of yours ${e.hurt === 1 ? 'was' : 'were'} hurt`] : []),
+          ...(e.land
+            ? [`${plural(e.land, 'tile')} of your land ${e.land === 1 ? 'was' : 'were'} ruined`]
+            : []),
+        ].join(', ')}.`,
         tone: 'bad',
         at: e.at,
       };
+    case 'wonder-built': {
+      const { name } = WONDERS[e.wonder];
+      if (e.seat === view.seat)
+        return { text: `${e.city} completed a wonder: ${name}!`, tone: 'good', at: e.at };
+      const by = e.seat === null ? 'A country you have not met' : who(e.seat);
+      return { text: `${by} completed a wonder: ${name}.`, tone: 'plain' };
+    }
+    case 'wonder-missed':
+      return {
+        text: `${e.city} was too late to build ${WONDERS[e.wonder].name}. You got ${e.gold} gold for the work.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'trade-ended':
+      return { text: `The trade route from ${e.city} to ${e.to} has ended.`, tone: 'bad', at: e.at };
     case 'wonder':
       return {
         text: `You found ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
@@ -210,7 +230,8 @@ export const ERRORS: Record<ClientError, string> = {
   'cannot-reach': 'There is no way to get there.',
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
-  'too-expensive': 'You do not have enough gold for that.',
+  'too-poor': 'You do not have enough gold.',
+  'no-routes': 'All your trade routes are in use.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the host can start the match.',

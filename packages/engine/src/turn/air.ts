@@ -29,11 +29,28 @@ export const rebaseRange = (u: Pick<Unit, 'type' | 'perks'>): number => rangeOf(
 export const canRebase = (state: GameState, u: Unit, to: number): boolean =>
   to !== u.at && distance(state.grid, u.at, to) <= rebaseRange(u) && hasAirRoom(state, u.owner, to, u.type);
 
-/** Runs after everyone has moved, so a base that was lost this turn cannot be landed on. */
-export function resolveAirMoves(state: GameState): void {
+/** Which carrier each aircraft was sent to, by unit id. Worked out before anyone moves. */
+export function findLandings(state: GameState): Map<string, Unit> {
+  const out = new Map<string, Unit>();
+  const cities = new Set(Object.values(state.cities).map((c) => c.at));
+  for (const u of Object.values(state.units)) {
+    if (u.order?.do !== 'move' || !isAircraft(u) || cities.has(u.order.to)) continue;
+    const carrier = unitsAt(state, u.order.to).find((o) => o.owner === u.owner && UNITS[o.type].carries);
+    if (carrier) out.set(u.id, carrier);
+  }
+  return out;
+}
+
+/**
+ * Runs after everyone has moved, so a base that was lost this turn cannot be landed on. Aircraft follow a
+ * carrier that sailed on, as far as they can fly.
+ */
+export function resolveAirMoves(state: GameState, landings: Map<string, Unit>): void {
   for (const u of Object.values(state.units)) {
     if (u.order?.do !== 'move' || !isAircraft(u)) continue;
-    if (canRebase(state, u, u.order.to)) u.at = u.order.to;
+    const carrier = landings.get(u.id);
+    const to = carrier && state.units[carrier.id] ? carrier.at : u.order.to;
+    if (canRebase(state, u, to)) u.at = to;
     else tell(state, u.owner, { type: 'blocked', unit: u.type, at: u.at } as never);
     u.order = null;
   }

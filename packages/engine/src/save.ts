@@ -5,9 +5,10 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -28,16 +29,29 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       wonders: [],
     })),
   }),
-  // Version 4: units gained experience, and what players remember of a city gained its strength.
+  // Wonders, specialists and trade routes.
   3: (old) => {
-    // biome-ignore lint/suspicious/noExplicitAny: an old match has no type any more
-    const s = old as any;
-    for (const u of Object.values<object>(s.units)) Object.assign(u, { xp: 0, perks: [], pick: null });
-    // Corrected as soon as the player next sees the city.
-    for (const p of s.players)
-      for (const k of p.known)
-        if (k?.city) k.city.strength = Math.round(12 + k.city.size + (k.city.maxHp - 100) / 3);
-    return s;
+    const cities = old.cities as Record<string, object>;
+    return {
+      ...old,
+      wonders: {},
+      cities: Object.fromEntries(
+        Object.entries(cities).map(([id, c]) => [
+          id,
+          { ...c, wonders: [], specialists: {}, trade: null, route: null },
+        ]),
+      ),
+    };
+  },
+  // Units gained experience and promotions.
+  4: (old) => {
+    const units = old.units as Record<string, object>;
+    return {
+      ...old,
+      units: Object.fromEntries(
+        Object.entries(units).map(([id, u]) => [id, { ...u, xp: 0, perks: [], pick: null }]),
+      ),
+    };
   },
 };
 
@@ -48,10 +62,18 @@ export function deserialize(json: string): GameState {
   if (!Number.isInteger(saved?.version)) throw new Error('This is not a saved match');
   if (saved.version > SAVE_VERSION)
     throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
+  const upgraded = saved.version < SAVE_VERSION;
   while (saved.version < SAVE_VERSION) {
     const step = MIGRATIONS[saved.version];
     if (!step) throw new Error(`No way to upgrade a match from version ${saved.version}`);
     saved = { ...step(saved), version: saved.version + 1 };
   }
-  return saved as unknown as GameState;
+  const state = saved as unknown as GameState;
+  if (upgraded) dropImpossible(state);
+  return state;
+}
+
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+function dropImpossible(state: GameState): void {
+  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
 }

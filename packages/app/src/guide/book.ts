@@ -6,6 +6,7 @@
 import {
   ALLY,
   BUILDINGS,
+  BUY_RATE,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
@@ -15,6 +16,7 @@ import {
   FRIEND,
   featureDef,
   HILL_YIELDS,
+  HOST_GOLD,
   IMPROVEMENTS,
   isSeat,
   isTown,
@@ -23,6 +25,7 @@ import {
   RESOURCES,
   researchCost,
   resourceDef,
+  SETTINGS,
   SPEEDS,
   type SpeedId,
   TECHS,
@@ -35,20 +38,24 @@ import {
   UNITS,
   UNITS_PER_SOURCE,
   type View,
+  WONDERS,
+  type WonderDef,
   type Yields,
 } from '@strata/engine';
 import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
+import { buildingEffects, wonderEffects } from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
   ['building', 'Buildings', 'city'],
+  ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
   ['land', 'Land and sea', 'land'],
-  ['wonder', 'Natural wonders', 'land'],
+  ['natural', 'Natural wonders', 'land'],
   ['civ', 'Countries', 'country'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
@@ -127,8 +134,42 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Cities and growth',
     [
       `A new city needs at least ${CITY_SPACING - 1} empty tiles between it and any other city. It uses land up to ${CITY_RADIUS} tiles away.`,
-      'Each citizen works one tile and eats 2 food a turn. Citizens pick the most useful tiles by themselves. Spare food is stored until the city grows. A city that runs out of food shrinks.',
+      'Each citizen eats 2 food a turn, and works a tile or a job in a building. Those on the land pick the most useful tiles by themselves. Spare food is stored until the city grows. A city that runs out of food shrinks.',
       'Culture pushes a city’s borders outward, one tile at a time.',
+    ],
+  ],
+  [
+    'happiness',
+    'Happiness',
+    [
+      'Every city is joyful, content, unhappy or in unrest. Joyful cities work 10% better and grow faster. Unhappy ones work 15% worse and grow at half speed. In unrest a city works 35% worse and does not grow.',
+      'Big cities get crowded, and it is harder to please people when you rule many cities or are at war. Luxuries such as silk and spices help every city, once a Worker has improved them. So do buildings such as an Amphitheatre, and some wonders.',
+      'To see what is adding and taking away, select a city and tap its mood.',
+    ],
+  ],
+  [
+    'specialists',
+    'Citizens with jobs',
+    [
+      'Some buildings have room for scholars, merchants, engineers or artists. Someone with a job makes science, gold, production or culture instead of working the land, and makes more in each new era.',
+      'Choose how many of each under People on the city screen. When there is no land left to work, people take open jobs by themselves.',
+    ],
+  ],
+  [
+    'trade',
+    'Trade routes',
+    [
+      'Each city can send one trade route to a city you know, up to a limit for your country. Technologies such as Currency raise the limit, and so do some buildings and wonders.',
+      `Trade with another country brings gold and science, and gives them ${HOST_GOLD} gold a turn. Trade between your own cities brings food and production. Traders also tell you what is happening in the city they visit.`,
+      'Routes start and stop when the turn ends. War ends every route between the two sides.',
+    ],
+  ],
+  [
+    'wonders',
+    'World wonders',
+    [
+      'Wonders are real landmarks and great projects. Each can be built once in a match, by one country, and stays for good, even if the city falls.',
+      'Nobody is told that you are building one. Everyone hears when it is finished. If two countries finish the same wonder in the same turn, chance decides. If you miss out, half your work comes back as gold.',
     ],
   ],
   [
@@ -137,6 +178,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Production is how fast a city makes units and buildings. You can switch to something else at any time: work already done on each item is kept.',
       'A city with nothing to make turns its production into a little gold.',
+      `You can also pay to finish something when the turn ends, for ${BUY_RATE} gold for each point of production still missing. You get the gold back if you change your mind before ending your turn. Wonders cannot be bought.`,
     ],
   ],
   [
@@ -247,7 +289,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Winning the match',
     [
       'The match ends when only one country is left, or after its last turn, when the highest score wins.',
-      'Score comes from technologies, cities, citizens, buildings and land. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders and land. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -267,6 +309,7 @@ const builds = [
     tech: d.tech,
     later: undefined,
   })),
+  ...listOf(WONDERS).map(([id, d]) => ({ id: `wonder:${id}` as EntryId, tech: d.tech, later: undefined })),
   ...listOf(IMPROVEMENTS).map(([id, d]) => ({
     id: `improvement:${id}` as EntryId,
     tech: d.tech,
@@ -356,9 +399,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
-    const effect = [yieldText(d.yields), yieldText(d.percent, '%'), d.defence ? `+${d.defence} defence` : '']
-      .filter(Boolean)
-      .join(', ');
+    const effect = buildingEffects(id);
     add({
       id: `building:${id}`,
       name: d.name,
@@ -380,6 +421,25 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ],
       ]),
       sources: sources(d),
+    });
+  }
+
+  for (const [id] of listOf(WONDERS)) {
+    const d: WonderDef = WONDERS[id];
+    add({
+      id: `wonder:${id}`,
+      name: d.name,
+      brief: wonderEffects(id),
+      body: story(d),
+      facts: known([
+        ['Real place', d.place],
+        ['Gives', wonderEffects(id)],
+        ['Cost', `${itemCost(`wonder:${id}`, speed)} production`],
+        ['Where', d.near && `Cities within 2 tiles of ${SETTINGS[d.near].text}`],
+        ['How many', 'One in the whole world'],
+      ]),
+      links: some([['Needs', tech(d.tech)]]),
+      sources: d.sources,
     });
   }
 
@@ -453,7 +513,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
 
   for (const [id, d] of listOf(NATURAL_WONDERS))
     add({
-      id: `wonder:${id}`,
+      id: `natural:${id}`,
       name: d.name,
       brief: yieldText(d.yields),
       body: story(d),

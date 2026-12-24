@@ -1,4 +1,3 @@
-import { cityStrength } from './combat.ts';
 import { UNITS } from './content/units.ts';
 import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
@@ -12,9 +11,9 @@ export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   owner: c.owner,
   size: c.size,
   hp: c.hp,
-  maxHp: cityMaxHp(c),
-  strength: Math.round(cityStrength(state, c)),
+  maxHp: cityMaxHp(state, c),
   ...(c.capital ? { capital: true as const } : {}),
+  ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
 });
 
 /** Tiles a seat can see right now: around its units and cities, and across its own land. */
@@ -23,7 +22,12 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
   for (const u of Object.values(state.units))
     if (u.owner === seat) for (const t of disc(state.grid, u.at, sightOf(u))) seen[t] = 1;
   for (const c of Object.values(state.cities))
-    if (c.owner === seat) for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
+    if (c.owner === seat) {
+      for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
+      // Traders bring back news of the city they visit.
+      const end = c.route ? state.cities[c.route] : undefined;
+      if (end) seen[end.at] = 1;
+    }
   state.tiles.forEach((t, i) => {
     if (t.o === seat) for (const n of disc(state.grid, i, 1)) seen[n] = 1;
   });

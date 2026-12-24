@@ -205,7 +205,7 @@ export function sackCity(state: GameState, city: City, by: Unit): void {
   const gold = Math.floor(p.gold * 0.3);
   p.gold = Math.round((p.gold - gold) * 10) / 10;
   city.size = Math.max(1, city.size - 1);
-  city.hp = Math.round(cityMaxHp(city) / 2);
+  city.hp = Math.round(cityMaxHp(state, city) / 2);
   delete state.units[by.id];
   tell(state, p.seat, { type: 'sacked', city: city.name, gold, at: city.at } as never);
 }

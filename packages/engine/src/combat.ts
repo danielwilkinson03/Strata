@@ -1,4 +1,4 @@
-import { BUILDINGS } from './content/buildings.ts';
+import { cityDefence } from './cities.ts';
 import { levelOf, MAX_XP } from './content/perks.ts';
 import { type Role, UNITS } from './content/units.ts';
 import type { Rng } from './rng.ts';
@@ -31,8 +31,7 @@ export function cityStrength(state: GameState, c: City): number {
       .filter((u) => isMilitary(u) && !isAircraft(u))
       .map((u) => unitStrength(state, u, 'attack')),
   );
-  const walls = c.buildings.reduce((sum, b) => sum + (BUILDINGS[b].defence ?? 0), 0);
-  return 12 + 6 * eraOfOwner(state, c.owner) + c.size + walls + garrison * 0.5;
+  return 12 + 6 * eraOfOwner(state, c.owner) + c.size + cityDefence(state, c) + garrison * 0.5;
 }
 
 /** The enemy a seat would hit on this tile: a city first, then its best defender. */

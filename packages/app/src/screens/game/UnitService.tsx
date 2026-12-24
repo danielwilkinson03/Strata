@@ -148,7 +148,11 @@ export function ServiceOrders({
         </button>
       )}
       {offer && (
-        <button type="button" disabled={locked || !offer.affordable} onClick={() => order({ do: 'upgrade' })}>
+        <button
+          type="button"
+          disabled={locked || !offer.affordable}
+          onClick={() => order({ do: 'upgrade', into: offer.to })}
+        >
           Upgrade to {UNITS[offer.to].name} ({offer.cost} gold)
         </button>
       )}

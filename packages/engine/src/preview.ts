@@ -2,11 +2,13 @@
  * What a fight would probably look like, worked out only from what the player is shown. Whether a rival is
  * dug in is secret, so the ranges allow for it.
  */
-import { UNITS } from './content/units.ts';
+import { ERAS } from './content/eras.ts';
+import { techDef } from './content/techs.ts';
+import { UNITS, type UnitTypeId } from './content/units.ts';
 import { distance } from './hex.ts';
 import { airDefencePower, airGuardPower, damageAt, powerOf, SHOT_AT_CITY, type Stance } from './strength.ts';
 import type { View, ViewCity, ViewUnit } from './types.ts';
-import { RAIDERS } from './world/owners.ts';
+import { calendarEra, isTown, RAIDERS } from './world/owners.ts';
 import { crossing } from './world/rivers.ts';
 
 export interface Preview {
@@ -56,6 +58,29 @@ const sceneOf = (view: View, u: ViewUnit) => {
   };
 };
 
+/**
+ * Least and most strength a city may have. Its owner's era is secret, so this allows for one more or less
+ * than the player's own, and for at least the era of the soldiers seen guarding it.
+ */
+function cityPower(view: View, c: ViewCity): [number, number] {
+  const guards = view.units.filter(
+    (u) => u.at === c.at && UNITS[u.type].kind === 'military' && UNITS[u.type].domain !== 'air',
+  );
+  const garrison = Math.max(0, ...guards.map((u) => powerOf(u, sceneOf(view, u), 'attack')));
+  const known = 12 + c.size + (c.maxHp - 100) / 3 + garrison * 0.5;
+  const at = (era: number) => known + 6 * Math.min(ERAS.length - 1, Math.max(0, era));
+  // Towns keep up with the calendar, which everyone knows.
+  if (isTown(c.owner)) return [at(townEra(view)), at(townEra(view))];
+  const shown = Math.max(0, ...guards.map((u) => eraOfUnit(u.type)));
+  const low = Math.max(view.you.era - 1, shown);
+  return [at(low), at(Math.max(view.you.era + 1, low))];
+}
+const townEra = (view: View): number => calendarEra(view.turn, view.turnLimit) - 1;
+const eraOfUnit = (type: UnitTypeId): number => {
+  const { tech } = UNITS[type];
+  return tech ? techDef(tech).era : 0;
+};
+
 export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enemies): Preview | null {
   const target = visibleTarget(view, at, enemies);
   const def = UNITS[u.type];
@@ -68,7 +93,7 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
   const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city') * river;
   const stance: Stance = shooting ? 'defend-shot' : 'defend';
-  let [weak, strong] = [target.city?.strength ?? 0, target.city?.strength ?? 0];
+  let [weak, strong] = target.city ? cityPower(view, target.city) : [0, 0];
   if (target.unit) {
     const foe = { ...target.unit };
     const foeScene = sceneOf(view, foe);

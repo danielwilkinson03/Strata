@@ -13,6 +13,7 @@ import {
   UNIT_IDS,
   UNITS,
   type UnitTypeId,
+  upgradeOffer,
   upgradesOf,
   viewFor,
 } from '../src/index.ts';
@@ -151,7 +152,7 @@ describe('upgrades', () => {
     const { state, unit } = ready(100);
     unit[0]!.xp = 12;
     unit[0]!.perks = ['cover'];
-    expect(act(state, 0, order('u0', { do: 'upgrade' })).ok).toBe(true);
+    expect(act(state, 0, order('u0', { do: 'upgrade', into: 'crossbowman' })).ok).toBe(true);
     expect(unit[0]!.type).toBe('archer');
     endTurn(state);
     expect(unit[0]).toMatchObject({ type: 'crossbowman', xp: 12, perks: ['cover'], order: null });
@@ -159,10 +160,16 @@ describe('upgrades', () => {
   });
   it('never promises the same gold twice, and needs your own land', () => {
     const { state } = ready(100);
-    expect(act(state, 0, order('u0', { do: 'upgrade' })).ok).toBe(true);
-    expect(act(state, 0, order('u1', { do: 'upgrade' }))).toEqual({ ok: false, error: 'too-expensive' });
+    expect(act(state, 0, order('u0', { do: 'upgrade', into: 'crossbowman' })).ok).toBe(true);
+    expect(act(state, 0, order('u1', { do: 'upgrade', into: 'crossbowman' }))).toEqual({
+      ok: false,
+      error: 'too-poor',
+    });
     delete state.tiles[1000]!.o;
-    expect(act(state, 0, order('u0', { do: 'upgrade' }))).toEqual({ ok: false, error: 'not-allowed' });
+    expect(act(state, 0, order('u0', { do: 'upgrade', into: 'crossbowman' }))).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
     endTurn(state);
     expect(eventsOf(state, 0, 'upgrade-failed')).toHaveLength(1);
     expect(state.players[0]!.gold).toBeGreaterThanOrEqual(80);
@@ -180,8 +187,52 @@ describe('upgrades that need a resource', () => {
     Object.assign(state.players[0]!, { gold: 9999 }).techs.push('combustion');
     own(state, 0, 1100, { r: 'oil', i: 'mine' });
     for (const t of [1000, 1002]) own(state, 0, t);
-    expect(act(state, 0, order('u0', { do: 'upgrade' })).ok).toBe(true);
-    expect(act(state, 0, order('u1', { do: 'upgrade' }))).toEqual({ ok: false, error: 'not-allowed' });
+    expect(act(state, 0, order('u0', { do: 'upgrade', into: 'tank' })).ok).toBe(true);
+    expect(act(state, 0, order('u1', { do: 'upgrade', into: 'tank' }))).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+  });
+  it('give each unit exactly what it was offered, whoever was asked first', () => {
+    const { state, unit } = arena([
+      { type: 'galleon', owner: 0, at: 1000 },
+      { type: 'galleon', owner: 0, at: 1002 },
+      { type: 'tank', owner: 0, at: 1004 },
+      { type: 'tank', owner: 0, at: 1006 },
+    ]);
+    Object.assign(state.players[0]!, { gold: 9999 }).techs.push('combustion', 'bulk-steel', 'steam-power');
+    own(state, 0, 1100, { r: 'oil', i: 'mine' });
+    own(state, 0, 1101, { r: 'coal', i: 'mine' });
+    for (const t of [1000, 1002]) own(state, 0, t);
+    syncVision(state);
+    for (const [id, into] of [
+      ['u1', 'destroyer'],
+      ['u0', 'ironclad'],
+    ] as const) {
+      const v = viewFor(state, 0);
+      expect(upgradeOffer(v, v.units.find((u) => u.id === id)!)!.to).toBe(into);
+      expect(act(state, 0, order(id, { do: 'upgrade', into })).ok).toBe(true);
+    }
+    endTurn(state);
+    expect(unit.slice(0, 2).map((u) => u.type)).toEqual(['ironclad', 'destroyer']);
+  });
+  it('cannot use gold already promised to a town, or the other way round', () => {
+    const { state } = arena([{ type: 'archer', owner: 0, at: 1000 }]);
+    state.players[0]!.techs.push('guilds');
+    state.players[0]!.gold = 100;
+    own(state, 0, 1000);
+    state.towns = [
+      { id: 'samarkand', owner: 101, city: 't', met: [0], standing: [0, 0, 0, 0, 0], ally: null },
+    ];
+    state.cities.t = city('t', 101, 1200);
+    const upgrade = order('u0', { do: 'upgrade', into: 'crossbowman' });
+    const gift = (gold: number) => ({ type: 'gift', town: 101, gold }) as const;
+    expect(act(state, 0, gift(100)).ok).toBe(true);
+    expect(act(state, 0, upgrade)).toEqual({ ok: false, error: 'too-poor' });
+    act(state, 0, gift(0));
+    expect(act(state, 0, upgrade).ok).toBe(true);
+    expect(act(state, 0, gift(100)).ok).toBe(false);
+    expect(act(state, 0, gift(20)).ok).toBe(true);
   });
 });
 
@@ -394,6 +445,15 @@ describe('aircraft', () => {
     endTurn(state);
     expect(state.units.u0).toBeUndefined();
   });
+  it('follow a carrier that sails while they are on their way to it', () => {
+    const { state, unit } = sky([{ type: 'carrier', owner: 0, at: 1003 }]);
+    for (const t of [1003, 1004]) state.tiles[t]!.t = 'coast';
+    syncVision(state);
+    expect(act(state, 0, order('u0', { do: 'move', to: 1003 })).ok).toBe(true);
+    expect(act(state, 0, order('u2', { do: 'move', to: 1004 })).ok).toBe(true);
+    endTurn(state);
+    expect([unit[0]!.at, unit[2]!.at]).toEqual([1004, 1004]);
+  });
   it('are lost when their city falls', () => {
     const { state, unit } = sky();
     state.cities.a!.hp = 0;
@@ -446,6 +506,20 @@ describe('nuclear weapons', () => {
     expect(eventsOf(state, 1, 'nuke')).toMatchObject([{ by: 0, at: 1006 }]);
     expect(eventsOf(state, 2, 'nuke')).toHaveLength(1);
     expect(eventsOf(state, 2, 'nuke')[0]).not.toHaveProperty('at');
+  });
+  it('tells everyone it hurt what they lost, even if nobody died', () => {
+    const { state, unit } = silo([{ type: 'exosuit-infantry', owner: 2, at: 1008 }]);
+    war(state, 0, 2);
+    own(state, 2, 1007, { i: 'farm' });
+    unit[4]!.at = 1007;
+    delete state.units.u2;
+    state.players[2]!.met = [];
+    syncVision(state);
+    act(state, 0, launch);
+    endTurn(state);
+    expect(unit[4]!.hp).toBeLessThan(100);
+    expect(eventsOf(state, 2, 'nuke')).toMatchObject([{ at: 1006 }]);
+    expect(eventsOf(state, 2, 'nuke-loss')).toMatchObject([{ units: 0, hurt: 1, land: 1 }]);
   });
   it('cannot touch a country at peace, and never says so about one that is out of sight', () => {
     const near = silo([{ type: 'worker', owner: 2, at: 1005 }]);
@@ -546,6 +620,49 @@ describe('fight preview', () => {
     expect(most()).toBeLessThan(dry);
     state.units.u0!.perks = ['marines'];
     expect(most()).toBe(dry);
+  });
+});
+
+describe('what rivals learn', () => {
+  it('never includes the era behind a city, or a submarine in its port', () => {
+    const { state } = arena([{ type: 'scout', owner: 0, at: 1001 }]);
+    state.cities.b = { ...city('b', 1, 1003), size: 5 };
+    war(state, 0, 1);
+    syncVision(state);
+    const seen = () => JSON.stringify(viewFor(state, 0).cities);
+    const before = seen();
+    state.players[1]!.techs.push('mass-production');
+    state.units.sub = { ...state.units.u0!, id: 'sub', type: 'submarine', owner: 1, at: 1003 };
+    syncVision(state);
+    expect(seen()).toBe(before);
+    expect(viewFor(state, 0).units.some((u) => u.id === 'sub')).toBe(false);
+  });
+});
+
+describe('training', () => {
+  it('gives new soldiers a head start from the buildings of their city', () => {
+    const { state } = arena([]);
+    state.cities.a = {
+      ...city('a', 0, 1000),
+      buildings: ['barracks'],
+      making: 'unit:warrior',
+      stock: { 'unit:warrior': 999 },
+    };
+    endTurn(state);
+    expect(Object.values(state.units).find((u) => u.type === 'warrior')).toMatchObject({ xp: 10 });
+  });
+  it('does not let pillaging hide a wound and heal it twice', () => {
+    const { state, unit } = arena([
+      { type: 'warrior', owner: 0, at: 1000, hp: 60 },
+      { type: 'archer', owner: 1, at: 1002, order: { do: 'shoot', to: 1000 } },
+    ]);
+    war(state, 0, 1);
+    own(state, 1, 1000, { i: 'farm' });
+    syncVision(state);
+    expect(act(state, 0, order('u0', { do: 'pillage' })).ok).toBe(true);
+    endTurn(state);
+    const [hit] = eventsOf(state, 0, 'fight') as unknown as { taken: number }[];
+    expect(unit[0]!.hp).toBe(60 - hit!.taken + 20);
   });
 });
 

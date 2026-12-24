@@ -9,6 +9,7 @@ import {
   scoreOf,
   seededRng,
   serialize,
+  viewFor,
   type World,
 } from '@strata/engine';
 
@@ -34,6 +35,7 @@ for (const speed of speeds)
     let captures = 0;
     const made = new Map<string, number>();
     const news = new Map<string, number>();
+    const moods: Record<string, number> = {};
     for (let step = nextStep(s); step; step = nextStep(s)) {
       const t = performance.now();
       const before = Object.keys(s.wars).length;
@@ -47,6 +49,9 @@ for (const speed of speeds)
             made.set(e.item.slice(5), (made.get(e.item.slice(5)) ?? 0) + 1);
           news.set(e.type, (news.get(e.type) ?? 0) + 1);
         }
+        for (const p of s.players)
+          for (const c of at % 10 ? [] : viewFor(s, p.seat).cities)
+            if (c.own) moods[c.own.happiness.mood] = (moods[c.own.happiness.mood] ?? 0) + 1;
         captures += s.players
           .flatMap((p) => p.events)
           .filter((e) => e.type === 'took-city' && e.turn === at).length;
@@ -61,6 +66,7 @@ for (const speed of speeds)
       `\n  eras every tenth of the match ${eras.join(' ')}, wars ${wars}, captures ${captures}`,
       `\n  units made: ${list(made)}`,
       `\n  news: ${list(news)}`,
+      `\n  wonders ${s.players.map((p) => Object.values(s.wonders).filter((w) => w.seat === p.seat).length).join(' ')}, buildings per city ${cities.map((c) => Math.round(c.reduce((a, x) => a + x.buildings.length, 0) / (c.length || 1))).join(' ')}, routes ${cities.map((c) => c.filter((x) => x.route).length).join(' ')}, gold ${s.players.map((p) => Math.round(p.gold)).join(' ')}, moods ${JSON.stringify(moods)}`,
       `\n  towns' allies ${allies || 'none'}, camps ${s.camps.length}, wonders found ${s.players.map((p) => p.wonders.length).join(' ')}`,
       `\n  ${Math.round(performance.now() - started)} ms, slowest step ${slowest.toFixed(1)} ms, save ${Math.round(serialize(s).length / 1024)} KB`,
     );
