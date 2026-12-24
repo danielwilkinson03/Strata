@@ -254,7 +254,7 @@ describe('traders', () => {
       state.players[0]!.known[i] = { rd: 1, ...(state.players[0]!.known[i] || {}) };
     expect(secret).toBe(plain);
     expect(gold()).toBeGreaterThan(plain);
-    expect(routeYields(true, 5, 2, 2).gold).toBeGreaterThan(routeYields(true, 5, 2, 1).gold!);
+    expect(routeYields(true, 5, 2, 1, 2).gold).toBeGreaterThan(routeYields(true, 5, 2, 1, 1).gold!);
   });
 });
 

@@ -133,7 +133,7 @@ describe('saved matches', () => {
   });
 
   it('lays roads in a match that began without them', () => {
-    const file = new URL('./fixtures/match-v10.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v11.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.tiles.some((t) => t.rd)).toBe(false);
     for (const p of s.players) p.kind = 'bot';

@@ -14,9 +14,11 @@ import {
   CITY_SPACING,
   CIVS,
   COLLECTION,
+  DEEDS,
   DIFFICULTIES,
   DIG_TECH,
   dealTurns,
+  deedTurns,
   ERAS,
   FEATURES,
   FRIEND,
@@ -35,7 +37,10 @@ import {
   MANNERS,
   MISSIONS,
   MOST_BELIEFS,
+  MOST_CEDED,
+  MOST_GOOD,
   MOVE_PARTS,
+  merchantRate,
   missionTurns,
   NATURAL_WONDERS,
   noticeTurns,
@@ -46,6 +51,7 @@ import {
   PEOPLE,
   PERSON_KINDS,
   POLICIES,
+  PRAISE_TRUST,
   PROJECT_IDS,
   PROJECTS,
   RENOWN_BOOSTS,
@@ -54,6 +60,7 @@ import {
   RENOWN_WIN_TECH,
   RESOURCES,
   ROADS,
+  reasonTurns,
   researchCost,
   resourceDef,
   SETTINGS,
@@ -61,6 +68,7 @@ import {
   SPEEDS,
   SPY_TECHS,
   type SpeedId,
+  START_TRUST,
   scaled,
   TECHS,
   TERRAIN,
@@ -75,8 +83,11 @@ import {
   UNITS_PER_SOURCE,
   VICTORIES,
   type View,
+  VOWS,
   WONDERS,
   type WonderDef,
+  warningTurns,
+  wordTurns,
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
@@ -100,6 +111,7 @@ export const SECTIONS = [
   ['person', 'Great people', 'people'],
   ['treasure', 'Treasures', 'wonder'],
   ['pact', 'Treaties', 'book'],
+  ['promise', 'Promises', 'done'],
   ['mission', 'Spy missions', 'sight'],
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
@@ -263,7 +275,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Each city can send one trade route to a city you know, up to a limit for your country. Technologies such as Currency raise the limit, and so do some buildings and wonders.',
       `Trade with another country brings gold and science, and gives them ${HOST_GOLD} gold a turn. Trade between your own cities brings food and production. Traders also tell you what is happening in the city they visit.`,
-      'Traders on land leave a road behind, and earn more once it is complete. Routes start and stop when the turn ends. War ends every route between the two sides.',
+      'Traders on land leave a road behind, and earn more once it is complete. Routes start and stop when the turn ends. War and embargoes end every route between the two sides.',
     ],
   ],
   [
@@ -379,6 +391,8 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'You can declare war on anyone you have met. War starts when the turn ends, so the other side always gets one full turn of warning.',
       'Peace needs both sides. An offer stays open for the other side’s next turn.',
+      `Peace can also be a bargain. Under Treaties and trade, offer or ask for gold, gold each turn, treasures, promises and up to ${MOST_CEDED} cities from each side. A city changes hands with its people, buildings and wonders. Its soldiers and treasures go home. Nobody can give up a capital or their last city.`,
+      'Peace terms are carried out after the fighting of that turn. If a promised city has fallen by then, the whole deal is off, all gold is returned and the war goes on.',
     ],
   ],
   [
@@ -395,10 +409,31 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'deals',
     'Trading with countries',
     [
-      'You can offer gold, resources, treasures and treaties, and ask for gold, resources and treaties in return. They see your offer when the turn ends, and have one turn to accept it.',
+      'You can offer gold, resources, treasures, promises and treaties, and ask for gold, resources, promises and treaties in return. Cities can only change hands to end a war. They see your offer when the turn ends, and have one turn to accept it.',
       `Gold and treasures change hands at once. Gold by the turn and resources are delivered for ${DEAL_TURNS} turns at standard speed. You can only ask for a resource you have seen on their land.`,
-      'A deal is carried out completely or not at all. If one side can no longer keep its part when the turn ends, nothing changes hands. Gold you owe this turn, or have offered, is set aside, so you cannot spend it by accident. If someone cannot pay or deliver what they owe each turn, that deal ends. You can only promise as much gold each turn as you earn, and you cannot pass on what you receive from others.',
-      'War ends every deal and treaty between the two sides.',
+      'A deal is carried out completely or not at all. If one side can no longer keep its part when the turn ends, nothing changes hands. Gold you owe this turn, or have offered, is set aside, so you cannot spend it by accident. If someone cannot pay or deliver what they owe each turn, that deal ends and they lose trust. You can only promise as much gold each turn as you earn, and you cannot pass on what you receive from others.',
+      'War ends every deal, promise and treaty between the two sides.',
+    ],
+  ],
+  [
+    'reputation',
+    'Trust and reputation',
+    [
+      `Every country is trusted from 0 to 100, and starts at ${START_TRUST}. Countries remember what others do, and forget slowly. You only know about countries you have met.`,
+      `Attacking without a good reason costs ${-DEEDS['surprise-war'].trust}, breaking a promise ${-DEEDS['broke-promise'].trust} and using a nuclear weapon ${-DEEDS.nuke.trust}. Keeping a promise to the end earns ${DEEDS['kept-promise'].trust}, and keeping up a deal ${DEEDS['kept-deal'].trust}. Good deeds add at most ${MOST_GOOD} together.`,
+      `A war for a good reason costs only ${-DEEDS['just-war'].trust}. Good reasons are a broken promise or deal, a spy you caught, an earlier attack on you, a city taken from you, an attack without reason on someone else, a nuclear weapon, and being close to winning. Most last ${reasonTurns('standard')} turns at standard speed. A reason counts for one war, and a peace deal settles old scores.`,
+      `Without a reason, condemn them in public first. After ${warningTurns('standard')} turns at standard speed a war costs ${-DEEDS['warned-war'].trust}.`,
+      `Praise adds ${PRAISE_TRUST} to someone’s trust for ${wordTurns('standard')} turns at standard speed, and condemning takes ${PRAISE_TRUST} away.`,
+      `Foreign trade pays a fully trusted country ${Math.round((merchantRate(100) - 1) * 100)}% more, and one that nobody trusts ${Math.round((1 - merchantRate(0)) * 100)}% less. Goodwill in independent towns fades more slowly the more you are trusted. Bots also look at trust before they sign or attack.`,
+    ],
+  ],
+  [
+    'embargoes',
+    'Embargoes',
+    [
+      'An embargo stops all trade routes and resources between you and one other country. Start or lift it under Rivals, by tapping their trust. It begins when the turn ends, and everyone who knows you both hears of it.',
+      'It ends running deals that include resources, which counts as not keeping them up. Treaties go on, but you cannot refuse to trade with an ally.',
+      'You can ask others to join in as part of a deal. If they lift it before the time is up, they have broken a promise.',
     ],
   ],
   [
@@ -407,7 +442,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       `Your first spy comes with ${techDef(SPY_TECHS[0]!).name}, and three later technologies bring one more each. Send them from Rivals, under Spies. The journey is part of the mission.`,
       `A spy gets better with each success, up to twice, and each time adds ${SKILL_ODDS} to the chance in a hundred. A spy of yours set to catch others takes ${GUARD_ODDS} away from every foreign spy in that city.`,
-      'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, and you wait a while for a new one.',
+      'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, you lose some trust, and you wait a while for a new one.',
       'Allies cannot spy on each other.',
     ],
   ],
@@ -870,6 +905,28 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       sources: d.sources,
     });
   }
+  for (const [id, d] of listOf(VOWS))
+    add({
+      id: `promise:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.blurb, ...story(d)],
+      facts: [
+        ['Lasts', `${dealTurns(speed)} turns`],
+        [
+          'If kept',
+          `+${DEEDS['kept-promise'].trust} trust, fading over ${deedTurns('kept-promise', speed)} turns`,
+        ],
+        [
+          'If broken',
+          `−${-DEEDS['broke-promise'].trust} trust, fading over ${deedTurns('broke-promise', speed)} turns`,
+        ],
+      ],
+      links: [
+        ['How it works', ['guide:reputation', ...(id === 'embargo' ? (['guide:embargoes'] as const) : [])]],
+      ],
+      sources: d.sources,
+    });
   for (const [id, d] of listOf(MISSIONS)) {
     const turns = missionTurns(id, speed);
     add({

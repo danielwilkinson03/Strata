@@ -11,8 +11,8 @@ import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
-import { resolveDeals } from './deals.ts';
-import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
+import { finishPeace, resolveDeals } from './deals.ts';
+import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
@@ -23,7 +23,7 @@ import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
-import { endWarRoutes, resolveTrade, resolveTraders } from './trade.ts';
+import { endClosedRoutes, resolveTrade, resolveTraders } from './trade.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
@@ -70,7 +70,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTraders(state);
   usePeople(state);
   resolveSpies(state, rng);
-  const harvest = resolveEconomy(state, rng);
+  const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
@@ -81,9 +81,9 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   resolveTowns(state, rng);
   const elected = resolveCouncil(state);
-  for (const [a, b] of peace) makePeace(state, a, b);
+  finishPeace(state, peace);
   resolveDiplomacy(state);
-  endWarRoutes(state);
+  endClosedRoutes(state);
   syncVision(state);
   findPlaces(state, rng);
   findWonders(state);

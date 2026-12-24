@@ -19,8 +19,9 @@ import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './conte
 import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
+import type { VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
-import { type Deal, pactBetween, type Terms } from './diplomacy.ts';
+import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
@@ -44,6 +45,7 @@ import {
   treasureRoom,
   treasuresIn,
 } from './society.ts';
+import { tradeOpen } from './standing.ts';
 import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
@@ -52,16 +54,17 @@ import { checkAccept, checkProposal } from './turn/deals.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
-import type {
-  Action,
-  ActionError,
-  ActionResult,
-  City,
-  GameState,
-  Item,
-  Order,
-  Player,
-  Unit,
+import {
+  type Action,
+  type ActionError,
+  type ActionResult,
+  type City,
+  type GameState,
+  type Item,
+  type Order,
+  type Player,
+  SEATS,
+  type Unit,
 } from './types.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
@@ -119,7 +122,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const MOST_GOLD = 100_000;
 function parseTerms(v: unknown): Terms | null {
   if (!isRecord(v)) return null;
-  const { gold, income, resources, treasures } = v;
+  const { gold, income, resources, treasures, cities, vows } = v;
   if (!isCount(gold) || gold > MOST_GOLD || !isCount(income) || income > MOST_GOLD) return null;
   const list = <T extends object>(table: T, from: unknown): (keyof T & string)[] | null =>
     Array.isArray(from) &&
@@ -129,8 +132,16 @@ function parseTerms(v: unknown): Terms | null {
       ? [...from]
       : null;
   const [goods, works] = [list(RESOURCES, resources), list(TREASURES, treasures)];
-  return goods && works && { gold, income, resources: goods, treasures: works };
+  if (!goods || !works || !isSet(cities, MOST_CEDED, isId) || !isSet(vows, MOST_VOWS, isVow)) return null;
+  return { gold, income, resources: goods, treasures: works, cities: [...cities], vows: [...vows] };
 }
+const MOST_VOWS = 2 + SEATS;
+const isVow = (v: unknown): v is VowKey =>
+  v === 'no-war' ||
+  v === 'no-spies' ||
+  Array.from({ length: SEATS }, (_, seat) => `embargo:${seat}`).includes(v as string);
+const isSet = <T>(v: unknown, most: number, is: (x: unknown) => x is T): v is T[] =>
+  Array.isArray(v) && v.length <= most && new Set(v).size === v.length && v.every(is);
 function parseDeal(v: unknown): Deal | null {
   if (!isRecord(v) || !Array.isArray(v.pacts)) return null;
   const [give, take] = [parseTerms(v.give), parseTerms(v.take)];
@@ -193,6 +204,16 @@ export function parseAction(a: unknown): Action | null {
       if (a.deal === null) return { type: 'propose', seat: a.seat, deal: null };
       const deal = parseDeal(a.deal);
       return deal && { type: 'propose', seat: a.seat, deal };
+    }
+    case 'embargo':
+      return isCount(a.seat) && typeof a.on === 'boolean'
+        ? { type: 'embargo', seat: a.seat, on: a.on }
+        : null;
+    case 'statement': {
+      const { say } = a;
+      return isCount(a.seat) && (say === 'praise' || say === 'condemn' || say === null)
+        ? { type: 'statement', seat: a.seat, say }
+        : null;
     }
     case 'accept':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: 'accept', seat: a.seat, on: a.on } : null;
@@ -369,6 +390,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'propose':
     case 'accept':
     case 'end-pact':
+    case 'embargo':
+    case 'statement':
     case 'vote':
     case 'spy': {
       const error = planTalks(state, p, action);
@@ -398,7 +421,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
   }
 }
 
-type TalkAction = Extract<Action, { type: 'propose' | 'accept' | 'end-pact' | 'vote' | 'spy' }>;
+type TalkAction = Extract<
+  Action,
+  { type: 'propose' | 'accept' | 'end-pact' | 'embargo' | 'statement' | 'vote' | 'spy' }
+>;
 
 /** Deals, treaties, votes and spies. All of it stays secret until the turn ends. */
 function planTalks(state: GameState, p: Player, action: TalkAction): ActionError | null {
@@ -431,6 +457,21 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
         others.push({ seat, pact });
       }
       plan.leave = others;
+      return null;
+    }
+    case 'embargo':
+    case 'statement': {
+      const { seat } = action;
+      if (!p.met.includes(seat) || !state.players[seat]?.alive) return 'not-allowed';
+      if (action.type === 'statement') {
+        if (action.say) plan.words[seat] = action.say;
+        else delete plan.words[seat];
+        return null;
+      }
+      const now = state.embargoes.some((e) => e.by === p.seat && e.on === seat);
+      if (action.on === now) delete plan.embargo[seat];
+      else if (action.on && allied(state, p.seat, seat)) return 'treaty';
+      else plan.embargo[seat] = action.on;
       return null;
     }
     case 'vote': {
@@ -534,6 +575,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   const seen = p.known[at];
   if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
   if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
+  if (!tradeOpen(state, p.seat, seen.city.owner)) return 'embargo';
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
