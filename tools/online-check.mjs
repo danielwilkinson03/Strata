@@ -95,6 +95,13 @@ try {
   await goOnline(ben);
   await ben.getByText('Ask a friend who already plays').waitFor();
   await ben.screenshot({ path: path('shots/12-stranger.png') });
+  // Settings must not scold someone who has no match code yet.
+  await ben.getByRole('button', { name: 'Back' }).tap();
+  await ben.getByRole('button', { name: /^Settings/ }).tap();
+  await ben.getByText('once you have joined a friend’s match').scrollIntoViewIfNeeded();
+  await ben.screenshot({ path: path('shots/12-stranger-settings.png') });
+  await ben.getByRole('button', { name: 'Close', exact: true }).tap();
+  await ben.getByRole('button', { name: /^Play with friends/ }).tap();
   await ben.getByRole('button', { name: 'Join with a code' }).tap();
   await ben.getByLabel('Match code').fill(`Join my Strata match with this code: ${code}\n\nGet the game`);
   await ben.getByPlaceholder('Player').fill('Ben');
