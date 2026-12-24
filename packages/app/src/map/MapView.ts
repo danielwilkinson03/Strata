@@ -526,7 +526,8 @@ export class MapView {
   private part({ x, y }: Stage, orbit: Orbit, step: number): void {
     const changed = new Set<string>();
     for (const { model, copy } of this.items.get(this.filmCity(this.film!.wonder)?.at ?? -1) ?? []) {
-      if (!model.startsWith('cities/') || /square|walls/.test(model)) continue;
+      if (!/^(cities|wonders)\//.test(model) || /square|walls/.test(model)) continue;
+      if (model === `wonders/${this.film!.wonder}`) continue;
       const tall = (this.library.peek(model)?.tall ?? 0) * copy.scale;
       const to = inTheWay(orbit, copy.x - x, copy.y - y, tall) ? 0 : 1;
       const fade = copy.fade + Math.max(-step, Math.min(step, to - copy.fade));
