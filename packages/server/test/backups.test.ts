@@ -294,6 +294,22 @@ describe('backups', () => {
     expect((await automation('status')).state).toBe('ok');
   });
 
+  it('puts a match back with the days away its players have now, not the ones they had then', async () => {
+    const id = await newMatch('uma2', 'vic2');
+    const days = (n: number) => ({ from: clock - 1000, to: clock + n * 24 * 3_600_000 });
+    await call('dev.uma2', '/holiday', { holiday: days(3) });
+    await later();
+    await call('dev.uma2', '/holiday', { holiday: null });
+    const { to } = days(5);
+    await call('dev.vic2', '/holiday', { holiday: days(5) });
+    await wipe(bindings.MATCHES.getByName(id));
+    expect(await automation('restore')).toMatchObject({ restored: 1, failed: 0 });
+    expect((await call('dev.uma2', `/matches/${id}`)).update).toMatchObject({
+      here: [0],
+      holidays: [{ seat: 1, until: to }],
+    });
+  });
+
   it('keeps going when the backup database is missing or down, without holding up play', async () => {
     google.mode = 'no-database';
     const id = await newMatch('gus');

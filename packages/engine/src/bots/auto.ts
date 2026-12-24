@@ -8,6 +8,7 @@ import { autoTask, enterCost } from '../rules.ts';
 import { movesOf } from '../strength.ts';
 import type { View, ViewUnit } from '../types.ts';
 import { createMind, type Mind } from './mind.ts';
+import { findNear } from './scouting.ts';
 import { commandWorkers, flee } from './settling.ts';
 
 /** Health below which an explorer rests first. */
@@ -40,9 +41,9 @@ function commandExplorers(m: Mind): string[] {
   return done;
 }
 
-/** Sends it towards unexplored ground, as far as this turn allows. Returns whether there was any to go to. */
+/** Sends it to an abandoned settlement or towards unexplored ground, as far as this turn allows. Returns whether there was any to go to. */
 function explore(m: Mind, u: ViewUnit, avoid?: ReadonlySet<number>): boolean {
-  const to = frontier(m, u, avoid);
+  const to = findNear(m, u, avoid) ?? frontier(m, u, avoid);
   const path = to === null ? null : m.reach(u, to, avoid);
   if (to === null || !path?.length) return false;
   // The server picks its own way to wherever a unit is sent, so it is sent only as far as it gets.

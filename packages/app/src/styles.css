@@ -52,6 +52,7 @@ button:disabled {
   opacity: 0.55;
 }
 button:focus-visible,
+textarea:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
@@ -285,7 +286,7 @@ input {
 .news ul {
   list-style: none;
 }
-.news li button {
+.news li > button {
   width: 100%;
   border: 0;
   background: none;
@@ -696,7 +697,7 @@ nav.pair button {
 
 .sheet {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--keyboard, 0px);
   z-index: 2;
   display: flex;
   align-items: flex-end;
@@ -716,7 +717,7 @@ nav.pair button {
   position: relative;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100dvh - var(--top) - 24px);
+  max-height: calc(100dvh - var(--keyboard, 0px) - var(--top) - 24px);
   display: flex;
   flex-direction: column;
   padding: 8px 14px 0;
@@ -728,7 +729,7 @@ nav.pair button {
   animation: rise 0.18s ease-out;
 }
 .sheet > section[data-tall] {
-  height: calc(100dvh - var(--top) - 24px);
+  height: calc(100dvh - var(--keyboard, 0px) - var(--top) - 24px);
 }
 @keyframes rise {
   from {
@@ -1359,4 +1360,24 @@ summary {
 }
 .rival .row {
   background: var(--raised);
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+.when .countdown {
+  display: inline;
+}
+.when .countdown[data-soon] {
+  color: var(--bad);
+  font-weight: 700;
+}
+.news.offer {
+  padding: 10px 14px;
+  display: grid;
+  gap: 10px;
+}
+.night {
+  display: grid;
+  gap: 10px;
 }

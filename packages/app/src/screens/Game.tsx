@@ -2,11 +2,14 @@ import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatchSound } from '../audio/useSound.ts';
+import { ChatButton, ChatSheet, Cheers, friendsIn } from '../chat/Chat.tsx';
+import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
+import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
@@ -14,22 +17,16 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
+import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
-import { EndCheck, Fallen, More } from './game/Small.tsx';
+import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
-import {
-  needsOrders,
-  type Panel,
-  type Place,
-  rivalNeeds,
-  societyNeeds,
-  studyTime,
-  timeLeft,
-} from './game/shared.ts';
+import { needsOrders, type Panel, type Place, rivalNeeds, societyNeeds, studyTime } from './game/shared.ts';
 import { Talk } from './game/Talk.tsx';
 import { TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
@@ -40,21 +37,20 @@ interface Props {
   match: MatchUpdate;
   act: (turn: number, action: Action) => Promise<boolean>;
   onLeave: () => void;
+  /** Missing in practice matches, where nobody is ever hurried. */
+  onNight?: SetNight | undefined;
+  /** Null in a practice match. */
+  chat: Chat | null;
+  openChat?: number | undefined;
 }
 
-/** The time now, refreshed often enough for a countdown in minutes. */
-function useClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-export function Game({ match, act, onLeave }: Props) {
+export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props) {
   const { view } = match;
+  const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
+  const here = match.here.includes(view.seat);
+  /** Alone against bots there is nobody to hurry. */
+  const nights = !!onNight && here && !view.ending && match.here.length > 1;
   useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
@@ -65,7 +61,6 @@ export function Game({ match, act, onLeave }: Props) {
   const [panels, setPanels] = useState<Panel[]>([]);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
-  const left = timeLeft(match.deadline, useClock());
   const book = useMemo(() => buildBook(view.speed), [view.speed]);
   const locked = you.confirmed || !!view.ending || busy;
 
@@ -236,6 +231,10 @@ export function Game({ match, act, onLeave }: Props) {
   useEffect(() => {
     if (over) setPanels([{ at: 'ending' }]);
   }, [over]);
+  // After the panels a turn opens with, so that it lies on top of them.
+  useEffect(() => {
+    if (openChat) setPanels((p) => [...p.filter((o) => o.at !== 'chat'), { at: 'chat' }]);
+  }, [openChat]);
 
   const news = useMemo(() => newsSince(view, view.turn - 1).flatMap((t) => t.items), [view]);
   const [read, setRead] = useState(0);
@@ -339,10 +338,36 @@ export function Game({ match, act, onLeave }: Props) {
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+      case 'chat':
+        return chat ? (
+          <ChatSheet
+            key={key}
+            {...rest}
+            {...{ view, chat }}
+            {...(panel.to === undefined ? {} : { first: panel.to })}
+          />
+        ) : null;
       case 'society':
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
-        return <More key={key} {...rest} {...{ view, left, onLeave }} />;
+        return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
+      case 'night':
+        return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'places':
+        return <Places key={key} {...rest} view={view} />;
+      case 'place':
+        return (
+          <PlaceSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            id={panel.id}
+            go={(at) => {
+              close();
+              map.current?.centreOn(at);
+            }}
+          />
+        );
       case 'news':
         return (
           <NewsSheet
@@ -352,6 +377,7 @@ export function Game({ match, act, onLeave }: Props) {
             since={panel.since}
             away={panel.away ?? false}
             go={(at) => goTo({}, at)}
+            chat={chat}
           />
         );
       case 'era':
@@ -405,7 +431,12 @@ export function Game({ match, act, onLeave }: Props) {
             <strong>{yearText(view.year)}</strong>
             <span>
               Turn {view.turn}/{view.turnLimit}
-              {left && !view.ending && ` · ${left} left`}
+              {match.deadline !== null && !view.ending && (
+                <>
+                  {' · '}
+                  <Countdown deadline={match.deadline} /> left
+                </>
+              )}
             </span>
           </div>
           <Amount
@@ -423,33 +454,41 @@ export function Game({ match, act, onLeave }: Props) {
           <Amount icon="science" label="science a turn" value={signed(Math.round(you.income.science))} />
           <Amount icon="culture" label="culture a turn" value={signed(Math.round(you.income.culture))} />
         </header>
-        <button
-          type="button"
-          ref={top}
-          className="research"
-          data-hint="research"
-          onClick={() => only({ at: 'research' })}
-        >
-          {you.research ? (
-            <>
-              <span>
-                {TECHS[you.research].name}
-                {you.goal && you.goal !== you.research && <small> towards {TECHS[you.goal].name}</small>}
-              </span>
-              <Progress
-                share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
-                note={studyTime(
-                  view,
-                  researchCost(you.research, view.speed),
-                  you.progress[you.research] ?? 0,
-                )}
-              />
-            </>
-          ) : (
-            <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
-          )}
-        </button>
+        <div className="tops">
+          <button
+            type="button"
+            ref={top}
+            className="research"
+            data-hint="research"
+            onClick={() => only({ at: 'research' })}
+          >
+            {you.research ? (
+              <>
+                <span>
+                  {TECHS[you.research].name}
+                  {you.goal && you.goal !== you.research && <small> towards {TECHS[you.goal].name}</small>}
+                </span>
+                <Progress
+                  share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
+                  note={studyTime(
+                    view,
+                    researchCost(you.research, view.speed),
+                    you.progress[you.research] ?? 0,
+                  )}
+                />
+              </>
+            ) : (
+              <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
+            )}
+          </button>
+          {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
+        </div>
 
+        {nights && match.night?.asked.includes(view.seat) && (
+          <section className="news offer" role="status">
+            <NightOffer night={match.night} names={view.players.map((p) => p.name)} onNight={onNight} />
+          </section>
+        )}
         {mapless && (
           <p className="speed">
             This phone could not start the 3D map. You can still play your turn. Reopening the app may help.
@@ -480,10 +519,13 @@ export function Game({ match, act, onLeave }: Props) {
                   <button
                     type="button"
                     disabled={n.at === undefined}
-                    onClick={() => map.current?.centreOn(n.at!)}
+                    onClick={() =>
+                      n.place ? only({ at: 'place', id: n.place }) : map.current?.centreOn(n.at!)
+                    }
                   >
                     {n.text}
                   </button>
+                  {chat && n.topic && <Cheers topic={n.topic} chat={chat} view={view} />}
                 </li>
               ))}
             </ul>
@@ -527,7 +569,9 @@ export function Game({ match, act, onLeave }: Props) {
             onClose={deselect}
           />
         )}
-        {spot !== null && !unit && !city && <TileCard {...{ view, explain }} at={spot} onClose={deselect} />}
+        {spot !== null && !unit && !city && (
+          <TileCard {...{ view, explain }} at={spot} open={only} onClose={deselect} />
+        )}
         {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd) && (
           <div className="end">
             {previous && previous !== unit?.id && (unit || city) && !locked && (

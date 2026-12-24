@@ -42,7 +42,7 @@ const cut = (values: Float64Array, share: number): number =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length * share)]!;
 
 /** Where a tile's centre is, as shares of the map's width and height. */
-const placeOf = (g: Grid, i: number) => ({
+export const placeOf = (g: Grid, i: number) => ({
   x: ((colOf(g, i) + (rowOf(g, i) % 2) / 2 + 0.5) / g.width) % 1,
   y: (rowOf(g, i) + 0.5) / g.height,
 });

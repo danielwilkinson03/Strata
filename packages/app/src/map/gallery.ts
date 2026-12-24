@@ -33,7 +33,7 @@ const land = view.tiles
 // Puts one of everything round the city, to see new models without waiting for a match to build them.
 if (params.has('sampler')) {
   const built = modelNames()
-    .filter((n) => n.startsWith('improvements/') && !/site|camp/.test(n))
+    .filter((n) => n.startsWith('improvements/') && !/site|camp|ruins/.test(n))
     .map((n) => ({ i: n.slice(13) }));
   const wild = [
     { f: 'forest' },
@@ -42,6 +42,7 @@ if (params.has('sampler')) {
     { f: 'oasis', t: 'desert' },
     { f: 'marsh' },
     { camp: 1 },
+    { find: 1 },
     { w: { do: 'farm', left: 2 } },
   ];
   [...built, ...wild].forEach((k, n) => {

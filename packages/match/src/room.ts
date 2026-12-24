@@ -13,6 +13,7 @@ import {
   DEFAULT_WORLD,
   type Difficulty,
   deserialize,
+  type GameEvent,
   type GameState,
   NewerSave,
   nextStep,
@@ -30,6 +31,15 @@ import {
   viewFor,
   type World,
 } from '@strata/engine';
+import {
+  type Holiday,
+  MISSED_BEFORE_END,
+  NIGHT_OFFER_MS,
+  type Night,
+  type NightView,
+  parseNightChange,
+  sameHoliday,
+} from './night.ts';
 import type { Store } from './store.ts';
 
 /** After this many turns in a row with no real player, the clock stops until someone comes back. */
@@ -39,7 +49,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 5;
+const META_VERSION = 6;
 
 interface Seat {
   uid: string;
@@ -49,6 +59,8 @@ interface Seat {
 interface SavedSeat extends Seat {
   /** This player left a running match. A bot plays for them until they come back. */
   away: boolean;
+  /** Days on which a bot plays for them. Dropped once they are over. */
+  holiday: Holiday | null;
 }
 interface Meta {
   version: number;
@@ -66,26 +78,31 @@ interface Meta {
   /** Whether any real player has done something this turn. */
   active: boolean;
   idleTurns: number;
+  /** The match night that is going on or proposed. */
+  night: Night | null;
 }
 
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
-  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world' | 'bots' | 'wins'> & {
+  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world' | 'bots' | 'wins' | 'night'> & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
-    seats: (Seat & { away?: boolean })[];
+    night?: Night | null;
+    seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
   };
   if (saved.version > META_VERSION) throw new NewerSave(saved.version);
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
-  // before version 4 only one kind of bot, and before version 5 no choice of ways to win.
+  // before version 4 only one kind of bot, before version 5 no choice of ways to win, and before version 6
+  // neither match nights nor days away.
   return {
     ...saved,
     version: META_VERSION,
     world: saved.world ?? DEFAULT_WORLD,
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
-    seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false })),
+    night: saved.night ?? null,
+    seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false, holiday: s.holiday ?? null })),
   };
 }
 
@@ -99,7 +116,9 @@ export type RoomError =
   | 'away'
   | 'match-full'
   | 'country-taken'
-  | 'too-many';
+  | 'too-many'
+  | 'night-on'
+  | 'night-gone';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
 
 export interface Lobby {
@@ -112,6 +131,7 @@ export interface Lobby {
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null }[];
+  night: NightView | null;
 }
 export interface MatchUpdate {
   kind: 'match';
@@ -119,8 +139,13 @@ export interface MatchUpdate {
   deadline: number | null;
   /** Real players who have not confirmed yet. What they are planning is never shared. */
   waitingFor: number[];
-  /** Players who left. A bot plays for them until they come back. */
+  /** Real players taking part at the moment. */
+  here: number[];
+  /** Players who left or have days away. A bot plays for them until they come back. */
   away: number[];
+  /** Until when, for those with days away. Plans for later days are not shared. */
+  holidays: { seat: number; until: number }[];
+  night: NightView | null;
   view: View;
 }
 export type Update = Lobby | MatchUpdate;
@@ -146,11 +171,16 @@ export interface Summary {
   yourMove: boolean;
   /** You left this match, and can come back by joining it again. */
   away: boolean;
+  /** Until when a bot plays for you because you have days away, or null. */
+  holidayUntil: number | null;
   deadline: number | null;
+  /** Minutes for a turn while a match night is going on, or null. */
+  night: number | null;
 }
 
 const no = (error: RoomError): RoomResult => ({ ok: false, error });
 const OK: RoomResult = { ok: true };
+const isRequestId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 
 export const cleanName = (name: unknown): string | null => {
   if (typeof name !== 'string') return null;
@@ -212,6 +242,15 @@ export class Room {
     return this.meta?.seats.map((s) => s.uid) ?? [];
   }
 
+  /** The account and state of each player's seat in a running match, or null before it starts. Bots are not in it. */
+  people(): { uid: string; away: boolean }[] | null {
+    return this.game && this.meta ? this.meta.seats.map(({ uid, away }) => ({ uid, away })) : null;
+  }
+  /** The news a player was given over the last turns. */
+  newsOf(seat: number): readonly GameEvent[] {
+    return this.game?.players[seat]?.events ?? [];
+  }
+
   /** The match as last saved, for a backup. Null if there is no match here. */
   backup(): SavedMatch | null {
     const meta = this.store.read('meta');
@@ -228,7 +267,8 @@ export class Room {
 
   /**
    * Puts back a match that was lost. Players get the full time for the turn again, because they could not
-   * play while it was gone. Never replaces a match that is still here: that would undo results.
+   * play while it was gone, and a match night is over. Days away may have changed since, so whoever restores the
+   * match sets them again. Never replaces a match that is still here: that would undo results.
    */
   restore(saved: SavedMatch): void {
     if (this.meta) throw new Error('There is already a match here');
@@ -237,6 +277,10 @@ export class Room {
       this.game = saved.state === null ? null : deserialize(saved.state);
       if (this.meta.deadline !== null && this.limitMs !== null)
         this.meta.deadline = this.now() + this.limitMs;
+      this.meta.night = null;
+      for (const s of this.meta.seats) s.holiday = null;
+      // The match may have been waiting for someone whose days are no longer known.
+      this.arrange();
       if (this.game) this.store.addSnapshot(this.game.turn, serialize(this.game));
     });
   }
@@ -263,10 +307,11 @@ export class Room {
         world,
         bots,
         wins,
-        seats: [{ ...host, away: false }],
+        seats: [{ ...host, away: false, holiday: null }],
         deadline: null,
         active: false,
         idleTurns: 0,
+        night: null,
       };
     });
     return OK;
@@ -286,8 +331,8 @@ export class Room {
     if (player.civ && meta.seats.some((s, i) => i !== seat && s.civ === player.civ))
       return no('country-taken');
     this.change(() => {
-      if (seat >= 0) meta.seats[seat] = { ...player, away: false };
-      else meta.seats.push({ ...player, away: false });
+      if (seat >= 0) meta.seats[seat] = { ...meta.seats[seat]!, ...player };
+      else meta.seats.push({ ...player, away: false, holiday: null });
     });
     return OK;
   }
@@ -302,14 +347,15 @@ export class Room {
     const seat = this.seatOf(uid);
     if (seat < 0) return no('not-a-member');
     if (meta.seats[seat]!.away) return OK;
-    this.expire();
+    this.catchUp();
     this.change(() => {
       if (meta.status === 'lobby') {
         meta.seats.splice(seat, 1);
+        if (meta.night) meta.night.agreed = meta.night.agreed.filter((a) => a !== uid);
         return;
       }
       meta.seats[seat]!.away = true;
-      this.coverAway();
+      this.arrange();
     });
     return OK;
   }
@@ -317,29 +363,154 @@ export class Room {
   private comeBack(seat: number): RoomResult {
     const meta = this.meta!;
     if (!meta.seats[seat]!.away) return OK;
-    this.expire();
+    this.catchUp();
     this.change(() => {
       meta.seats[seat]!.away = false;
-      meta.active = true;
-      meta.idleTurns = 0;
-      if (meta.deadline === null && this.limitMs !== null && !this.game!.ending)
-        meta.deadline = this.now() + this.limitMs;
-      this.coverAway();
+      this.noteActive();
+      this.arrange();
     });
     return OK;
   }
 
-  /** Lets a bot play this turn for everyone who left. With nobody else here, the match waits instead. */
+  /** Sets or clears a player's days away. A turn the bot has already finished stays finished. */
+  setHoliday(uid: string, holiday: Holiday | null): RoomResult {
+    const meta = this.meta;
+    if (!meta) return no('not-found');
+    const seat = this.seatOf(uid);
+    if (seat < 0) return no('not-a-member');
+    if (this.game?.ending) return OK;
+    this.catchUp();
+    const mine = meta.seats[seat]!;
+    if (sameHoliday(mine.holiday, holiday)) return OK;
+    const wasAbsent = this.isAbsent(seat);
+    this.change(() => {
+      mine.holiday = holiday;
+      if (wasAbsent && this.present().includes(seat)) this.noteActive();
+      this.arrange();
+    });
+    return OK;
+  }
+
+  /**
+   * Proposes a match night, agrees to one, or turns it down or ends it, which anyone can do. It starts once every
+   * real player who is here has agreed. When it ends, the turn being played keeps its time, so that nobody gains
+   * time by it, and the next one has 12 hours again.
+   */
+  setNight(uid: string, request: { id: unknown; change: unknown }): RoomResult {
+    const { meta } = this;
+    if (!meta) return no('not-found');
+    const seat = this.seatOf(uid);
+    if (seat < 0) return no('not-a-member');
+    const { id } = request;
+    const change = parseNightChange(request.change);
+    if (!change || !isRequestId(id)) return no('bad-request');
+    if (this.limitMs === null) return no('not-allowed');
+    if (this.store.hasAction(seat, id)) return OK;
+    this.catchUp();
+    const { game } = this;
+    if (game?.ending) return no('match-over');
+    if (game && !game.players[seat]!.alive) return no('eliminated');
+    if (game && this.isAbsent(seat)) return no('away');
+    const { night } = meta;
+    if (change.do === 'propose') {
+      if (night?.on) return no('night-on');
+      // Alone against bots there is nobody to hurry.
+      if (game && this.present().length < 2) return no('not-allowed');
+    } else if (night?.id !== change.night) return no('night-gone');
+    const turn = game?.turn ?? 0;
+    const sent = this.sentBy(seat, turn);
+    if (sent >= ACTIONS_PER_TURN) return no('too-many');
+    this.change(() => {
+      if (change.do === 'stop') meta.night = null;
+      else if (night && (change.do !== 'propose' || change.minutes === night.minutes)) {
+        if (!night.agreed.includes(uid)) night.agreed.push(uid);
+      } else if (change.do === 'propose')
+        // Another length is a new proposal, so nobody is ever held to one they did not see.
+        meta.night = {
+          id,
+          minutes: change.minutes,
+          agreed: [uid],
+          on: false,
+          until: this.now() + NIGHT_OFFER_MS,
+          missed: {},
+        };
+      this.store.addAction(seat, id, turn, this.now(), JSON.stringify({ type: 'night', ...change }));
+      this.noteActive();
+      this.arrange();
+    });
+    this.sent.counts.set(seat, sent + 1);
+    return OK;
+  }
+
+  private noteActive(): void {
+    this.meta!.active = true;
+    this.meta!.idleTurns = 0;
+  }
+
+  private onHoliday(seat: number): boolean {
+    const { holiday } = this.meta!.seats[seat]!;
+    return !!holiday && this.now() >= holiday.from && this.now() < holiday.to;
+  }
+  /** Whether a bot plays for this player at the moment. */
+  private isAbsent(seat: number): boolean {
+    return this.meta!.seats[seat]!.away || this.onHoliday(seat);
+  }
+  /** The real players taking part at the moment. Before the match starts, that is everyone in the lobby. */
+  private present(): number[] {
+    if (!this.game) return this.meta!.seats.map((_, i) => i);
+    return this.meta!.seats.flatMap((_, i) => (this.isAbsent(i) || !this.game!.players[i]!.alive ? [] : [i]));
+  }
+  /** How long a turn lasts now. */
+  private limit(): number | null {
+    const { night } = this.meta!;
+    return this.limitMs !== null && night?.on ? night.minutes * 60_000 : this.limitMs;
+  }
+
+  /** Starts a match night once everyone agreed, and ends one that somebody here has not agreed to. */
+  private settleNight(): void {
+    const meta = this.meta!;
+    const { night } = meta;
+    if (!night) return;
+    const present = this.present();
+    const agreed = present.every((i) => night.agreed.includes(meta.seats[i]!.uid));
+    const lapsed = !night.on && this.now() >= night.until;
+    if (present.length < 2 || lapsed || (night.on && !agreed)) meta.night = null;
+    else if (!night.on && agreed) {
+      night.on = true;
+      // Never later than it was, so that starting one is no way to gain time.
+      meta.deadline = Math.min(meta.deadline ?? Infinity, this.now() + night.minutes * 60_000);
+    }
+  }
+
+  /**
+   * Fits a running match to who is here: match nights, bots for everyone who is not, and the clock. With nobody
+   * here at all, the match waits instead.
+   */
+  private arrange(): void {
+    const meta = this.meta!;
+    const { game } = this;
+    if (!game || game.ending) return;
+    this.settleNight();
+    this.coverAway();
+    if (
+      meta.deadline === null &&
+      this.present().length > 0 &&
+      meta.idleTurns < IDLE_TURNS_BEFORE_PAUSE &&
+      this.limitMs !== null &&
+      !nextStep(game)
+    )
+      meta.deadline = this.now() + this.limit()!;
+  }
+
   private coverAway(): void {
-    const { seats } = this.meta!;
     const game = this.game!;
     if (game.ending) return;
-    if (!seats.some((s, i) => !s.away && game.players[i]!.alive)) {
+    if (this.present().length === 0) {
       this.meta!.deadline = null;
       return;
     }
-    seats.forEach((s, i) => {
-      if (s.away) coverSeat(game, i, this.rng);
+    this.meta!.seats.forEach((_, i) => {
+      if (this.isAbsent(i)) coverSeat(game, i, this.rng);
     });
   }
 
@@ -371,7 +542,10 @@ export class Room {
     const meta = this.meta!;
     meta.active = false;
     const paused = meta.idleTurns >= IDLE_TURNS_BEFORE_PAUSE || !!this.game?.ending;
-    meta.deadline = paused || this.limitMs === null ? null : this.now() + this.limitMs;
+    if (paused) meta.night = null;
+    this.settleNight();
+    const limit = this.limit();
+    meta.deadline = paused || limit === null ? null : this.now() + limit;
     this.coverAway();
   }
 
@@ -392,12 +566,11 @@ export class Room {
     if (seat < 0) return no('not-a-member');
     if (!this.game) return no('not-started');
     // A bot has their seat. They have to come back first, which is what `join` does.
-    if (meta.seats[seat]!.away) return no('away');
+    if (this.isAbsent(seat)) return no('away');
     const { id, turn } = request;
-    if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof turn !== 'number')
-      return no('bad-request');
+    if (!isRequestId(id) || typeof turn !== 'number') return no('bad-request');
     if (this.store.hasAction(seat, id)) return OK;
-    this.expire();
+    this.catchUp();
     const action = parseAction(request.action);
     if (!action) return no('bad-request');
     const game = this.game;
@@ -405,9 +578,10 @@ export class Room {
     const result = this.change((): RoomResult => {
       const result = applyAction(game, seat, turn, action);
       if (!result.ok) return result;
-      meta.active = true;
-      meta.idleTurns = 0;
-      if (meta.deadline === null && this.limitMs !== null) meta.deadline = this.now() + this.limitMs;
+      this.noteActive();
+      if (meta.night) delete meta.night.missed[uid];
+      const limit = this.limit();
+      if (meta.deadline === null && limit !== null) meta.deadline = this.now() + limit;
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });
@@ -416,14 +590,65 @@ export class Room {
     return result;
   }
 
+  /** Applies everything that became due by itself since the last request. */
+  private catchUp(): void {
+    this.lapse();
+    this.followHolidays();
+    this.expire();
+  }
+
+  private lapse(): void {
+    const { meta } = this;
+    if (!meta?.night || meta.night.on || this.now() < meta.night.until) return;
+    this.change(() => {
+      meta.night = null;
+    });
+  }
+
+  /** Lets a bot take over when someone's days away begin, and hands back when they end. */
+  private followHolidays(): void {
+    const { meta, game } = this;
+    if (!meta || !game || game.ending) return;
+    const over = meta.seats.some((s) => s.holiday && this.now() >= s.holiday.to);
+    const begun = meta.seats.some((_, i) => {
+      const p = game.players[i]!;
+      return this.onHoliday(i) && p.alive && !p.confirmed;
+    });
+    // With nobody here the clock is stopped and nothing is covered, so there is nothing left to do.
+    if (!over && !(begun && (this.present().length > 0 || meta.deadline !== null))) return;
+    this.change(() => {
+      meta.seats.forEach((s, i) => {
+        if (!s.holiday || this.now() < s.holiday.to) return;
+        s.holiday = null;
+        // They planned to be back now, so a match that stopped for lack of players gets going again.
+        if (this.present().includes(i)) meta.idleTurns = 0;
+      });
+      this.arrange();
+    });
+  }
+
   /** If time is up, a bot finishes the turn for everyone who has not confirmed. */
   private expire(): void {
     const { meta, game } = this;
     if (!meta || !game || game.ending || meta.deadline === null || this.now() < meta.deadline) return;
     this.change(() => {
+      this.countMissed();
       for (const p of game.players) if (p.kind === 'human') coverSeat(game, p.seat, this.rng);
       meta.deadline = null;
     });
+  }
+
+  /** Someone who fell asleep or lost their phone cannot end a match night, so it ends by itself for them. */
+  private countMissed(): void {
+    const meta = this.meta!;
+    const { night } = meta;
+    if (!night?.on) return;
+    for (const i of this.present()) {
+      if (this.game!.players[i]!.confirmed) continue;
+      const { uid } = meta.seats[i]!;
+      night.missed[uid] = (night.missed[uid] ?? 0) + 1;
+      if (night.missed[uid] >= MISSED_BEFORE_END) meta.night = null;
+    }
   }
 
   /**
@@ -431,7 +656,7 @@ export class Room {
    * true if there is more to do. Safe to call at any time: it works out what is left from the saved match.
    */
   advance(maxSteps = 10): boolean {
-    this.expire();
+    this.catchUp();
     for (let n = 0; n < maxSteps; n++) {
       const { meta, game } = this;
       const step = game && nextStep(game);
@@ -449,8 +674,33 @@ export class Room {
 
   /** When the server should next wake up for this match, or null if only a player can move it on. */
   nextWake(): number | null {
-    if (!this.game || this.game.ending) return null;
-    return nextStep(this.game) ? this.now() : this.meta!.deadline;
+    const { meta, game } = this;
+    if (!meta || game?.ending) return null;
+    if (game && nextStep(game)) return this.now();
+    const moments: number[] = [];
+    if (meta.night && !meta.night.on) moments.push(meta.night.until);
+    if (game) {
+      if (meta.deadline !== null) moments.push(meta.deadline);
+      meta.seats.forEach(({ holiday }, i) => {
+        if (holiday && game.players[i]!.alive)
+          moments.push(this.now() < holiday.from ? holiday.from : holiday.to);
+      });
+    }
+    return moments.length ? Math.min(...moments) : null;
+  }
+
+  private nightView(): NightView | null {
+    const { night, seats } = this.meta!;
+    if (!night) return null;
+    const agreed = this.present().filter((i) => night.agreed.includes(seats[i]!.uid));
+    return {
+      id: night.id,
+      minutes: night.minutes,
+      on: night.on,
+      agreed,
+      asked: this.present().filter((i) => !agreed.includes(i)),
+      until: night.until,
+    };
   }
 
   /** Everything one player's app is allowed to know, or null if they are not in this match. */
@@ -469,6 +719,7 @@ export class Room {
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ }) => ({ name, civ })),
+        night: this.nightView(),
       };
     return {
       kind: 'match',
@@ -477,7 +728,10 @@ export class Room {
       waitingFor: game.players
         .filter((p) => p.kind === 'human' && p.alive && !p.confirmed)
         .map((p) => p.seat),
-      away: meta.seats.flatMap((s, i) => (s.away ? [i] : [])),
+      here: this.present(),
+      away: meta.seats.flatMap((_, i) => (this.isAbsent(i) ? [i] : [])),
+      holidays: meta.seats.flatMap((s, i) => (this.onHoliday(i) ? [{ seat: i, until: s.holiday!.to }] : [])),
+      night: this.nightView(),
       view: viewFor(game, seat),
     };
   }
@@ -495,9 +749,11 @@ export class Room {
       players: meta.seats.map((s) => s.name),
       turn: game?.turn ?? 0,
       turnLimit: SPEEDS[meta.speed].turns,
-      yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !meta.seats[seat]!.away,
+      yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !this.isAbsent(seat),
       away: meta.seats[seat]!.away,
+      holidayUntil: this.onHoliday(seat) ? meta.seats[seat]!.holiday!.to : null,
       deadline: meta.deadline,
+      night: meta.night?.on ? meta.night.minutes : null,
     };
   }
 }

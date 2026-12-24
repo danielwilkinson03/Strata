@@ -21,6 +21,15 @@ One language and one set of rules everywhere means the server, the bots and the 
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
+## Match nights and days away
+Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.ts` applies them.
+
+- `Room.arrange` fits a running match to who is here: it starts or ends a match night, lets bots cover everyone who left or has days away, and starts or stops the clock. Call it after any change to who takes part.
+- `Room.catchUp` applies whatever became due since the last request: a proposal that lapsed, days away that began or ended, and a turn that ran out. `nextWake` books the alarm for the first of these.
+- Starting a match night can only shorten the turn being played, and ending one leaves that turn as it is. So neither is a way to gain time.
+- A match night ends by itself when someone here has not agreed to it, when fewer than two real players are left, after a restored backup, or when someone misses 3 turns in a row, because they may have fallen asleep. A proposal lapses after an hour.
+- Days away belong to the player. `UserObject` keeps them, and the server passes them on to each match, which then acts on them by itself. Friends see until when a bot plays for someone, but never plans for later days.
+
 ## Lists and units that work alone
 - `queue.ts` holds what a city makes next. `followList` runs after everything else in the economy, so a list starts its next item exactly when a player could have chosen it by hand.
 - `Player.goal` is a technology to work towards. `study` in `turn/economy.ts` takes the cheapest step towards it each time something is learned.
@@ -48,6 +57,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 ## The world
 - `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
+- `world/places.ts` works out which rivers, ranges and deserts have names, and who found them first. Real places on the Earth map keep their own. A name tells who gave it, so a player who has not met the finder gets the place without its name. A new name is a plan until the turn ends.
+- `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
@@ -89,6 +100,19 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 A notification shows on a locked phone and passes through Google, so it only says what everyone in the match knows: the turn, the time left and the players' names. Everyone hears about a new turn at the same moment.
 
 Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
+
+## Chat
+`match/src/chat.ts` holds what a message is and what counts as a valid request, for the server and the app. `server/src/chat.ts` keeps the messages, and `app/src/chat` shows them.
+
+- Messages live in the match's own database, in tables of their own. They are not part of the saved match: bots never see them, no turn depends on them, and a fault here cannot harm a match. So writing is allowed after confirming.
+- The server decides who may read each message, and tells only them. Someone else's private message looks exactly like one that does not exist. Never send a player a count or a number that others' private messages would change.
+- A message holds only what its author typed. Never add match data to one.
+- Players can react to news that others heard too. `topicOf` names such news with only what everyone who heard it knows, and the server passes a reaction on only to players who have that news themselves.
+- Muting is private: the other player is not told. What a muted player writes still arrives, and the app hides it, so that unmuting brings it back.
+- Deleting erases the text for everyone, and leaves a mark that something was there.
+- The backups leave messages out. A match that had to be put back from one starts with an empty chat. Cloudflare's own 30 days of history does hold them.
+- Notifications: `MatchObject` tells the player's `UserObject`, which waits 15 seconds in case they are reading along, then asks whether anything is unread. It never says who wrote or whether it was private. It sends no more than one in 30 minutes until the player has read something.
+- Limits: 500 characters a message, and 60 changes a minute and 2,000 a day for each player in a match.
 
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.

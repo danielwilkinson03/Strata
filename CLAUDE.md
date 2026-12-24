@@ -8,7 +8,7 @@ The game is complete and online for Android, and for iPhones as a web version. T
 Needs Node 24 (22 works for everything except the Android step).
 - Install: `npm ci`
 - Everything that must pass before a commit: `npm run check` (lint, types and all tests, including a full-length match at every speed). `npm run format` fixes formatting.
-- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run combat-check` plays a staged late-game battle. `npm run talks-check` goes through deals, treaties, spies and the World Council. `npm run online-check` plays an online match between two phones and a real local server. `npm run web-check` plays the web version for iPhones, including offline and with a notification. All five need Playwright.
+- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run combat-check` plays a staged late-game battle. `npm run talks-check` goes through deals, treaties, spies and the World Council. `npm run online-check` plays an online match between two phones and a real local server, messages included. `npm run web-check` plays the web version for iPhones, including offline and with a notification. All five need Playwright.
 - `npm run long-check` plays full online matches at every speed and cuts the server off again and again, to prove that no progress is lost. It takes about six minutes. Run it after changing how matches are saved, or how a turn ends. `npm run long-check -- blitz` takes one.
 - Run it by hand: `npm run dev:server`, and in another terminal `VITE_SERVER_URL=http://localhost:8787 npm run dev:app`. Then open `http://localhost:5173/?as=ann` (the owner) or `?as=ben` (a friend, who needs a match code first).
 - 3D models: `/opt/blender/bin/python art/blender/build.py <set>`. Setup, names, sizes and limits are in `art/README.md`. Look at a model in the game with `npm run dev:app` and `/gallery.html`.
@@ -31,9 +31,10 @@ Needs Node 24 (22 works for everything except the Android step).
 ## Rules
 ### Matches
 - A match has 5 seats. Seats not taken by real players when it starts are filled by bots.
-- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. That counts as confirming, so the server then rejects anything more from that player for that turn. The server keeps this deadline, and it must survive a restart.
+- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. That counts as confirming, so the server then rejects anything more from that player for that turn. The server keeps this deadline, and it must survive a restart. The one exception to the 12 hours is a match night: a shorter time that every real player taking part has agreed to, and that any of them can end.
 - Anything that affects or could clash with another player is stored as an order and resolved together with everyone else's when the turn ends. Actions that affect only the player's own country may resolve at once. The order in which requests arrive must never decide a clash.
 - Ending a turn is saved completely or not at all, happens exactly once per turn, and finishes by itself after a server restart. Test a crash during it and two last confirmations arriving together.
+- On days a player has marked as away, a bot plays for them, as it does for someone who left. No other person can take over a seat.
 - Match speed is chosen per match. Keep speed-dependent numbers in data, not scattered through the code.
 - Never lose match progress. Save every accepted action on the server before showing its result to the player.
 - Any change to the saved-match format must include a migration and a test that loads a match saved in the old format.

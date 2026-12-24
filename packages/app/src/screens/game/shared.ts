@@ -21,8 +21,14 @@ export type Panel =
   | { at: 'country' }
   | { at: 'rivals'; tab?: RivalsTab }
   | { at: 'talk'; seat: number }
+  /** `to` is a seat. Left out, it opens on whatever is new. */
+  | { at: 'chat'; to?: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
+  | { at: 'places' }
+  /** One place, to read about it or name it. */
+  | { at: 'place'; id: string }
+  | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
   | { at: 'book' }
@@ -85,10 +91,15 @@ export const studyTime = (view: View, cost: number, done: number): string =>
     ? turnsLeft(cost, done, view.you.income.science)
     : 'starts with your first city';
 
-/** "9 h 5 min", or null while nobody is being hurried. */
+/** Below this, seconds are shown too. */
+export const COUNT_SECONDS_MS = 10 * 60_000;
+/** "9 h 5 min", "4:05" near the end, or null while nobody is being hurried. */
 export function timeLeft(deadline: number | null, now: number): string | null {
   if (deadline === null) return null;
-  const minutes = Math.max(0, Math.ceil((deadline - now) / 60_000));
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  if (seconds * 1000 < COUNT_SECONDS_MS)
+    return `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, '0')}`;
+  const minutes = Math.ceil(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours} h${minutes % 60 && hours < 3 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
 }

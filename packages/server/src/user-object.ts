@@ -1,13 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
+import type { Holiday } from '@strata/match';
 import type { Env } from './env.ts';
 import { canPush, push } from './push.ts';
 import {
   type AlertChange,
+  CHAT_WAIT,
   changeChoices,
   type Heard,
   type Note,
   OVER,
   plan,
+  planChat,
   readChoices,
   type SavedChoices,
 } from './reminders.ts';
@@ -35,6 +38,7 @@ async function inTime<T>(answer: Promise<T>): Promise<T> {
 export interface Alerts {
   on: boolean;
   hours: number[];
+  chat: boolean;
   /** Whether this server is able to send notifications. */
   ready: boolean;
 }
@@ -62,6 +66,9 @@ export class UserObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS watched (
         match TEXT PRIMARY KEY, about TEXT, since INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0,
         asked INTEGER NOT NULL DEFAULT 0, next INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS chats (
+        match TEXT PRIMARY KEY, last INTEGER NOT NULL DEFAULT 0, asked INTEGER NOT NULL DEFAULT 0, next INTEGER
       );
     `);
   }
@@ -95,9 +102,18 @@ export class UserObject extends DurableObject<Env> {
     return readChoices(this.read('alerts'));
   }
 
+  /** Days on which a bot plays for this player, in all their matches. */
+  holiday(): Holiday | null {
+    const saved = this.read<Holiday>('holiday');
+    return saved && saved.to > Date.now() ? saved : null;
+  }
+  setHoliday(holiday: Holiday | null): void {
+    this.write('holiday', holiday);
+  }
+
   alerts(): Alerts {
-    const { on, hours } = this.choices();
-    return { on, hours, ready: canPush(this.env) };
+    const { on, hours, chat } = this.choices();
+    return { on, hours, chat, ready: canPush(this.env) };
   }
 
   changeAlerts({ phone, forget, test, ...choices }: AlertChange): Alerts {
@@ -133,9 +149,23 @@ export class UserObject extends DurableObject<Env> {
     this.bookAlarm();
   }
 
+  /** Someone wrote to this player in a match. */
+  hearChat(match: string): void {
+    // The earliest look stays booked, or a lively conversation would put it off for ever.
+    this.ctx.storage.sql.exec(
+      `INSERT INTO chats (match, next) VALUES (?, ?)
+       ON CONFLICT (match) DO UPDATE SET asked = asked + 1, next = min(coalesce(next, excluded.next), excluded.next)`,
+      match,
+      Date.now() + CHAT_WAIT,
+    );
+    this.bookAlarm();
+  }
+
   private bookAlarm(): void {
     const { next } = this.ctx.storage.sql
-      .exec<{ next: number | null }>('SELECT MIN(next) AS next FROM watched')
+      .exec<{ next: number | null }>(
+        'SELECT MIN(next) AS next FROM (SELECT next FROM watched UNION ALL SELECT next FROM chats)',
+      )
       .one();
     const at = Math.min(next ?? Infinity, this.read<number>('test') ?? Infinity);
     if (at === Infinity) void this.ctx.storage.deleteAlarm();
@@ -182,7 +212,39 @@ export class UserObject extends DurableObject<Env> {
         row.match,
       );
     }
+    await this.notifyChats(now);
     this.bookAlarm();
+  }
+
+  private async notifyChats(now: number): Promise<void> {
+    const due = this.ctx.storage.sql
+      .exec<{ match: string; last: number; asked: number }>(
+        'SELECT match, last, asked FROM chats WHERE next <= ?',
+        now,
+      )
+      .toArray();
+    for (const row of due) {
+      let result: { last: number; next: number | null };
+      try {
+        const waiting = await inTime(this.env.MATCHES.getByName(row.match).waitingChat(this.ctx.id.name!));
+        const { note, ...rest } = waiting
+          ? planChat(row.match, waiting, row.last, Date.now())
+          : { note: null, last: row.last, next: null };
+        if (note) await this.send(note);
+        result = rest;
+      } catch (error) {
+        console.error('A message notification failed, will retry', error);
+        result = { last: row.last, next: Date.now() + RETRY_MS };
+      }
+      this.ctx.storage.sql.exec(
+        'UPDATE chats SET last = ?, next = IIF(asked = ?, ?, ?) WHERE match = ?',
+        result.last,
+        row.asked,
+        result.next,
+        Date.now() + CHAT_WAIT,
+        row.match,
+      );
+    }
   }
 
   private async remind(row: Watched): Promise<{ heard: Heard; next: number | null }> {
@@ -195,7 +257,9 @@ export class UserObject extends DurableObject<Env> {
 
   /** Throws if no phone could be reached and it is worth trying again. */
   private async send(note: Note): Promise<void> {
-    if (!canPush(this.env) || (!this.choices().on && note.match)) return;
+    const { on, chat } = this.choices();
+    // The test has no match, and always goes out.
+    if (!canPush(this.env) || (note.match && !(note.chat ? chat : on))) return;
     const phones = this.ctx.storage.sql.exec<{ id: string }>('SELECT id FROM phones').toArray();
     const results = await Promise.allSettled(phones.map(({ id }) => push(this.env, id, note)));
     results.forEach((r, i) => {

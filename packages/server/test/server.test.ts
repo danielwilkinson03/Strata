@@ -104,7 +104,7 @@ describe('playing online', () => {
         }),
       );
       expect(response.status).toBe(101);
-      const got: { at: number; update: MatchUpdate }[] = [];
+      const got: { at: number; update?: MatchUpdate; chat?: object }[] = [];
       response.webSocket!.addEventListener('message', (e) => {
         got.push(JSON.parse(e.data as string));
       });
@@ -114,7 +114,8 @@ describe('playing online', () => {
     const dee = await open('dee');
     // Long enough to notice a message that should not have come.
     const wait = () => new Promise((done) => setTimeout(done, 50));
-    await vi.waitFor(() => expect(dee).toHaveLength(1), PATIENCE);
+    // The match, and what players wrote to each other.
+    await vi.waitFor(() => expect(dee).toHaveLength(2), PATIENCE);
     const { units } = viewOf(await call('eli', `/matches/${id}`));
     const mine = units.find((u) => u.owner === 1)!;
     const order = { type: 'order', unit: mine.id, order: { do: 'wait' } };
@@ -122,22 +123,25 @@ describe('playing online', () => {
       (await call('eli', `/matches/${id}/act`, { id: 'eli-order-1', turn: 1, action: order })).status,
     ).toBe(200);
     await wait();
-    expect(dee).toHaveLength(1);
+    expect(dee).toHaveLength(2);
     // Cloudflare clears a quiet match from memory while phones stay connected. That must not break the silence.
     await evictDurableObject(bindings.MATCHES.getByName(id));
     await call('eli', `/matches/${id}`);
     await wait();
-    expect(dee).toHaveLength(1);
+    expect(dee).toHaveLength(2);
     await confirm('eli', id, 1);
     await confirm('dee', id, 1);
-    await vi.waitFor(() => expect(dee.at(-1)!.update.view.turn).toBe(2), PATIENCE);
-    expect(dee.every((m) => m.update.view.seat === 0)).toBe(true);
+    await vi.waitFor(() => expect(dee.at(-1)!.update?.view.turn).toBe(2), PATIENCE);
+    expect(dee.every((m) => m.chat || m.update?.view.seat === 0)).toBe(true);
   });
 });
 
 describe('the friends list', () => {
   it('lets people in with a match code, and only then', async () => {
-    expect(await call('ivy', '/matches')).toMatchObject({ me: { member: false, owner: false }, matches: [] });
+    expect(await call('ivy', '/matches')).toMatchObject({
+      me: { member: false, owner: false, holiday: null },
+      matches: [],
+    });
     expect((await call('ivy', '/matches', { name: 'Ivy', speed: 'quick' })).error).toBe('not-invited');
     expect((await call('ivy', '/matches/zzzzzzzzzzzz/join', { name: 'Ivy' })).error).toBe('not-found');
     expect((await call('ivy', '/matches')).me.member).toBe(false);
@@ -213,6 +217,68 @@ describe('the friends list', () => {
     await call('owner', '/matches', { name: 'Owner', speed: 'quick' });
     const me = (await call('owner', '/people')).people.find((p) => p.you)!;
     expect((await call('owner', `/people/${me.id}`, { removed: true })).status).toBe(404);
+  });
+});
+
+describe('match nights and days away', () => {
+  it('starts a match night when both agree, and books the shorter time', async () => {
+    const id = await newMatch('nia', 'oli');
+    const night = (who: string, change: object, request = `night-${who}-${JSON.stringify(change).length}`) =>
+      call(who, `/matches/${id}/night`, { id: request, change });
+    const five = { do: 'propose', minutes: 5 };
+    expect((await night('nia', { ...five, minutes: 4 })).error).toBe('bad-request');
+    expect((await call('nia', `/matches/${id}/night`, {})).error).toBe('bad-request');
+    await admit('eve');
+    expect((await night('eve', five)).status).toBe(404);
+    expect((await night('nia', five, 'proposal-1')).update).toMatchObject({
+      night: { on: false, agreed: [0], asked: [1] },
+    });
+    const begun = (await night('oli', { do: 'agree', night: 'proposal-1' })).update as MatchUpdate;
+    expect(begun).toMatchObject({ night: { on: true } });
+    expect(begun.deadline! - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+    await told(bindings, id);
+    await runInDurableObject(bindings.MATCHES.getByName(id), async (_, state) =>
+      expect(await state.storage.getAlarm()).toBeLessThanOrEqual(begun.deadline!),
+    );
+    expect((await night('nia', { do: 'stop', night: 'proposal-1' })).update).toMatchObject({
+      night: null,
+      deadline: begun.deadline,
+    });
+  });
+
+  it('plays for someone in all their matches, also ones they join later, until they are back', async () => {
+    const day = 24 * 60 * 60_000;
+    const one = await newMatch('pat', 'rae');
+    const two = await newMatch('sam', 'rae');
+    const days = { from: Date.now() - day, to: Date.now() + day };
+    expect((await call('zoe', '/holiday', { holiday: days })).error).toBe('not-invited');
+    for (const bad of [{}, { holiday: { from: 1, to: 2 } }, { holiday: 'soon' }])
+      expect((await call('rae', '/holiday', bad)).error).toBe('bad-request');
+    expect((await call('rae', '/holiday', { holiday: days })).status).toBe(200);
+    expect((await call('rae', '/matches')).me).toMatchObject({ holiday: days });
+    const three = await newMatch('tom', 'rae');
+    for (const [id, friend] of [
+      [one, 'pat'],
+      [two, 'sam'],
+      [three, 'tom'],
+    ] as const) {
+      expect((await call(friend, `/matches/${id}`)).update).toMatchObject({
+        waitingFor: [0],
+        holidays: [{ seat: 1, until: days.to }],
+      });
+      expect((await confirm('rae', id, 1)).error).toBe('away');
+    }
+    expect((await call('pat', '/matches')).me).toMatchObject({ holiday: null });
+    // One damaged match must not get in the way of the others.
+    const broken = bindings.MATCHES.getByName(three);
+    await runInDurableObject(broken, (_, state) => {
+      state.storage.sql.exec("UPDATE saved SET value = '{' WHERE key = 'state'");
+    });
+    await evictDurableObject(broken);
+    expect((await call('rae', '/holiday', { holiday: null })).status).toBe(200);
+    await confirm('pat', one, 1);
+    expect((await call('pat', `/matches/${one}`)).update).toMatchObject({ away: [], waitingFor: [0, 1] });
+    expect(await bindings.USERS.getByName('dev:rae').holiday()).toBeNull();
   });
 });
 

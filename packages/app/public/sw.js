@@ -90,28 +90,30 @@ self.addEventListener('push', (e) => {
   }
   const title = sent.notification?.title ?? 'Strata';
   const match = isMatch(sent.data?.match) ? sent.data.match : '';
+  const about = sent.data?.about === 'chat' ? 'chat' : '';
   const show = async () => {
     await self.registration.showNotification(title, {
       body: sent.notification?.body ?? 'Something happened in one of your matches.',
       icon: '/icon-192.png',
-      // A reminder replaces the one before it.
-      tag: match || 'test',
+      // A reminder replaces the one before it. Messages never take the place of a reminder.
+      tag: about ? `chat-${match}` : match || 'test',
       renotify: true,
-      data: { match },
+      data: { match, about },
     });
     for (const open of await windows())
-      if (open.visibilityState === 'visible') open.postMessage({ strata: 'arrived', match, title });
+      if (open.visibilityState === 'visible') open.postMessage({ strata: 'arrived', match, about, title });
   };
   e.waitUntil(show());
 });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const { match } = e.notification.data ?? {};
+  const { match, about } = e.notification.data ?? {};
   const go = async () => {
     const [open] = await windows();
-    if (!open) return self.clients.openWindow(match ? `/?match=${match}` : '/');
-    open.postMessage({ strata: 'tapped', match, title: '' });
+    if (!open)
+      return self.clients.openWindow(match ? `/?match=${match}${about ? `&about=${about}` : ''}` : '/');
+    open.postMessage({ strata: 'tapped', match, about, title: '' });
     await open.focus();
   };
   e.waitUntil(go());

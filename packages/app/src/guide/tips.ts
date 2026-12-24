@@ -59,6 +59,12 @@ export const TIPS: readonly Tip[] = [
     done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'explore'),
   },
   {
+    id: 'find',
+    text: 'You can see an abandoned settlement. The first to get there finds knowledge, gold or a map, so send your Scout before someone else does.',
+    when: (m) => m.view.tiles.some((t) => t?.find),
+    done: (m) => m.view.you.events.some((e) => e.type === 'find'),
+  },
+  {
     id: 'end',
     text: 'All set. Everyone plays the same turn at once, and nothing moves until it ends. Check your plans first: an ended turn cannot be reopened.',
     hint: 'next',
@@ -92,6 +98,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.society.goal !== null || m.view.you.society.policies.length > 0,
   },
   {
+    id: 'name',
+    text: 'You were the first to find a place, so your people gave it a name. Open More, then Discoveries, if you would like another one.',
+    hint: 'more',
+    when: (m) => m.view.turn > 2 && m.view.places.some((p) => p.options && p.options.length > 1),
+    done: (m) => Object.keys(m.view.you.plan.names).length > 0,
+  },
+  {
     id: 'person',
     text: 'A great person from history has come to you. Open Culture to decide how they help.',
     hint: 'society',
@@ -123,6 +136,12 @@ export const TIPS: readonly Tip[] = [
     text: 'You have met another country. Open Rivals to compare scores, make deals or declare war.',
     hint: 'rivals',
     when: (m) => rivals(m).some((p) => p.met),
+  },
+  {
+    id: 'chat',
+    text: 'You are playing with friends. Tap here to write to everyone, or to one of them in private.',
+    hint: 'chat',
+    when: (m) => m.view.turn > 1 && m.view.players.some((p) => p.kind === 'human' && p.seat !== m.view.seat),
   },
   {
     id: 'offer',
