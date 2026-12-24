@@ -1,6 +1,8 @@
 import { CIV_IDS, CIVS, type CivId, SPEEDS, type SpeedId } from '@strata/engine';
 import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
+import { SoundSettings } from '../audio/SoundSettings.tsx';
+import { useTitleMusic } from '../audio/useSound.ts';
 import type { Client, Reply } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
 
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function Home({ practice, online, onOpen }: Props) {
+  useTitleMusic();
   const [saved, setSaved] = useState<Summary[]>([]);
   const [matches, setMatches] = useState<Summary[]>([]);
   const [setup, setSetup] = useState<'practice' | 'create' | 'join' | null>(null);
@@ -66,6 +69,7 @@ export function Home({ practice, online, onOpen }: Props) {
           Join with a code
         </button>
       )}
+      <SoundSettings />
     </main>
   );
 }

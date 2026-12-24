@@ -1,0 +1,239 @@
+import { Capacitor } from '@capacitor/core';
+import { CUES, type Cue } from './cues.ts';
+import { firstTrack, fits, nextTrack, type Playlist } from './tracks.ts';
+
+export interface Volumes {
+  /** 0 to 1. */
+  music: number;
+  effects: number;
+}
+
+const SAVED = 'strata.sound';
+const NORMAL: Volumes = { music: 0.6, effects: 0.8 };
+const FADE = 1.6;
+/** Quiet between pieces, in seconds, so music stays welcome over a long match. */
+const REST = 12;
+/** The wait between effects that belong together. */
+const GAP = 0.9;
+
+const level = (value: unknown, otherwise: number): number =>
+  typeof value === 'number' && value >= 0 && value <= 1 ? value : otherwise;
+
+function load(): Volumes {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED) ?? '{}') as Partial<Volumes> | null;
+    return { music: level(saved?.music, NORMAL.music), effects: level(saved?.effects, NORMAL.effects) };
+  } catch {
+    return NORMAL;
+  }
+}
+
+/** Ears hear loudness in ratios, so half way on a slider should be much less than half the power. */
+const gainOf = (volume: number): number => volume ** 2;
+const url = (folder: string, name: string): string =>
+  `${import.meta.env.BASE_URL}audio/${folder}/${name}.mp3`;
+
+/**
+ * Plays the music and effects. Nothing here can stop the game: if a phone refuses to play a sound, the match
+ * carries on in silence.
+ */
+class Sound {
+  private volumes = load();
+  private readonly listeners = new Set<() => void>();
+  private context: AudioContext | null = null;
+  private musicGain!: GainNode;
+  private fadeGain!: GainNode;
+  private effectsGain!: GainNode;
+  private meter!: AnalyserNode;
+  private player!: HTMLAudioElement;
+  private readonly effects = new Map<Cue, Promise<AudioBuffer | null>>();
+  private playlist: Playlist | null = null;
+  private track: string | null = null;
+  /** Something else on the phone, such as a call or the player's own music, took over from ours. */
+  private interrupted = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** When the last queued effect starts, on the audio clock. */
+  private lastCue = 0;
+
+  constructor() {
+    // Browsers stay silent until the first touch. Phones may also stop sound during a call, so every touch checks.
+    for (const event of ['pointerdown', 'pointerup', 'keydown'])
+      document.addEventListener(event, () => this.wake(), { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return this.sleep();
+      this.interrupted = false;
+      this.wake();
+    });
+    document.addEventListener(
+      'click',
+      (e) => {
+        const button = e.target instanceof Element ? e.target.closest('button') : null;
+        if (button && !button.disabled) this.play(['tap']);
+      },
+      { capture: true },
+    );
+    // The installed app is allowed to start by itself.
+    if (Capacitor.isNativePlatform()) this.wake();
+  }
+
+  readonly getVolumes = (): Volumes => this.volumes;
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  setVolumes(change: Partial<Volumes>): void {
+    const before = this.volumes;
+    this.volumes = { ...before, ...change };
+    try {
+      localStorage.setItem(SAVED, JSON.stringify(this.volumes));
+    } catch {
+      // A full phone still gets the new volume until the app closes.
+    }
+    for (const listener of this.listeners) listener();
+    if (!this.context) return;
+    this.applyVolumes();
+    if (!this.volumes.music) this.stopMusic();
+    else if (!before.music && this.playlist) this.start(firstTrack(this.playlist));
+  }
+
+  /** Chooses the music. Asking again for what is already playing changes nothing. */
+  setMusic(playlist: Playlist): void {
+    const { track } = this;
+    this.playlist = playlist;
+    if (!this.context || !this.volumes.music) return;
+    if (!track) this.start(firstTrack(playlist));
+    if (!track || fits(playlist, track)) return;
+    clearTimeout(this.timer);
+    this.fade(0);
+    this.timer = setTimeout(() => this.start(firstTrack(this.playlist!)), FADE * 1000);
+  }
+
+  /** Plays effects one after another. */
+  play(cues: readonly Cue[]): void {
+    const { context } = this;
+    if (!context || context.state !== 'running' || !this.volumes.effects || document.hidden) return;
+    for (const cue of cues) {
+      const quick = cue === 'tap' || cue === 'order' || cue === 'end-turn';
+      const at = quick ? context.currentTime : Math.max(context.currentTime, this.lastCue + GAP);
+      if (!quick) this.lastCue = at;
+      void this.effect(cue).then((buffer) => {
+        // Drop a sound that took so long to load that its moment has passed.
+        if (!buffer || context.currentTime > at + 1.5) return;
+        const source = new AudioBufferSourceNode(context, { buffer });
+        source.connect(this.effectsGain);
+        source.start(at);
+      });
+    }
+  }
+
+  /** For automatic tests: what is playing, and how loud the result is right now. */
+  status(): { state: string; track: string | null; playing: boolean; level: number } {
+    if (!this.context) return { state: 'off', track: null, playing: false, level: 0 };
+    const wave = new Float32Array(this.meter.fftSize);
+    this.meter.getFloatTimeDomainData(wave);
+    return {
+      state: this.context.state,
+      track: this.track,
+      playing: !this.player.paused,
+      level: Math.max(...wave.map(Math.abs)),
+    };
+  }
+
+  private wake(): void {
+    if (document.hidden) return;
+    try {
+      const first = !this.context;
+      if (!this.context) this.context = this.open();
+      const { context } = this;
+      // An iPhone reports "interrupted" after a call, which the type list does not know about.
+      if (context.state !== 'running') void context.resume().catch(() => {});
+      if (first && this.playlist && this.volumes.music) this.start(firstTrack(this.playlist));
+      else if (this.track && !this.interrupted && this.player.paused && !this.player.ended) this.begin();
+    } catch {
+      // No sound on this device.
+    }
+  }
+
+  private sleep(): void {
+    if (!this.context) return;
+    this.player.pause();
+    void this.context.suspend().catch(() => {});
+  }
+
+  private open(): AudioContext {
+    const context = new AudioContext({ latencyHint: 'interactive' });
+    this.meter = new AnalyserNode(context, { fftSize: 2048 });
+    this.musicGain = new GainNode(context, { gain: gainOf(this.volumes.music) });
+    this.fadeGain = new GainNode(context, { gain: 1 });
+    this.effectsGain = new GainNode(context, { gain: gainOf(this.volumes.effects) });
+    this.player = new Audio();
+    this.player.preload = 'auto';
+    // An iPhone ignores the volume of a plain player, so the music goes through the same mixer as the effects.
+    context.createMediaElementSource(this.player).connect(this.fadeGain).connect(this.musicGain);
+    this.musicGain.connect(this.meter);
+    this.effectsGain.connect(this.meter);
+    this.meter.connect(context.destination);
+    // A pause we did not ask for. Playing again at the next touch would stop the player's own music each time.
+    this.player.addEventListener('pause', () => {
+      if (this.track && this.player.paused && !this.player.ended && !document.hidden) this.interrupted = true;
+    });
+    this.player.addEventListener('ended', () => this.rest());
+    this.player.addEventListener('error', () => this.rest());
+    // Loaded ahead, so the first use of each is on time.
+    for (const cue of CUES) void this.effect(cue);
+    return context;
+  }
+
+  private applyVolumes(): void {
+    const now = this.context!.currentTime;
+    this.musicGain.gain.setTargetAtTime(gainOf(this.volumes.music), now, 0.03);
+    this.effectsGain.gain.setTargetAtTime(gainOf(this.volumes.effects), now, 0.03);
+  }
+
+  private fade(to: number): void {
+    const { gain } = this.fadeGain;
+    const now = this.context!.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(to, now, FADE / 5);
+  }
+
+  private start(track: string): void {
+    clearTimeout(this.timer);
+    this.track = track;
+    this.interrupted = false;
+    this.player.src = url('music', track);
+    this.fade(1);
+    this.begin();
+  }
+  private begin(): void {
+    if (document.hidden) return;
+    // Refused only until the player touches the screen, and `wake` tries again then.
+    this.player.play().catch(() => {});
+  }
+  private stopMusic(): void {
+    clearTimeout(this.timer);
+    this.track = null;
+    this.player.pause();
+  }
+  private rest(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.start(nextTrack(this.playlist!, this.track!)), REST * 1000);
+  }
+
+  private effect(cue: Cue): Promise<AudioBuffer | null> {
+    let loading = this.effects.get(cue);
+    if (!loading) {
+      loading = fetch(url('effects', cue))
+        .then((r) => r.arrayBuffer())
+        .then((data) => this.context!.decodeAudioData(data))
+        .catch(() => null);
+      this.effects.set(cue, loading);
+    }
+    return loading;
+  }
+}
+
+export const sound = new Sound();
+if (new URLSearchParams(location.search).has('test'))
+  Object.assign(window, { strataSound: () => sound.status() });

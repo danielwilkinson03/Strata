@@ -1,0 +1,24 @@
+import type { View } from '@strata/engine';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { cuesFor } from './cues.ts';
+import { sound, type Volumes } from './sound.ts';
+import { playlistFor, TITLE } from './tracks.ts';
+
+/** Plays the title music while the start screens are open. */
+export function useTitleMusic(): void {
+  useEffect(() => sound.setMusic(TITLE), []);
+}
+
+/** Plays the music and effects of a match. */
+export function useMatchSound(view: View): void {
+  const before = useRef<View | null>(null);
+  useEffect(() => {
+    sound.play(cuesFor(before.current, view));
+    before.current = view;
+  }, [view]);
+  const { era } = view.you;
+  const atWar = !view.ending && view.players.some((p) => p.atWar && p.alive);
+  useEffect(() => sound.setMusic(playlistFor(era, atWar)), [era, atWar]);
+}
+
+export const useVolumes = (): Volumes => useSyncExternalStore(sound.subscribe, sound.getVolumes);

@@ -18,6 +18,7 @@ import {
 } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMatchSound } from '../audio/useSound.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { itemName, newsFor, orderText, plural, signed, yearText } from '../text.ts';
@@ -40,6 +41,7 @@ const turnsLeft = (cost: number, done: number, rate: number): string =>
 export function Game({ match, act, onLeave }: Props) {
   const { view } = match;
   const { you } = view;
+  useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const seenTurn = useRef(0);
