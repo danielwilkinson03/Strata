@@ -8,7 +8,11 @@ Five countries start in an early era and grow through history into the future ov
 
 ## How turns work
 - Everyone plays the same turn at the same time. Each player makes their decisions and confirms.
+- Anything that affects or could clash with another player, such as moving an army, is an order. Orders can be changed until the player confirms, and everyone's happen together when the turn ends. <!-- verify -->
+- Nobody sees what other players did this turn until it ends, so waiting to confirm last gives no advantage. <!-- verify -->
+- Actions that affect only a player's own country can take effect at once, and are then final. <!-- verify -->
 - Once all players have confirmed, the match moves to the next turn.
+- Each match has a time limit per turn, chosen when it is created. If a player runs out of time, a bot finishes that turn for them, and they take over again when they return. <!-- verify -->
 - A confirmed turn cannot be reopened.
 - Players may take several turns spread through a day, or sit down together and play turns back-to-back. Both must work well, so the next turn should start promptly after the last player confirms.
 
@@ -38,7 +42,8 @@ When two ideas conflict, the one higher on this list wins.
 Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
-- What happens when a player stops responding for a long time. This matters more now, because one missing player holds up everyone.
+- The time limits on offer, and whether a match may have none.
+- How each kind of clash is settled, such as two players claiming the same tile.
 - The exact speed options, and how many turns each one has.
 - How often reminders repeat, and whether they pause overnight.
 - How a match is won.
