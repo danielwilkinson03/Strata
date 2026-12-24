@@ -33,7 +33,12 @@ try {
   await button('Sign in with Google').tap();
   await page.waitForURL((url) => url.hostname === 'accounts.google.com');
   // If Google did not know this address, it would show an error here in place of the box for an email address.
-  await page.locator('input[type="email"]').waitFor();
+  try {
+    await page.locator('input[type="email"]').waitFor({ timeout: 30_000 });
+  } catch {
+    const said = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600);
+    throw new Error(`Google's page (${new URL(page.url()).pathname}) says: ${said}`);
+  }
   console.log('"Sign in with Google" opens Google\'s own page.');
 } finally {
   await browser.close();
