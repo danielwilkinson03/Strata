@@ -116,8 +116,15 @@ try {
   const confirm = (who, turn) =>
     ask(who, `/matches/${id}/act`, { id: `confirm-${who}-${turn}`, turn, action: { type: 'confirm' } });
 
-  adb('root');
-  adb('wait-for-device');
+  // A phone that has just started drops its connection a few times.
+  await until('the phone takes orders', () => {
+    try {
+      adb('root');
+      return adb('shell', 'id').includes('uid=0');
+    } catch {
+      return false;
+    }
+  });
   adb('install', '-r', process.argv[2]);
   adb('reverse', 'tcp:8787', 'tcp:8787');
 
