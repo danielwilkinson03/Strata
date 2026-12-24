@@ -12,6 +12,7 @@ import {
   type ChatNews,
   type ChatRequest,
   type Holiday,
+  type MatchResult,
   Room,
   type RoomResult,
   type SavedMatch,
@@ -21,7 +22,7 @@ import {
   type Update,
 } from '@strata/match';
 import { type ChatError, ChatLog, type Waiting } from './chat.ts';
-import { backups, type Env, missed } from './env.ts';
+import { backups, type Env, fame, missed } from './env.ts';
 import { newsKey } from './reminders.ts';
 
 export type SavedAction = { seat: number; id: string; turn: number; at: number; action: string };
@@ -174,6 +175,8 @@ export class MatchObject extends DurableObject<Env> {
   private alarmAt: number | null | undefined;
   private telling = false;
   private untold = 0;
+  /** Whether the hall of fame has been told how this match ended, as far as we remember. */
+  private famed = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -241,6 +244,15 @@ export class MatchObject extends DurableObject<Env> {
   }
   async summary(uid: string): Promise<Summary | null> {
     return this.room.summaryFor(uid);
+  }
+
+  /** How this match ended and when, for the hall of fame. Null until it is over. */
+  async outcome(): Promise<{ at: number; result: MatchResult } | null> {
+    const result = this.room.exists ? this.room.result() : null;
+    if (!result) return null;
+    // The last thing anyone did. If everyone ran out of time instead, it is near enough to now.
+    const last = this.store.actionsOf(result.turn).map((a) => a.at);
+    return { at: last.length ? Math.max(...last) : Date.now(), result };
   }
 
   /**
@@ -402,6 +414,22 @@ export class MatchObject extends DurableObject<Env> {
     this.ctx.waitUntil(backups(this.env).changed(id).catch(missed));
   }
 
+  /** Nobody waits for this either. If it does not get through, opening the hall of fame asks for the result. */
+  private tellFame(): void {
+    if (this.famed || !this.room.result()) return;
+    this.famed = true;
+    const tell = async () => {
+      const ended = await this.outcome();
+      if (ended) await fame(this.env).record(ended.at, ended.result);
+    };
+    this.ctx.waitUntil(
+      tell().catch((error) => {
+        this.famed = false;
+        console.error('The hall of fame was not told of a result', error);
+      }),
+    );
+  }
+
   /** Returns false if the match could not move on, in which case it tries again later. */
   private settle(): boolean {
     try {
@@ -422,6 +450,7 @@ export class MatchObject extends DurableObject<Env> {
       this.send(ws, uid);
     }
     this.ctx.waitUntil(this.tellPlayers());
+    this.tellFame();
     return true;
   }
 

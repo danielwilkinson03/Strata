@@ -31,6 +31,7 @@ import {
   viewFor,
   type World,
 } from '@strata/engine';
+import { type MatchResult, resultOf } from './fame.ts';
 import {
   type Holiday,
   MISSED_BEFORE_END,
@@ -251,6 +252,11 @@ export class Room {
     return this.game?.players[seat]?.events ?? [];
   }
 
+  /** What became of this match, for the hall of fame. Null until it is over. */
+  result(): MatchResult | null {
+    return this.game && this.meta ? resultOf(this.meta.id, this.game, this.meta.seats) : null;
+  }
+
   /** The match as last saved, for a backup. Null if there is no match here. */
   backup(): SavedMatch | null {
     const meta = this.store.read('meta');
@@ -346,7 +352,8 @@ export class Room {
     if (!meta) return no('not-found');
     const seat = this.seatOf(uid);
     if (seat < 0) return no('not-a-member');
-    if (meta.seats[seat]!.away) return OK;
+    // Once it is over there is nothing left to leave, and the result says who stayed to the end.
+    if (meta.seats[seat]!.away || this.game?.ending) return OK;
     this.catchUp();
     this.change(() => {
       if (meta.status === 'lobby') {

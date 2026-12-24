@@ -1,5 +1,6 @@
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
+import { recordStory } from '../story.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
@@ -98,6 +99,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   );
   resolveFeats(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
+  recordStory(state);
   checkEnding(state, elected, rng);
   if (state.ending) return;
 

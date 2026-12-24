@@ -68,6 +68,11 @@ export class PeopleObject extends DurableObject<Env> {
     return this.backup().people.map((p) => p.uid);
   }
 
+  /** The name each friend uses now, by account. Without those who were removed. */
+  names(): { uid: string; name: string }[] {
+    return this.backup().people.flatMap((p) => (p.removed ? [] : [{ uid: p.uid, name: p.name }]));
+  }
+
   /** The whole list for the backups. Never reachable from an app. */
   backup(): PeopleBackup {
     const people = this.ctx.storage.sql.exec<SavedPerson>('SELECT * FROM people ORDER BY uid').toArray();

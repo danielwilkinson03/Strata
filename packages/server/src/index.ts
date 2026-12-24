@@ -9,14 +9,15 @@ import {
   secureRng,
   VICTORY_IDS,
 } from '@strata/engine';
-import { cleanName, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
+import { cleanName, hallFor, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
-import { backups, type Env } from './env.ts';
+import { backups, type Env, fame } from './env.ts';
 import type { Reply } from './match-object.ts';
 import { readAlertChange } from './reminders.ts';
 
 export { BackupObject } from './backup-object.ts';
+export { FameObject } from './fame-object.ts';
 export { MatchObject } from './match-object.ts';
 export { PeopleObject } from './people-object.ts';
 export { UserObject } from './user-object.ts';
@@ -68,7 +69,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (chore) return manageBackups(request, env, chore);
 
   const route =
-    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday))$/.exec(
+    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday)|(fame))$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
@@ -82,7 +83,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const owner = isOwner(account, env);
   const people = env.PEOPLE.getByName('everyone');
   const standing = owner ? 'friend' : await people.standing(uid);
-  const [, alertsPath, peoplePath, person, id, verb, holidayPath] = route;
+  const [, alertsPath, peoplePath, person, id, verb, holidayPath, famePath] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
   /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
@@ -90,7 +91,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
   };
 
-  const listing = request.method === 'GET' && !id && !alertsPath && !holidayPath;
+  const listing = request.method === 'GET' && !id && !alertsPath && !holidayPath && !famePath;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
     if (listing) return json({ me: { member: false, owner: false, holiday: null }, matches: [] });
@@ -117,6 +118,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await user.setHoliday(holiday);
     await shareHoliday(env, uid, await user.matches(100_000));
     return json({ holiday: await user.holiday() });
+  }
+
+  if (famePath) {
+    if (request.method !== 'GET') return fail('not-found', 404);
+    await catchUpFame(env, await user.matches(100_000));
+    const [results, names] = await Promise.all([fame(env).results(), people.names()]);
+    return json({ hall: hallFor(uid, results, new Map(names.map((p) => [p.uid, p.name]))) });
   }
 
   if (request.method === 'GET') {
@@ -201,6 +209,24 @@ async function shareHoliday(env: Env, uid: string, matches: string[]): Promise<v
     await Promise.all(matches.map((m) => env.MATCHES.getByName(m).setHoliday(uid, holiday)));
     if (sameHoliday(await user.holiday(), holiday)) return;
   }
+}
+
+/** Keeps one visit quick. The next one goes on from there. */
+const RESULTS_PER_VISIT = 50;
+/** Asks this player's matches for results that never arrived, or that are from before there was a hall of fame. */
+async function catchUpFame(env: Env, matches: string[]): Promise<void> {
+  const missing = await fame(env).missing(matches);
+  await Promise.all(
+    missing.slice(0, RESULTS_PER_VISIT).map(async (id) => {
+      try {
+        const ended = await env.MATCHES.getByName(id).outcome();
+        if (ended) await fame(env).record(ended.at, ended.result);
+      } catch (error) {
+        // One damaged match must not close the hall for everyone.
+        console.error('A match could not say how it ended', error);
+      }
+    }),
+  );
 }
 
 /** Only ever called for the owner. */
