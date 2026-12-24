@@ -143,7 +143,6 @@ try {
   await page.getByRole('button', { name: /^Play with friends/ }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign in with Google' }).waitFor();
-  adb('shell', 'cmd', 'notification', 'cancel_all');
   adb('shell', 'input', 'keyevent', 'HOME');
   await confirm(id, 4);
   await pause(15000);
