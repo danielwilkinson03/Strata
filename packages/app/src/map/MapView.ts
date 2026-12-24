@@ -602,20 +602,23 @@ export class MapView {
               ? 'beam'
               : 'ball';
       const powder = kind !== 'arrow' && !/catapult|trebuchet/.test(type);
-      // The shot leaves when the figures let go of it, which their model says.
-      const actor = f.attacker && this.actors.get(f.attacker.id);
-      const name = actor && this.modelOf(actor);
-      const model = name ? this.library.get(name)?.model : undefined;
-      const attack = model?.clips.attack;
-      const leaves = attack && model?.info.hit ? (attack.frames / FPS) * model.info.hit : 0.37;
-      return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind, leaves, powder };
+      return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind, leaves: 0.37, powder };
     });
-    const ms = 1330 + 1000 * Math.max(...flights.map((f) => f.leaves));
     /** Seconds since this one's shot left. */
-    const since = (i: number, t: number) => (t * ms) / 1000 - flights[i]!.leaves;
-    return {
-      ms,
+    const since = (i: number, t: number) => (t * part.ms) / 1000 - flights[i]!.leaves;
+    const part: Part = {
+      ms: 1700,
       start: () => {
+        // The shot leaves when the figures let go of it, which their model says. Both are only sure to be
+        // here once this part begins.
+        fights.forEach((f, i) => {
+          const actor = f.attacker && this.actors.get(f.attacker.id);
+          const name = actor && this.modelOf(actor);
+          const model = name ? this.library.get(name)?.model : undefined;
+          const attack = model?.clips.attack;
+          if (attack && model?.info.hit) flights[i]!.leaves = (attack.frames / FPS) * model.info.hit;
+        });
+        part.ms = 1330 + 1000 * Math.max(...flights.map((f) => f.leaves));
         this.square(fights);
         for (const f of flights) {
           const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
@@ -653,6 +656,7 @@ export class MapView {
         for (const f of fights) if (f.attacker) this.rest(f.attacker.id);
       },
     };
+    return part;
   }
 
   private clash(fights: Fight[], falling: Set<string>): Part {
@@ -1040,7 +1044,9 @@ export class MapView {
               scale: size,
               frame,
               fade: a.fade,
-              lift: (info.lift ?? 0) + (isAfloat(a.unit.type) ? Math.sin(this.clock * 1.3 + a.x) * 0.12 : 0),
+              lift:
+                (info.lift ?? 0) * (shared ? 0.88 : 1) +
+                (isAfloat(a.unit.type) ? Math.sin(this.clock * 1.3 + a.x) * 0.12 : 0),
               main,
               trim,
             }),
