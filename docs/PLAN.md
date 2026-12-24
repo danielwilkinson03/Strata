@@ -74,7 +74,7 @@ A notification for each new turn, reminders until the player confirms, a choice 
 
 ## Done: piece 14, iPhone
 
-An iPhone app that builds and plays in the simulator, and a web version for iPhone home screens with sign-in, notifications and play without a connection. Two steps wait for Daniel: putting the web version online (`PUBLISH_WEB` in `tools/online/setup.mjs`), and joining the paid Apple Developer Program if the group ever wants the app itself.
+An iPhone app that builds and plays in the simulator, and a web version for iPhone home screens with sign-in, notifications and play without a connection. Daniel chose to put the web version online on 2026-12-24. The app itself would need the paid Apple Developer Program.
 
 ## Done: piece 10, government, culture and artifacts
 

@@ -19,10 +19,11 @@ const PACKAGE = 'io.github.danielwilkinson03.strata';
 const SHA1 = '78f553ebd146a66168194a85f0d3ce5e0b79970d';
 
 /**
- * Whether main also puts the web version on the internet, where anyone with the address can open it. Daniel decides
- * this. Until it is true, nothing is published and no invitation mentions it.
+ * Whether main also puts the web version on the internet, where anyone with the address can open it. Daniel said yes
+ * on 2026-12-24. If it is false, nothing new is published and no invitation mentions it, but what is already online
+ * stays there until it is switched off in Firebase, under Hosting.
  */
-const PUBLISH_WEB = false;
+const PUBLISH_WEB = true;
 
 const { CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, OTHERS_SET, GITHUB_OUTPUT } = process.env;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -38,12 +39,19 @@ async function googleSettings() {
     throw new Needed('The FIREBASE_SERVICE_ACCOUNT secret is not a complete key file. Paste the whole file.');
   }
   const token = await googleToken(key);
-  const firebase = async (path, body) => {
+  const firebase = async (path, body, tries = body ? 1 : 4) => {
     const response = await fetch(`https://firebase.googleapis.com/v1beta1/${path}`, {
       method: body ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
+    }).catch((error) => {
+      if (tries <= 1) throw error;
     });
+    // Reading is safe to repeat when Google is briefly out of order. Adding something is not.
+    if ((!response || response.status >= 500 || response.status === 429) && tries > 1) {
+      await pause(3000);
+      return firebase(path, body, tries - 1);
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(`Firebase answered ${response.status} ${data.error?.status}`);
     return data;
@@ -94,21 +102,23 @@ async function googleSettings() {
     );
   const hex = (text) => Buffer.from(text).toString('hex');
   const others = {};
-  /** Trouble with these must not hold back the Android app, or each other. */
-  const attempt = async (what, work) => {
+  /** Trouble with one that nobody plays on yet must not hold back the Android app. */
+  const attempt = async (what, inUse, work) => {
     try {
       Object.assign(others, await work());
     } catch (error) {
+      // Updating the server without it would lock its players out, so then nothing is released.
+      if (inUse) throw new Error(`${what} cannot be released: ${error.message}`);
       console.log(`::warning title=${what} has no online play::${error.message}`);
     }
   };
-  await attempt('The iPhone app', async () => {
+  await attempt('The iPhone app', false, async () => {
     const iphone = await app('iosApps', (a) => a.bundleId === PACKAGE, { bundleId: PACKAGE });
     const plist = Buffer.from((await firebase(`${iphone.name}/config`)).configFileContents, 'base64');
     if (!plist.includes('REVERSED_CLIENT_ID')) throw new Error('Firebase has no sign-in client for it');
     return { iphone: plist.toString('hex') };
   });
-  await attempt('The web version', async () => {
+  await attempt('The web version', PUBLISH_WEB, async () => {
     const web = await app('webApps', (a) => a.displayName === 'Strata', {});
     const { apiKey, appId, authDomain, messagingSenderId, projectId } = await firebase(`${web.name}/config`);
     const settings = { apiKey, appId, authDomain, messagingSenderId, projectId };
