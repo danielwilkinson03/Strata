@@ -290,7 +290,7 @@ def mechanized_infantry(name):
     # A close head cloth, with the armoured band that goes round it.
     ball((0.146, 0.162, 0.1), (0, 0.008, 1.885), M.trim_cloth(), "head", 2)
     ball((0.055, 0.055, 0.045), (0, -0.05, 1.985), M.trim_cloth(), "head", 2)
-    lathe([(0.168, -0.02), (0.176, -0.015), (0.172, 0.095), (0.163, 0.1)], S.camouflage(), "head", 16, (0, 0.006, 1.81))
+    lathe([(0.168, -0.02), (0.176, -0.015), (0.172, 0.095), (0.163, 0.1), (0.16, 0.04), (0.168, -0.02)], S.camouflage(), "head", 16, (0, 0.006, 1.81))
     tube([(-0.16, -0.01, 1.8), (-0.11, -0.085, 1.65), (0, -0.12, 1.58), (0.11, -0.085, 1.65), (0.16, -0.01, 1.8)], 0.012, black, "head", 4)
     D.body_armour(vest, black)
     P.shoulders(S.camouflage(), 1.0)
