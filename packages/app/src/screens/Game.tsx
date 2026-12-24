@@ -141,6 +141,7 @@ export function Game({ match, act, onLeave }: Props) {
       return;
     }
     m.motion = !settings().calm && !testing;
+    m.setSky(settings().weather, settings().night);
     m.onSpeed = (text) => {
       if (speed.current) speed.current.textContent = text;
     };
@@ -174,6 +175,7 @@ export function Game({ match, act, onLeave }: Props) {
   useEffect(() => {
     if (map.current) map.current.motion = !prefs.calm && !testing;
   }, [prefs.calm, testing]);
+  useEffect(() => map.current?.setSky(prefs.weather, prefs.night), [prefs.weather, prefs.night]);
   const sender = useRef(send);
   sender.current = send;
   const latest = useRef(view);
