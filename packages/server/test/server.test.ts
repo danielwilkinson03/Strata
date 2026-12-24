@@ -174,6 +174,26 @@ describe('the friends list', () => {
     expect(viewOf(await call('lou', `/matches/${id}`)).seat).toBe(1);
   });
 
+  it('does not let a request already on its way undo a removal', async () => {
+    const id = await newMatch('pam', 'quin');
+    await call('quin', `/matches/${id}/leave`, {});
+    // The first answer is from just before the removal, and the second from just after.
+    const answers = ['friend', 'removed'];
+    const PEOPLE = {
+      getByName: () => ({ standing: async () => answers.shift(), admit: async () => {} }),
+    } as unknown as Env['PEOPLE'];
+    await worker.fetch(
+      new Request(`${BASE}/api/matches/${id}/join`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer dev.quin' },
+        body: JSON.stringify({ name: 'quin' }),
+      }),
+      { ...bindings, PEOPLE },
+    );
+    expect(answers).toEqual([]);
+    expect((await call('pam', `/matches/${id}`)).update).toMatchObject({ away: [1] });
+  });
+
   it('never removes the owner', async () => {
     await call('owner', '/matches', { name: 'Owner', speed: 'quick' });
     const me = (await call('owner', '/people')).people.find((p) => p.you)!;
@@ -305,5 +325,12 @@ describe('keeping people out', () => {
     expect(await verifyFirebase(await token('strata', '-1h'), 'strata', keys)).toBeNull();
     expect(await verifyFirebase(await token('strata', '1h', forged), 'strata', keys)).toBeNull();
     expect(await verifyFirebase('nonsense', 'strata', keys)).toBeNull();
+    // Not reaching Google must not look like a bad sign-in, or the app would sign the player out.
+    const unreachable = async () => {
+      throw new TypeError('fetch failed');
+    };
+    await expect(verifyFirebase(await token('strata'), 'strata', unreachable)).rejects.toThrow(
+      'fetch failed',
+    );
   });
 });

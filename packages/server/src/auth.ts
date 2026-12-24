@@ -1,9 +1,20 @@
-import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose';
+import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import type { Env } from './env.ts';
 
 /** Google's public keys for Firebase sign-in tokens. */
 const KEYS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let googleKeys: JWTVerifyGetKey | undefined;
+
+const NOT_GENUINE = [
+  errors.JWTClaimValidationFailed,
+  errors.JWTExpired,
+  errors.JWTInvalid,
+  errors.JWSInvalid,
+  errors.JWSSignatureVerificationFailed,
+  errors.JOSEAlgNotAllowed,
+  errors.JOSENotSupported,
+  errors.JWKSNoMatchingKey,
+];
 
 export interface Account {
   uid: string;
@@ -28,8 +39,10 @@ export async function verifyFirebase(
     if (!payload.sub || sign_in_provider !== 'google.com') return null;
     const email = payload.email_verified === true && typeof payload.email === 'string' ? payload.email : null;
     return { uid: `google:${payload.sub}`, email };
-  } catch {
-    return null;
+  } catch (error) {
+    if (NOT_GENUINE.some((kind) => error instanceof kind)) return null;
+    // Google's keys could not be fetched. That says nothing about the token, so the app should try again.
+    throw error;
   }
 }
 

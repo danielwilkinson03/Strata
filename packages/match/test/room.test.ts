@@ -156,7 +156,7 @@ describe('turns', () => {
     const { room, clock, open } = setup(['ann', 'ben', 'cat']);
     expect(room.leave('ben').ok).toBe(true);
     expect(room.leave('eve')).toEqual({ ok: false, error: 'not-a-member' });
-    expect(confirm(room, 'ben')).toEqual({ ok: false, error: 'already-confirmed' });
+    expect(confirm(room, 'ben')).toEqual({ ok: false, error: 'away' });
     expect(room.updateFor('ann')).toMatchObject({ away: [1], waitingFor: [0, 2] });
     for (let turn = 1; turn < 4; turn++) {
       confirm(room, 'ann');
@@ -185,6 +185,9 @@ describe('turns', () => {
     room.advance();
     expect(room.nextWake()).toBeNull();
     expect(room.summaryFor('ben')).toMatchObject({ turn: 1, away: true, yourMove: false });
+    // A second device that still has the match open must not start the clock again.
+    expect(confirm(room, 'ben')).toEqual({ ok: false, error: 'away' });
+    expect(room.nextWake()).toBeNull();
     // Whoever returns first must not be stuck waiting for the others.
     expect(room.join({ uid: 'ann', name: 'ann', civ: null }).ok).toBe(true);
     room.advance();

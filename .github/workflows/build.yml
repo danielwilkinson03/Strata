@@ -86,7 +86,8 @@ jobs:
           SERVER: ${{ needs.online.outputs.server }}
           GOOGLE: ${{ needs.online.outputs.google }}
         run: |
-          printf '%s' "$GOOGLE" | base64 -d > packages/app/android/app/google-services.json
+          test -n "$GOOGLE" || { echo "::error::The Google settings did not arrive"; exit 1; }
+          printf '%s' "$GOOGLE" | xxd -r -p > packages/app/android/app/google-services.json
           echo "VITE_SERVER_URL=$SERVER" >> "$GITHUB_ENV"
           echo "VITE_RULES_VERSION=$(node tools/online/rules-version.mjs)" >> "$GITHUB_ENV"
       - run: npm run build:android

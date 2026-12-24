@@ -132,6 +132,7 @@ export const ERRORS: Record<ClientError, string> = {
   'not-the-host': 'Only the host can start the match.',
   'already-started': 'That match has already started.',
   'not-started': 'The match has not started yet.',
+  away: 'A bot is playing for you. Come back first.',
   'match-full': 'That match is full.',
   'country-taken': 'Someone already picked that country.',
   'sign-in-needed': 'Please sign in again.',

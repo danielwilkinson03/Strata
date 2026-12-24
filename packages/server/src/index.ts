@@ -63,6 +63,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const [, peoplePath, person, id, verb] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
+  /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
+  const dropIfRemoved = async (match: { drop(uid: string): Promise<void> }) => {
+    if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
+  };
+
   const listing = request.method === 'GET' && !id;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
@@ -83,7 +88,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (verb !== 'live' || request.headers.get('Upgrade') !== 'websocket') return fail('not-found', 404);
     const headers = new Headers(request.headers);
     headers.set('X-Strata-User', uid);
-    return match.fetch(new Request(request, { headers }));
+    const response = await match.fetch(new Request(request, { headers }));
+    await dropIfRemoved(match);
+    return response;
   }
 
   if (request.method !== 'POST' || verb === 'live') return fail('not-found', 404);
@@ -106,6 +113,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       // Coming back to a running match keeps the name already on the friends list.
       if (standing !== 'friend' || reply.update?.kind === 'lobby') await people.admit(uid, name);
       await user.addMatch(matchId);
+      await dropIfRemoved(match);
     }
     return answer(reply);
   }
@@ -132,7 +140,7 @@ async function managePeople(request: Request, env: Env, owner: string, person?: 
     if (!uid) return fail('not-found', 404);
     if (body.removed)
       await Promise.all(
-        (await env.USERS.getByName(uid).matches()).map((m) => env.MATCHES.getByName(m).drop(uid)),
+        (await env.USERS.getByName(uid).matches(100_000)).map((m) => env.MATCHES.getByName(m).drop(uid)),
       );
   } else if (request.method !== 'GET' || person) return fail('not-found', 404);
   return json({ people: await people.list(owner) });

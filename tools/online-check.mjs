@@ -123,6 +123,18 @@ try {
   await ben.getByRole('button', { name: 'Leave match' }).tap();
   await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
   await ben.getByText('A bot is playing for you').waitFor();
+  // Another phone of his that still has the match open says so, and offers the way back.
+  const other = await phone('Ben');
+  await goOnline(other);
+  await other.getByRole('button', { name: /Ann, Ben/ }).tap();
+  await turnIs(other, 3);
+  await ben.reload();
+  await ben.getByRole('button', { name: /^Play with friends/ }).tap();
+  await ben.getByRole('button', { name: 'Leave match' }).tap();
+  await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
+  await other.getByText('You left this match').waitFor();
+  await other.waitForTimeout(400);
+  await other.screenshot({ path: path('shots/17-come-back.png') });
   await endTurn(ann);
   await turnIs(ann, 4);
   await ben.getByRole('button', { name: /Ann, Ben/ }).tap();

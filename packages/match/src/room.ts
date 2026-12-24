@@ -71,6 +71,7 @@ export type RoomError =
   | 'not-the-host'
   | 'already-started'
   | 'not-started'
+  | 'away'
   | 'match-full'
   | 'country-taken';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
@@ -291,6 +292,8 @@ export class Room {
     const seat = this.seatOf(uid);
     if (seat < 0) return no('not-a-member');
     if (!this.game) return no('not-started');
+    // A bot has their seat. They have to come back first, which is what `join` does.
+    if (meta.seats[seat]!.away) return no('away');
     const { id, turn } = request;
     if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof turn !== 'number')
       return no('bad-request');

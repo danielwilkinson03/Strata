@@ -66,6 +66,18 @@ export function Match({ client, id, onLeave }: { client: Client; id: string; onL
           </button>
         </main>
       )}
+      {update?.kind === 'match' && update.away.includes(update.view.seat) && !update.view.ending && (
+        <div className="returning" role="alert">
+          <p>You left this match, so a bot is playing for you.</p>
+          <button
+            type="button"
+            className="gold"
+            onClick={() => void client.join(id, { name: 'Player', civ: null }).then(report)}
+          >
+            Come back
+          </button>
+        </div>
+      )}
       <div className="toast" role="status" data-show={!!notice}>
         {notice}
       </div>

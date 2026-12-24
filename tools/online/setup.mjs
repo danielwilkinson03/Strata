@@ -4,7 +4,8 @@
  * It is safe to run again. The log is public, so it never prints account names, addresses or keys.
  *
  * Reads CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT, and checks that the other secrets are set. Writes
- * `server`, `project` and `google` (the settings file in base64) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
+ * `server`, `project` and `google` (the settings file in hex, because
+ * GitHub withholds base64 text that looks like part of a secret) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
  * nothing, and the release goes ahead without online play.
  */
 import { createSign, randomBytes } from 'node:crypto';
@@ -108,7 +109,7 @@ async function googleSettings() {
   // Google only lists a web client (type 3) once Google sign-in is switched on.
   if (!client?.oauth_client?.some((c) => c.client_type === 3))
     throw new Needed('Switch on Google sign-in in Firebase, under Authentication.');
-  return { project: key.project_id, google: Buffer.from(JSON.stringify(settings)).toString('base64') };
+  return { project: key.project_id, google: Buffer.from(JSON.stringify(settings)).toString('hex') };
 }
 
 try {

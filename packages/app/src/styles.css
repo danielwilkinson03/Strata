@@ -327,6 +327,17 @@ input {
 [data-tone="bad"] {
   color: var(--bad);
 }
+/* Covers the bottom of the map, because nothing there works until the player is back. */
+.returning {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  gap: 12px;
+  padding: 20px 20px calc(var(--bottom) + 12px);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
 .bottom {
   position: absolute;
   inset: auto 0 0;
