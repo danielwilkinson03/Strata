@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -114,8 +114,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Lists of what to make next, and a technology to work towards.
+  8: (old) => ({
+    ...old,
+    players: (old.players as object[]).map((p) => ({ ...p, goal: null })),
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, queue: [] }]),
+    ),
+  }),
   // Cities and promises in deals, reputation, embargoes and public statements. Nobody has a past yet.
-  8: (old) => {
+  9: (old) => {
     type OldDeal = { give: object; take: object };
     const deals = (list: Record<number, OldDeal>) =>
       Object.fromEntries(

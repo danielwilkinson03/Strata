@@ -61,6 +61,7 @@ export function placeTowns(state: GameState, rng: Rng): void {
       culture: 0,
       claimed: 0,
       making: null,
+      queue: [],
       stock: {},
       buildings: ['walls'],
       wonders: [],

@@ -126,11 +126,12 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
 const plans = (view: View): string =>
   JSON.stringify([
     view.you.research,
+    view.you.goal,
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     [view.you.society.guests, view.you.society.storage],
-    view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order]),
-    view.cities.map((c) => c.own && [c.own.making, c.own.paid, c.own.chosen, c.own.trade]),
+    view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
+    view.cities.map((c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade]),
   ]);
 
 /**

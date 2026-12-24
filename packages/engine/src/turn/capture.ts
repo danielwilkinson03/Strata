@@ -18,6 +18,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   city.buildings = city.buildings.filter(() => rng() < 0.6);
   city.hp = Math.round(cityMaxHp(state, city) / 2);
   city.making = null;
+  city.queue = [];
   city.stock = {};
   city.food = 0;
   city.specialists = {};
@@ -43,7 +44,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
 export function cedeCity(state: GameState, city: City, to: number): void {
   const from = city.owner;
   city.owner = to;
-  Object.assign(city, { making: null, stock: {}, specialists: {}, trade: null, route: null });
+  Object.assign(city, { making: null, queue: [], stock: {}, specialists: {}, trade: null, route: null });
   delete city.paid;
   for (const t of state.tiles)
     if (t.c === city.id) {

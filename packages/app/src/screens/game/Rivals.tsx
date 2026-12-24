@@ -191,6 +191,13 @@ function Countries({
                 </button>
               </div>
             )}
+            {!you && p.kind === 'human' && (
+              <div className="actions">
+                <button type="button" onClick={() => open({ at: 'chat', to: p.seat })}>
+                  Write to {p.name}
+                </button>
+              </div>
+            )}
             {war && (
               <p className="note">
                 War starts when this turn ends. They get one turn of warning. {warCost(view, p.seat)}

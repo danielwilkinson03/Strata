@@ -22,6 +22,12 @@ One language and one set of rules everywhere means the server, the bots and the 
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
+## Lists and units that work alone
+- `queue.ts` holds what a city makes next. `followList` runs after everything else in the economy, so a list starts its next item exactly when a player could have chosen it by hand.
+- `Player.goal` is a technology to work towards. `study` in `turn/economy.ts` takes the cheapest step towards it each time something is learned.
+- A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
+- Bots use none of this: they choose again every turn.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
@@ -55,6 +61,7 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
+- `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
@@ -85,6 +92,19 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 A notification shows on a locked phone and passes through Google, so it only says what everyone in the match knows: the turn, the time left and the players' names. Everyone hears about a new turn at the same moment.
 
 Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
+
+## Chat
+`match/src/chat.ts` holds what a message is and what counts as a valid request, for the server and the app. `server/src/chat.ts` keeps the messages, and `app/src/chat` shows them.
+
+- Messages live in the match's own database, in tables of their own. They are not part of the saved match: bots never see them, no turn depends on them, and a fault here cannot harm a match. So writing is allowed after confirming.
+- The server decides who may read each message, and tells only them. Someone else's private message looks exactly like one that does not exist. Never send a player a count or a number that others' private messages would change.
+- A message holds only what its author typed. Never add match data to one.
+- Players can react to news that others heard too. `topicOf` names such news with only what everyone who heard it knows, and the server passes a reaction on only to players who have that news themselves.
+- Muting is private: the other player is not told. What a muted player writes still arrives, and the app hides it, so that unmuting brings it back.
+- Deleting erases the text for everyone, and leaves a mark that something was there.
+- The backups leave messages out. A match that had to be put back from one starts with an empty chat. Cloudflare's own 30 days of history does hold them.
+- Notifications: `MatchObject` tells the player's `UserObject`, which waits 15 seconds in case they are reading along, then asks whether anything is unread. It never says who wrote or whether it was private. It sends no more than one in 30 minutes until the player has read something.
+- Limits: 500 characters a message, and 60 changes a minute and 2,000 a day for each player in a match.
 
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.

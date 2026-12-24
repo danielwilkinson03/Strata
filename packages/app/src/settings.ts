@@ -9,6 +9,10 @@ export interface Settings {
   calm: boolean;
   /** Simpler map graphics, for an older phone or a longer battery life. */
   light: boolean;
+  /** Clouds, rain, snow and seasons on the map. */
+  weather: boolean;
+  /** Day turns into night on the map. */
+  night: boolean;
   /** Shows how smoothly the map moves. */
   speed: boolean;
   tips: boolean;
@@ -20,6 +24,8 @@ export const DEFAULTS: Settings = {
   contrast: false,
   calm: false,
   light: false,
+  weather: true,
+  night: true,
   speed: false,
   tips: true,
   askEnd: true,
@@ -29,13 +35,14 @@ const SIZES: Record<Settings['text'], string> = { normal: '16px', large: '18.5px
 /** Keeps only settings this version knows, so an old or damaged save cannot break the app. */
 export function cleanSettings(saved: unknown): Settings {
   const from = (typeof saved === 'object' && saved ? saved : {}) as Partial<Settings>;
-  const flag = (k: 'contrast' | 'calm' | 'light' | 'speed' | 'tips' | 'askEnd') =>
-    typeof from[k] === 'boolean' ? from[k] : DEFAULTS[k];
+  const flag = (k: Exclude<keyof Settings, 'text'>) => (typeof from[k] === 'boolean' ? from[k] : DEFAULTS[k]);
   return {
     text: from.text && Object.hasOwn(SIZES, from.text) ? from.text : DEFAULTS.text,
     contrast: flag('contrast'),
     calm: flag('calm'),
     light: flag('light'),
+    weather: flag('weather'),
+    night: flag('night'),
     speed: flag('speed'),
     tips: flag('tips'),
     askEnd: flag('askEnd'),
