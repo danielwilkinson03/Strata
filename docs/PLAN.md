@@ -50,7 +50,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 5 ✓ | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
 | 6 | Look of the map | Terrain, city and unit art, movement and battle animation, turn replay | `packages/app/src/map` |
 | 7 ✓ | Screens and guidance | Technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility. The city screen comes with piece 3 | `packages/app/src/screens`, `guide`, `ui` |
-| 8 | Sound and music | Original or freely licensed music by era, effects, volume settings, licence records | new `packages/app/src/audio`, `docs/CREDITS.md` |
+| 8 ✓ | Sound and music | Original or freely licensed music by era, effects, volume settings, licence records | new `packages/app/src/audio`, `docs/CREDITS.md` |
 
 ## Wave 2: each waits for the pieces named
 

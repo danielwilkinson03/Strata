@@ -1,0 +1,23 @@
+.sound label {
+  display: block;
+  margin-top: 12px;
+}
+.sound label span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1rem;
+  color: var(--text);
+}
+.sound b {
+  font-weight: 400;
+  color: var(--soft);
+}
+.sound input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--gold);
+}
