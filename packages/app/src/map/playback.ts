@@ -15,12 +15,15 @@ import {
 
 /** The parts of a view that move, kept from one turn to the next. */
 export interface Moment {
+  /** Whose view this was. Two friends may share a phone, and must not see each other's units. */
+  seat: number;
   turn: number;
   over: boolean;
   units: ViewUnit[];
   cities: Pick<ViewCity, 'id' | 'at' | 'owner' | 'size' | 'name' | 'hp' | 'maxHp' | 'capital'>[];
 }
 export const momentOf = (v: View): Moment => ({
+  seat: v.seat,
   turn: v.turn,
   over: !!v.ending,
   units: v.units.map((u) => ({ ...u })),
@@ -35,6 +38,9 @@ export interface Fight {
   /** Health lost on the tile itself, and by the side that attacked. */
   hurtThere: number;
   hurtAttacker: number;
+  /** Whether the defender or the attacker was lost. */
+  killedThere: boolean;
+  killedAttacker: boolean;
 }
 export interface Move {
   id: string;
@@ -54,6 +60,9 @@ export interface Scene {
   fresh: string[];
   founded: string[];
   taken: string[];
+  /** Nuclear weapons that were launched, and the tiles they hit. */
+  launched: string[];
+  blasts: number[];
 }
 
 /** The turn that ended to produce this view. */
@@ -61,7 +70,7 @@ const endedTurn = (v: Pick<View, 'turn' | 'ending'>): number => (v.ending ? v.tu
 
 /** Whether `before` is exactly the turn that led to `after`. */
 export const follows = (before: Moment, after: View): boolean =>
-  !before.over && before.turn === endedTurn(after);
+  before.seat === after.seat && !before.over && before.turn === endedTurn(after);
 
 function pathOf(view: View, u: ViewUnit, to: number): number[] {
   const path = findPath({
@@ -76,6 +85,8 @@ function pathOf(view: View, u: ViewUnit, to: number): number[] {
   return path && path.length <= UNITS[u.type].moves + 1 ? path : [to];
 }
 
+/** Units that are used up by being launched. */
+const WEAPONS = new Set<string>(['atomic-bomb', 'nuclear-missile']);
 const NEAR = 5;
 const near = (g: Grid, a: number, b: number): boolean => distance(g, a, b) <= NEAR;
 
@@ -122,8 +133,17 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       ranged,
       hurtThere: defending ? e.taken : e.dealt,
       hurtAttacker: defending ? e.dealt : e.taken,
+      killedThere: defending ? e.lost : e.won,
+      killedAttacker: defending ? e.won : e.lost,
     };
   });
+
+  // Another piece adds this news, so it is read by shape.
+  const nukes = (news as { type: string; by?: number; at?: number; stopped?: boolean }[]).filter(
+    (e) => e.type === 'nuke',
+  );
+  const blasts = nukes.flatMap((e) => (e.at !== undefined && !e.stopped ? [e.at] : []));
+  const launched: ViewUnit[] = [];
 
   const moves: Move[] = [];
   const gone: { id: string; died: boolean; at: number }[] = [];
@@ -137,8 +157,14 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       const from = fight?.attacker?.from;
       if (from !== undefined && from !== u.at)
         moves.push({ id: u.id, path: pathOf(after, u, from), waits: false });
-      const inFight = !!fight || fightTiles.has(u.at);
-      gone.push({ id: u.id, died: inFight, at: fight?.at ?? u.at });
+      if (nukes.some((e) => e.by === u.owner) && WEAPONS.has(u.type)) {
+        launched.push(u);
+        continue;
+      }
+      // A rival's unit that is missing may only have walked out of sight, so the news has to say it fell.
+      const fell =
+        told.some((f) => f.at === u.at && f.killedThere) || (u.owner === seat && fightTiles.has(u.at));
+      gone.push({ id: u.id, died: fight ? fight.killedAttacker : fell, at: fight?.at ?? u.at });
     }
   }
   const fresh = after.units.filter((u) => !then.has(u.id));
@@ -160,11 +186,21 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     fresh: [],
     founded: [],
     taken: [],
+    launched: [],
+    blasts: [],
   });
-  for (const at of [...told.map((f) => f.at), ...taken.map((c) => c.at), ...founded.map((c) => c.at)])
+  for (const at of [
+    ...launched.map((u) => u.at),
+    ...blasts,
+    ...told.map((f) => f.at),
+    ...taken.map((c) => c.at),
+    ...founded.map((c) => c.at),
+  ])
     if (!scenes.some((s) => near(grid, s.at!, at))) scenes.push(empty(at));
   const quiet = empty(null);
   const sceneAt = (at: number): Scene => scenes.find((s) => near(grid, s.at!, at)) ?? quiet;
+  for (const u of launched) sceneAt(u.at).launched.push(u.id);
+  for (const at of blasts) sceneAt(at).blasts.push(at);
   for (const f of told) sceneAt(f.at).fights.push(f);
   for (const c of taken) sceneAt(c.at).taken.push(c.id);
   for (const c of founded) sceneAt(c.at).founded.push(c.id);
@@ -179,7 +215,8 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
 }
 
 /** True when a scene is worth moving the camera for without being asked. */
-export const isBig = (s: Scene): boolean => s.at !== null && s.fights.length + s.taken.length > 0;
+export const isBig = (s: Scene): boolean =>
+  s.at !== null && s.fights.length + s.taken.length + s.launched.length + s.blasts.length > 0;
 
 const KEY = 'strata.replays';
 const KEEP = 6;
@@ -194,6 +231,14 @@ export const replays = {
       return JSON.parse(localStorage.getItem(KEY) ?? '{}');
     } catch {
       return {};
+    }
+  },
+  /** Signing out leaves nothing of the player's matches behind. */
+  clear(): void {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // Storage that is blocked holds nothing either.
     }
   },
   load(match: string): Saved | null {
