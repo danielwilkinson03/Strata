@@ -43,7 +43,7 @@ void main() {
   float body = smoothstep(0.57, 0.80, thick);
   // Lit where it is thinner towards the sun.
   float relief = clamp((puff - billow(vPlace + normalize(uCast) * 5.0)) * 3.0 + 0.66, 0.0, 1.0);
-  vec3 colour = mix(vec3(0.34, 0.41, 0.53), vec3(1.05, 1.02, 0.98), relief) * mix(1.0, 0.72, rainOf(mass));
+  vec3 colour = mix(vec3(0.58, 0.63, 0.72), vec3(1.05, 1.02, 0.98), relief) * mix(1.0, 0.72, rainOf(mass));
   gl_FragColor = vec4(colour * uTint, body * charted * uThick * uSky.x);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
