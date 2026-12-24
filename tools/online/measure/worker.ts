@@ -1,4 +1,5 @@
 /** Lets measure.mjs play turns on the real match code, without sign-in but behind a one-time key. */
+import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_WORLD } from '../../../packages/engine/src/index.ts';
 import type { MatchObject } from '../../../packages/server/src/match-object.ts';
 
@@ -9,6 +10,12 @@ interface Env {
   KEY?: string;
 }
 const ME = 'measure';
+
+/** Stands in for the players' accounts and the keeper of backups, which a match tells about every turn. */
+export class Listener extends DurableObject {
+  hear(): void {}
+  changed(): void {}
+}
 
 export default {
   async fetch(request, env): Promise<Response> {

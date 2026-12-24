@@ -82,7 +82,8 @@ try {
     .filter((text) => text.startsWith('{'))
     .map((text) => JSON.parse(text));
   const matches = events.filter(
-    (e) => e.entrypoint === 'MatchObject' || e.executionModel === 'durableObject',
+    (e) =>
+      e.entrypoint === 'MatchObject' || (e.executionModel === 'durableObject' && e.entrypoint !== 'Listener'),
   );
   const outcomes = Object.entries(Object.groupBy(events, (e) => e.outcome)).map(
     ([k, v]) => `${k} ${v.length}`,
@@ -91,6 +92,8 @@ try {
   // Ending a turn is by far the heaviest thing a match does, so the heaviest events are the turns.
   const heavy = matches.map((e) => e.cpuTime).sort((x, y) => y - x);
   if (heavy.length) say(`Computing time per turn: ${spread(heavy.slice(0, waits.length))}.`);
+  if (failures >= 5 || !waits.length || !heavy.length)
+    throw new Error('The match got stuck or nothing was measured');
 } finally {
   tail?.kill();
   rmSync(secrets, { force: true });
