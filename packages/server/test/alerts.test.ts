@@ -191,6 +191,15 @@ it('waits longer each time when a turn cannot finish, and tells the others when 
   expect(sent.map((m) => m.fid)).toEqual([PHONE('kit'), PHONE('jo')]);
 });
 
+it('sends a notification once, even if two alarms overlap', async () => {
+  await newMatch('pia');
+  await deliver('pia');
+  await hurry('pia');
+  sent = [];
+  await runInDurableObject(user('pia'), (object) => Promise.all([object.alarm(), object.alarm()]));
+  expect(to('pia')).toHaveLength(1);
+});
+
 it('looks again when quiet hours are switched off, even if it had given up on this turn', async () => {
   await newMatch('liv');
   await deliver('liv');

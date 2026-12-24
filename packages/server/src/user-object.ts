@@ -39,6 +39,8 @@ interface Watched extends Record<string, SqlStorageValue> {
  * separately, and are asked for the latest before every notification.
  */
 export class UserObject extends DurableObject<Env> {
+  private working: Promise<void> | null = null;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec(`
@@ -126,7 +128,15 @@ export class UserObject extends DurableObject<Env> {
     else void this.ctx.storage.setAlarm(at);
   }
 
-  override async alarm(): Promise<void> {
+  override alarm(): Promise<void> {
+    // Two runs at once would each send the same notification, so a second one joins the first.
+    this.working ??= this.notify().finally(() => {
+      this.working = null;
+    });
+    return this.working;
+  }
+
+  private async notify(): Promise<void> {
     const now = Date.now();
     if ((this.read<number>('test') ?? Infinity) <= now) {
       this.ctx.storage.sql.exec("DELETE FROM choices WHERE key = 'test'");
