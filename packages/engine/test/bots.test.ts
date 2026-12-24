@@ -269,7 +269,8 @@ describe('bots running their country', () => {
     p.civ = civ;
     p.techs = [...TECH_IDS];
     p.society.policies = ['corvee', 'scribes', 'coinage', 'open-fields', 'press-freedom', 'free-trade'];
-    Object.assign(p.society, { chosen: [], goal: null });
+    // Whatever they chose while playing must not decide what these tests see.
+    Object.assign(p.society, { chosen: [], goal: null, government: 'chiefdom', next: null, settled: 1 });
     return s;
   };
 

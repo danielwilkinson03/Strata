@@ -5,27 +5,38 @@ import {
   freeGold,
   isEmptyDeal,
   knowsPact,
+  MOST_CEDED,
   noTerms,
   noticeTurns,
   PACT_IDS,
   PACTS,
   type PactDef,
   type PactId,
+  parseVow,
   type ResourceId,
   resourceDef,
   type Terms,
   TREASURES,
   type TreasureId,
   techDef,
+  tradeOpenIn,
   type View,
+  VOWS,
+  type VowKey,
 } from '@strata/engine';
 import { useState } from 'react';
-import { bondName, plural } from '../../text.ts';
+import { bondName, plural, vowName } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import type { Place, Send } from './shared.ts';
 
-/** What one side hands over, in words. */
-export function termsText(t: Terms, turns: number): string {
+/** A city by name, also when it is one the player has never seen but was offered. */
+const cityName = (view: View, seat: number, id: string): string =>
+  view.cities.find((c) => c.id === id)?.name ??
+  view.players[seat]!.offered?.find((c) => c.id === id)?.name ??
+  'a lost city';
+
+/** What one side hands over, in words. `seat` is the other country. */
+function termsText(view: View, seat: number, t: Terms, turns: number): string {
   const lasting = `for ${plural(turns, 'turn')}`;
   return (
     [
@@ -33,17 +44,23 @@ export function termsText(t: Terms, turns: number): string {
       ...(t.income ? [`${t.income} gold a turn ${lasting}`] : []),
       ...t.resources.map((r) => `${resourceDef(r).name} ${lasting}`),
       ...t.treasures.map((id) => TREASURES[id].name),
+      ...t.cities.map((id) => `the city of ${cityName(view, seat, id)}`),
+      ...t.vows.map((v) => `a promise: ${vowName(view, v).toLowerCase()}, ${lasting}`),
     ].join(', ') || 'nothing'
   );
 }
 
 /** A deal as this player sees it. */
 const DealText = ({
+  view,
+  seat,
   get,
   give,
   pacts,
   turns,
 }: {
+  view: View;
+  seat: number;
   get: Terms;
   give: Terms;
   pacts: PactId[];
@@ -52,11 +69,11 @@ const DealText = ({
   <dl className="parts terms">
     <div>
       <dt>You get</dt>
-      <dd>{termsText(get, turns)}</dd>
+      <dd>{termsText(view, seat, get, turns)}</dd>
     </div>
     <div>
       <dt>You give</dt>
-      <dd>{termsText(give, turns)}</dd>
+      <dd>{termsText(view, seat, give, turns)}</dd>
     </div>
     {pacts.length > 0 && (
       <div>
@@ -141,6 +158,7 @@ function whyNot(view: View, seat: number, id: PactId): string | null {
   const p = view.players[seat]!;
   const now = p.pacts?.find((x) => x.kind === id);
   if (now && now.until === undefined) return 'In force';
+  if (id === 'alliance' && !tradeOpenIn(view, view.seat, seat)) return 'Not during an embargo';
   if (!knowsPact(view.you.techs, id)) return `Needs ${techDef(tech!).name}`;
   const count = view.players.filter((o) => o.pacts?.some((x) => x.kind === id)).length;
   if (most && !now && count >= most) return `You already have ${most}`;
@@ -186,6 +204,28 @@ export function Talk({
     ...view.cities.flatMap((c) => c.own?.treasures ?? []),
   ];
   const pacts = PACT_IDS.filter((id) => id !== 'peace');
+  const trading = tradeOpenIn(view, view.seat, seat);
+  // Cities change hands only to end a war, and nobody gives up a capital.
+  const homes = view.cities.filter((c) => c.own && !c.capital);
+  const nearest = view.cities.filter((c) => c.owner === seat && !c.capital);
+  const most = Math.min(MOST_CEDED, view.cities.filter((c) => c.own).length - 1);
+  const vows = (mine: boolean): VowKey[] => {
+    const others = view.players.filter(
+      (o) =>
+        o.met &&
+        o.alive &&
+        o.seat !== view.seat &&
+        o.seat !== seat &&
+        !(mine ? o.pacts : undefined)?.some((x) => x.kind === 'alliance') &&
+        !(mine ? false : p.allies?.includes(o.seat)),
+    );
+    const all: VowKey[] = ['no-war', 'no-spies', ...others.map((o) => `embargo:${o.seat}` as const)];
+    return all.filter((v) => !p.vows?.some((x) => x.mine === mine && x.what === v));
+  };
+  const cityChip = (id: string) => {
+    const c = view.cities.find((c) => c.id === id);
+    return c ? `${c.name}, size ${c.size}` : 'a lost city';
+  };
   const leaving = (kind: string) => you.plan.leave.some((l) => l.seat === seat && l.pact === kind);
 
   return (
@@ -224,7 +264,13 @@ export function Talk({
       {p.proposal && (
         <section className="rival">
           <strong>{p.name} offers you</strong>
-          <DealText get={p.proposal.give} give={p.proposal.take} pacts={p.proposal.pacts} turns={turns} />
+          <DealText
+            {...{ view, seat }}
+            get={p.proposal.give}
+            give={p.proposal.take}
+            pacts={p.proposal.pacts}
+            turns={turns}
+          />
           <div className="actions">
             <button
               type="button"
@@ -245,12 +291,18 @@ export function Talk({
       {p.sent && (
         <section className="rival">
           <strong>You offered last turn</strong>
-          <DealText get={p.sent.take} give={p.sent.give} pacts={p.sent.pacts} turns={turns} />
+          <DealText
+            {...{ view, seat }}
+            get={p.sent.take}
+            give={p.sent.give}
+            pacts={p.sent.pacts}
+            turns={turns}
+          />
           <p className="note">They have until this turn ends to answer.</p>
         </section>
       )}
 
-      {(!!p.pacts?.length || !!p.flows?.length) && <h4>Agreed between you</h4>}
+      {(!!p.pacts?.length || !!p.flows?.length || !!p.vows?.length) && <h4>Agreed between you</h4>}
       {p.pacts?.map(({ kind, until }) => (
         <div key={kind} className="row">
           <strong>{bondName(kind)}</strong>
@@ -281,12 +333,35 @@ export function Talk({
         </div>
       ))}
 
+      {p.vows?.map((v) => (
+        <div key={`${v.mine}${v.what}`} className="row">
+          <strong>
+            {v.mine ? 'You promised' : 'They promised'}: {vowName(view, v.what).toLowerCase()}
+          </strong>
+          <span>Until turn {v.until}</span>
+          <em>{VOWS[parseVow(v.what).kind].blurb}</em>
+        </div>
+      ))}
+
       <h4>{planned ? 'Your offer this turn' : 'Make an offer'}</h4>
       {planned ? (
-        <DealText get={planned.take} give={planned.give} pacts={planned.pacts} turns={turns} />
+        <DealText
+          {...{ view, seat }}
+          get={planned.take}
+          give={planned.give}
+          pacts={planned.pacts}
+          turns={turns}
+        />
       ) : (
         <>
-          {p.atWar && <p className="note">Any deal during a war also brings peace.</p>}
+          {p.atWar && (
+            <p className="note">
+              Any deal during a war also brings peace, and settles old scores between you.
+            </p>
+          )}
+          {!trading && (
+            <p className="note">There is an embargo between you, so no resources can be traded.</p>
+          )}
           {pacts.map((id) => {
             const why = whyNot(view, seat, id);
             const on = deal.pacts.includes(id);
@@ -329,7 +404,7 @@ export function Talk({
           />
           <Chips
             title={`Resources, for ${plural(turns, 'turn')}`}
-            all={goods}
+            all={trading ? goods : []}
             on={deal.give.resources}
             name={(r) => resourceDef(r).name}
             locked={shut}
@@ -342,6 +417,24 @@ export function Talk({
             name={(id) => TREASURES[id].name}
             locked={shut}
             set={(t) => change('give', { treasures: t })}
+          />
+          {p.atWar && (
+            <Chips
+              title={`Cities, for good. At most ${most}, and never your capital`}
+              all={most > 0 ? homes.map((c) => c.id) : []}
+              on={deal.give.cities}
+              name={cityChip}
+              locked={shut}
+              set={(cities) => cities.length <= most && change('give', { cities })}
+            />
+          )}
+          <Chips
+            title={`Promises, for ${plural(turns, 'turn')}`}
+            all={vows(true)}
+            on={deal.give.vows}
+            name={(v) => vowName(view, v)}
+            locked={shut}
+            set={(vows) => change('give', { vows })}
           />
           <h4>You ask for</h4>
           <GoldRow
@@ -360,11 +453,29 @@ export function Talk({
           />
           <Chips
             title={`Resources on their land, for ${plural(turns, 'turn')}`}
-            all={theirs}
+            all={trading ? theirs : []}
             on={deal.take.resources}
             name={(r) => resourceDef(r).name}
             locked={shut}
             set={(resources) => change('take', { resources })}
+          />
+          {p.atWar && (
+            <Chips
+              title={`Cities you know, for good. At most ${MOST_CEDED}`}
+              all={nearest.map((c) => c.id)}
+              on={deal.take.cities}
+              name={cityChip}
+              locked={shut}
+              set={(cities) => cities.length <= MOST_CEDED && change('take', { cities })}
+            />
+          )}
+          <Chips
+            title={`Promises, for ${plural(turns, 'turn')}`}
+            all={vows(false)}
+            on={deal.take.vows}
+            name={(v) => vowName(view, v)}
+            locked={shut}
+            set={(vows) => change('take', { vows })}
           />
           <p className="note">
             They may not have something you ask for. Then they cannot accept, and nothing changes hands.

@@ -1430,6 +1430,14 @@ summary {
   }
 }
 
+.rival .row.trust {
+  margin-top: 10px;
+}
+.score + .note,
+.list > .row + .note,
+.actions + p {
+  margin-top: 8px;
+}
 .countdown {
   font-variant-numeric: tabular-nums;
 }
