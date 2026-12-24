@@ -1,428 +1,1303 @@
 import {
-  colOf,
   hostile,
-  neighbours,
-  ownerLook,
-  rowOf,
+  terrainDef,
+  UNITS,
+  type UnitTypeId,
   type View,
   type ViewCity,
   type ViewUnit,
 } from '@strata/engine';
-import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
-import { Art, corners, HEX, HEX_W, ROW_H } from './art.ts';
+import {
+  ACESFilmicToneMapping,
+  BackSide,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  PCFShadowMap,
+  PMREMGenerator,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { Icons, type Picture } from './art/index.ts';
+import { Camera, MARGIN, POINTS } from './camera.ts';
+import { Effects } from './effects.ts';
+import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
+import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
+import { Land } from './land.ts';
+import { type Copy, copyOf, hasModel, Library } from './models.ts';
+import { coloursOf } from './owners.ts';
+import {
+  type Scene as Act,
+  type Fight,
+  follows,
+  isBig,
+  type Moment,
+  type Move,
+  momentOf,
+  replays,
+  scenesBetween,
+} from './playback.ts';
 import { reachable, routeOf, targets } from './reach.ts';
+import { type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
 
-const MIN_ZOOM = 0.42;
-const MAX_ZOOM = 2.4;
-const TAP_SLOP = 12;
+/** Zoomed out further than this, figures become flags alone. */
+const FLAG_ZOOM = 0.5;
+/** After this long without a touch the map holds still, to save the battery. */
+const REST_MS = 25_000;
+/** Milliseconds between frames while nothing but idle figures and waves moves. */
+const CALM_MS = 1000 / 30;
+const FPS = 30;
+const INK = '#101a23';
+const GOLD = '#ffe28a';
+const SUN = new Vector3(-0.66, 0.62, 0.3).normalize();
 
 export interface Selection {
   unit?: string;
   city?: string;
+  /** An empty tile the player tapped to read about. */
+  tile?: number;
 }
 
-/** One drawing layer. Each map column is its own group, so the world can wrap by moving columns around. */
-class Layer extends Container {
-  columns: Container[] = [];
-  reset(count: number): void {
-    for (const c of this.removeChildren()) c.destroy({ children: true });
-    this.columns = Array.from({ length: count }, () => this.addChild(new Container()));
-  }
+/** One unit as it is being shown, which during a playback is not yet where it will end up. */
+interface Actor {
+  unit: ViewUnit;
+  x: number;
+  y: number;
+  turn: number;
+  clip: string;
+  /** Seconds into the clip. */
+  time: number;
+  fade: number;
+}
+/** One timed part of a playback. `during` gets how far along it is, from 0 to 1. */
+interface Part {
+  ms: number;
+  start?: () => void;
+  during?: (share: number) => void;
+  end?: () => void;
+}
+interface Spark {
+  text?: string;
+  x: number;
+  y: number;
+  rise: number;
+  alpha: number;
 }
 
-/** Draws the map and handles panning, pinching and tapping. It never changes the match. */
+const ease = (t: number): number => t * t * (3 - 2 * t);
+/** How much work each frame is. `test` is for automatic checks, which have no graphics chip. */
+const LEVELS = {
+  best: { detail: 2.1, shadow: 2048, mesh: 200, sharpest: 3 },
+  light: { detail: 1.3, shadow: 1024, mesh: 120, sharpest: 1.5 },
+  test: { detail: 0.7, shadow: 512, mesh: 60, sharpest: 0.8 },
+} as const;
+export type MapQuality = keyof typeof LEVELS;
+
+const domainOf = (type: UnitTypeId): string => UNITS[type].domain ?? 'land';
+
+/** The last turn already shown for each match since the app was opened. */
+const sessionSeen = new Map<string, number>();
+/** How sharp this phone can draw smoothly, learned while playing. */
+let sharpness: number | null = null;
+
+/** Draws the map, handles panning, pinching and tapping, and plays back each turn. It never changes the match. */
 export class MapView {
-  private readonly app = new Application();
-  private readonly world = new Container();
-  private readonly layers = {
-    ground: new Layer(),
-    land: new Layer(),
-    marks: new Layer(),
-    pieces: new Layer(),
-  };
-  private art!: Art;
+  private readonly renderer: WebGLRenderer;
+  private readonly canvas = document.createElement('canvas');
+  private readonly signs = document.createElement('canvas');
+  private readonly pen: CanvasRenderingContext2D;
+  private readonly scene = new Scene();
+  private readonly sun = new DirectionalLight(0xffe2b8, 4.6);
+  private readonly land: Land;
+  private readonly library: Library;
+  private readonly icons: Icons;
+  private readonly camera = new Camera(() => this.wake());
+  private readonly watcher: ResizeObserver;
   private view: View | null = null;
   private selection: Selection = {};
-  private readonly camera = { x: 0, y: 0, zoom: 1 };
-  private readonly fingers = new Map<number, { x: number; y: number }>();
-  private travelled = 0;
   private ready = false;
   private destroyed = false;
-  private drawn: { tiles: View['tiles'] | null } = { tiles: null };
-  /** Space covered by the panels at the top and bottom, so "centre" means the visible part. */
-  private readonly inset = { top: 70, bottom: 190 };
+
+  private items = new Map<number, Item[]>();
+  private drawnFrom: { x: number; y: number; zoom: number } | null = null;
+  private actors = new Map<string, Actor>();
+  private routes: { points: Point[]; chosen: boolean; attack: boolean }[] = [];
+  private sparks: Spark[] = [];
+  private readonly effects = new Effects();
+  private missiles: { x: number; y: number; height: number; tail: Point; kind: string }[] = [];
+
+  private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private before: Moment | null = null;
+  private playing: { parts: Part[]; at: number; guided: boolean; since: number } | null = null;
+  /** The units and cities to show while a playback runs, in place of the newest ones. */
+  private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
+  private pendingCentre: number | null = null;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly onTap: (tile: number) => void,
+    private readonly match: string | null = null,
+    private readonly quality: MapQuality = 'best',
   ) {
-    void this.begin();
-  }
-
-  private async begin(): Promise<void> {
-    await this.app.init({
-      background: 0x14202b,
-      resizeTo: this.host,
+    host.append(this.canvas, this.signs);
+    this.signs.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+    this.pen = this.signs.getContext('2d')!;
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
       antialias: true,
-      resolution: Math.min(window.devicePixelRatio, 3),
-      autoDensity: true,
-      // Redrawing only when something changes keeps the phone cool.
-      autoStart: false,
+      powerPreference: 'high-performance',
     });
-    if (this.destroyed) {
-      this.app.destroy(true, { children: true });
-      return;
-    }
-    this.host.appendChild(this.app.canvas);
-    this.art = new Art(this.app.renderer);
-    this.app.stage.addChild(this.world);
-    this.world.addChild(...Object.values(this.layers));
-    this.app.renderer.on('resize', this.place);
-    this.listen();
-    this.ready = true;
-    this.redraw();
+    const r = this.renderer;
+    r.toneMapping = ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.0;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = PCFShadowMap;
+    r.info.autoReset = true;
+    this.icons = new Icons(Math.min(window.devicePixelRatio, 3));
+
+    this.land = new Land(r, { detail: this.level.detail });
+    this.land.shared.uSun.value.copy(SUN);
+    this.library = new Library(
+      this.land.shared,
+      (m) => this.scene.add(m),
+      () => {
+        this.drawnFrom = null;
+        this.wake();
+      },
+    );
+    this.scene.add(this.land.ground, this.land.water, this.sun, this.sun.target);
+    this.scene.add(new HemisphereLight(0xa9c8f0, 0x5a5236, 0.62));
+    this.scene.environment = skyLight(r);
+    this.scene.environmentIntensity = 0.4;
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(this.level.shadow);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.06;
+    this.sun.shadow.radius = 2.2;
+
+    this.watcher = new ResizeObserver(() => this.resize());
+    this.watcher.observe(host);
+    this.resize();
+    this.camera.listen(
+      this.canvas,
+      () => this.finish(false),
+      (x, y) => this.land.heightAt(x, y),
+      (tile) => {
+        // A tap during a guided replay only stops it, because the map is about to move back.
+        const guided = this.playing?.guided;
+        this.finish();
+        if (!guided) this.onTap(tile);
+      },
+    );
+    // Phones may throw away graphics memory while the app is in the background, so it is painted again.
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.land.forget();
+      if (this.view) this.land.paint(this.view);
+      this.scene.environment = skyLight(r);
+      this.wake();
+    });
+    void this.land.load().then(() => {
+      if (this.destroyed) return;
+      this.ready = true;
+      this.redraw();
+    });
   }
 
   destroy(): void {
     this.destroyed = true;
-    if (this.ready) this.app.destroy(true, { children: true });
+    this.ready = false;
+    cancelAnimationFrame(this.frameRequest);
+    clearTimeout(this.calm);
+    this.watcher.disconnect();
+    this.land.destroy();
+    this.library.destroy();
+    this.scene.environment?.dispose();
+    this.sun.shadow.dispose();
+    this.renderer.dispose();
+    this.icons.clear();
+    // Browsers allow only a few live 3D pictures at once, so this one is given back straight away.
+    this.renderer.forceContextLoss();
+    this.canvas.remove();
+    this.signs.remove();
+  }
+
+  // ---- What the screens use ----
+
+  /** Turns movement on or off. Off shows every result at once and lets nothing move by itself. */
+  set motion(on: boolean) {
+    this.motionOn = on && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!on) this.finish();
+    this.wake();
+  }
+  get motion(): boolean {
+    return this.motionOn;
+  }
+
+  /** Tells the map how much of its top and bottom the panels cover, in screen points. */
+  setInset(top: number, bottom: number): void {
+    this.camera.setInset(top, bottom);
+    this.wake();
   }
 
   show(view: View, selection: Selection): void {
+    const last = this.view;
     this.view = view;
     this.selection = selection;
+    this.camera.setGrid(view.grid);
+    if (last !== view) {
+      const ended = !!last && (last.turn !== view.turn || !!last.ending !== !!view.ending);
+      if (last) {
+        if (ended) this.before = momentOf(last);
+      } else if (this.match) {
+        const saved = replays.load(this.match);
+        if (saved) this.before = follows(saved.now, view) ? saved.now : saved.before;
+      }
+      if (this.before && !follows(this.before, view)) this.before = null;
+      if (this.match) replays.save(this.match, { before: this.before, now: momentOf(view) });
+      // On opening a match, its last turn is played if this phone has not shown it yet.
+      const unseen = !last && !!this.match && !!this.before && sessionSeen.get(this.key) !== view.turn;
+      if (ended || unseen) this.play(false);
+      // The same turn often arrives twice, over the live connection and as an answer. That stops nothing.
+      else if (!last || last.turn !== view.turn || last.seat !== view.seat) this.finish();
+      this.items.clear();
+    }
     this.redraw();
   }
 
   centreOn(tile: number): void {
-    if (!this.view) return;
-    this.camera.x = this.tileX(tile);
-    this.camera.y = rowOf(this.view.grid, tile) * ROW_H;
-    this.place();
+    if (this.playing && performance.now() - this.playing.since < 400) {
+      // The screens ask for the next unit as soon as a turn starts. A battle comes first.
+      this.pendingCentre = tile;
+      if (!this.playing.guided) this.camera.goTo(tile);
+      return;
+    }
+    this.pendingCentre = null;
+    this.finish(false);
+    this.camera.goTo(tile, this.motion);
+  }
+  zoomTo(zoom: number): void {
+    this.camera.zoomBy(zoom / this.camera.zoom);
+  }
+  /** Where a tile is on screen. Also used by the automatic screenshots. */
+  screenOf(tile: number): Point {
+    const p = this.view ? tilePoint(this.view.grid, tile) : { x: 0, y: 0 };
+    return this.camera.screenOf(tile, this.land.heightAt(p.x, p.y));
+  }
+  /** Where the map is looking, to hand on to the map that replaces this one. */
+  get place(): { x: number; y: number; zoom: number } {
+    const { x, y, zoom } = this.camera;
+    return { x, y, zoom };
+  }
+  set place(to: { x: number; y: number; zoom: number }) {
+    this.camera.jump(to);
+  }
+  /** Whether everything has loaded and come to rest. Used by the automatic screenshots. */
+  get still(): boolean {
+    return this.ready && this.library.ready && !this.playing && !this.camera.busy && this.frames > 1;
+  }
+  private frames = 0;
+  /** Holds every unit in one movement. Only the gallery does so. */
+  pose: string | null = null;
+
+  get canReplay(): boolean {
+    return !!this.before && !!this.view && scenesBetween(this.before, this.view).length > 0;
+  }
+  /** Shows the last turn again, visiting every place where something happened. */
+  replay(): void {
+    this.play(true);
+    this.redraw();
   }
 
-  /** Where a tile is on screen. Also used by the automatic screenshots. */
-  screenOf(tile: number): { x: number; y: number } {
-    const { width, zoom, middle } = this.frame();
+  private get key(): string {
+    return `${this.match}:${this.view?.seat}`;
+  }
+
+  // ---- Playing back a turn ----
+
+  private play(asked: boolean): void {
+    this.finish();
+    const { view, before } = this;
+    if (!view) return;
+    if (this.match) sessionSeen.set(this.key, view.turn);
+    if (!before || (!this.motion && !asked)) return;
+    const all = scenesBetween(before, view);
+    if (!all.length) return;
+    const guided = asked || all.some(isBig);
+    // On its own, the map only travels for battles and captures. Everything else plays where it is.
+    const visit = all.filter((s) => s.at !== null && (asked || isBig(s)));
+    const rest = all.filter((s) => !visit.includes(s));
+    const acts: Act[] = visit;
+    if (rest.length)
+      acts.unshift({
+        at: null,
+        moves: rest.flatMap((s) => s.moves),
+        fights: rest.flatMap((s) => s.fights),
+        gone: rest.flatMap((s) => s.gone),
+        fresh: rest.flatMap((s) => s.fresh),
+        founded: rest.flatMap((s) => s.founded),
+        taken: rest.flatMap((s) => s.taken),
+        launched: rest.flatMap((s) => s.launched),
+        blasts: rest.flatMap((s) => s.blasts),
+      });
+    if (guided && this.pendingCentre === null) this.pendingCentre = this.camera.tileInMiddle();
+    this.stage = {
+      units: new Map(before.units.map((u) => [u.id, u])),
+      cities: new Map(view.cities.map((c) => [c.id, c])),
+    };
+    for (const s of acts) {
+      for (const id of s.founded) this.stage.cities.delete(id);
+      for (const id of s.taken) {
+        const old = before.cities.find((c) => c.id === id);
+        if (old) this.stage.cities.set(id, { ...old });
+      }
+    }
+    this.playing = {
+      parts: acts.slice(0, asked ? 12 : 6).flatMap((s) => this.partsOf(s)),
+      at: 0,
+      guided,
+      since: performance.now(),
+    };
+    this.items.clear();
+    this.setActors();
+    this.playing.parts[0]?.start?.();
+  }
+
+  /** Stops any playback and shows things as they are now. */
+  private finish(moveCamera = true): void {
+    if (!this.playing) return;
+    const { guided } = this.playing;
+    this.playing = null;
+    this.stage = null;
+    this.sparks = [];
+    this.missiles = [];
+    this.effects.clear();
+    this.actors.clear();
+    this.items.clear();
+    const to = this.pendingCentre;
+    this.pendingCentre = null;
+    if (guided && to !== null && moveCamera) this.camera.goTo(to);
+    this.redraw();
+  }
+
+  private partsOf(s: Act): Part[] {
+    const view = this.view!;
+    const g = view.grid;
+    const now = new Map(view.units.map((u) => [u.id, u]));
+    const parts: Part[] = [];
+    if (s.at !== null) parts.push({ ms: 520, start: () => this.camera.goTo(s.at!) });
+    if (s.launched.length)
+      parts.push({
+        ms: 1500,
+        start: () => {
+          for (const id of s.launched) {
+            this.act(id, 'attack');
+            const a = this.actors.get(id);
+            if (a) this.effects.burst('smoke', a.x, a.y, 1, 0.3);
+          }
+        },
+        // The weapon has left the picture by two thirds of its launch.
+        during: (t) => {
+          for (const id of s.launched) {
+            const a = this.actors.get(id);
+            if (a) a.fade = Math.max(0, Math.min(1, (0.62 - t) * 12));
+          }
+        },
+        end: () => {
+          for (const id of s.launched) {
+            this.stage?.units.delete(id);
+            this.actors.delete(id);
+          }
+        },
+      });
+    if (s.blasts.length)
+      parts.push({
+        ms: 3300,
+        start: () => {
+          for (const at of s.blasts) {
+            const p = tilePoint(g, at);
+            this.effects.cloud(p.x, p.y);
+          }
+        },
+      });
+    const shots = s.fights.filter((f) => f.ranged);
+    if (shots.length) parts.push(this.shots(shots));
+
+    // Everyone walks at once. Whoever is about to fight stops one step short.
+    const walks = s.moves.map((m) => ({ ...m, first: m.waits ? m.path.slice(0, -1) : m.path }));
+    if (walks.some((w) => w.first.length))
+      parts.push({
+        ms: Math.min(1700, 500 + 330 * Math.max(...walks.map((w) => w.first.length))),
+        during: (t) => {
+          for (const w of walks) this.walk(w, w.first, ease(t));
+        },
+        end: () => {
+          for (const w of walks) this.rest(w.id);
+        },
+      });
+
+    const clashes = s.fights.filter((f) => !f.ranged);
+    const falling = new Set(s.gone.filter((x) => x.died).map((x) => x.id));
+    if (clashes.length) parts.push(this.clash(clashes, falling));
+
+    if (s.gone.length)
+      parts.push({
+        ms: falling.size ? 1500 : 320,
+        start: () => {
+          for (const id of falling) {
+            this.act(id, 'die');
+            const a = this.actors.get(id);
+            if (a) this.effects.burst('dust', a.x, a.y, 0.4, 0.55);
+          }
+        },
+        during: (t) => {
+          for (const { id, died } of s.gone) {
+            const a = this.actors.get(id);
+            if (a) a.fade = died ? Math.min(1, (1 - t) * 4) : 1 - t;
+          }
+        },
+        end: () => {
+          for (const { id } of s.gone) {
+            this.stage?.units.delete(id);
+            this.actors.delete(id);
+          }
+        },
+      });
+
+    const late = walks.filter((w) => w.waits);
+    if (late.length)
+      parts.push({
+        ms: 600,
+        during: (t) => {
+          for (const w of late) this.walk(w, w.path, (w.path.length - 1 + ease(t)) / w.path.length);
+        },
+        end: () => {
+          for (const w of late) this.rest(w.id);
+        },
+      });
+
+    const places = [...s.founded, ...s.taken];
+    parts.push({
+      ms: places.length ? 800 : s.fresh.length ? 300 : 40,
+      start: () => {
+        const { stage } = this;
+        if (!stage) return;
+        for (const id of places) {
+          const c = view.cities.find((x) => x.id === id);
+          if (!c) continue;
+          stage.cities.set(id, c);
+          const p = tilePoint(g, c.at);
+          this.effects.burst('cheer', p.x, p.y, 5);
+        }
+        this.items.clear();
+        this.drawnFrom = null;
+        for (const id of [...s.fresh, ...s.moves.map((m) => m.id)]) {
+          const u = now.get(id);
+          if (u) stage.units.set(id, u);
+        }
+        this.setActors();
+        for (const id of s.fresh) {
+          const a = this.actors.get(id);
+          if (a) a.fade = 0;
+        }
+      },
+      during: (t) => {
+        for (const id of s.fresh) {
+          const a = this.actors.get(id);
+          if (a) a.fade = Math.min(1, t * 1.6);
+        }
+        this.sparks = places.flatMap((id) => {
+          const c = view.cities.find((x) => x.id === id);
+          if (!c) return [];
+          const p = tilePoint(g, c.at);
+          return [
+            {
+              x: p.x,
+              y: p.y,
+              rise: 10 + 6 * t,
+              alpha: Math.min(1, (1 - t) * 3),
+              text: s.taken.includes(id) ? 'Captured' : 'Founded',
+            },
+          ];
+        });
+      },
+      end: () => {
+        this.sparks = [];
+      },
+    });
+    return parts;
+  }
+
+  private act(id: string, clip: string): void {
+    const a = this.actors.get(id);
+    if (!a || a.clip === clip) return;
+    a.clip = clip;
+    a.time = 0;
+  }
+  private rest(id: string): void {
+    this.act(id, 'idle');
+  }
+  private face(a: Actor, dx: number, dy: number): void {
+    if (Math.hypot(dx, dy) > 0.01) a.turn = Math.atan2(dx, dy);
+  }
+
+  private walk(m: Move, path: number[], share: number): void {
+    const a = this.actors.get(m.id);
+    if (!a || !path.length) return;
+    const g = this.view!.grid;
+    const leg = Math.min(path.length - 1e-6, share * path.length);
+    const i = Math.floor(leg);
+    const from = tilePoint(g, i === 0 ? a.unit.at : path[i - 1]!);
+    const to = tilePoint(g, path[i]!);
+    const [dx, dy] = [wrap(g, to.x - from.x), to.y - from.y];
+    a.x = from.x + dx * (leg - i);
+    a.y = from.y + dy * (leg - i);
+    this.face(a, dx, dy);
+    this.act(m.id, 'walk');
+  }
+
+  /** Both sides of a fight turn to each other and strike. */
+  private square(fights: Fight[]): void {
+    const g = this.view!.grid;
+    for (const f of fights) {
+      if (!f.attacker) continue;
+      const from = tilePoint(g, f.attacker.from);
+      const to = tilePoint(g, f.at);
+      const [dx, dy] = [wrap(g, to.x - from.x), to.y - from.y];
+      const a = this.actors.get(f.attacker.id);
+      if (a) {
+        this.face(a, dx, dy);
+        this.act(f.attacker.id, 'attack');
+      }
+      if (f.ranged) continue;
+      for (const [id, d] of this.actors)
+        if (d.unit.at === f.at && d.unit.owner !== a?.unit.owner && d.clip === 'idle') {
+          this.face(d, -dx, -dy);
+          this.act(id, 'attack');
+        }
+    }
+  }
+
+  private shots(fights: Fight[]): Part {
+    const g = this.view!.grid;
+    const flights = fights.map((f) => {
+      const to = tilePoint(g, f.at);
+      const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
+      const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
+      // Aircraft and rocket launchers show the shot leaving as part of their own model.
+      const own =
+        !!type &&
+        (domainOf(type) === 'air' ||
+          (/^(rocket-artillery|missile-launcher)$/.test(type) && hasModel(`units/${type}`)));
+      const kind = own
+        ? 'own'
+        : /archer|crossbow/.test(type)
+          ? 'arrow'
+          : /rocket|missile/.test(type)
+            ? 'rocket'
+            : /rail|drone|robot/.test(type)
+              ? 'beam'
+              : 'ball';
+      return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind };
+    });
     return {
-      x: width / 2 + this.wrap(this.tileX(tile) - this.camera.x) * zoom,
-      y: middle + (rowOf(this.view!.grid, tile) * ROW_H - this.camera.y) * zoom,
+      ms: 1700,
+      start: () => {
+        this.square(fights);
+        for (const f of flights) {
+          const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
+          // These wait until the shot leaves and lands, as timed below.
+          if (f.kind !== 'arrow' && f.kind !== 'own')
+            this.effects.burst('smoke', f.from.x + f.dx * 0.14, f.from.y + f.dy * 0.14, 3, 0.37);
+          this.effects.burst(f.kind === 'arrow' ? 'dust' : 'blast', end.x, end.y, 1, 0.8);
+        }
+      },
+      during: (t) => {
+        const fly = (t - 0.22) / 0.26;
+        const at = (f: (typeof flights)[number], u: number, i: number) => ({
+          x: f.from.x + f.dx * u + (i - 1) * 1.1,
+          y: f.from.y + f.dy * u + ((i * 7) % 3) * 0.6,
+          height: 3 + Math.sin(Math.PI * u) * (f.kind === 'beam' ? 0 : Math.hypot(f.dx, f.dy) * 0.28),
+        });
+        this.missiles =
+          fly > 0 && fly < 1
+            ? flights.flatMap((f) =>
+                (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
+                  const here = at(f, fly, i);
+                  const past = at(f, Math.max(0, fly - 0.07), i);
+                  const tail = this.camera.toScreen(
+                    past.x,
+                    past.y,
+                    past.height + this.land.heightAt(past.x, past.y),
+                  );
+                  return { ...here, tail, kind: f.kind };
+                }),
+              )
+            : [];
+        this.numbers(fights, (t - 0.48) / 0.52);
+      },
+      end: () => {
+        this.sparks = [];
+        this.missiles = [];
+        for (const f of fights) if (f.attacker) this.rest(f.attacker.id);
+      },
     };
   }
 
-  private frame() {
-    const { width, height } = this.app.screen;
-    const middle = (this.inset.top + height - this.inset.bottom) / 2;
-    return { width, height, zoom: this.camera.zoom, middle };
-  }
-  private tileX(tile: number): number {
+  private clash(fights: Fight[], falling: Set<string>): Part {
     const g = this.view!.grid;
-    return (colOf(g, tile) + (rowOf(g, tile) % 2) / 2) * HEX_W;
-  }
-  /** The shortest way round the globe to something this far away. */
-  private wrap(dx: number): number {
-    const w = this.view!.grid.width * HEX_W;
-    return dx - Math.round(dx / w) * w;
+    return {
+      ms: 1500,
+      start: () => {
+        this.square(fights);
+        for (const f of fights) {
+          if (!f.attacker) continue;
+          const from = tilePoint(g, f.attacker.from);
+          const to = tilePoint(g, f.at);
+          const [x, y] = [from.x + wrap(g, to.x - from.x) * 0.62, from.y + (to.y - from.y) * 0.62];
+          this.effects.burst('hit', x, y, 3, 0.46);
+          this.effects.burst('hit', x, y, 3, 0.85);
+        }
+      },
+      during: (t) => {
+        for (const f of fights) {
+          const a = f.attacker && this.actors.get(f.attacker.id);
+          if (!a || !f.attacker) continue;
+          // Close in on the other side, then fall back.
+          const from = tilePoint(g, f.attacker.from);
+          const to = tilePoint(g, f.at);
+          const push =
+            0.38 *
+            ease(Math.min(1, t * 4)) *
+            (falling.has(f.attacker.id) ? 1 : 1 - ease(Math.max(0, t * 2.6 - 1.6)));
+          a.x = from.x + wrap(g, to.x - from.x) * push;
+          a.y = from.y + (to.y - from.y) * push;
+        }
+        this.numbers(fights, (t - 0.3) / 0.7);
+      },
+      end: () => {
+        this.sparks = [];
+        for (const [id, a] of this.actors) if (a.clip === 'attack') this.rest(id);
+      },
+    };
   }
 
-  private frameRequest = 0;
-  private readonly place = (): void => {
-    if (!this.ready || !this.view || this.frameRequest) return;
-    this.frameRequest = requestAnimationFrame(() => {
-      this.frameRequest = 0;
-      if (this.destroyed || !this.view) return;
-      const { width, zoom, middle } = this.frame();
-      const g = this.view.grid;
-      this.camera.y = Math.max(0, Math.min((g.height - 1) * ROW_H, this.camera.y));
-      const half = width / 2 / zoom + HEX_W * 1.5;
-      for (const layer of Object.values(this.layers))
-        layer.columns.forEach((c, col) => {
-          c.x = this.wrap(col * HEX_W - this.camera.x);
-          c.visible = Math.abs(c.x) < half;
+  private numbers(fights: Fight[], t: number): void {
+    this.sparks = [];
+    if (t < 0) return;
+    const g = this.view!.grid;
+    fights.forEach((f, i) => {
+      const add = (tile: number, hurt: number, across: number) => {
+        if (!hurt) return;
+        const p = tilePoint(g, tile);
+        this.sparks.push({
+          text: `−${hurt}`,
+          x: p.x + across,
+          y: p.y,
+          rise: 8 + 7 * ease(Math.min(1, t)),
+          alpha: Math.min(1, (1 - t) * 3),
         });
-      this.world.scale.set(zoom);
-      this.world.position.set(width / 2, middle - this.camera.y * zoom);
-      this.app.render();
+      };
+      // Several blows on one tile stand side by side instead of hiding each other.
+      add(f.at, f.hurtThere, fights.slice(0, i).filter((x) => x.at === f.at).length * 5);
+      if (f.attacker) add(f.attacker.from, f.hurtAttacker, 0);
     });
-  };
+  }
+
+  // ---- What is on the map ----
 
   private redraw(): void {
     const { view } = this;
     if (!this.ready || !view) return;
-    if (this.drawn.tiles !== view.tiles) {
-      this.drawLand(view);
-      this.drawn = { tiles: view.tiles };
-    }
-    this.drawMarks(view);
-    this.drawPieces(view);
-    this.place();
+    this.land.paint(view);
+    this.setActors();
+    this.setMarks(view);
+    this.drawnFrom = null;
+    this.lastTouch = performance.now();
+    this.wake();
   }
 
-  private put(layer: Layer, tile: number, thing: Container): void {
-    const g = this.view!.grid;
-    thing.position.set(((rowOf(g, tile) % 2) / 2) * HEX_W, rowOf(g, tile) * ROW_H);
-    layer.columns[colOf(g, tile)]!.addChild(thing);
-  }
-  private sprite(texture: Sprite['texture'], scale = 1): Sprite {
-    const s = new Sprite(texture);
-    s.anchor.set(0.5);
-    s.scale.set(scale);
-    return s;
-  }
-
-  private drawLand(view: View): void {
-    const { ground, land } = this.layers;
-    ground.reset(view.grid.width);
-    land.reset(view.grid.width);
-    const cities = new Set(view.cities.map((c) => c.at));
-    view.tiles.forEach((t, i) => {
-      if (!t) return;
-      this.put(ground, i, this.sprite(this.art.ground(t.t, (i * 7 + rowOf(view.grid, i)) % 3)));
-      if (t.n || t.camp) this.put(land, i, this.sprite(this.art.landmark(t.n ? 'wonder' : 'camp')));
-      if (t.rv) this.put(land, i, this.sprite(this.art.river(t.rv)));
-      if (t.t === 'mountain' && !t.n) this.put(land, i, this.sprite(this.art.mountain()));
-      if (t.h) this.put(land, i, this.sprite(this.art.hills()));
-      if (t.i) this.put(land, i, this.sprite(this.art.improvement(t.i)));
-      if (t.f) this.put(land, i, this.sprite(this.art.feature(t.f)));
-      if (t.dig) this.put(land, i, this.sprite(this.art.landmark('dig')));
-      if (t.r && !cities.has(i)) {
-        const badge = this.sprite(this.art.resource(t.r));
-        this.put(land, i, badge);
-        badge.x -= 17;
-        badge.y += 14;
-      }
-      if (t.x) this.put(land, i, this.sprite(this.art.fallout()));
-      if (!t.v) this.put(land, i, this.sprite(this.art.shadow()));
-      if (t.o !== undefined) this.drawBorder(view, i, t.o);
-    });
-  }
-
-  /** Lines along the edges where a country's land stops. */
-  private drawBorder(view: View, tile: number, owner: number): void {
-    const edges = this.edges(view, tile).filter(([n]) => n === undefined || view.tiles[n]?.o !== owner);
-    if (!edges.length) return;
-    const g = new Graphics();
-    const [main] = ownerLook(view, owner).colours;
-    for (const [, x1, y1, x2, y2] of edges) g.moveTo(x1, y1).lineTo(x2, y2);
-    g.stroke({ width: 5, color: 0x0f1820, alpha: 0.45, cap: 'round' });
-    for (const [, x1, y1, x2, y2] of edges) g.moveTo(x1, y1).lineTo(x2, y2);
-    g.stroke({ width: 3, color: main, cap: 'round' });
-    this.put(this.layers.land, tile, g);
-  }
-
-  /** Each side of a tile: the neighbour across it, and the line to draw. */
-  private edges(view: View, tile: number): [number | undefined, number, number, number, number][] {
-    const c = corners(HEX - 2.5);
-    const around = neighbours(view.grid, tile);
-    return Array.from({ length: 6 }, (_, i) => {
-      const [x1, y1, x2, y2] = [c[i * 2]!, c[i * 2 + 1]!, c[((i + 1) % 6) * 2]!, c[((i + 1) % 6) * 2 + 1]!];
-      const angle = Math.atan2(y1 + y2, x1 + x2);
-      const across = around.find((n) => {
-        const dx = this.wrap(this.tileX(n) - this.tileX(tile));
-        const dy = (rowOf(view.grid, n) - rowOf(view.grid, tile)) * ROW_H;
-        return (
-          Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle))) <
-          0.1
-        );
+  private setActors(): void {
+    const view = this.view!;
+    const units = this.stage ? [...this.stage.units.values()] : view.units;
+    const g = view.grid;
+    const kept = new Map<string, Actor>();
+    const stacks = Map.groupBy(units, (u) => u.at);
+    for (const stack of stacks.values())
+      stack.forEach((u, i) => {
+        const p = tilePoint(g, u.at);
+        // People sharing a tile stand side by side.
+        const side = (i - (stack.length - 1) / 2) * Math.min(6.4, 11 / Math.max(1, stack.length - 1));
+        const old = this.actors.get(u.id);
+        const turn = old?.turn ?? ((u.at * 2.4) % 1.6) - 0.8;
+        kept.set(u.id, {
+          unit: u,
+          x: p.x + side,
+          y: p.y + Math.abs(side) * 0.25,
+          turn,
+          clip: old?.clip ?? 'idle',
+          time: old?.time ?? (u.at * 0.37) % 2,
+          fade: 1,
+        });
       });
-      return [across, x1, y1, x2, y2];
-    });
+    this.actors = kept;
   }
 
-  private drawMarks(view: View): void {
-    const { marks } = this.layers;
-    marks.reset(view.grid.width);
+  private setMarks(view: View): void {
+    this.routes = [];
+    // During a playback the marks would point at things that have not happened yet.
+    if (this.playing) {
+      this.land.mark({ reach: [], danger: [], chosen: [] });
+      return;
+    }
     const unit = view.units.find((u) => u.id === this.selection.unit);
-    const at = unit?.at ?? view.cities.find((c) => c.id === this.selection.city)?.at;
+    const at = unit?.at ?? view.cities.find((c) => c.id === this.selection.city)?.at ?? this.selection.tile;
+    const reach = new Set<number>();
+    const danger = new Set<number>();
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
-      const hits = new Set(targets(view, unit));
       const foes = new Set(
         [...view.units, ...view.cities]
           .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
           .map((x) => x.at),
       );
-      for (const t of new Set([...reachable(view, unit), ...hits])) {
-        const danger = hits.has(t) || foes.has(t);
-        const g = new Graphics().poly(corners(HEX - 5));
-        g.fill({ color: danger ? 0xd8432f : 0xffffff, alpha: danger ? 0.4 : 0.2 });
-        g.poly(corners(HEX - 5)).stroke({ width: 1.6, color: danger ? 0xff7a66 : 0xffffff, alpha: 0.75 });
-        this.put(marks, t, g);
+      for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);
+      for (const t of targets(view, unit)) {
+        reach.delete(t);
+        danger.add(t);
       }
     }
-    if (at !== undefined)
-      this.put(marks, at, new Graphics().poly(corners(HEX - 3)).stroke({ width: 4, color: 0xffe28a }));
+    this.land.mark({ reach, danger, chosen: at === undefined ? [] : [at] });
     for (const u of view.units) {
-      const route = routeOf(view, u);
-      if (!route.length) continue;
-      const g = new Graphics();
-      const chosen = u.id === unit?.id;
-      let x = 0;
-      let y = 0;
-      let from = u.at;
-      g.moveTo(0, 0);
-      for (const t of route) {
-        x += this.wrap(this.tileX(t) - this.tileX(from));
-        y += (rowOf(view.grid, t) - rowOf(view.grid, from)) * ROW_H;
-        g.lineTo(x, y);
-        from = t;
-      }
-      g.stroke({
-        width: chosen ? 5 : 3,
-        color: 0xffe28a,
-        alpha: chosen ? 0.95 : 0.55,
-        cap: 'round',
-        join: 'round',
-      });
-      g.circle(x, y, chosen ? 8 : 5).fill({ color: 0xffe28a, alpha: chosen ? 1 : 0.6 });
-      this.put(marks, u.at, g);
+      const to = u.order && 'to' in u.order ? u.order.to : undefined;
+      if (to === undefined) continue;
+      const moving = u.order?.do === 'move';
+      const route = moving ? routeOf(view, u) : [to];
+      if (route.length)
+        this.routes.push({
+          points: [u.at, ...route].map((t) => tilePoint(view.grid, t)),
+          chosen: u.id === unit?.id,
+          attack: !moving,
+        });
     }
   }
 
-  private drawPieces(view: View): void {
-    const { pieces } = this.layers;
-    pieces.reset(view.grid.width);
-    const cityTiles = new Set(view.cities.map((c) => c.at));
-    for (const c of view.cities) this.drawCity(view, c);
-    for (const u of view.units) this.drawUnit(view, u, cityTiles.has(u.at));
+  // ---- Drawing frames ----
+
+  private resize(): void {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    if (!w || !h) return;
+    this.camera.width = w;
+    this.camera.height = h;
+    this.renderer.setPixelRatio(this.sharp);
+    this.renderer.setSize(w, h);
+    const sharp = Math.min(window.devicePixelRatio, 3);
+    this.signs.width = Math.round(w * sharp);
+    this.signs.height = Math.round(h * sharp);
+    this.signs.style.width = `${w}px`;
+    this.signs.style.height = `${h}px`;
+    this.drawnFrom = null;
+    this.land.setMesh(this.level.mesh, this.level.mesh * 1.5);
+    this.wake();
   }
 
-  private bar(y: number, share: number): Graphics {
-    return new Graphics()
-      .roundRect(-15, y, 30, 5, 2)
-      .fill(0x0f1820)
-      .roundRect(-14, y + 1, Math.max(1, 28 * share), 3, 1)
-      .fill(share > 0.6 ? 0x6fce62 : share > 0.3 ? 0xf0b93a : 0xe0533d);
-  }
-
-  private drawUnit(view: View, u: ViewUnit, inCity: boolean): void {
-    const [main, accent] = ownerLook(view, u.owner).colours;
-    const box = new Container();
-    const sharing = view.units.filter((o) => o.at === u.at);
-    const badge = this.sprite(
-      this.art.unit(u.type, main, accent),
-      inCity ? 0.72 : sharing.length > 1 ? 0.82 : 1,
-    );
-    box.addChild(badge);
-    if (u.hp < 100) box.addChild(this.bar(19, u.hp / 100));
-    if (u.owner === view.seat && !u.order && !view.you.confirmed)
-      box.addChild(new Graphics().circle(13, -14, 6).fill(0xffe28a).stroke({ width: 2, color: 0x0f1820 }));
-    this.put(this.layers.pieces, u.at, box);
-    const index = sharing.indexOf(u);
-    // A city can hold several units, so they sit closer together the more there are.
-    const gap = Math.min(26, 60 / sharing.length);
-    if (sharing.length > 1) box.x += (index - (sharing.length - 1) / 2) * gap;
-    if (inCity) box.y += 25;
-  }
-
-  private drawCity(view: View, c: ViewCity): void {
-    const [main, accent] = ownerLook(view, c.owner).colours;
-    const box = new Container();
-    box.addChild(this.sprite(this.art.city(c.size, main)));
-    const label = new Text({
-      text: `${c.capital ? '★ ' : ''}${c.name}  ${c.size}`,
-      style: { fontFamily: 'system-ui, sans-serif', fontSize: 13, fontWeight: '700', fill: accent },
-      resolution: 4,
+  private frameRequest = 0;
+  private calm: ReturnType<typeof setTimeout> | undefined;
+  private lastFrame = 0;
+  private lastTouch = 0;
+  private clock = 0;
+  /** Asks for a frame now. Frames only follow each other while something is moving. */
+  private readonly wake = (): void => {
+    this.lastTouch = performance.now();
+    clearTimeout(this.calm);
+    this.ask();
+  };
+  private ask(): void {
+    if (!this.ready || !this.view || this.frameRequest) return;
+    this.frameRequest = requestAnimationFrame((now) => {
+      this.frameRequest = 0;
+      if (this.destroyed || !this.view) return;
+      const gap = now - this.lastFrame;
+      const ms = Math.min(100, Math.max(0, gap));
+      this.lastFrame = now;
+      this.sharpen();
+      this.draw(ms);
+      const quick = !!this.playing || this.camera.busy || this.effects.busy;
+      // Loading makes any phone stutter, which says nothing about how fast it draws.
+      if (quick && this.library.ready) this.learn(gap);
+      if (quick) this.ask();
+      else if (this.motion && now - this.lastTouch < REST_MS)
+        this.calm = setTimeout(() => this.ask(), Math.max(0, CALM_MS - (performance.now() - now) - 4));
     });
-    label.anchor.set(0.5);
-    label.y = -28;
-    const w = label.width + 14;
-    box.addChild(
-      new Graphics()
-        .roundRect(-w / 2, -38, w, 20, 6)
-        .fill(main)
-        .stroke({ width: 2, color: 0x0f1820 }),
-      label,
-    );
-    if (c.hp < c.maxHp) box.addChild(this.bar(-16, c.hp / c.maxHp));
-    this.put(this.layers.pieces, c.at, box);
   }
 
-  private tileAt(x: number, y: number): number | null {
-    const g = this.view!.grid;
-    const { width, zoom, middle } = this.frame();
-    const wx = (x - width / 2) / zoom + this.camera.x;
-    const wy = (y - middle) / zoom + this.camera.y;
-    let best: number | null = null;
-    let bestDistance = HEX * HEX;
-    const near = Math.round(wy / ROW_H);
-    for (let row = Math.max(0, near - 1); row <= Math.min(g.height - 1, near + 1); row++) {
-      const col = Math.round(wx / HEX_W - (row % 2) / 2);
-      for (const c of [col - 1, col, col + 1]) {
-        const dx = (c + (row % 2) / 2) * HEX_W - wx;
-        const d = dx * dx + (row * ROW_H - wy) ** 2;
-        if (d < bestDistance) {
-          bestDistance = d;
-          best = row * g.width + (((c % g.width) + g.width) % g.width);
+  private get level() {
+    return LEVELS[this.quality];
+  }
+  private get finest(): number {
+    return Math.min(window.devicePixelRatio, this.level.sharpest);
+  }
+  private get sharp(): number {
+    return Math.min(sharpness ?? 3, this.finest);
+  }
+  /** Frames a second while the map moves, for the speed check in the settings. */
+  onSpeed: ((text: string) => void) | null = null;
+  private pace: number[] = [];
+  /** Batches of frames since the sharpness last changed, and a sharpness that proved too much. */
+  private steady = 0;
+  private tooSharp = Number.POSITIVE_INFINITY;
+  private wanted: number | null = null;
+  /** Lowers the sharpness a step when frames come too slowly, and raises it again when they have been steady. */
+  private learn(gap: number): void {
+    if (gap > 1000) return;
+    this.pace.push(gap);
+    if (this.pace.length < 24) return;
+    const typical = this.pace.sort((a, b) => a - b)[12]!;
+    this.pace = [];
+    const { triangles } = this.renderer.info.render;
+    const share = this.sharp / Math.min(window.devicePixelRatio, 3);
+    this.onSpeed?.(
+      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
+    );
+    this.steady++;
+    if (typical > 21) {
+      this.tooSharp = this.sharp;
+      this.wanted = Math.max(Math.min(0.8, this.finest), this.sharp * 0.84);
+      this.steady = 0;
+      return;
+    }
+    // What was too much once may be fine later, such as when the phone has cooled down.
+    if (this.steady > 60) this.tooSharp = Number.POSITIVE_INFINITY;
+    const next = Math.min(this.finest, this.sharp * 1.12);
+    if (this.steady % 5 === 0 && next < this.tooSharp) this.wanted = next;
+  }
+  /** Changing the sharpness wipes the picture, so it happens just before a new one is drawn. */
+  private sharpen(): void {
+    if (this.wanted === null) return;
+    if (Math.abs(this.wanted - this.sharp) > 0.01) {
+      sharpness = this.wanted;
+      this.renderer.setPixelRatio(this.sharp);
+    }
+    this.wanted = null;
+  }
+
+  private draw(ms: number): void {
+    if (this.motion || this.playing) {
+      this.clock += ms / 1000;
+      for (const a of this.actors.values()) a.time += ms / 1000;
+    }
+    this.advance(ms);
+    this.effects.advance(ms);
+    const { camera } = this;
+    camera.advance(ms);
+    camera.aim();
+    const w = camera.window;
+    const [width, depth] = [w.right - w.left, w.bottom - w.top];
+    this.land.frame(camera.x, (w.top + w.bottom) / 2, width + 12, depth + 24, camera.unit, this.clock);
+    this.shine(w);
+    this.stand(w);
+    this.muster(w);
+    this.renderer.render(this.scene, camera.lens);
+    this.paintSigns(w);
+    this.frames++;
+  }
+
+  private advance(ms: number): void {
+    const p = this.playing;
+    if (!p) return;
+    const part = p.parts[0];
+    if (!part) {
+      this.finish();
+      return;
+    }
+    p.at += ms;
+    part.during?.(Math.min(1, p.at / part.ms));
+    if (p.at < part.ms) return;
+    part.end?.();
+    p.parts.shift();
+    p.at = 0;
+    if (p.parts[0]) p.parts[0].start?.();
+    else this.finish();
+  }
+
+  /** Fits the shadow picture to what is on screen. */
+  private shine(w: Camera['window']): void {
+    const { sun, camera } = this;
+    const reach = Math.max(w.right - w.left, (w.bottom - w.top) * 0.9) * 0.56 + 10;
+    const middle = { x: camera.x, y: (w.top + w.bottom) / 2 };
+    // Whole steps of the shadow picture, so that edges do not crawl while the map moves.
+    const step = (reach * 2) / this.level.shadow;
+    const [x, y] = [Math.round(middle.x / step) * step, Math.round(middle.y / step) * step];
+    sun.target.position.set(x, 0, y);
+    sun.position.set(x + SUN.x * 300, SUN.y * 300, y + SUN.z * 300);
+    const c = sun.shadow.camera;
+    if (Math.abs(c.right - reach) > reach * 0.04) {
+      c.left = c.bottom = -reach;
+      c.right = c.top = reach;
+      c.near = 40;
+      c.far = 700;
+      c.updateProjectionMatrix();
+    }
+  }
+
+  /** Fills in the trees, fields and houses near the screen. */
+  private stand(w: Camera['window']): void {
+    const { camera } = this;
+    const view = this.view!;
+    const from = this.drawnFrom;
+    if (
+      from &&
+      Math.abs(wrap(view.grid, camera.x - from.x)) < HEX_W &&
+      Math.abs(camera.y - from.y) < ROW_H &&
+      Math.abs(camera.zoom / from.zoom - 1) < 0.08
+    )
+      return;
+    this.drawnFrom = { x: camera.x, y: camera.y, zoom: camera.zoom };
+    const cities = new Map(
+      [...(this.stage ? this.stage.cities.values() : view.cities)].map((c) => [c.at, c]),
+    );
+    const lists = new Map<string, Copy[]>();
+    const { width, height } = view.grid;
+    const half = Math.ceil(((w.right - w.left) / 2 + MARGIN + HEX_W) / HEX_W);
+    const middle = Math.round(camera.x / HEX_W);
+    const top = Math.max(0, Math.floor((w.top - MARGIN) / ROW_H) - 1);
+    const bottom = Math.min(height - 1, Math.ceil((w.bottom + MARGIN * 1.6) / ROW_H) + 1);
+    const columns = Math.min(width, half * 2 + 1);
+    const far = camera.zoom < 0.62;
+    for (let row = top; row <= bottom; row++)
+      for (let k = 0; k < columns; k++) {
+        const i = row * width + ((((middle - half + k) % width) + width) % width);
+        let items = this.items.get(i);
+        if (!items) {
+          const c = cities.get(i);
+          items = [...itemsOnTile(view, i, !!c), ...(c ? itemsInCity(view, c) : [])];
+          this.items.set(i, items);
         }
+        items.forEach(({ model, copy }, n) => {
+          // From far away every second tree is enough.
+          if (far && n % 2 && model.startsWith('nature/')) return;
+          const list = lists.get(model);
+          if (list) list.push(copy);
+          else lists.set(model, [copy]);
+        });
       }
-    }
-    return best;
+    this.library.fill(lists, (n) => !n.startsWith('units/'));
   }
 
-  private listen(): void {
-    const el = this.app.canvas;
-    el.style.touchAction = 'none';
-    const at = (e: PointerEvent | WheelEvent) => {
-      const box = el.getBoundingClientRect();
-      return { x: e.clientX - box.left, y: e.clientY - box.top };
-    };
-    const zoomAt = (p: { x: number; y: number }, factor: number) => {
-      const { width, middle } = this.frame();
-      const { camera } = this;
-      const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, camera.zoom * factor));
-      camera.x += (p.x - width / 2) * (1 / camera.zoom - 1 / zoom);
-      camera.y += (p.y - middle) * (1 / camera.zoom - 1 / zoom);
-      camera.zoom = zoom;
-    };
-    el.addEventListener('pointerdown', (e) => {
-      el.setPointerCapture(e.pointerId);
-      if (!this.fingers.size) this.travelled = 0;
-      else this.travelled = TAP_SLOP;
-      this.fingers.set(e.pointerId, at(e));
-    });
-    el.addEventListener('pointermove', (e) => {
-      const before = this.fingers.get(e.pointerId);
-      if (!before || !this.view) return;
-      const now = at(e);
-      const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
-      if (other) {
-        const spread = (p: { x: number; y: number }) =>
-          Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
-        zoomAt({ x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 }, spread(now) / spread(before));
+  /** Puts every figure of every unit in its place for this frame. */
+  private muster(w: Camera['window']): void {
+    const lists = new Map<string, Copy[]>();
+    const view = this.view!;
+    if (this.camera.zoom >= FLAG_ZOOM) {
+      const cities = new Set((this.stage ? [...this.stage.cities.values()] : view.cities).map((c) => c.at));
+      const half = (w.right - w.left) / 2 + MARGIN;
+      for (const a of this.actors.values()) {
+        if (a.clip === 'idle' && cities.has(a.unit.at)) continue;
+        if (
+          Math.abs(wrap(view.grid, a.x - this.camera.x)) > half ||
+          a.y < w.top - MARGIN ||
+          a.y > w.bottom + MARGIN
+        )
+          continue;
+        const name = this.modelOf(a);
+        const model = name && this.library.get(name)?.model;
+        if (!name || !model) continue;
+        const { info } = model;
+        const posed = this.pose ?? a.clip;
+        const clip = model.clips[posed] ?? model.clips.idle;
+        const [main, trim] = this.dye(a.unit.owner);
+        const list = lists.get(name) ?? [];
+        lists.set(name, list);
+        const shared = [...this.actors.values()].filter((b) => b.unit.at === a.unit.at).length > 1;
+        const count = shared ? Math.min(2, info.count ?? 1) : (info.count ?? 1);
+        const [s, c] = [Math.sin(a.turn), Math.cos(a.turn)];
+        ranks(count, info.space ?? 1.25).forEach((p, i) => {
+          let frame = 0;
+          if (clip) {
+            const loops = this.pose !== 'die' && (this.pose || posed === 'idle' || posed === 'walk');
+            // Nobody moves in perfect step.
+            const late = loops ? i * 0.41 : i * 0.09;
+            const f = Math.floor((loops ? a.time + late : Math.max(0, a.time - late)) * FPS);
+            frame = clip.first + (loops ? f % clip.frames : Math.min(clip.frames, f));
+          }
+          const size = METRE * (shared ? 0.88 : 1);
+          list.push(
+            copyOf({
+              x: a.x + (p.x * c + p.y * s) * size,
+              y: a.y + (p.y * c - p.x * s) * size,
+              turn: a.turn + (((i * 13) % 5) - 2) * 0.05,
+              scale: size,
+              frame,
+              fade: a.fade,
+              lift: (info.lift ?? 0) + (isAfloat(a.unit.type) ? Math.sin(this.clock * 1.3 + a.x) * 0.12 : 0),
+              main,
+              trim,
+            }),
+          );
+        });
       }
-      // With two fingers each one moves the map half as much, so the pair moves it once.
-      const share = other ? 0.5 : 1;
-      this.travelled += Math.hypot(now.x - before.x, now.y - before.y);
-      if (this.travelled >= TAP_SLOP || other) {
-        this.camera.x -= ((now.x - before.x) / this.camera.zoom) * share;
-        this.camera.y -= ((now.y - before.y) / this.camera.zoom) * share;
-        this.place();
-      }
-      this.fingers.set(e.pointerId, now);
-    });
-    const lift = (e: PointerEvent, tap: boolean) => {
-      if (
-        !this.fingers.delete(e.pointerId) ||
-        !tap ||
-        this.fingers.size ||
-        this.travelled >= TAP_SLOP ||
-        !this.view
-      )
-        return;
-      const p = at(e);
-      const tile = this.tileAt(p.x, p.y);
-      if (tile !== null) this.onTap(tile);
-    };
-    el.addEventListener('pointerup', (e) => lift(e, true));
-    el.addEventListener('pointercancel', (e) => lift(e, false));
-    el.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        zoomAt(at(e), Math.exp(-e.deltaY / 400));
-        this.place();
-      },
-      { passive: false },
-    );
+    }
+    this.library.fill(lists, (n) => n.startsWith('units/'));
   }
+  /** Flags have to clear whatever flies. */
+  private liftOf(a: Actor): number {
+    const name = this.modelOf(a);
+    const lift = (name && this.library.get(name)?.model.info.lift) || 0;
+    return lift && lift + 2;
+  }
+  /** Land units at sea are shown in a boat. */
+  private modelOf(a: Actor): string | null {
+    const t = this.view!.tiles[a.unit.at];
+    const sails = domainOf(a.unit.type) !== 'land';
+    if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
+    return unitModel(a.unit.type);
+  }
+  private readonly dyes = new Map<string, Color>();
+  private dye(owner: number): [Color, Color] {
+    const get = (c: string) => {
+      const d = this.dyes.get(c) ?? new Color(c);
+      this.dyes.set(c, d);
+      return d;
+    };
+    const [a, b] = coloursOf(this.view!, owner);
+    return [get(a), get(b)];
+  }
+
+  // ---- Flags, names and numbers ----
+
+  private paintSigns(w: Camera['window']): void {
+    const { pen, camera } = this;
+    const view = this.view!;
+    const sharp = this.signs.width / camera.width;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, this.signs.width, this.signs.height);
+    pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    const spot = (x: number, y: number, rise: number) =>
+      camera.toScreen(x, y, Math.max(0, this.land.heightAt(x, y)) + rise);
+    const onScreen = (p: Point) =>
+      p.x > -60 && p.x < camera.width + 60 && p.y > -40 && p.y < camera.height + 40;
+    const stamp = (c: Picture, x: number, y: number, scale = 1) => {
+      const size = this.icons.sizeOf(c) * scale;
+      pen.drawImage(c, x - size / 2, y - size / 2, size, size);
+    };
+    const cities = this.stage ? [...this.stage.cities.values()] : view.cities;
+    const cityTiles = new Set(cities.map((c) => c.at));
+    const near = Math.max(0.55, Math.min(1.1, 0.55 + camera.zoom * 0.45));
+
+    if (!this.playing) {
+      const { width, height } = view.grid;
+      const top = Math.max(0, Math.floor(w.top / ROW_H));
+      const bottom = Math.min(height - 1, Math.ceil(w.bottom / ROW_H));
+      for (let i = top * width; i < (bottom + 1) * width; i++) {
+        const t = view.tiles[i];
+        if (!t || cityTiles.has(i)) continue;
+        const p = tilePoint(view.grid, i);
+        // Whatever has no model yet gets a sign, so that nothing on the map goes unseen.
+        const plain = signFor(t);
+        if (plain) {
+          const s = spot(p.x, p.y, 1);
+          if (onScreen(s)) stamp(this.icons.sign(plain), s.x, s.y, near * 1.15);
+        }
+        if (!t.r) continue;
+        const s = spot(p.x - 4.6, p.y + 4.4, 1);
+
+        if (!onScreen(s)) continue;
+        pen.globalAlpha = t.v ? 1 : 0.6;
+        stamp(this.icons.resource(t.r), s.x, s.y, near * 0.92);
+      }
+      pen.globalAlpha = 1;
+      for (const r of this.routes) this.paintRoute(r);
+    }
+
+    for (const m of this.missiles) {
+      const s = spot(m.x, m.y, m.height);
+      const k = s.scale;
+      pen.lineCap = 'round';
+      pen.beginPath();
+      pen.moveTo(m.tail.x, m.tail.y);
+      pen.lineTo(s.x, s.y);
+      pen.lineWidth = (m.kind === 'arrow' ? 1.6 : m.kind === 'ball' ? 4.5 : 3.4) * k;
+      pen.strokeStyle =
+        m.kind === 'arrow'
+          ? '#3a2a1a'
+          : m.kind === 'ball'
+            ? 'rgba(60,56,52,0.55)'
+            : m.kind === 'rocket'
+              ? '#ffb04a'
+              : '#8df3ff';
+      pen.stroke();
+      if (m.kind === 'arrow') continue;
+      pen.beginPath();
+      pen.arc(s.x, s.y, 3 * k, 0, 7);
+      pen.fillStyle = m.kind === 'ball' ? '#26242a' : '#ffffff';
+      pen.fill();
+    }
+
+    this.effects.draw(pen, spot, POINTS);
+
+    // Farther signs first, so nearer ones lie on top.
+    const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);
+    const stacks = Map.groupBy(flags, (a) => a.unit.at);
+    for (const a of flags) {
+      if (a.fade < 0.3 || a.clip === 'die') continue;
+      const inCity = cityTiles.has(a.unit.at) && a.clip === 'idle';
+      const stack = stacks.get(a.unit.at)!;
+      const n = stack.indexOf(a);
+      let s: Point;
+      if (inCity) {
+        const p = tilePoint(view.grid, a.unit.at);
+        s = spot(p.x, p.y + 7, 0);
+        s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
+      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
+      if (!onScreen(s)) continue;
+      const [main, trim] = coloursOf(view, a.unit.owner);
+      stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
+      if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
+      const mine = a.unit.owner === view.seat && !this.playing;
+      if (mine && !a.unit.order && !view.you.confirmed) {
+        pen.beginPath();
+        pen.arc(s.x + 11 * near, s.y - 11 * near, 5, 0, 7);
+        pen.fillStyle = GOLD;
+        pen.fill();
+        pen.lineWidth = 1.8;
+        pen.strokeStyle = INK;
+        pen.stroke();
+      }
+    }
+    for (const c of [...cities].sort((a, b) => a.at - b.at)) {
+      const p = tilePoint(view.grid, c.at);
+      const s = spot(p.x, p.y - 2, 11);
+      if (onScreen(s)) this.paintCityName(c, s.x, s.y, Math.max(0.78, Math.min(1.08, near)));
+    }
+    for (const k of this.sparks) {
+      const s = spot(k.x, k.y, k.rise);
+      if (!k.text || k.alpha <= 0) continue;
+      pen.globalAlpha = Math.max(0, k.alpha);
+      const blow = k.text.startsWith('−');
+      pen.font = `800 ${blow ? 22 : 17}px system-ui, sans-serif`;
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.lineJoin = 'round';
+      pen.lineWidth = 5;
+      pen.strokeStyle = blow ? '#5c120a' : INK;
+      pen.strokeText(k.text, s.x, s.y);
+      pen.fillStyle = blow ? '#ffd9cf' : GOLD;
+      pen.fillText(k.text, s.x, s.y);
+      pen.globalAlpha = 1;
+    }
+  }
+
+  private paintRoute(r: { points: Point[]; chosen: boolean; attack: boolean }): void {
+    const { pen, camera } = this;
+    const path: Point[] = [];
+    for (let i = 1; i < r.points.length; i++) {
+      const [a, b] = [r.points[i - 1]!, r.points[i]!];
+      const dx = wrap(this.view!.grid, b.x - a.x);
+      for (let k = i === 1 ? 0 : 1; k <= 5; k++) {
+        const [x, y] = [a.x + (dx * k) / 5, a.y + ((b.y - a.y) * k) / 5];
+        path.push(camera.toScreen(x, y, Math.max(0, this.land.heightAt(x, y)) + 0.7));
+      }
+    }
+    const last = path.at(-1);
+    if (!last || path.every((p) => p.x < -80 || p.x > camera.width + 80)) return;
+    const trace = () => {
+      pen.beginPath();
+      for (const p of path) pen.lineTo(p.x, p.y);
+    };
+    pen.lineCap = pen.lineJoin = 'round';
+    pen.strokeStyle = INK;
+    pen.globalAlpha = r.chosen ? 0.6 : 0.4;
+    pen.lineWidth = r.chosen ? 7 : 5;
+    trace();
+    pen.stroke();
+    pen.globalAlpha = r.chosen ? 1 : 0.75;
+    pen.strokeStyle = pen.fillStyle = r.attack ? '#ff8a70' : GOLD;
+    pen.lineWidth = r.chosen ? 3.6 : 2.2;
+    trace();
+    pen.stroke();
+    pen.beginPath();
+    pen.arc(last.x, last.y, r.chosen ? 7 : 5, 0, 7);
+    pen.fill();
+    pen.lineWidth = 2;
+    pen.strokeStyle = INK;
+    pen.stroke();
+    pen.globalAlpha = 1;
+  }
+
+  private paintBar(x: number, y: number, share: number, width: number): void {
+    const { pen } = this;
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.roundRect(x - width / 2 - 1.5, y - 3, width + 3, 6, 3);
+    pen.fill();
+    pen.fillStyle = share > 0.6 ? '#7ed671' : share > 0.3 ? '#f0b93a' : '#f0644c';
+    pen.beginPath();
+    pen.roundRect(x - width / 2, y - 1.6, Math.max(3, width * share), 3.2, 1.6);
+    pen.fill();
+  }
+
+  private paintCityName(
+    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner'>,
+    x: number,
+    y: number,
+    k: number,
+  ): void {
+    const { pen } = this;
+    const [main, trim] = coloursOf(this.view!, c.owner);
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(k, k);
+    pen.textAlign = 'left';
+    pen.textBaseline = 'middle';
+    pen.font = '700 13.5px system-ui, sans-serif';
+    const name = `${c.capital ? '★ ' : ''}${c.name}`;
+    const long = pen.measureText(name).width;
+    const count = `${c.size}`;
+    const left = Math.max(22, pen.measureText(count).width + 12);
+    const w = left + long + 15;
+    const pill = (from: number, to: number, high: number, colour: string) => {
+      pen.fillStyle = colour;
+      pen.beginPath();
+      pen.roundRect(from, -high / 2, to - from, high, high / 2);
+      pen.fill();
+    };
+    pill(-w / 2 - 2, w / 2 + 2, 25, INK);
+    pill(-w / 2 + left - 12, w / 2, 21, main);
+    pill(-w / 2, -w / 2 + left, 21, INK);
+    pen.fillStyle = '#f3ead7';
+    pen.fillText(count, -w / 2 + (left - pen.measureText(count).width) / 2, 0.8);
+    pen.fillStyle = trim;
+    pen.fillText(name, -w / 2 + left + 4, 0.8);
+    pen.restore();
+    if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
+  }
+}
+
+/** A soft sky for metal and water to reflect. */
+function skyLight(renderer: WebGLRenderer) {
+  const sky = new Scene();
+  const dome = new Mesh(
+    new SphereGeometry(50, 24, 16),
+    new ShaderMaterial({
+      side: BackSide,
+      vertexShader:
+        'varying vec3 vUp; void main() { vUp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vUp;
+        void main() {
+          float h = normalize(vUp).y;
+          vec3 c = h > 0.0 ? mix(vec3(0.95, 0.90, 0.80), vec3(0.25, 0.45, 0.80), pow(h, 0.55)) : vec3(0.24, 0.23, 0.18);
+          float sun = max(dot(normalize(vUp), normalize(vec3(${SUN.toArray().join(',')}))), 0.0);
+          gl_FragColor = vec4(c + vec3(1.0, 0.85, 0.6) * pow(sun, 60.0) * 6.0, 1.0);
+        }`,
+    }),
+  );
+  sky.add(dome);
+  const maker = new PMREMGenerator(renderer);
+  const { texture } = maker.fromScene(sky, 0.03);
+  maker.dispose();
+  dome.geometry.dispose();
+  dome.material.dispose();
+  return texture;
 }

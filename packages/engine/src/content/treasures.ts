@@ -155,42 +155,48 @@ const DEFS = {
     name: 'Sutton Hoo Helmet',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO sutton-hoo-helmet',
+    story:
+      'This decorated Anglo-Saxon helmet was buried with a ship in Suffolk around 620 to 625. It was found in 1939 as hundreds of rusted pieces and put back together, twice.',
     sources: wiki('Sutton_Hoo_helmet'),
   },
   'silla-crown': {
     name: 'Gold Crown of Silla',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO silla-crown',
+    story:
+      'The early kings of Silla in Korea had gold crowns shaped like trees and antlers and hung with jade. They date from about the 4th to 6th centuries, and most were dug up in Gyeongju.',
     sources: wiki('Crowns_of_Silla'),
   },
   'staffordshire-hoard': {
     name: 'Staffordshire Hoard',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO staffordshire-hoard',
+    story:
+      'Terry Herbert found this gold and silver with a metal detector in 2009. Buried around 650 to 675, it has almost 4,600 items and fragments, most of them connected with war.',
     sources: wiki('Staffordshire_Hoard'),
   },
   'helgo-buddha': {
     name: 'Helgö Buddha',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO helgo-buddha',
+    story:
+      'This small statue of the Buddha was made in northern India in the 6th century. In the 1950s it was dug up on Helgö, an island in a Swedish lake, along with finds from Ireland and Egypt.',
     sources: wiki('Helg%C3%B6'),
   },
   'oseberg-ship': {
     name: 'Oseberg Ship',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO oseberg-ship',
+    story:
+      'This Viking ship was buried in a mound near Tønsberg in Norway in the year 834, with two women of high rank. It was dug up in 1904 and 1905 and is kept in Oslo.',
     sources: wiki('Oseberg_Ship'),
   },
   'lewis-chessmen': {
     name: 'Lewis Chessmen',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO lewis-chessmen',
+    story:
+      'These chess pieces of the 12th century are mostly carved from walrus ivory. They were found on the Isle of Lewis in Scotland in 1831 and are now in London and Edinburgh.',
     sources: wiki('Lewis_chessmen'),
   },
   'golden-rhinoceros': {

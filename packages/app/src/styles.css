@@ -287,6 +287,17 @@ input {
   color: inherit;
   opacity: 1;
 }
+.news footer {
+  display: flex;
+  gap: 8px;
+}
+.speed {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 85%, transparent);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
 .news .more {
   min-height: 36px;
   font-size: 0.875rem;

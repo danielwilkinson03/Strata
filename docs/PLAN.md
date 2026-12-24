@@ -76,7 +76,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | --- | --- | --- | --- |
 | 4 ✓ | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 ✓ | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
-| 6 | Look of the map | Terrain, city and unit art, movement and battle animation, turn replay | `packages/app/src/map` |
+| 6 ✓ | Look of the map | A 3D map with models made in Blender, movement and battle animation, turn replay. The remaining models are added in sets, following `art/README.md` | `packages/app/src/map`, `art` |
 | 7 ✓ | Screens and guidance | Technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility. | `packages/app/src/screens`, `guide`, `ui` |
 | 8 ✓ | Sound and music | Original or freely licensed music by era, effects, volume settings, licence records | new `packages/app/src/audio`, `docs/CREDITS.md` |
 

@@ -27,3 +27,8 @@ The music is played on the MuseScore_General sound font, version 0.2.1 as packag
 - Based on FluidR3Mono: MIT licence, copyright 2014-2017 Michael Cowgill.
 - Based on FluidR3 GM: MIT licence, copyright 2000-2002, 2008 Frank Wen.
 - [Full licence text](https://sources.debian.org/copyright/license/musescore-general-soundfont/0.2-3)
+
+## Pictures and models
+Every 3D model and ground surface in `packages/app/src/map/models` is made for Strata by the Blender files in `art/blender`. Flags and signs are drawn by the app's own code. Nothing was copied or downloaded. Blender itself (GPL) is only a tool here and is not part of the app.
+
+The map is drawn with [Three.js](https://github.com/mrdoob/three.js), MIT licence, copyright 2010-2026 Three.js authors.

@@ -7,7 +7,7 @@ import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
-import { useSettings } from '../settings.ts';
+import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -108,12 +108,38 @@ export function Game({ match, act, onLeave }: Props) {
     setSpot(here.length || tile === spot ? null : tile);
   };
 
+  const place = useRef<{ x: number; y: number; zoom: number; match: string } | null>(null);
+  const [mapless, setMapless] = useState(false);
+  const top = useRef<HTMLButtonElement>(null);
+  const bottom = useRef<HTMLElement>(null);
+  const speed = useRef<HTMLParagraphElement>(null);
+  const testing = useMemo(() => new URLSearchParams(location.search).has('test'), []);
   useEffect(() => {
-    const m = new MapView(host.current!, (tile) => tap.current(tile));
+    let m: MapView;
+    try {
+      m = new MapView(
+        host.current!,
+        (tile) => tap.current(tile),
+        match.id,
+        testing ? 'test' : prefs.light ? 'light' : 'best',
+      );
+      setMapless(false);
+    } catch (error) {
+      // Without a map a player can still read the news, choose what to build and end the turn.
+      console.warn('The map could not start', error);
+      host.current?.replaceChildren();
+      setMapless(true);
+      return;
+    }
+    m.motion = !settings().calm && !testing;
+    m.onSpeed = (text) => {
+      if (speed.current) speed.current.textContent = text;
+    };
     map.current = m;
-    // A fresh map has not been pointed at anything yet.
-    seenTurn.current = 0;
-    if (new URLSearchParams(location.search).has('test'))
+    // A map that replaces another keeps looking at the same place. A fresh one has not been pointed anywhere.
+    if (place.current?.match === match.id) m.place = place.current;
+    else seenTurn.current = 0;
+    if (testing)
       Object.assign(window, {
         strataTest: {
           screenOf: (t: number) => m.screenOf(t),
@@ -122,13 +148,32 @@ export function Game({ match, act, onLeave }: Props) {
           send: (a: Action) => sender.current(a),
         },
       });
-    return () => m.destroy();
-  }, []);
+    // The map is told how much the panels hide, so that it centres on the part in view.
+    const watcher = new ResizeObserver(() => {
+      const above = top.current;
+      m.setInset(above ? above.offsetTop + above.offsetHeight : 0, bottom.current?.offsetHeight ?? 0);
+    });
+    watcher.observe(top.current!);
+    watcher.observe(bottom.current!);
+    return () => {
+      watcher.disconnect();
+      place.current = { ...m.place, match: match.id };
+      m.destroy();
+      map.current = null;
+    };
+  }, [match.id, prefs.light, testing]);
+  useEffect(() => {
+    if (map.current) map.current.motion = !prefs.calm && !testing;
+  }, [prefs.calm, testing]);
   const sender = useRef(send);
   sender.current = send;
   const latest = useRef(view);
   latest.current = view;
-  useEffect(() => map.current?.show(view, selection), [view, selection]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be shown the match again
+  useEffect(
+    () => map.current?.show(view, spot === null ? selection : { ...selection, tile: spot }),
+    [view, selection, spot, prefs.light],
+  );
 
   const focus = useCallback((s: Selection, at: number) => {
     setSelection(s);
@@ -352,6 +397,7 @@ export function Game({ match, act, onLeave }: Props) {
         </header>
         <button
           type="button"
+          ref={top}
           className="research"
           data-hint="research"
           onClick={() => only({ at: 'research' })}
@@ -373,6 +419,16 @@ export function Game({ match, act, onLeave }: Props) {
           )}
         </button>
 
+        {mapless && (
+          <p className="speed">
+            This phone could not start the 3D map. You can still play your turn. Reopening the app may help.
+          </p>
+        )}
+        {prefs.speed && (
+          <p className="speed" ref={speed}>
+            Move the map to measure
+          </p>
+        )}
         {showNews && (
           <section className="news">
             <header>
@@ -400,20 +456,27 @@ export function Game({ match, act, onLeave }: Props) {
                 </li>
               ))}
             </ul>
-            {news.length > 3 && (
-              <button
-                type="button"
-                className="more"
-                onClick={() => only({ at: 'news', since: view.turn - 1 })}
-              >
-                {news.length - 3} more
-              </button>
-            )}
+            <footer>
+              {news.length > 3 && (
+                <button
+                  type="button"
+                  className="more"
+                  onClick={() => only({ at: 'news', since: view.turn - 1 })}
+                >
+                  {news.length - 3} more
+                </button>
+              )}
+              {map.current?.canReplay && (
+                <button type="button" className="more" onClick={() => map.current?.replay()}>
+                  Watch again
+                </button>
+              )}
+            </footer>
           </section>
         )}
       </div>
 
-      <footer className="bottom">
+      <footer className="bottom" ref={bottom}>
         {tip && (
           <aside className="tip" aria-live="polite">
             <p>{typeof tip.text === 'string' ? tip.text : tip.text(moment)}</p>
