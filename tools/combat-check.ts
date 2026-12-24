@@ -39,8 +39,8 @@ function stage() {
     techs: [...TECH_IDS],
     research: null,
   });
-  // With everyone, so that the atomic bomb at the end can harm no country at peace.
-  s.wars = { '0-1': s.turn, '0-2': s.turn, '0-3': s.turn, '0-4': s.turn };
+  // At war with everyone, so that no neighbour at peace is too close to the nuclear launch.
+  s.wars = Object.fromEntries([1, 2, 3, 4].map((seat) => [`0-${seat}`, s.turn]));
   const home = Object.values(s.cities).find((c) => c.owner === 0)!;
   for (const u of Object.values(s.units)) {
     if (distance(s.grid, u.at, home.at) <= 6) delete s.units[u.id];

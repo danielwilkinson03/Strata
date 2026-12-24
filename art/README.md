@@ -28,6 +28,7 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
 - `unit=archer&civ=japan` shows it in that country's dress.
 - `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
   in it, and `walls` surrounds it.
+- `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.
 - `hour=0` shows midnight (0.5 is noon), `year=0` midwinter in the north, `wind=300` other clouds, and `clear` no weather.
 
 A model is used as soon as its file exists. Nothing else has to be registered. Until then the map shows the
@@ -41,7 +42,7 @@ closest thing it has.
 | Boat for land units at sea | `units/embarked` | metres |
 | City buildings | `cities/<style>/house-a`, `house-b`, `house-c`, `grand` | tile units |
 | Later buildings, every country | `cities/industrial/{factory,terrace}`, `cities/modern/{block-a,block-b,tower-a,tower-b}`, `cities/future/{tower-a,tower-b}` | tile units |
-| Improvements | `improvements/<id>`, also `building-site`, `raider-camp` and `ruins` | tile units |
+| Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge` and `rail-bridge` | tile units |
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |
 | Trees and stones | `nature/<name>` | tile units |

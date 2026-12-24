@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -154,9 +154,11 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
+  11: (old) => old,
   // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
   // have counts when the next turn ends.
-  11: (old) => ({
+  12: (old) => ({
     ...old,
     players: (old.players as { society: object }[]).map((p) => ({
       ...p,
