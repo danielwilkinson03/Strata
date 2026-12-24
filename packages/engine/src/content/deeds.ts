@@ -23,6 +23,7 @@ const DEFS = {
   'took-city': { name: 'Took a city', trust: 0, turns: 40, reason: true, quiet: true },
   nuke: { name: 'Used a nuclear weapon', trust: -35, turns: 80, reason: true },
   'kept-promise': { name: 'Kept a promise', trust: 12, turns: 60 },
+  'stood-up': { name: 'Stood up to a threat with others', trust: 15, turns: 60 },
   'kept-deal': { name: 'Kept a deal to the end', trust: 6, turns: 40 },
 } as const satisfies Record<string, DeedDef>;
 
