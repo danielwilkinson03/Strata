@@ -8,6 +8,7 @@ import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
@@ -276,6 +277,10 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'give':
+      return FAIR_SHARES.includes(a.share as FairShare)
+        ? { type: 'give', share: a.share as FairShare }
+        : null;
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
@@ -328,6 +333,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       };
       return OK;
     }
+    case 'give':
+      if (!state.fairs.open) return no('not-allowed');
+      p.giving = action.share;
+      return OK;
     case 'produce': {
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');

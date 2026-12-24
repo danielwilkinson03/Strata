@@ -7,6 +7,7 @@ import {
   CIVS,
   createMatch,
   ERAS,
+  FAIRS,
   firstStep,
   type GameEvent,
   GOVERNMENTS,
@@ -43,7 +44,7 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { aimNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import { aimNeeds, fairNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
 import { featText, newsFor } from '../src/text.ts';
@@ -81,6 +82,7 @@ describe('the encyclopedia', () => {
       promise: VOWS,
       law: LAWS,
       call: CALLS,
+      fair: FAIRS,
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
@@ -220,6 +222,33 @@ describe('feats and goals', () => {
   });
 });
 
+describe('fairs and games', () => {
+  it('asks once as an event begins, and again on its last turn if nothing was given', () => {
+    const s = newMatch();
+    const settler = Object.values(s.units).find((u) => u.owner === 0 && u.type === 'settler')!;
+    applyAction(s, 0, 1, { type: 'order', unit: settler.id, order: { do: 'found' } });
+    applyAction(s, 0, 1, { type: 'confirm' });
+    for (let step = nextStep(s); step && s.turn === 1; step = nextStep(s)) runStep(s, step, seededRng(1));
+    s.fairs.open = {
+      fair: 'olympia',
+      since: 2,
+      until: 4,
+      base: [10, 10, 10, 10, 10],
+      work: [0, 0, 0, 0, 0],
+    };
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 2, { type: 'give', share: 10 });
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    applyAction(s, 0, 2, { type: 'give', share: 0 });
+    s.turn = 3;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    s.turn = 4;
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    s.fairs.open.work[0] = 25;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
 describe('small things', () => {
   it('ignores settings it does not understand', () => {
     expect(cleanSettings(null)).toEqual(DEFAULTS);
@@ -323,6 +352,11 @@ describe('small things', () => {
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },
       { type: 'aim-offer' },
       { type: 'aim-missed', aim: 'shores' },
+      { type: 'fair-open', fair: 'olympia', until: 57 },
+      { type: 'fair-over', fair: 'olympia', medal: null },
+      { type: 'fair-over', fair: 'olympia', medal: 'gold', winner: 0 },
+      { type: 'fair-over', fair: 'expo', medal: 'bronze', winner: 1 },
+      { type: 'fair-over', fair: 'expo', medal: null, winner: null },
       { type: 'agenda', laws: ['free-trade', 'no-nukes'] as LawId[], on: 90 },
       { type: 'law', law: 'relief', repeal: false, passed: true },
       { type: 'law', law: 'relief', repeal: true, passed: false },

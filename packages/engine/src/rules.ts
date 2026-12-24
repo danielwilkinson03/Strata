@@ -2,6 +2,7 @@
 import { cityDefence } from './cities.ts';
 import { AIM_SCORE } from './content/aims.ts';
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { MEDAL_SCORE } from './content/fairs.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -402,6 +403,7 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     culture: 0,
     land: 0,
     goals: 0,
+    medals: 0,
   };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
@@ -412,8 +414,9 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
-  const { policies, beliefs, met, honours } = p.society;
+  const { policies, beliefs, met, honours, medals } = p.society;
   parts.goals = honours.length * AIM_SCORE;
+  parts.medals = medals.reduce((sum, m) => sum + MEDAL_SCORE[m.medal], 0);
   parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
   // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
   for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;

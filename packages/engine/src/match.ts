@@ -8,6 +8,7 @@ import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
+import { noFairs } from './fairs.ts';
 import { newFeats } from './feats.ts';
 import { neighbours } from './hex.ts';
 import { noLaws } from './laws.ts';
@@ -93,6 +94,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         projects: [],
         ship: null,
         feats: newFeats(),
+        giving: 0,
         events: [],
       };
     }),
@@ -115,6 +117,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     council: { leader: null, last: null },
     laws: noLaws(),
     coalitions: [],
+    fairs: noFairs(),
     history: [],
     ending: null,
   };

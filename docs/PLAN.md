@@ -180,6 +180,10 @@ Daniel can change any of these.
 | How much is a deed worth? | 30% of the technology it belongs to. All technologies cost a little more in return, so matches last as long as before. |
 | How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
 | Can rivals see your goal? | No, only your score. |
+| When are the World’s Fairs and Olympic Games? | Five times, at 13, 45, 56, 67 and 77% of the match, for about 6% of it each. The dates are the same for everyone and known from the start. |
+| What do they cost? | 10, 25 or 50% of all production, or nothing. It can be changed on any turn. |
+| How are medals won? | Silver and bronze go by the size of the country, so everyone can win one. Gold goes to whoever gave the most. Things such as luxuries or treaties make work count for up to half as much again. |
+| What are medals worth? | 14, 8 or 4 points for good. For a tenth of the match, Games bring happiness and growth, and fairs bring science and culture. Gold also gives a vote in the World Council. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
@@ -234,7 +238,7 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 48 | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | new `turn/crises.ts` | 34, 39, 40 |
-| 49 | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
+| 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
 | 50 | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | `cities.ts`, `content/renown.ts`, `turn/society.ts` | 39, 41 |
 | 51 | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
 

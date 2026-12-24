@@ -6,6 +6,7 @@ import { type AimId, aimReward } from './content/aims.ts';
 import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
+import { FAIR_PRIZES, FAIRS } from './content/fairs.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
@@ -13,6 +14,7 @@ import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
+import type { Medal } from './fairs.ts';
 import type { City, GameState } from './types.ts';
 
 /** What to do with a great person: settle in a city for good, or give everything at once. */
@@ -49,6 +51,8 @@ export interface Society {
   guests: { id: PersonId; use: PersonUse | null }[];
   /** Personal goals reached, oldest first. */
   honours: Honour[];
+  /** Medals won at World's Fairs and Olympic Games, oldest first. */
+  medals: Medal[];
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -76,6 +80,7 @@ export const newSociety = (): Society => ({
   met: 0,
   guests: [],
   honours: [],
+  medals: [],
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -101,13 +106,14 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 
 /** Everything at work in a country on this turn. */
 export function effectsOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours'>,
+  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'medals'>,
   turn: number,
 ): Totals {
   const all: Effects[] = [
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
+    ...s.medals.filter((x) => turn <= x.until).map((x) => FAIR_PRIZES[FAIRS[x.fair].kind][x.medal]),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);

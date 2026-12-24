@@ -14,6 +14,7 @@ import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
+import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveLaws } from './laws.ts';
@@ -95,6 +96,11 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveRenown(
     state,
     harvest.map((h) => h.culture),
+  );
+  resolveFairs(
+    state,
+    harvest.map((h) => h.given),
+    rng,
   );
   resolveFeats(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));

@@ -1,5 +1,6 @@
 /** How close each country is to winning before the last turn. These rules only read the match. */
 
+import { MEDAL_VOTES } from './content/fairs.ts';
 import { PEOPLE } from './content/people.ts';
 import { ON_DISPLAY_RENOWN, RESIDENT_RENOWN, WONDER_RENOWN } from './content/renown.ts';
 import type { TechId } from './content/techs.ts';
@@ -90,10 +91,12 @@ export const nextCouncil = (state: Pick<GameState, 'wins' | 'turn' | 'turnLimit'
 
 const COUNTRY_VOTES = 2;
 const TOWN_VOTES = 2;
-/** Every country has two votes, and two more for each town it is allied with. */
+/** Every country has two votes, two more for each town it is allied with, and one for each gold medal. */
 export const votesOf = (state: Pick<GameState, 'players' | 'towns'>, seat: number): number =>
   state.players[seat]!.alive
-    ? COUNTRY_VOTES + TOWN_VOTES * state.towns.filter((t) => t.ally === seat).length
+    ? COUNTRY_VOTES +
+      TOWN_VOTES * state.towns.filter((t) => t.ally === seat).length +
+      MEDAL_VOTES * state.players[seat]!.society.medals.filter((m) => m.medal === 'gold').length
     : 0;
 /** Votes it takes to be elected: more than 60 in 100 of all there are, used or not. */
 export const votesNeeded = (state: Pick<GameState, 'players' | 'towns'>): number =>

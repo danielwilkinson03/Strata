@@ -15,6 +15,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   culture: 'Culture',
   land: 'Land',
   goals: 'Goals reached',
+  medals: 'Medals',
 };
 
 export const ScoreTable = ({ parts }: { parts: ScoreParts }) => (

@@ -7,6 +7,7 @@ import {
   BUILDINGS,
   deserialize,
   disc,
+  FAIR_SHARES,
   type GameState,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -68,6 +69,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'buy', city, on },
       { type: 'goal', tech: maybe(key(TECHS)) },
       { type: 'aim', aim: maybe(key(AIMS)) },
+      { type: 'give', share: pick(FAIR_SHARES) },
       { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
       { type: 'automate', unit: unit?.id, on },
       { type: 'trade', city, to: maybe(anyCity) },
@@ -134,7 +136,7 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
 }
 
 describe('an altered app', () => {
-  it.each([45, 82])('learns nothing on turn %i by watching or by trying things', (turn) => {
+  it.each([48, 82])('learns nothing on turn %i by watching or by trying things', (turn) => {
     const s = newMatch(5, 1, 'blitz');
     playTo(s, turn, 1);
     expect(s.turn).toBe(turn);

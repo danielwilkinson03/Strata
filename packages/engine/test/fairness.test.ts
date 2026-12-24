@@ -75,6 +75,7 @@ describe('hidden information', () => {
         };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
+        p.giving = 50;
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)

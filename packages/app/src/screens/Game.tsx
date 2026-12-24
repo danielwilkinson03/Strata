@@ -1,4 +1,4 @@
-import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
+import { type Action, FAIRS, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatchSound } from '../audio/useSound.ts';
@@ -21,6 +21,7 @@ import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
+import { FairSheet } from './game/Fair.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
@@ -30,6 +31,7 @@ import { SocietySheet } from './game/Society.tsx';
 import { Standing } from './game/Standing.tsx';
 import {
   aimNeeds,
+  fairNeeds,
   needsOrders,
   type Panel,
   type Place,
@@ -278,6 +280,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     only(talks.panel);
   };
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
+  const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
@@ -300,6 +303,14 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           seen('aims');
           only({ at: 'country', tab: 'goals' });
+        },
+      };
+    if (fair)
+      return {
+        text: FAIRS[view.fairs.now!.fair].kind === 'games' ? 'Join the Games' : 'Join the fair',
+        go: () => {
+          seen('fair');
+          only({ at: 'fair' });
         },
       };
     const unitNext = others[0] ?? idle[0];
@@ -390,6 +401,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'fair':
+        return <FairSheet key={key} {...rest} {...{ view, locked, send }} />;
       case 'places':
         return <Places key={key} {...rest} view={view} />;
       case 'place':
@@ -638,7 +651,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           {dock('country', 'Country', { at: 'country' }, aimNeeds(view) && !locked)}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
-          {dock('more', 'More', { at: 'more' })}
+          {dock('more', 'More', { at: 'more' }, fairNeeds(view) && !locked)}
           <button
             type="button"
             className={next.primary ? 'next primary' : 'next'}

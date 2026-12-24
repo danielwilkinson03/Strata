@@ -5,6 +5,7 @@ import {
   type Bond,
   BUILDINGS,
   ERAS,
+  FAIRS,
   type Feat,
   type GameEvent,
   GOVERNMENTS,
@@ -566,6 +567,25 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return { text: `You reached your goal: ${AIMS[e.aim].name}!`, tone: 'good' };
     case 'aim-missed':
       return { text: `Time ran out for your goal: ${AIMS[e.aim].name}.`, tone: 'bad' };
+    case 'fair-open': {
+      const { name } = FAIRS[e.fair];
+      return {
+        text: `Preparations for the ${name} have begun. Every country can give work until turn ${e.until} ends. Open More, then Fairs and Games.`,
+        tone: 'plain',
+      };
+    }
+    case 'fair-over': {
+      const { name } = FAIRS[e.fair];
+      const winner =
+        e.winner === undefined
+          ? 'Nobody gave enough to win'
+          : `${e.winner === null ? 'A country you have not met' : who(e.winner)} won`;
+      const text =
+        e.medal === 'gold'
+          ? 'You won gold, ahead of everyone else'
+          : `${winner} gold${e.medal ? `, and you won ${e.medal}` : ''}`;
+      return { text: `The ${name} came to an end. ${text}.`, tone: e.medal ? 'good' : 'plain' };
+    }
     case 'agenda':
       return {
         text: `The World Council will vote on turn ${e.on}: ${listText(e.laws.map((l) => lowerFirst(LAWS[l].name)))}. Open Rivals, then Council, to read more.`,

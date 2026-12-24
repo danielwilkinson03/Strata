@@ -1,6 +1,7 @@
 import {
   BUILDINGS,
   CIVS,
+  FAIRS,
   type Happiness,
   HOST_GOLD,
   type Item,
@@ -113,6 +114,11 @@ export function CityCard(props: {
           <span className="note">Spare production becomes gold</span>
         )}
       </div>
+      {own.given > 0 && view.fairs.now && (
+        <p className="note">
+          {own.given} production goes to the {FAIRS[view.fairs.now.fair].name} each turn.
+        </p>
+      )}
       {own.queue.length > 0 && (
         <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
       )}

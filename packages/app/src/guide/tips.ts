@@ -250,6 +250,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => !!m.view.you.feats.aim,
   },
   {
+    id: 'fair',
+    text: 'Every country can take part in this event. Open More, then Fairs and Games, and choose how much of your production to give. Even a small country can win a medal.',
+    hint: 'more',
+    when: (m) => !!m.view.fairs.now && cities(m).length > 0,
+    done: (m) => !!m.view.fairs.now?.share,
+  },
+  {
     id: 'head-start',
     text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
     hint: 'research',

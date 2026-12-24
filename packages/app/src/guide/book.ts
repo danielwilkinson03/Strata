@@ -24,13 +24,18 @@ import {
   dealTurns,
   deedTurns,
   ERAS,
+  FAIR_IDS,
+  FAIR_PRIZES,
+  FAIRS,
   FEATURES,
   FRIEND,
+  fairTurns,
   featureDef,
   flightTurns,
   GOVERNMENTS,
   GUARD_ODDS,
   HEAD_START,
+  HELP_STEP,
   HILL_YIELDS,
   HOST_GOLD,
   IMPROVEMENTS,
@@ -44,10 +49,13 @@ import {
   LIST_LIMIT,
   lawTurns,
   MANNERS,
+  MEDAL_IDS,
+  MEDAL_SCORE,
   MISSIONS,
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_GOOD,
+  MOST_HELP,
   MOVE_PARTS,
   merchantRate,
   missionTurns,
@@ -64,6 +72,7 @@ import {
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
+  partyTurns,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -127,6 +136,7 @@ export const SECTIONS = [
   ['promise', 'Promises', 'done'],
   ['law', 'Council rules', 'book'],
   ['call', 'Joining forces', 'shield'],
+  ['fair', 'Fairs and Games', 'wonder'],
   ['mission', 'Spy missions', 'sight'],
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
@@ -367,6 +377,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'fairs',
+    'World’s Fairs and Olympic Games',
+    [
+      `${FAIR_IDS.length} times in a match, all countries prepare a great event together. Open More, then Fairs and Games, and choose how much of your production to give. You can change it on any turn.`,
+      'The dates are the same for everyone and known from the start, and the menu always shows what comes next.',
+      `You win bronze or silver by giving enough for the size of your country, so a small one can do as well as a large one. A quarter of your production from beginning to end is usually enough for silver. Gold goes to whoever gave the most work, among those with enough for silver.`,
+      `Each event has something that makes your work count for more, by up to ${MOST_HELP}%: friends abroad, luxuries, treaties or places for sport.`,
+      `Games make your people happier and your cities grow faster. Fairs bring science and culture. This lasts for ${partyTurns('standard')} turns at standard speed. Medals also add points for good: ${MEDAL_IDS.map((m) => `${MEDAL_SCORE[m]} for ${m}`).join(', ')}. Each gold medal gives you one more vote in the World Council.`,
+      'After every turn you see how much work the countries you have met have given. What anyone gives this turn stays secret until it ends.',
+    ],
+  ],
+  [
     'moving',
     'Moving units',
     [
@@ -525,7 +547,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
-      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land and personal goals. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals and medals. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -550,7 +572,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'council',
     'Winning by diplomacy',
     [
-      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
+      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal from a World’s Fair or Olympic Games.',
       'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
       'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
       'You can also promise your vote in a deal, or ask for someone else’s.',
@@ -561,7 +583,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Rules of the World Council',
     [
       `From the middle of the match, the World Council votes ${COUNT[lawTurns(100).length]} times on rules that count for every country. Each time there are ${COUNT[PROPOSALS]} proposals, picked by chance. You hear what they are well ahead. A rule that is in force can come up again, and then the vote is about ending it.`,
-      'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, and two more for each independent town it is allied with.',
+      'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal.',
       'You can bargain for votes. Under Treaties and trade, offer gold or anything else for a promise to vote yes or no, or sell your own vote. A promise votes for you if you do not vote yourself. Voting the other way breaks it, and costs you trust.',
       'Votes are secret until the turn ends. Afterwards everyone can see them. This happens in every match, also if nobody can win by diplomacy.',
     ],
@@ -1006,6 +1028,25 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       links: [['How it works', ['guide:laws']]],
       sources: d.sources,
     });
+  for (const [id, d] of listOf(FAIRS)) {
+    const { since, until } = fairTurns(id, SPEEDS[speed].turns);
+    add({
+      id: `fair:${id}`,
+      name: d.name,
+      brief: d.kind === 'games' ? 'Happier people and faster growth' : 'More science and culture',
+      body: story(d),
+      facts: [
+        ['Held', `Turns ${since} to ${until}`],
+        ['What helps', `${d.help}: +${HELP_STEP}% work, up to ${MOST_HELP}%`],
+        ...MEDAL_IDS.map(
+          (m) => [capital(m), `${effectText(FAIR_PRIZES[d.kind][m])}, and ${MEDAL_SCORE[m]} points`] as const,
+        ),
+        ['Lasts', `${partyTurns(speed)} turns, and the points for good`],
+      ],
+      links: [['How it works', ['guide:fairs']]],
+      sources: d.sources,
+    });
+  }
   for (const [id, d] of listOf(CALLS))
     add({
       id: `call:${id}`,

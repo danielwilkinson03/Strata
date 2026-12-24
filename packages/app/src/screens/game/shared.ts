@@ -39,6 +39,8 @@ export type Panel =
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'places' }
+  /** World's Fairs and Olympic Games. */
+  | { at: 'fair' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   | { at: 'night' }
@@ -76,6 +78,17 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
 /** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
 export const aimNeeds = (view: View): boolean =>
   view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
+/** Whether an event that has just begun, or is about to end, still gets nothing from this player. */
+export const fairNeeds = (view: View): boolean => {
+  const { now } = view.fairs;
+  return (
+    !!now &&
+    !now.share &&
+    view.players[view.seat]!.alive &&
+    view.cities.some((c) => c.own) &&
+    (view.turn === now.since || (view.turn === now.until && now.work < now.marks.bronze))
+  );
+};
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /** Rules it votes on as this turn ends. */

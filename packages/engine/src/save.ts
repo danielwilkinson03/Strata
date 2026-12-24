@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -174,6 +174,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       ...p,
       society: { ...p.society, honours: [] },
       feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
+  }),
+  // World's Fairs and Olympic Games. Those already over are not made up for.
+  14: (old) => ({
+    ...old,
+    fairs: { open: null, held: [] },
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, medals: [] },
+      giving: 0,
     })),
   }),
 };

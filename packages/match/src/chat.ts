@@ -136,6 +136,8 @@ export function topicOf(e: GameEvent, seat: number): string | null {
     case 'ship-lost':
     case 'council':
     case 'agenda':
+    case 'fair-open':
+    case 'fair-over':
       return `${e.turn}.${e.type}`;
     case 'law':
       return `${e.turn}.law.${e.law}`;

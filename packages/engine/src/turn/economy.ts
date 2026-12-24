@@ -20,6 +20,7 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
+import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
@@ -76,6 +77,8 @@ export interface CityReport {
   percent: Yields;
   /** Food gained or lost each turn, after everyone has eaten. */
   surplus: number;
+  /** Production that goes to a World's Fair or Olympic Games. It is already taken off `yields`. */
+  given: number;
   jobs: Jobs;
   idle: number;
   happiness: Happiness;
@@ -152,9 +155,11 @@ export function cityReport(
   if (city.id === home) addYields(total, townGifts(state, city.owner));
   if (city.id === home && isSeat(city.owner)) total.science += lawScience(state);
   for (const k of YIELD_KEYS) total[k] = round1(total[k]);
+  const given = round1((total.production * givenShare(state, city.owner)) / 100);
+  total.production = round1(total.production - given);
   const spare = total.food - city.size * 2;
   const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
-  return { yields: total, percent, surplus, jobs, idle, happiness };
+  return { yields: total, percent, surplus, given, jobs, idle, happiness };
 }
 
 /** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
@@ -193,19 +198,20 @@ export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<
   // Independent towns look after themselves: see world/towns.ts.
   const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
   const all = countries.map((city) => {
-    const { yields: y, surplus, jobs } = cityReport(state, city, empires[city.owner]);
-    return { city, y, surplus, jobs };
+    const { yields: y, surplus, given, jobs } = cityReport(state, city, empires[city.owner]);
+    return { city, y, surplus, given, jobs };
   });
   const wonders: { city: City; wonder: WonderId }[] = [];
   const projects: { city: City; project: ProjectId }[] = [];
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   const harvest = state.players.map(noHarvest);
-  for (const { city, y, surplus, jobs } of all) {
+  for (const { city, y, surplus, given, jobs } of all) {
     const t = totals[city.owner]!;
     const h = harvest[city.owner]!;
     const { society } = empires[city.owner]!;
     h.culture += y.culture;
     h.faith += faithOf(city);
+    h.given += given;
     const points = pointsFrom(city, jobs, society.people);
     for (const k of PERSON_KIND_IDS) h.points[k] += points[k];
     t.gold += y.gold;
