@@ -33,14 +33,23 @@ export function WonderFilm({
 
   useEffect(() => {
     let skipped = false;
+    let shown: 'wait' | FilmStep = 'wait';
     let over = false;
     sound.readyFilm();
     const running = map.startFilm(id, (now) => {
       if (over) return;
-      if (now === 'failed') return failed.current();
+      shown = now;
+      if (now === 'failed') {
+        sound.tap('triumph');
+        feel('triumph');
+        failed.current();
+        return;
+      }
       if (now === 'film') sound.playFilm(0);
       if (now === 'built') {
-        if (skipped) sound.playFilm(BUILT / 1000);
+        // Without music, a finished wonder still gets its fanfare.
+        if (!sound.getVolumes().music) sound.tap('triumph');
+        else if (skipped) sound.playFilm(BUILT / 1000);
         feel('wonder');
       }
       setStep(now);
@@ -48,7 +57,8 @@ export function WonderFilm({
     film.current = {
       ...running,
       skip: () => {
-        skipped = true;
+        // Before the film starts, this only hurries the battles along.
+        skipped = shown === 'film';
         running.skip();
       },
     };

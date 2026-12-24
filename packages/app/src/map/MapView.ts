@@ -386,13 +386,14 @@ export class MapView {
   private veil = 0;
 
   /** The player's own city with this wonder, if it can be filmed. */
-  private filmCity(wonder: WonderId): ViewCity | undefined {
+  private filmCity(wonder: WonderId, view = this.view): ViewCity | undefined {
     return hasModel(`wonders/${wonder}`)
-      ? this.view?.cities.find((c) => c.owner === this.view?.seat && c.wonders?.includes(wonder))
+      ? view?.cities.find((c) => c.owner === view.seat && c.wonders?.includes(wonder))
       : undefined;
   }
-  canFilm(wonders: readonly WonderId[]): boolean {
-    return this.motion && wonders.length > 0 && wonders.every((w) => this.filmCity(w));
+  /** `view` may be one that the map is about to be given. */
+  canFilm(wonders: readonly WonderId[], view = this.view): boolean {
+    return this.motion && wonders.length > 0 && wonders.every((w) => this.filmCity(w, view));
   }
   /** Films a wonder being built, as soon as any playback is over. Call `stop` to go back to the map. */
   startFilm(wonder: WonderId, tell: (step: FilmStep) => void): { skip: () => void; stop: () => void } {

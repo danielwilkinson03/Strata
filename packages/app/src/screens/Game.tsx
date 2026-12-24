@@ -63,7 +63,10 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
   const { view } = match;
   const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
-  useMatchSound(view, () => map.current?.motion ?? false);
+  useMatchSound(view, () => ({
+    battles: map.current?.motion ?? false,
+    wonders: map.current?.canFilm(wondersSince(view, view.turn - 1), view) ?? false,
+  }));
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const seenTurn = useRef(0);
@@ -604,7 +607,9 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
         </nav>
       </footer>
 
-      {film && map.current ? (
+      {/* Sheets under a film stay as they are, to come back to. */}
+      <div hidden={!!film}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      {film && map.current && (
         <WonderFilm
           key={film.ids.join()}
           map={map.current}
@@ -613,8 +618,6 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
           onDone={() => setPanels((p) => p.slice(0, -1))}
           onFail={() => setUnfilmed(film)}
         />
-      ) : (
-        panels.map(show)
       )}
     </div>
   );

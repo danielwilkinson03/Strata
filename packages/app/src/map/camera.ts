@@ -108,6 +108,8 @@ export class Camera {
   /** Moves on along the circle. */
   set circling(to: Orbit) {
     this.orbit = to;
+    this.x = to.x;
+    this.y = to.y;
   }
   /** Goes back to the map as it was, or to where the player was sent in the meantime. */
   release(): void {
@@ -267,7 +269,8 @@ export class Camera {
     });
     el.addEventListener('pointermove', (e) => {
       const before = this.fingers.get(e.pointerId);
-      if (!before) return;
+      // A finger that was already down when a film began has no say in it.
+      if (!before || this.orbit) return;
       const now = at(e);
       const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
       this.travelled += Math.hypot(now.x - before.x, now.y - before.y);
@@ -293,7 +296,7 @@ export class Camera {
       this.changed();
     });
     const lift = (e: PointerEvent, tap: boolean) => {
-      if (!this.fingers.delete(e.pointerId) || this.fingers.size) return;
+      if (!this.fingers.delete(e.pointerId) || this.fingers.size || this.orbit) return;
       // A finger that rested before letting go meant to stop there.
       if (e.timeStamp - this.lastMove > 60 || this.travelled < TAP_SLOP) this.drift = { x: 0, y: 0 };
       this.changed();
@@ -309,6 +312,7 @@ export class Camera {
       'wheel',
       (e) => {
         e.preventDefault();
+        if (this.orbit) return;
         touched();
         this.zoomBy(Math.exp(-e.deltaY / 400), at(e));
       },

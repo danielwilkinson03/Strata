@@ -13,20 +13,20 @@ export function useTitleMusic(playing: boolean): void {
 }
 
 /**
- * Plays the music and effects of a match, and lets the phone vibrate with them. `films` tells whether the map plays
- * back turns and films wonders, which have sounds and vibrations of their own.
+ * Plays the music and effects of a match, and lets the phone vibrate with them. `shows` tells whether the map plays
+ * back battles and films the wonders of this turn, which have sounds and vibrations of their own.
  */
-export function useMatchSound(view: View, films: () => boolean): void {
-  const latest = useRef(films);
-  latest.current = films;
+export function useMatchSound(view: View, shows: () => { battles: boolean; wonders: boolean }): void {
+  const latest = useRef(shows);
+  latest.current = shows;
   const before = useRef<View | null>(null);
   useEffect(() => {
-    const filmed = latest.current();
-    const cues = cuesFor(before.current, view, filmed);
+    const { battles, wonders } = latest.current();
+    const cues = cuesFor(before.current, view, wonders);
     before.current = view;
     if (cues[0] === 'order' || cues[0] === 'end-turn') sound.tap(cues[0]);
     else sound.tell(cues);
-    feelCues(cues, filmed);
+    feelCues(cues, battles);
   }, [view]);
   useEffect(() => () => sound.hush(), []);
   const { era } = view.you;

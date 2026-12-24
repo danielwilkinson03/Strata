@@ -144,6 +144,8 @@ class Sound {
 
   private film: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private filmNumber = 0;
+  /** Whether the match's own music is held silent for a film. */
+  private filming = false;
   private filmPiece: Promise<AudioBuffer | null> | undefined;
   /** Loads the music of the films, so that it can start at the same moment as the picture. */
   readyFilm(): void {
@@ -159,30 +161,41 @@ class Sound {
     const number = this.filmNumber;
     const { context } = this;
     const start = context.currentTime;
+    this.filming = true;
     this.fade(0);
     this.readyFilm();
     void this.filmPiece!.then((buffer) => {
-      if (!buffer || number !== this.filmNumber) return;
+      // The next film tries again.
+      if (!buffer) this.filmPiece = undefined;
+      if (number !== this.filmNumber) return;
+      const at = from + context.currentTime - start;
+      if (!buffer || at >= buffer.duration) {
+        this.endFilm();
+        return;
+      }
       const source = new AudioBufferSourceNode(context, { buffer });
       const gain = new GainNode(context, { gain: 0 });
       gain.gain.setTargetAtTime(1, context.currentTime, 0.04);
       source.connect(gain).connect(this.musicGain);
-      const late = context.currentTime - start;
-      if (from + late < buffer.duration) source.start(0, from + late);
-      source.onended = () => number === this.filmNumber && this.endFilm();
+      source.start(0, at);
+      source.onended = () => {
+        if (number === this.filmNumber) this.endFilm();
+      };
       this.film = { source, gain };
     });
   }
   /** Goes back to the match's own music. */
   endFilm(): void {
     this.filmNumber++;
-    if (!this.film || !this.context) return;
+    if (!this.filming || !this.context) return;
+    this.filming = false;
+    this.fade(1);
+    if (!this.film) return;
     const now = this.context.currentTime;
-    this.film.gain.gain.setTargetAtTime(0, now, FADE / 5);
     this.film.source.onended = null;
+    this.film.gain.gain.setTargetAtTime(0, now, FADE / 5);
     this.film.source.stop(now + FADE);
     this.film = null;
-    this.fade(1);
   }
 
   /** Stops the news, for instance when the player leaves the match it is about. */
@@ -284,7 +297,7 @@ class Sound {
     this.track = track;
     this.interrupted = false;
     this.player.src = url('music', track);
-    this.fade(1);
+    this.fade(this.filming ? 0 : 1);
     this.begin();
   }
   private begin(): void {
