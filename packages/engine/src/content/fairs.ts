@@ -113,7 +113,7 @@ export const MEDAL_VOTES = 1;
 
 /**
  * The work a medal takes, as a share of everything a country's cities would make over the whole event, judged
- * by what they made when it began. So a small country can win one as well as a large one. Gold goes to whoever
+ * by what they could make when it began. So a small country can win one as well as a large one. Gold goes to whoever
  * gave the most work, among those who gave enough for silver.
  */
 export const MEDAL_MARKS = { silver: 0.3, bronze: 0.12 } as const;

@@ -47,7 +47,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 ## World's Fairs and Olympic Games
 - `content/fairs.ts` holds the five events, their dates as shares of the match, prizes and numbers. `fairs.ts` answers what they take and when, and `turn/fairs.ts` adds up work, hands out medals and begins the next one.
 - `Player.giving` is the part of production a country gives. `cityReport` takes it off, so cities, the app and bots all count with what is left. It goes back to nothing when an event ends.
-- What silver and bronze take depends on what a country's own cities made when the event began, so size decides only the gold.
+- What silver and bronze take depends on what a country's own cities could make when the event began, as if nobody had been taken off the land, so size decides only the gold.
 - Medals are kept in `society.medals`. `effectsOf` reads them until their celebrations end, and the score and `votesOf` for good.
 
 ## Rules that keep it fair

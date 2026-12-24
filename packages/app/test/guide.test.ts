@@ -243,8 +243,12 @@ describe('fairs and games', () => {
     s.turn = 3;
     expect(fairNeeds(viewFor(s, 0))).toBe(false);
     s.turn = 4;
+    // One turn cannot win a medal from nothing, but it can finish one.
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    const { bronze } = viewFor(s, 0).fairs.now!.marks;
+    s.fairs.open.work[0] = bronze - 0.5;
     expect(fairNeeds(viewFor(s, 0))).toBe(true);
-    s.fairs.open.work[0] = 25;
+    s.fairs.open.work[0] = bronze;
     expect(fairNeeds(viewFor(s, 0))).toBe(false);
   });
 });

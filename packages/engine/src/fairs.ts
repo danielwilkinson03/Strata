@@ -23,7 +23,7 @@ export interface OpenFair {
   /** The first turn on which work can be given, and the last. */
   since: number;
   until: number;
-  /** What each seat's cities made in a turn when it began. */
+  /** What each seat's cities could make in a turn when it began. */
   base: number[];
   /** Work each seat has given so far. */
   work: number[];

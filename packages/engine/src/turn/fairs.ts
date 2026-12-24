@@ -3,7 +3,7 @@ import { tell } from '../combat.ts';
 import type { MedalId } from '../content/fairs.ts';
 import { type FairPlace, helpFor, medalMarks, nextFair, type OpenFair, partyTurns } from '../fairs.ts';
 import { type Rng, shuffle } from '../rng.ts';
-import type { GameState } from '../types.ts';
+import type { City, GameState } from '../types.ts';
 import { cityReport } from './economy.ts';
 
 /** The least an event expects of a country in a turn, however little it makes. */
@@ -60,12 +60,19 @@ function close(state: GameState, open: OpenFair, rng: Rng): void {
   }
 }
 
+/**
+ * What a city could make in a turn. Taking people off the land for one turn must not make medals cheaper, so
+ * it counts as if everyone worked there, unless its engineers make more.
+ */
+const ableToMake = (state: GameState, city: City): number =>
+  Math.max(...[city, { ...city, specialists: {} }].map((c) => cityReport(state, c).yields.production));
+
 function begin(state: GameState): void {
   const next = nextFair(state);
   if (next?.since !== state.turn + 1) return;
   const base = state.players.map(() => 0);
   for (const c of Object.values(state.cities))
-    if (state.players[c.owner]) base[c.owner]! += cityReport(state, c).yields.production;
+    if (state.players[c.owner]) base[c.owner]! += ableToMake(state, c);
   state.fairs.open = {
     ...next,
     base: base.map((n) => Math.max(LEAST_BASE, round1(n))),

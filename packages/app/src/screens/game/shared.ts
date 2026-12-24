@@ -1,5 +1,6 @@
 import {
   type Action,
+  FAIR_SHARES,
   type LawId,
   parseVow,
   type View,
@@ -78,15 +79,20 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
 /** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
 export const aimNeeds = (view: View): boolean =>
   view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
-/** Whether an event that has just begun, or is about to end, still gets nothing from this player. */
+/**
+ * Whether this player gives nothing to an event that has just begun, or that ends this turn with a medal still
+ * in reach.
+ */
 export const fairNeeds = (view: View): boolean => {
   const { now } = view.fairs;
+  if (!now) return false;
+  const most = now.work + (now.production * Math.max(...FAIR_SHARES) * (100 + now.help)) / 10_000;
+  const { bronze } = now.marks;
   return (
-    !!now &&
     !now.share &&
     view.players[view.seat]!.alive &&
     view.cities.some((c) => c.own) &&
-    (view.turn === now.since || (view.turn === now.until && now.work < now.marks.bronze))
+    (view.turn === now.since || (view.turn === now.until && now.work < bronze && most >= bronze))
   );
 };
 /** Whether the World Council votes as this turn ends. */

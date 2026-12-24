@@ -160,6 +160,22 @@ describe('medals', () => {
     expect(s.players[1]!.society.medals.map((m) => m.medal)).toEqual(['bronze']);
   });
 
+  it('do not get cheaper by taking people off the land just before', () => {
+    const base = (jobs: object) => {
+      const s = games(3);
+      s.fairs.open = null;
+      s.turn = fairTurns('olympia', s.turnLimit).since - 1;
+      for (const n of [1, 2, 3]) Object.assign(s.tiles[1000 + n]!, { h: 1, i: 'mine', o: 0, c: 'c0' });
+      Object.assign(s.cities.c0!, { buildings: ['library', 'university'], specialists: jobs });
+      const now = made(s).yields.production;
+      next(s);
+      return { now, base: s.fairs.open!.base[0]! };
+    };
+    const [usual, idle] = [base({}), base({ scholar: 2 })];
+    expect(idle.now).toBeLessThan(usual.now);
+    expect(idle.base).toBe(usual.base);
+  });
+
   it('are not won without enough work, and a tie goes to chance and not to a seat', () => {
     expect(finish(5, 0, 0, 0, 0).fairs.held[0]!.places).toEqual([{ seat: 0, work: 5, medal: null }]);
     const s = games(UNTIL);
