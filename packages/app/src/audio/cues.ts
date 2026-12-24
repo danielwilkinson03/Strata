@@ -90,6 +90,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'treasure':
     case 'aim-reached':
       return 'triumph';
+    case 'age':
+      if (e.seat !== seat || e.kind === 'steady') return null;
+      return e.kind === 'dark' ? 'loss' : 'triumph';
     case 'deal-offer':
       return 'met';
     case 'deal':
@@ -142,6 +145,7 @@ const plans = (view: View): string =>
     view.you.research,
     view.you.goal,
     view.you.feats.aim?.aim,
+    view.you.ages.picks,
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     [view.you.society.guests, view.you.society.storage],

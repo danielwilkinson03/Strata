@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -174,6 +174,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       ...p,
       society: { ...p.society, honours: [] },
       feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
+  }),
+  // Golden and dark ages. When the next turn ends, what countries have done so far is noted without fame, and
+  // from then on they earn it.
+  14: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, age: { kind: 'steady', era: 0, focus: [] } },
+      ages: { era: null, glories: [], low: 0, high: 0, picks: [], last: [], past: [] },
     })),
   }),
 };

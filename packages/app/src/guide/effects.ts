@@ -20,13 +20,13 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { capital, plural, strengthText } from '../text.ts';
+import { capital, plural, signed, strengthText } from '../text.ts';
 
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
     .filter(([, n]) => n)
-    .map(([k, n]) => `+${n}${mark} ${k}`);
-const plus = (n: number | undefined, what: string): string[] => (n ? [`+${n} ${what}`] : []);
+    .map(([k, n]) => `${signed(n)}${mark} ${k}`);
+const plus = (n: number | undefined, what: string): string[] => (n ? [`${signed(n)} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
 export function buildingEffects(id: BuildingId): string {

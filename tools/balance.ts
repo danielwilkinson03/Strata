@@ -51,6 +51,7 @@ interface SeatResult {
   gold: number;
   /** Place by score, 1 to 5, halfway through. */
   halfway: number;
+  ages: string[];
 }
 interface Result extends Job {
   turns: number;
@@ -121,6 +122,7 @@ function play(job: Job): Result {
       ruled: ruled[p.seat]!,
       policies: p.society.active,
       gold: Math.round(p.gold),
+      ages: p.ages.past,
       halfway: half.length ? place(half, p.seat) : 3,
     })),
   };
@@ -175,6 +177,11 @@ function report(results: readonly Result[]): void {
       `\n  technologies ${avg((r) => r.seats.reduce((n, s) => n + s.techs, 0) / 5)}, gold left ${avg((r) => r.seats.reduce((n, s) => n + s.gold, 0) / 5)}`,
     );
   }
+  const ages = results.flatMap((r) => r.seats.flatMap((s) => s.ages));
+  const share = (kind: string) => ((100 * ages.filter((k) => k === kind).length) / ages.length).toFixed(0);
+  console.log(
+    `\nAges: golden ${share('golden')}%, renewal ${share('renewal')}%, dark ${share('dark')}%, steady ${share('steady')}%`,
+  );
   table('Seat', rows, (x) => `seat ${x.r.seats.indexOf(x.s)}`);
   table('Manner of the leader', rows, (x) => LEADERS[x.s.civ]);
   table('Country', rows, (x) => x.s.civ);

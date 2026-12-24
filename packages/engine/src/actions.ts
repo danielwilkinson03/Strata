@@ -3,8 +3,10 @@
  * nothing is trusted: `parseAction` rebuilds each request from known parts, and `applyAction` checks it
  * against what that player may do and see. A rejected request changes nothing.
  */
+import { focusOptions, picksOpen } from './ages.ts';
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
 import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
+import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
@@ -276,6 +278,9 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'focus':
+      if (!isKey(FOCUSES, a.focus) || typeof a.on !== 'boolean') return null;
+      return { type: 'focus', focus: a.focus as FocusId, on: a.on };
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
@@ -326,6 +331,23 @@ export function applyAction(state: GameState, seat: number, turn: number, action
         from: have!,
         to: aimTarget(aim, feats.stage, have!, state.speed),
       };
+      return OK;
+    }
+    case 'focus': {
+      const { focus, on } = action;
+      const { ages, society } = p;
+      const others = ages.picks.filter((id) => id !== focus);
+      if (!on) {
+        // Once a turn has ended with it, a choice is no longer among these.
+        if (others.length === ages.picks.length) return no('not-allowed');
+        ages.picks = others;
+        return OK;
+      }
+      if (!focusOptions(society.age, ages).includes(focus)) return no('not-allowed');
+      // With one place there is nothing to weigh up: the new choice replaces the old one.
+      const open = picksOpen(society.age);
+      if (open > 1 && others.length >= open) return no('no-room');
+      ages.picks = open > 1 ? [...others, focus] : [focus];
       return OK;
     }
     case 'produce': {

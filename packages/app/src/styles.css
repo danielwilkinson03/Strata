@@ -875,6 +875,13 @@ nav.pair button {
   border: 1px solid var(--gold);
   border-radius: 10px;
 }
+.age[data-kind="steady"] {
+  border-color: var(--line);
+}
+.age[data-kind="dark"] {
+  border-color: var(--soft);
+  background: #0b1118;
+}
 .aim[data-done] {
   border-color: var(--line);
 }
@@ -1199,6 +1206,16 @@ dd {
   text-align: center;
   background: radial-gradient(circle at 50% 40%, #35506a, var(--ink) 75%);
   animation: rise 0.3s ease-out;
+}
+.moment[data-kind="golden"],
+.moment[data-kind="renewal"] {
+  background: radial-gradient(circle at 50% 35%, #8a6420, #3a2c17 45%, var(--ink) 85%);
+}
+.moment[data-kind="dark"] {
+  background: radial-gradient(circle at 50% 40%, #1d2530, #06090d 70%);
+}
+.moment[data-kind="dark"] h2 {
+  color: var(--soft);
 }
 .moment h2 {
   font-size: 2.5rem;

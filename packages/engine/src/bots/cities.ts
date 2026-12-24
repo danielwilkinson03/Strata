@@ -9,6 +9,7 @@ import { WONDERS, type WonderDef } from '../content/wonders.ts';
 import { distance } from '../hex.ts';
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
+import { gloryWorth } from './ages.ts';
 import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
 
@@ -110,7 +111,8 @@ export function bestProject(
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
     // A feat pays once, however late in the match it is.
-    const feat = feats(building ? `building:${building}` : 'wonders');
+    const feat =
+      feats(building ? `building:${building}` : 'wonders') + (wonder ? gloryWorth(m, 'wonder') : 0);
     const gain =
       itemWorth(m, city, item) * use + feat + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));

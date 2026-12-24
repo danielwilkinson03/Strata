@@ -2,6 +2,7 @@
  * Builds what one player may see. This is the only thing that ever leaves the server, and it starts from an
  * empty object: anything not added here on purpose stays secret.
  */
+import { eraEnds, fameIn, focusOptions, lastAge, picksOpen } from './ages.ts';
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { coalitionsFor } from './coalitions.ts';
 import { AIMS } from './content/aims.ts';
@@ -44,9 +45,10 @@ import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './stan
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, Race, View, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
+import type { GameState, Race, View, ViewAges, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { calendarEra } from './world/owners.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
 
@@ -182,6 +184,25 @@ function featsFor(state: GameState, seat: number): ViewFeats {
   };
 }
 
+function agesFor(state: GameState, seat: number): ViewAges {
+  const { ages, society } = state.players[seat]!;
+  const era = ages.era ?? calendarEra(state.turn, state.turnLimit);
+  return {
+    fame: fameIn(ages, era, state.turnLimit),
+    low: ages.low,
+    high: ages.high,
+    ends: lastAge(era) ? null : eraEnds(era, state.turnLimit),
+    glories: ages.glories
+      .filter((g) => g.fame && calendarEra(g.turn, state.turnLimit) === era)
+      .map((g) => ({ ...g })),
+    done: [...new Set(ages.glories.map((g) => g.id))],
+    options: focusOptions(society.age, ages),
+    open: picksOpen(society.age),
+    picks: [...ages.picks],
+    past: [...ages.past],
+  };
+}
+
 export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
@@ -307,7 +328,9 @@ export function viewFor(state: GameState, seat: number): View {
         met,
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,
-        ...(met || over ? { score: scoreOf(state, o), government: o.society.government } : {}),
+        ...(met || over
+          ? { score: scoreOf(state, o), government: o.society.government, age: o.society.age.kind }
+          : {}),
         ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
         ...(met ? { race: raceOf(state, seat, o.seat), ...standingOf(state, seat, o.seat) } : {}),
       };
@@ -363,6 +386,7 @@ export function viewFor(state: GameState, seat: number): View {
         }),
       },
       feats: featsFor(state, seat),
+      ages: agesFor(state, seat),
       making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),

@@ -2,6 +2,7 @@
  * How a country is run: its government, policies, beliefs, great people and treasures. These rules only read
  * the match, so the server, the bots and the app all get the same answers.
  */
+import { ageEffects, type CountryAge, newAge } from './ages.ts';
 import { type AimId, aimReward } from './content/aims.ts';
 import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
@@ -49,6 +50,8 @@ export interface Society {
   guests: { id: PersonId; use: PersonUse | null }[];
   /** Personal goals reached, oldest first. */
   honours: Honour[];
+  /** The age the country is in. */
+  age: CountryAge;
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -76,6 +79,7 @@ export const newSociety = (): Society => ({
   met: 0,
   guests: [],
   honours: [],
+  age: newAge(),
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -99,29 +103,28 @@ export const policyOptions = (techs: readonly TechId[], learned: readonly Policy
 export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
   held.length >= MOST_BELIEFS ? [] : BELIEF_IDS.filter((id) => !held.includes(id));
 
+/** The part of `Society` that decides what is at work in a country. */
+type AtWork = Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'age'>;
+
 /** Everything at work in a country on this turn. */
-export function effectsOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours'>,
-  turn: number,
-): Totals {
+export function effectsOf(s: AtWork, turn: number): Totals {
   const all: Effects[] = [
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
+    ...ageEffects(s.age),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);
 }
 
 /** The part of `effectsOf` that every look at a city needs. */
-export function defenceOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours'>,
-  turn: number,
-): number {
+export function defenceOf(s: AtWork, turn: number): number {
   let sum = turn >= s.settled ? (GOVERNMENTS[s.government].effects.defence ?? 0) : 0;
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
+  for (const e of ageEffects(s.age)) sum += e.defence ?? 0;
   return sum;
 }
 
