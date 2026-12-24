@@ -26,12 +26,7 @@ appId: io.github.danielwilkinson03.strata
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: iphone-2-first-turn
-- repeat:
-    while:
-      visible: "Got it"
-    times: 5
-    commands:
-      - tapOn: "Got it"
+- tapOn: "Got it"
 - tapOn: "End turn now"
 - tapOn: "End turn anyway"
 - extendedWaitUntil:
