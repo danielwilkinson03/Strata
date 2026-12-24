@@ -85,13 +85,14 @@ jobs:
         run: |
           xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
           "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/practice.yaml
-          if [ -n "$ONLINE" ]; then "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
+          if [ -n "$ONLINE" ]; then touch "$RUNNER_TEMP/google"; "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
       - name: Collect the pictures
         if: always() && env.PHONE != ''
         run: |
           mkdir -p shots
           find "$HOME/.maestro/tests" . -name 'iphone-*.png' -not -path './shots/*' -not -path './node_modules/*' -exec cp {} shots/ \;
-          xcrun simctl io "$PHONE" screenshot shots/last.png
+          # While signing in, the last screen can be a page of Google's that names people. Everyone can see these.
+          if [ ! -f "$RUNNER_TEMP/google" ]; then xcrun simctl io "$PHONE" screenshot shots/last.png; fi
           test -f shots/iphone-1-home.png
       - name: Show what went wrong
         # In the log itself, because Claude can read the log but cannot download the pictures.
@@ -100,6 +101,7 @@ jobs:
           xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
             '(eventMessage CONTAINS[c] "WebContent" OR eventMessage CONTAINS[c] "WebProcess") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive")' | tail -40 || true
           ls -t "$HOME/Library/Logs/DiagnosticReports" | head -5 || true
+          test -f shots/last.png || { echo "No picture, because it may show a page of Google's."; exit 0; }
           sips -Z 900 -s format jpeg -s formatOptions 50 shots/last.png --out "$RUNNER_TEMP/last.jpg" > /dev/null
           echo "PICTURE last.jpg"; xxd -p "$RUNNER_TEMP/last.jpg"; echo "END PICTURE"
       - uses: actions/upload-artifact@v7

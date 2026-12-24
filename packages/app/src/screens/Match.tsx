@@ -1,9 +1,11 @@
 import type { Action } from '@strata/engine';
-import type { Update } from '@strata/match';
+import type { NightChange, Update } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '../chat/useChat.ts';
 import type { Client, ClientError, Reply } from '../client/client.ts';
+import { untilText } from '../online/days.ts';
 import { Lobby } from '../online/Lobby.tsx';
+import { nightNews } from '../online/Night.tsx';
 import { ERRORS } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
@@ -46,6 +48,18 @@ export function Match(props: {
     return () => clearTimeout(timer);
   }, [message]);
 
+  const night = update?.night ?? null;
+  const nightBefore = useRef<typeof night | undefined>(undefined);
+  useEffect(() => {
+    if (!update) return;
+    const before = nightBefore.current;
+    nightBefore.current = night;
+    // Opening a match is not news about it.
+    const over = update.kind === 'match' && !!update.view.ending;
+    const news = before === undefined || over ? null : nightNews(before, night);
+    if (news) setMessage(news);
+  }, [update, night]);
+
   const act = useCallback(
     (turn: number, action: Action): Promise<boolean> => {
       // One at a time, so quick taps reach the server in the order they were made.
@@ -66,6 +80,13 @@ export function Match(props: {
   const report = (reply: Reply) => {
     if (!reply.ok) setMessage(ERRORS[reply.error]);
   };
+  const setNight = client.night
+    ? (change: NightChange) => void client.night!(id, change).then(report)
+    : undefined;
+  const mine = update?.kind === 'match' && !update.view.ending ? update.view.seat : null;
+  const holiday =
+    update?.kind === 'match' && mine !== null ? update.holidays.find((h) => h.seat === mine) : undefined;
+  const left = update?.kind === 'match' && mine !== null && !holiday && update.away.includes(mine);
   if (refused)
     return (
       <main className="home">
@@ -79,11 +100,19 @@ export function Match(props: {
   return (
     <>
       {update?.kind === 'match' ? (
-        <Game match={update} act={act} onLeave={onLeave} chat={chat} openChat={props.openChat} />
+        <Game
+          match={update}
+          act={act}
+          onLeave={onLeave}
+          onNight={setNight}
+          chat={chat}
+          openChat={props.openChat}
+        />
       ) : update ? (
         <Lobby
           lobby={update}
           note={props.lobbyNote}
+          onNight={setNight}
           onBack={onLeave}
           onStart={() => void client.start(id).then(report)}
           onChange={(name, civ) => void client.join(id, { name, civ }).then(report)}
@@ -96,7 +125,23 @@ export function Match(props: {
           </button>
         </main>
       )}
-      {update?.kind === 'match' && update.away.includes(update.view.seat) && !update.view.ending && (
+      {holiday && client.holiday && (
+        <div className="returning" role="alert">
+          <p>You have days away, so a bot is playing for you {untilText(holiday.until)}.</p>
+          <button
+            type="button"
+            className="gold"
+            onClick={() =>
+              void client.holiday!(null).then((reply) => {
+                if (!reply.ok) setMessage(ERRORS[reply.error]);
+              })
+            }
+          >
+            I’m back in all my matches
+          </button>
+        </div>
+      )}
+      {left && (
         <div className="returning" role="alert">
           <p>You left this match, so a bot is playing for you.</p>
           <button

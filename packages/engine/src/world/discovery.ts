@@ -16,7 +16,15 @@ export function findWonders(state: GameState): void {
       p.wonders.push(id);
       const science = scaled(15 + 15 * eraOf(p.techs), state.speed);
       p.spareScience = Math.round((p.spareScience + science) * 10) / 10;
-      tell(state, p.seat, { type: 'wonder', wonder: id, science, at } as never);
+      const place = state.places?.find((x) => x.kind === 'wonder' && x.tiles[0] === at);
+      const first = place?.by === p.seat && place.found === state.turn;
+      tell(state, p.seat, {
+        type: 'wonder',
+        wonder: id,
+        science,
+        at,
+        ...(first ? { first } : {}),
+      } as never);
     }
   }
 }

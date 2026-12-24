@@ -15,9 +15,11 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  type PlaceKind,
   POLICIES,
   PROJECTS,
   parseItem,
+  placeTitle,
   RAIDERS,
   resourceDef,
   TECHS,
@@ -97,10 +99,19 @@ const deed = (e: { mission: MissionId; tech?: TechId; amount?: number; item?: It
           ? `won you ${e.amount} standing`
           : `ruined ${e.item ? `the work on ${itemName(e.item)}` : 'what was being made'}`;
 
+export const PLACE_KINDS: Record<PlaceKind, string> = {
+  river: 'River',
+  range: 'Mountain range',
+  desert: 'Desert',
+  wonder: 'Natural wonder',
+};
+
 export interface News {
   text: string;
   tone: 'good' | 'bad' | 'plain';
   at?: number;
+  /** A place that can be read about, and perhaps named. */
+  place?: string;
   /** What a reaction to it is filed under. Left out if no other real player heard the same. */
   topic?: string;
 }
@@ -147,7 +158,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'peace-offer':
       return { text: `${who(e.seat)} offers you peace.`, tone: 'plain' };
     case 'covered':
-      return { text: 'You ran out of time, so a bot finished that turn for you.', tone: 'bad' };
+      return { text: 'You did not end this turn yourself, so a bot finished it for you.', tone: 'bad' };
     case 'eliminated':
       return e.seat === view.seat
         ? { text: 'Your country has fallen.', tone: 'bad' }
@@ -240,10 +251,35 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return { text: `The trade route from ${e.city} to ${e.to} has ended.`, tone: 'bad', at: e.at };
     case 'wonder':
       return {
-        text: `You found ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
+        text: `You ${e.first ? 'were the first to find' : 'found'} ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
         tone: 'good',
         at: e.at,
       };
+    case 'place': {
+      const known = view.places.find((p) => p.id === e.place);
+      const title = placeTitle({ kind: e.kind, name: known?.name ?? e.name });
+      const choice = (known?.options?.length ?? 0) > 1 ? ' Tap to choose another name.' : '';
+      return {
+        text: e.real
+          ? `You were the first to find the ${title}.`
+          : `You were the first to find a ${PLACE_KINDS[e.kind].toLowerCase()}. Your people call it ${e.kind === 'river' ? 'the ' : ''}${title}.${choice}`,
+        tone: 'good',
+        at: e.at,
+        place: e.place,
+      };
+    }
+    case 'find': {
+      const found = {
+        science: `old writings worth ${e.amount} science`,
+        gold: `${e.amount} gold`,
+        map: `a map of ${plural(e.amount, 'tile')} around it`,
+      }[e.gives];
+      return {
+        text: `Your people searched an abandoned settlement and found ${found}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    }
     case 'camp-cleared':
       return { text: `You cleared a raider camp and took ${e.gold} gold.`, tone: 'good', at: e.at };
     case 'sacked':
@@ -412,6 +448,8 @@ export const ERRORS: Record<ClientError, string> = {
   'match-full': 'That match is full.',
   'country-taken': 'Someone already picked that country.',
   'too-many': 'That is more than one turn can hold. You can still end your turn.',
+  'night-on': 'A match night is already on. End it first to choose another length.',
+  'night-gone': 'That match night is no longer on offer.',
   'too-fast': 'You are writing very fast. Wait a moment and try again.',
   'sign-in-needed': 'Please sign in again.',
   'not-invited': 'You need a match code from a friend to play online.',

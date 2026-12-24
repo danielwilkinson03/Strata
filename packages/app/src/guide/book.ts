@@ -76,6 +76,7 @@ import {
   type WonderDef,
   type Yields,
 } from '@strata/engine';
+import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
 import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
@@ -174,6 +175,16 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'Everyone plays the same turn at the same time. Moves and attacks are plans, and all of them happen together when the turn ends. Until then you can change them, and nobody else can see them.',
       `The turn ends once every player has ended it. If someone takes longer than ${HOURS} hours, a bot finishes that turn for them, keeping whatever they already chose.`,
       'An ended turn cannot be reopened, and results are final for everyone.',
+    ],
+  ],
+  [
+    'together',
+    'Match nights and days away',
+    [
+      `When you all play at once, open More and suggest a match night. A turn then takes at most a few minutes, ${DEFAULT_NIGHT} unless you choose otherwise. It starts once every real player in the match has agreed. If not everyone does within an hour, nothing changes.`,
+      `Anyone can end a match night. The turn being played keeps its time, and from the next one everyone has ${HOURS} hours again. It also ends if someone lets ${MISSED_BEFORE_END} turns in a row run out, comes back without having agreed, or if fewer than two players are left.`,
+      'Going on holiday? Under Play with friends, set your days away. A bot plays for you in all your matches on those days, and hands back with the first turn after them. Come back early whenever you like: the turn the bot has finished stays finished, and you play the next one.',
+      'If every player is away at once, the match waits.',
     ],
   ],
   [
@@ -381,6 +392,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       `A spy gets better with each success, up to twice, and each time adds ${SKILL_ODDS} to the chance in a hundred. A spy of yours set to catch others takes ${GUARD_ODDS} away from every foreign spy in that city.`,
       'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, and you wait a while for a new one.',
       'Allies cannot spy on each other.',
+    ],
+  ],
+  [
+    'exploring',
+    'Exploring and finds',
+    [
+      'The first country to find a river, mountain range or desert gives it a name, and everyone who has met that country sees it on the map. Your people pick a real one from in or near your country’s own lands. You can choose another one once, from the place itself or under More, Discoveries.',
+      'Real landmarks keep their own names, such as natural wonders, and the Sahara and the Andes on the Earth map. Whoever finds one first gets the credit. If two countries find a place in the same turn, it goes to the one that saw more of it.',
+      'Abandoned settlements lie here and there. The first unit to end its turn on one finds old writings, gold or a map of the area. Every country has equally good ones near its start, so a Scout sent out early pays off.',
     ],
   ],
   [

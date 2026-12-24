@@ -84,9 +84,27 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;
+  if (state.finds.some((f) => f.at === i)) m.e = 1;
   const { known } = state.players[seat]!;
   if (state.sites && buried(state.sites).has(i)) m.s = (known[i] || undefined)?.s ?? digTurns(state.speed);
   known[i] = m;
+}
+
+/**
+ * Puts unknown land on a player's map from an old chart, and returns how much there was. A chart shows the
+ * lie of the land and nothing that people have done since, or it would give away countries out of sight.
+ */
+export function chart(state: GameState, seat: number, tiles: readonly number[]): number {
+  const { known } = state.players[seat]!;
+  const fresh = tiles.filter((i) => !known[i]);
+  for (const i of fresh) {
+    const { f } = state.tiles[i]!;
+    known[i] = {
+      ...(f ? { f } : {}),
+      ...(state.sites && buried(state.sites).has(i) ? { s: digTurns(state.speed) } : {}),
+    };
+  }
+  return fresh.length;
 }
 
 export const citiesByTile = (state: GameState): Map<number, City> =>

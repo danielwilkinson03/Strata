@@ -148,6 +148,8 @@ export function plan(
 
   let moments: number[];
   if (over) moments = [heard.since];
+  // Turns are over in minutes on a match night, so there is nothing to remind anyone of.
+  else if (s.night !== null) moments = [heard.since];
   else if (deadline === null)
     moments = (choices.hours.length > 0 ? PAUSED : [0]).map((after) => heard.since + after);
   else {
@@ -185,7 +187,7 @@ function write(s: Summary, first: boolean, now: number): Note {
     lasts: left,
     title: first ? `Turn ${s.turn}: your move` : `${time} left for turn ${s.turn}`,
     body: first
-      ? `You have ${time} to play. ${match}.`
+      ? `${s.night === null ? 'You have' : 'Match night: you have'} ${time} to play. ${match}.`
       : `${match} is waiting for you. When time runs out, a bot finishes your turn.`,
   };
 }
