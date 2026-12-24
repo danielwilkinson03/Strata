@@ -28,6 +28,8 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
 - `unit=archer&civ=japan` shows it in that country's dress.
 - `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
   in it, and `walls` surrounds it.
+- `woe=eruption` warns of a disaster near the city (any kind in `content/disasters.ts`), `play()` in the browser's
+  console lets it strike, and `woe=flood&after` shows what it leaves.
 - `wonders=petra&film=petra` films that wonder being built. The film comes four times as close as a player can, and shows
   walls from the inside while they rise.
 - `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.
@@ -47,6 +49,7 @@ closest thing it has.
 | Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge` and `rail-bridge` | tile units |
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |
+| Every volcano that is not a wonder | `natural/volcano` | tile units |
 | Trees and stones | `nature/<name>` | tile units |
 | Things only a wonder's film shows | `film/<name>` | tile units |
 

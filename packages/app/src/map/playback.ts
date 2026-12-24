@@ -3,6 +3,7 @@
  * the player's own news, so it can never show more than they were allowed to see.
  */
 import {
+  type DisasterKind,
   distance,
   fastestStep,
   findPath,
@@ -53,6 +54,12 @@ export interface Move {
   /** The last step waits until the fight for that tile is over. */
   waits: boolean;
 }
+export interface Woe {
+  kind: DisasterKind;
+  at: number;
+  tiles: number[];
+  mine: boolean;
+}
 /** Things that happen close together and are shown together. */
 export interface Scene {
   /** Where to look, or null for quiet moves that need no special attention. */
@@ -68,6 +75,8 @@ export interface Scene {
   /** Nuclear weapons that were launched, and the tiles they hit. */
   launched: string[];
   blasts: number[];
+  /** Natural disasters that struck, and whether they cost this player anything. */
+  woes: Woe[];
 }
 
 /** The turn that ended to produce this view. */
@@ -169,6 +178,11 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
   const nukes = news.filter((e) => e.type === 'nuke');
   const blasts = nukes.flatMap((e) => (e.at !== undefined && !e.stopped ? [e.at] : []));
   const launched: ViewUnit[] = [];
+  const woes: Woe[] = news.flatMap((e) =>
+    e.type === 'disaster'
+      ? [{ kind: e.kind, at: e.at, tiles: e.tiles, mine: e.hurt + e.land + e.cities.length > 0 }]
+      : [],
+  );
 
   const moves: Move[] = [];
   const gone: { id: string; died: boolean; at: number }[] = [];
@@ -215,6 +229,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     taken: [],
     launched: [],
     blasts: [],
+    woes: [],
   });
   for (const at of [
     ...launched.map((u) => u.at),
@@ -222,12 +237,14 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     ...told.map((f) => f.at),
     ...taken.map((c) => c.at),
     ...founded.map((c) => c.at),
+    ...woes.map((w) => w.at),
   ])
     if (!scenes.some((s) => near(grid, s.at!, at))) scenes.push(empty(at));
   const quiet = empty(null);
   const sceneAt = (at: number): Scene => scenes.find((s) => near(grid, s.at!, at)) ?? quiet;
   for (const u of launched) sceneAt(u.at).launched.push(u.id);
   for (const at of blasts) sceneAt(at).blasts.push(at);
+  for (const w of woes) sceneAt(w.at).woes.push(w);
   for (const f of told) sceneAt(f.at).fights.push(f);
   for (const c of taken) sceneAt(c.at).taken.push(c.id);
   for (const c of founded) sceneAt(c.at).founded.push(c.id);
@@ -243,7 +260,9 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
 
 /** True when a scene is worth moving the camera for without being asked. */
 export const isBig = (s: Scene): boolean =>
-  s.at !== null && s.fights.length + s.taken.length + s.launched.length + s.blasts.length > 0;
+  s.at !== null &&
+  (s.fights.length + s.taken.length + s.launched.length + s.blasts.length > 0 ||
+    s.woes.some((w) => w.kind === 'eruption' || (w.mine && w.kind !== 'drought')));
 
 const KEY = 'strata.replays';
 const KEEP = 6;

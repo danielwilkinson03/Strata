@@ -13,6 +13,7 @@ import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
+import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
@@ -68,6 +69,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveDigs(state);
   resolveUpgrades(state);
   resolveFallout(state);
+  strikeDisasters(state, rng);
   checkEliminated(state);
   resolveTrade(state);
   resolveTraders(state);
@@ -76,6 +78,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   // Before anything new is learned, so that pilgrims cost what their country was told.
   spreadBeliefs(state);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
+  easeDroughts(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
@@ -105,6 +108,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   if (state.ending) return;
 
   writeReports(state);
+  brewDisasters(state, rng);
   state.turn += 1;
   for (const p of state.players) {
     p.confirmed = !p.alive;

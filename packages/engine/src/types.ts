@@ -7,6 +7,7 @@ import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
+import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
@@ -62,6 +63,12 @@ export interface Tile {
   rd?: RoadGrade;
   /** Fallout from a nuclear weapon, and the turns until it fades */
   x?: number;
+  /** A mountain that can erupt */
+  vo?: VolcanoId;
+  /** Drought, and the turns until it ends */
+  dr?: number;
+  /** Richer soil, left behind by floods and ash: extra food */
+  rs?: number;
 }
 
 /** An improvement or road being built, and the turns of work left. */
@@ -78,6 +85,8 @@ export interface TileMemory {
   i?: ImprovementId;
   o?: number;
   x?: number;
+  dr?: number;
+  rs?: number;
   rd?: RoadGrade;
   city?: CityGlimpse;
   /** A raider camp stood here */
@@ -189,6 +198,16 @@ export interface Site {
 export interface Find {
   at: number;
   gives: 'science' | 'gold' | 'map';
+}
+
+/** A disaster on its way. */
+export interface Coming {
+  kind: DisasterKind;
+  /** Where it begins: the volcano, or the eye of the storm. */
+  at: number;
+  tiles: number[];
+  /** The turn whose end it strikes on. */
+  strikes: number;
 }
 
 /** A river, mountain range, desert or natural wonder with a name of its own. */
@@ -353,6 +372,20 @@ export type GameEvent = { turn: number } & (
   /** `by` became the favourite in `of`, or stopped being it. Told to both. */
   | { type: 'favourite'; by: number; of: number; on: boolean }
   | { type: 'council'; leader: number | null; again: boolean }
+  /** Nature gives a warning. Told to those who can see the place, naming a tile they can see. */
+  | { type: 'disaster-coming'; kind: DisasterKind; at: number; strikes: number }
+  /** It has struck. `tiles` are those this country could see, and the rest counts only its own losses. */
+  | {
+      type: 'disaster';
+      kind: DisasterKind;
+      at: number;
+      tiles: number[];
+      /** Units hurt, improvements wrecked or fields dried out, and tiles with richer soil. */
+      hurt: number;
+      land: number;
+      soil: number;
+      cities: string[];
+    }
   /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
   | { type: 'aim-offer' }
@@ -492,6 +525,8 @@ export interface GameState {
   places: NamedPlace[] | null;
   /** Abandoned settlements nobody has searched yet. A match begun without them stays without. */
   finds: Find[];
+  /** Disasters on their way, and where the last ones were. Null in a match without them. */
+  disasters: { coming: Coming[]; past: { at: number; turn: number }[] } | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   /** Ways to win early, chosen with the match. */
@@ -590,6 +625,9 @@ export interface ViewTile {
   i?: ImprovementId;
   o?: number;
   x?: number;
+  vo?: VolcanoId;
+  dr?: number;
+  rs?: number;
   rd?: RoadGrade;
   camp?: 1;
   /** An abandoned settlement, which rewards the first to get here. */
@@ -796,6 +834,11 @@ export interface View {
   players: ViewPlayer[];
   towns: ViewTown[];
   places: ViewPlace[];
+  /**
+   * Disasters this player has been warned of, with only the tiles in sight right now. Null in a match
+   * without them.
+   */
+  disasters: Omit<Coming, 'at'>[] | null;
   you: {
     confirmed: boolean;
     gold: number;

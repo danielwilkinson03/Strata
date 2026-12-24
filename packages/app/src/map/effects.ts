@@ -14,8 +14,10 @@ interface Puff {
   life: number;
   colour: string;
   glow: boolean;
+  /** Carried round this place, by so many radians each second. */
+  round?: { x: number; y: number; rate: number };
 }
-export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer' | 'chips';
+export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer' | 'wisp' | 'rumble' | 'chips';
 
 const PARTS: Record<
   Burst,
@@ -33,6 +35,11 @@ const PARTS: Record<
   blast: [
     { count: 10, colours: ['255,190,90', '255,120,40'], size: 1.7, speed: 4, up: 4, life: 0.5, glow: true },
     { count: 14, colours: ['70,66,64', '110,104,98'], size: 1.8, speed: 4, up: 4.5, life: 1.5 },
+  ],
+  wisp: [{ count: 1, colours: ['206,202,198'], size: 0.55, speed: 0.4, up: 2.4, life: 2.6 }],
+  rumble: [
+    { count: 2, colours: ['82,76,74', '120,112,108'], size: 0.95, speed: 0.8, up: 5, life: 2.6 },
+    { count: 1, colours: ['255,120,40'], size: 0.8, speed: 0.4, up: 1, life: 0.4, glow: true },
   ],
   chips: [{ count: 6, colours: ['214,196,164', '184,166,134'], size: 0.45, speed: 1.6, up: 0.7, life: 1.1 }],
   cheer: [
@@ -78,6 +85,24 @@ export class Effects {
           glow: !!p.glow,
         });
       }
+  }
+
+  /** One puff that behaves exactly as told. */
+  puff(p: Partial<Puff> & Pick<Puff, 'x' | 'y'>): void {
+    if (this.puffs.length < MOST)
+      this.puffs.push({
+        height: 1,
+        across: 0,
+        along: 0,
+        up: 0,
+        size: 1,
+        grow: 0.5,
+        age: 0,
+        life: 1.5,
+        colour: '255,255,255',
+        glow: false,
+        ...p,
+      });
   }
 
   /** The cloud of a nuclear weapon: a flash, a stem and a rolling cap. */
@@ -144,6 +169,12 @@ export class Effects {
       p.x += p.across * s;
       p.y += p.along * s;
       p.height += p.up * s;
+      if (p.round) {
+        const [dx, dy] = [p.x - p.round.x, p.y - p.round.y];
+        const [sin, cos] = [Math.sin(p.round.rate * s), Math.cos(p.round.rate * s)];
+        p.x = p.round.x + dx * cos - dy * sin;
+        p.y = p.round.y + dx * sin + dy * cos;
+      }
       const drag = Math.exp(-s * 1.8);
       p.across *= drag;
       p.along *= drag;
