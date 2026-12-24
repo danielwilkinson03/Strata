@@ -5,9 +5,10 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 5;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -15,19 +16,70 @@ type Saved = Record<string, unknown> & { version: number };
 export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   // Scores from before this version were never kept, so the graph starts from the upgrade.
   1: (old) => ({ ...old, history: [] }),
+  // Version 3 added map types, natural wonders, raider camps and independent towns. A match that is already
+  // under way keeps its map and gets no towns. Raiders may still set up camp in land nobody has claimed.
+  2: (old) => ({
+    ...old,
+    world: { type: 'continents', size: 'standard' },
+    camps: [],
+    towns: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, gifts: {} },
+      wonders: [],
+    })),
+  }),
+  // Wonders, specialists and trade routes.
+  3: (old) => {
+    const cities = old.cities as Record<string, object>;
+    return {
+      ...old,
+      wonders: {},
+      cities: Object.fromEntries(
+        Object.entries(cities).map(([id, c]) => [
+          id,
+          { ...c, wonders: [], specialists: {}, trade: null, route: null },
+        ]),
+      ),
+    };
+  },
+  // Units gained experience and promotions.
+  4: (old) => {
+    const units = old.units as Record<string, object>;
+    return {
+      ...old,
+      units: Object.fromEntries(
+        Object.entries(units).map(([id, u]) => [id, { ...u, xp: 0, perks: [], pick: null }]),
+      ),
+    };
+  },
 };
+
+/** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */
+export class NewerSave extends Error {
+  constructor(version: number) {
+    super(`This match was saved by a newer version of the game (${version})`);
+  }
+}
 
 export const serialize = (state: GameState): string => JSON.stringify(state);
 
 export function deserialize(json: string): GameState {
   let saved = JSON.parse(json) as Saved;
   if (!Number.isInteger(saved?.version)) throw new Error('This is not a saved match');
-  if (saved.version > SAVE_VERSION)
-    throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
+  if (saved.version > SAVE_VERSION) throw new NewerSave(saved.version);
+  const upgraded = saved.version < SAVE_VERSION;
   while (saved.version < SAVE_VERSION) {
     const step = MIGRATIONS[saved.version];
     if (!step) throw new Error(`No way to upgrade a match from version ${saved.version}`);
     saved = { ...step(saved), version: saved.version + 1 };
   }
-  return saved as unknown as GameState;
+  const state = saved as unknown as GameState;
+  if (upgraded) dropImpossible(state);
+  return state;
+}
+
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+function dropImpossible(state: GameState): void {
+  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
 }

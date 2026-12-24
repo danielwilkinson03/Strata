@@ -1,9 +1,10 @@
-import { CIV_IDS, CIVS, type CivId, SPEEDS, type SpeedId } from '@strata/engine';
+import { CIV_IDS, CIVS, type CivId, DEFAULT_WORLD, SPEEDS, type SpeedId, type World } from '@strata/engine';
 import { useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import { WorldPicker } from './WorldPicker.tsx';
 
 const NAME = 'strata.name';
 
@@ -21,6 +22,7 @@ export function Setup(props: {
   useBack(props.onBack);
   const [name, setName] = useState(() => localStorage.getItem(NAME) ?? props.suggested ?? '');
   const [code, setCode] = useState('');
+  const [world, setWorld] = useState<World>(DEFAULT_WORLD);
   const [speed, setSpeed] = useState<SpeedId>('standard');
   const [civ, setCiv] = useState<CivId | null>(null);
   const [error, setError] = useState('');
@@ -32,7 +34,7 @@ export function Setup(props: {
     if (name.trim()) localStorage.setItem(NAME, name.trim());
     const options = { name: name.trim() || 'Player', civ };
     let reply: Reply =
-      kind === 'join' ? await client.join(code, options) : await client.create({ ...options, speed });
+      kind === 'join' ? await client.join(code, options) : await client.create({ ...options, speed, world });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -82,6 +84,7 @@ export function Setup(props: {
           ))}
         </fieldset>
       )}
+      {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}
       <Countries chosen={civ} onChoose={setCiv} />
       {error && (
         <p className="error" role="alert">

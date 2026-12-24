@@ -1,10 +1,12 @@
 /** The game server's front door: checks who is asking, then passes the request to the right match. */
-import { randomId, secureRng } from '@strata/engine';
+import { DEFAULT_WORLD, parseWorld, randomId, secureRng } from '@strata/engine';
 import { cleanName, isCiv, isSpeed } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
-import type { Env } from './env.ts';
+import { adminToken, sameText } from './backup-key.ts';
+import { backups, type Env } from './env.ts';
 import type { Reply } from './match-object.ts';
 
+export { BackupObject } from './backup-object.ts';
 export { MatchObject } from './match-object.ts';
 export { PeopleObject } from './people-object.ts';
 export { UserObject } from './user-object.ts';
@@ -46,6 +48,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname, searchParams } = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (pathname === '/api/health') return json({ ok: true, rules: env.RULES_VERSION ?? null });
+  const chore = /^\/api\/backups\/(status|check|restore)$/.exec(pathname)?.[1];
+  if (chore) return manageBackups(request, env, chore);
 
   const route =
     /^\/api\/(?:(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
@@ -104,9 +108,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
+    // Apps from before there was a choice of map do not send one.
+    const world = body.world === undefined ? DEFAULT_WORLD : parseWorld(body.world);
+    if (!world) return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, body.speed)
+        ? await match.create(matchId, uid, name, civ, body.speed, world)
         : await match.join(uid, name, civ);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.
@@ -144,6 +151,21 @@ async function managePeople(request: Request, env: Env, owner: string, person?: 
       );
   } else if (request.method !== 'GET' || person) return fail('not-found', 404);
   return json({ people: await people.list(owner) });
+}
+
+/**
+ * For our own automation on GitHub, which prints the answers in public. So they hold counts and never anything
+ * about a match or a person.
+ */
+async function manageBackups(request: Request, env: Env, chore: string): Promise<Response> {
+  const token = request.headers.get('Authorization') ?? '';
+  if (request.method !== 'POST' || !env.BACKUP_KEY) return fail('not-found', 404);
+  if (!(await sameText(token, `Bearer ${await adminToken(env.BACKUP_KEY)}`))) return fail('not-found', 404);
+  const keeper = backups(env);
+  if (chore === 'status') return json(await keeper.status());
+  if (chore === 'check') return json(await keeper.check());
+  const page = (await readBody(request))?.page;
+  return json(await keeper.restoreMissing(typeof page === 'string' ? page : undefined));
 }
 
 export default {

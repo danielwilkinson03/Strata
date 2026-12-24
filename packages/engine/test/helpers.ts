@@ -41,7 +41,17 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
     p.met = [0, 1, 2, 3, 4].filter((s) => s !== p.seat);
     // Keeps everyone in the match without affecting the middle of the map.
     const id = `home${p.seat}`;
-    state.units[id] = { id, type: 'settler', owner: p.seat, at: p.seat * 10, hp: 100, order: null };
+    state.units[id] = {
+      id,
+      type: 'settler',
+      owner: p.seat,
+      at: p.seat * 10,
+      hp: 100,
+      order: null,
+      xp: 0,
+      perks: [],
+      pick: null,
+    };
   }
   const unit = units.map((u, n) => {
     const made: Unit = {
@@ -51,6 +61,9 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
       at: u.at,
       hp: u.hp ?? 100,
       order: u.order ?? null,
+      xp: 0,
+      perks: [],
+      pick: null,
     };
     state.units[made.id] = made;
     return made;
@@ -102,4 +115,8 @@ export const city = (id: string, owner: number, at: number): City => ({
   making: null,
   stock: {},
   buildings: [],
+  wonders: [],
+  specialists: {},
+  trade: null,
+  route: null,
 });
