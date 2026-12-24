@@ -1,15 +1,12 @@
 # Product principles
 
 ## Who it's for
-
 Daniel and his friends. It is made to be played together, not to be sold or released to the public. The goal is a finished game with a full set of features, built as fast as quality allows.
 
 ## The game in short
-
 Five countries start in an early era and grow through history into the future over a few hundred turns, depending on the match speed. Real players take the seats first and bots fill the rest.
 
 ## How turns work
-
 - Everyone plays the same turn at the same time. Each player makes their decisions and confirms.
 - Anything that affects or could clash with another player, such as moving an army, is an order. Orders can be changed until the player confirms, and everyone's happen together when the turn ends.
 - Nobody sees what other players did this turn until it ends, so waiting to confirm last gives no advantage.
@@ -20,14 +17,12 @@ Five countries start in an early era and grow through history into the future ov
 - Players may take several turns spread through a day, or sit down together and play turns back-to-back. Both must work well, so the next turn should start promptly after the last player confirms.
 
 ## Match speed
-
 - Each match has a speed, chosen from several options when it is created, as in Civilization.
 - The fastest option should let a group finish in a few hours. The slowest should last for weeks.
 - Speed changes how long a match takes, never who has an advantage.
 - The speed is fixed once the match starts. <!-- verify -->
 
 ## Principles
-
 When two ideas conflict, the one higher on this list wins.
 
 1. **Progress is sacred.** A match is never lost, whatever happens to a phone, the app or the server.
@@ -40,7 +35,6 @@ When two ideas conflict, the one higher on this list wins.
 8. **Free, with nothing for sale.** No ads, purchases or paid advantages.
 
 ## Needs Daniel's OK first
-
 - Spending money, including any paid hosting or developer account.
 - Sending messages to anyone.
 - Publishing, or making anything public beyond this repo.
@@ -48,11 +42,6 @@ When two ideas conflict, the one higher on this list wins.
 Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
-<<<<<<< HEAD
-
-- The time limits on offer, and whether a match may have none.
-=======
->>>>>>> origin/main
 - How each kind of clash is settled, such as two players claiming the same tile.
 - The exact speed options, and how many turns each one has.
 - How often reminders repeat, and whether they pause overnight.

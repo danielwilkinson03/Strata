@@ -54,6 +54,7 @@ export interface Reply {
 export class MatchObject extends DurableObject<Env> {
   private readonly room: Room;
   private lastAt = 0;
+  private failures = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -119,9 +120,10 @@ export class MatchObject extends DurableObject<Env> {
     } catch (error) {
       // Nothing half-done was saved. The player's own action already was, so try the rest again shortly.
       console.error('Turn could not finish, will retry', error);
-      void this.ctx.storage.setAlarm(Date.now() + 5_000);
+      void this.ctx.storage.setAlarm(Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000));
       return;
     }
+    this.failures = 0;
     this.bookAlarm();
     for (const ws of this.ctx.getWebSockets()) {
       const { uid } = ws.deserializeAttachment() as { uid: string };

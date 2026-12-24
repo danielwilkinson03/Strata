@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!**/dist",
+      "!**/*.md",
       "!packages/app/android",
       "!packages/app/ios",
       "!packages/engine/test/fixtures"
