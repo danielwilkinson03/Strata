@@ -193,7 +193,7 @@ def ballista_elephant():
     cast = E.Cast()
     B.bones(cast)
     deck = 2.42
-    axis = V((0, -0.2, deck + 0.62))  # The groove in which the bolt lies.
+    axis = V((0, -0.1, deck + 1.16))  # The groove in which the bolt lies, above the head of the driver.
     cast.add("string", "body", axis + V((0, 0.05, 0)), axis + V((0, 0.35, 0)))
     cast.add("bolt", "body", axis, axis + V((0, -0.6, 0)))
     main, trim, gold = M.main_cloth(), M.trim_cloth(), M.gold()
@@ -210,7 +210,7 @@ def ballista_elephant():
             tube([(k * 0.46, y, deck - 0.05), (k * 0.74, y, 1.95), (k * 0.73, y, 1.5)], 0.025, rope, "body", 5)
     # The stand and the stock.
     for x, y in ((-0.2, -0.28), (0.2, -0.28), (0, 0.24)):
-        tube([(x, y, deck), (0, -0.1, deck + 0.52)], 0.04, wood, "body", 6)
+        tube([(x, y, deck), (0, -0.02, deck + 1.06)], 0.042, wood, "body", 6)
     box((0.13, 1.34, 0.1), axis + V((0, 0.13, -0.085)), M.wood("#a8743c"), "body", 0.02)
     for y in (-0.5, 0.0, 0.5):
         box((0.15, 0.06, 0.12), axis + V((0, y, -0.085)), gold, "body", 0.01)
@@ -237,25 +237,22 @@ def ballista_elephant():
         ball((0.03, 0.03, 0.06), (0.34 + 0.08 * math.cos(a), 0.76 + 0.08 * math.sin(a), deck + 0.66), trim, "body", 1)
 
     def gunner():
-        with group() as g:
-            P.body(1, legs=M.skin(1), boots=M.skin(1), bare_arms=True, hair=BLACK, girth=1.06)
-            D.torso(1)
-            D.kilt(main, 0.62, 1.15)
-            D.band(trim, 1.03, 1.13, 1.16)
-            # The short patterned jacket and hair tied high of the soldiers carved at Angkor.
-            P.cuirass(M.surface("flowered cloth", "#8a3a30", 0.9, pattern="weave", scale=8, second="#d9b24c"), girth=1.14)
-            E.collar(gold, 0.19, 1.43, 1.54)
-            D.armlets(gold)
-            P.bracers(gold)
-            D.topknot(BLACK, gold)
-            D.headband(trim, 1.8, 0.045)
-        # The gunner kneels behind the weapon.
-        E.sit(g.parts, 100)
+        P.body(1, legs=M.skin(1), boots=M.skin(1), bare_arms=True, hair=BLACK, girth=1.06)
+        D.torso(1)
+        D.kilt(main, 0.62, 1.15)
+        D.band(trim, 1.03, 1.13, 1.16)
+        # The short patterned jacket and hair tied high of the soldiers carved at Angkor.
+        P.cuirass(M.surface("flowered cloth", "#8a3a30", 0.9, pattern="weave", scale=8, second="#d9b24c"), girth=1.14)
+        E.collar(gold, 0.19, 1.43, 1.54)
+        D.armlets(gold)
+        P.bracers(gold)
+        D.topknot(BLACK, gold)
+        D.headband(trim, 1.8, 0.045)
 
     no_hand = (*B.NO_LEGS, "tool.R")
     cast.person("a.", (2.8, 0, 0), lambda: mahout(M.linen(WHITE), main), B.NO_LEGS)
     cast.person("b.", (4.4, 0, 0), gunner, no_hand)
-    aim = {"hand_R": (-0.16, -0.36, -0.12), "hand_L": (0.16, -0.36, -0.12), "chest": (10, 0, 0), "head": (-6, 0, 0)}
+    aim = {"hand_R": (-0.16, -0.3, -0.3), "hand_L": (0.16, -0.3, -0.3), "chest": (10, 0, 0), "head": (-6, 0, 0)}
 
     def machine(f, clip, t):
         drawn = 0.42
@@ -273,12 +270,12 @@ def ballista_elephant():
         "ballista-elephant", cast,
         {
             "a.": (NECK, DRIVING, [(0, {}), (0.3, {"hand_R": (-0.3, -0.3, -0.2), "head": (10, 0, 0), "chest": (14, 0, 0)}), (0.6, {}), (1, DRIVING)]),
-            "b.": ((0, 0.88, deck + 0.14), aim, [
+            "b.": ((0, 0.82, deck + 0.88), aim, [
                 (0, {}),
                 (0.36, {"chest": (18, 0, 0), "head": (-10, 0, 0)}),
                 (0.46, {"chest": (-4, 0, 0), "head": (4, 0, 0)}),
-                (0.6, {"hand_R": (-0.12, -0.5, -0.1), "hand_L": (0.12, -0.5, -0.1), "chest": (22, 0, 0)}),
-                (0.9, {"hand_R": (-0.12, -0.2, -0.1), "hand_L": (0.12, -0.2, -0.1), "chest": (-8, 0, 0)}),
+                (0.6, {"hand_R": (-0.12, -0.48, -0.24), "hand_L": (0.12, -0.48, -0.24), "chest": (22, 0, 0)}),
+                (0.9, {"hand_R": (-0.12, -0.22, -0.26), "hand_L": (0.12, -0.22, -0.26), "chest": (-8, 0, 0)}),
                 (1, aim),
             ]),
         },
