@@ -133,6 +133,7 @@ describe('turns', () => {
 
   it('saves nothing when it refuses, and limits how much one player can send in a turn', () => {
     const { store, room } = setup(['ann', 'ben']);
+    for (let i = 1; i < ACTIONS_PER_TURN; i++) store.addAction(0, `earlier-${i}`, 1);
     const before = new Map(store.data);
     let saves = 0;
     const write = store.write.bind(store);
@@ -145,7 +146,6 @@ describe('turns', () => {
     expect(store.data).toEqual(before);
 
     const plan = { type: 'research', tech: 'mining' };
-    for (let i = 1; i < ACTIONS_PER_TURN; i++) store.addAction(0, `earlier-${i}`, 1);
     expect(send(room, 'ann', plan).ok).toBe(true);
     expect(send(room, 'ann', plan)).toEqual({ ok: false, error: 'too-many' });
     // Nobody else is held up by it, and the turn can always be ended.
