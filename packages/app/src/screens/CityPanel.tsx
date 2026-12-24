@@ -295,6 +295,10 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
               <dd>{signed(own.happiness.parts[k])}</dd>
             </div>
           ))}
+        <div>
+          <dt>Total</dt>
+          <dd>{signed(own.happiness.total)}</dd>
+        </div>
       </dl>
       <h4>Citizens: {city.size}</h4>
       <p className="note">
