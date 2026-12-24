@@ -24,6 +24,7 @@ import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
 import {
+  aimNeeds,
   needsOrders,
   type Panel,
   type Place,
@@ -266,11 +267,14 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
   };
   const calling = societyNeeds(view);
   const talks = rivalNeeds(view, looked.turn === view.turn ? looked.at : []);
+  const seen = (key: string) =>
+    setLooked((l) => ({ turn: view.turn, at: [...(l.turn === view.turn ? l.at : []), key] }));
   const answer = () => {
     if (!talks) return;
-    setLooked((l) => ({ turn: view.turn, at: [...(l.turn === view.turn ? l.at : []), talks.key] }));
+    seen(talks.key);
     only(talks.panel);
   };
+  const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
@@ -287,6 +291,14 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
       };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
     if (talks) return { text: talks.text, go: answer };
+    if (aims)
+      return {
+        text: 'Choose a goal',
+        go: () => {
+          seen('aims');
+          only({ at: 'country', tab: 'goals' });
+        },
+      };
     const unitNext = others[0] ?? idle[0];
     if (unitNext) return { text: 'Next unit', go: () => focus({ unit: unitNext.id }, unitNext.at) };
     return { text: 'End turn', primary: true, go: end };
@@ -344,7 +356,9 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
           />
         );
       case 'country':
-        return <Country key={key} {...rest} view={view} go={goTo} />;
+        return (
+          <Country key={key} {...rest} {...{ view, locked, send }} go={goTo} first={panel.tab ?? 'cities'} />
+        );
       case 'rivals':
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
@@ -578,7 +592,7 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
           </div>
         )}
         <nav className="dock" aria-label="Match">
-          {dock('country', 'Country', { at: 'country' })}
+          {dock('country', 'Country', { at: 'country' }, aimNeeds(view) && !locked)}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
           {dock('more', 'More', { at: 'more' })}

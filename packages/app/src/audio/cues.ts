@@ -81,9 +81,11 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'policy':
     case 'belief':
     case 'government':
+    case 'head-start':
       return 'learned';
     case 'person':
     case 'treasure':
+    case 'aim-reached':
       return 'triumph';
     case 'deal-offer':
       return 'met';
@@ -123,6 +125,7 @@ const plans = (view: View): string =>
   JSON.stringify([
     view.you.research,
     view.you.goal,
+    view.you.deeds.aim?.aim,
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     [view.you.society.guests, view.you.society.storage],

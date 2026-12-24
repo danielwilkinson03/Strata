@@ -1,4 +1,5 @@
 import {
+  AIMS,
   applyAction,
   BELIEFS,
   BUILDINGS,
@@ -21,8 +22,10 @@ import {
   RESOURCES,
   runStep,
   seededRng,
+  TASKS,
   TECH_IDS,
   TECHS,
+  type TechId,
   TOWNS,
   TREASURES,
   techDef,
@@ -36,10 +39,10 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import { aimNeeds, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { newsFor } from '../src/text.ts';
+import { deedText, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -187,6 +190,29 @@ describe('tips', () => {
   });
 });
 
+describe('deeds and goals', () => {
+  it('says what every deed takes, for one and for many', () => {
+    for (const [deed] of [...Object.values(TASKS), ...Object.values(AIMS).map((a) => [a.deed] as const)])
+      for (const n of [1, 3]) {
+        const text = deedText(deed, n);
+        expect(text, deed).toMatch(n === 1 ? /^[A-Z]/ : /^[A-Z].*3/);
+        expect(text, deed).not.toMatch(/undefined|#/);
+      }
+    expect(deedText('coasts', 1)).toBe('Have a city beside the sea');
+    expect(deedText('building:armoury', 2)).toBe('Have an Armoury in 2 cities');
+    expect(deedText('unit:spearman', 1)).toBe('Have a Spearman or better');
+    expect(deedText('land:farm', 4)).toBe('Have 4 farms');
+  });
+  it('points at goals on offer until one is chosen', () => {
+    const s = newMatch();
+    expect(aimNeeds(viewFor(s, 0))).toBe(false);
+    Object.assign(s.players[0]!.deeds, { stage: 0, offer: ['realm', 'laws', 'victories'] });
+    expect(aimNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 1, { type: 'aim', aim: 'laws' });
+    expect(aimNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
 describe('small things', () => {
   it('ignores settings it does not understand', () => {
     expect(cleanSettings(null)).toEqual(DEFAULTS);
@@ -233,7 +259,7 @@ describe('small things', () => {
     expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
   });
-  it('has news for everything that can happen between countries', () => {
+  it('has news for deeds, goals and everything that can happen between countries', () => {
     const seat = 1;
     const place = { city: 'Rome', at: 5 };
     const events = [
@@ -259,6 +285,11 @@ describe('small things', () => {
       { type: 'favourite', by: 0, of: 1, on: true },
       { type: 'council', leader: null, again: false },
       { type: 'council', leader: 1, again: true },
+      { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
+      { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
+      { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },
+      { type: 'aim-offer' },
+      { type: 'aim-missed', aim: 'shores' },
     ] as const;
     const view = viewFor(newMatch(), 0);
     for (const e of events) {

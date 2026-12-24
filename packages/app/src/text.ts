@@ -1,12 +1,15 @@
 import {
+  AIMS,
   autoTask,
   BELIEFS,
   type Bond,
   BUILDINGS,
+  type Deed,
   ERAS,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
+  type ImprovementId,
   type Item,
   MISSIONS,
   type MissionId,
@@ -15,6 +18,8 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  PLAIN_DEEDS,
+  type PlainDeed,
   POLICIES,
   PROJECTS,
   parseItem,
@@ -24,7 +29,9 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  taskOf,
   UNITS,
+  type UnitDef,
   type UnitTypeId,
   type View,
   type ViewUnit,
@@ -41,6 +48,39 @@ export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** What a deed asks for, as an instruction: "Have 3 cities beside the sea". */
+export function deedText(deed: Deed, n: number): string {
+  const [kind, id] = deed.split(':');
+  if (kind === 'building')
+    return `Have ${article(BUILDINGS[id as keyof typeof BUILDINGS].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
+  if (kind === 'unit') {
+    const { name, upgrade }: UnitDef = UNITS[id as UnitTypeId];
+    return `Have ${n === 1 ? article(name) : `${n} units: ${name}`}${upgrade ? ' or better' : ''}`;
+  }
+  if (kind === 'land') {
+    const { name } = IMPROVEMENTS[id as ImprovementId];
+    return n === 1 ? `Build ${article(name)}` : `Have ${n} ${name.toLowerCase()}s`;
+  }
+  const { one, many } = PLAIN_DEEDS[deed as PlainDeed];
+  return n === 1 ? one : many.replace('#', `${n}`);
+}
+/** What a deed counts, in a word or two. */
+export function deedName(deed: Deed): string {
+  const [kind, id] = deed.split(':');
+  if (kind === 'land') return `${IMPROVEMENTS[id as ImprovementId].name.toLowerCase()}s`;
+  if (kind === 'building') return BUILDINGS[id as keyof typeof BUILDINGS].name;
+  return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_DEEDS[deed as PlainDeed].short;
+}
+const article = (name: string): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+/** "Build 2 libraries: 1 of 2", for a technology whose deed is still to be done. */
+export function taskText(view: View, tech: TechId): string | null {
+  const have = view.you.deeds.tasks[tech];
+  const task = taskOf(tech, view.speed);
+  return task && have !== undefined
+    ? `${deedText(task.deed, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    : null;
+}
 
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
@@ -382,6 +422,21 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: mine ? 'good' : 'bad',
       };
     }
+    case 'head-start': {
+      const names = e.techs.map((t) => TECHS[t].name);
+      const last = names.length > 1 && names.length < 4 ? names.pop() : undefined;
+      const list = names.length > 3 ? `${names.length} technologies` : names.join(', ');
+      return {
+        text: `What your people did gives them a head start on ${list}${last ? ` and ${last}` : ''}.`,
+        tone: 'good',
+      };
+    }
+    case 'aim-offer':
+      return { text: 'Your people suggest new goals. Choose one under Country, Goals.', tone: 'plain' };
+    case 'aim-reached':
+      return { text: `You reached your goal: ${AIMS[e.aim].name}!`, tone: 'good' };
+    case 'aim-missed':
+      return { text: `Time ran out for your goal: ${AIMS[e.aim].name}.`, tone: 'bad' };
     case 'finished':
       return null;
   }

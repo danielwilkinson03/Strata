@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Action,
+  AIMS,
   BELIEFS,
   BUILDINGS,
   deserialize,
@@ -53,6 +54,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
       { type: 'goal', tech: maybe(key(TECHS)) },
+      { type: 'aim', aim: maybe(key(AIMS)) },
       { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
       { type: 'automate', unit: unit?.id, on },
       { type: 'trade', city, to: maybe(anyCity) },
