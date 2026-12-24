@@ -376,8 +376,10 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: e.from
           ? `Traders have worn a ${name.toLowerCase()} all the way from ${e.from} to ${e.to}.`
-          : `Your Worker finished a ${name.toLowerCase()}${e.to ? ` to ${e.to}` : ''}.`,
-        tone: 'good',
+          : e.gap
+            ? `Your Worker built what it could of a ${name.toLowerCase()}${e.to ? ` to ${e.to}` : ''}. The rest of the way is on land that is not yours.`
+            : `Your Worker finished a ${name.toLowerCase()}${e.to ? ` to ${e.to}` : ''}.`,
+        tone: e.gap ? 'plain' : 'good',
         at: e.at,
       };
     }

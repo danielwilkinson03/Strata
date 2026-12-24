@@ -37,6 +37,19 @@ export const openTo = (view: View): Set<number> =>
       .map((p) => p.seat),
   );
 
+/** Tells whose land a unit may not enter. */
+function closedTo(view: View, u: ViewUnit): (owner: number | undefined) => boolean {
+  const open = openTo(view);
+  const here = view.tiles[u.at]?.o;
+  return (o) =>
+    o !== undefined &&
+    o !== u.owner &&
+    o !== here &&
+    !hostile(view, o) &&
+    !UNITS[u.type].crossesBorders &&
+    !open.has(o);
+}
+
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
   const m = mover(view, u);
@@ -48,7 +61,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
       .map((x) => x.at)
       .filter((at) => at !== u.at && distance(view.grid, u.at, at) <= rebaseRange(u));
   const own = ownCityAt(view);
-  const open = openTo(view);
+  const closed = closedTo(view, u);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
@@ -64,16 +77,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
       if (cost === null) continue;
       const total = spent.get(at)! + cost;
       if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
-      const o = tile?.o;
-      if (
-        o !== undefined &&
-        o !== u.owner &&
-        !hostile(view, o) &&
-        !m.def.crossesBorders &&
-        !open.has(o) &&
-        view.tiles[u.at]?.o !== o
-      )
-        continue;
+      if (closed(tile?.o)) continue;
       if (total >= (spent.get(n) ?? Number.POSITIVE_INFINITY)) continue;
       spent.set(n, total);
       queue.push(n);
@@ -110,7 +114,10 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
   if (UNITS[u.type].domain === 'air') return [to];
   const m = mover(view, u);
   if (byLand) m.techs = m.techs.filter((t) => t !== 'sailing');
-  const held = new Set(view.units.filter((o) => o.owner !== u.owner).map((o) => o.at));
+  const held = new Set(
+    [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
+  );
+  const closed = closedTo(view, u);
   return (
     findPath({
       grid: view.grid,
@@ -120,7 +127,7 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       to,
       ownCity: ownCityAt(view),
       fastest: fastestStep(view.tiles),
-      blocked: (i) => held.has(i),
+      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o),
     }) ?? []
   );
 }

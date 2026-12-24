@@ -3,7 +3,7 @@
 import { bestRoad } from '../content/roads.ts';
 import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
 import { disc, distance, neighbours } from '../hex.ts';
-import { linkBetween, missingLinks, roadsIn } from '../roads.ts';
+import { canPave, linkBetween, missingLinks, networkOf, roadsIn } from '../roads.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
 import type { View, ViewUnit } from '../types.ts';
 import type { Mind } from './mind.ts';
@@ -186,12 +186,24 @@ function joinCities(m: Mind, workers: readonly ViewUnit[], jobs: number): void {
     workers.filter((u) => u.order?.do === 'road').length;
   if (wanted <= 0) return;
   const grade = bestRoad(view.you.techs);
+  if (!grade) return;
   const net = roadsIn(view);
   const idle = workers.filter((u) => !u.order || u.order.do === 'move' || u.order.do === 'wait');
+  // Where a road is or could be. A road that would have to cross the sea or a neighbour's land is no use.
+  const usable = view.tiles.map(
+    (t, i) =>
+      !!t && (m.cityAt.get(i)?.owner === view.seat || (t.rd ?? 0) >= grade || canPave(t, view.seat, grade)),
+  );
+  const ground = networkOf(
+    grid,
+    usable.map((ok) => (ok ? { rd: 1 } : null)),
+  );
+  const avoid = m.skill.teamwork ? m.perilous : undefined;
   let tries = 0;
   for (const { from, to } of missingLinks(view)) {
     if (wanted <= 0 || tries >= 3) return;
     if (distance(grid, from.at, to.at) > ROAD_REACH) return;
+    if (!linkBetween(ground, from.at, to.at)) continue;
     tries++;
     const ends = [from.at, to.at] as const;
     const near = (u: ViewUnit) => Math.min(...ends.map((e) => distance(grid, e, u.at)));
@@ -202,7 +214,8 @@ function joinCities(m: Mind, workers: readonly ViewUnit[], jobs: number): void {
     const start = ends.findIndex((e) => e === u.at || linkBetween(net, e, u.at) >= grade);
     if (start >= 0) {
       const end = ends[1 - start]!;
-      if (!m.reach(u, end, m.skill.teamwork ? m.perilous : undefined, true)?.length) continue;
+      const path = m.reach(u, end, avoid, true);
+      if (!path?.length || !path.every((i) => usable[i])) continue;
       m.order(u, { do: 'road', to: end });
     } else if (
       !m.sneak(u, distance(grid, ends[0], u.at) <= distance(grid, ends[1], u.at) ? ends[0] : ends[1])

@@ -97,6 +97,7 @@ export function resolveWork(state: GameState): void {
       u.order = null;
       continue;
     }
+    if (tile.w?.after?.i === what) tile.w = tile.w.after;
     if (tile.w?.i !== what) tile.w = { i: what, left: scaled(IMPROVEMENTS[what].turns, state.speed) };
     tile.w.left -= 1;
     if (tile.w.left <= 0) {
@@ -117,14 +118,23 @@ function buildRoad(state: GameState, u: Unit, to: number, cities: ReadonlyMap<nu
   const what = roadOf(grade);
   const tile = state.tiles[u.at]!;
   if (!cities.has(u.at) && canPave(tile, u.owner, grade)) {
-    if (tile.w?.i !== what) tile.w = { i: what, left: scaled(ROADS[what].turns, state.speed) };
+    if (tile.w?.i !== what) {
+      const after = tile.w && tile.w.i in IMPROVEMENTS ? tile.w : tile.w?.after;
+      tile.w = { i: what, left: scaled(ROADS[what].turns, state.speed), ...(after ? { after } : {}) };
+    }
     tile.w.left -= 1;
     if (tile.w.left > 0) return;
-    delete tile.w;
     layRoad(state, u.at, grade, cities);
   }
   if (u.at !== to) return;
+  const gap = u.order?.do === 'road' && u.order.gap;
   u.order = null;
   const city = cities.get(to)?.name;
-  tell(state, u.owner, { type: 'road', what, ...(city ? { to: city } : {}), at: to } as never);
+  tell(state, u.owner, {
+    type: 'road',
+    what,
+    ...(city ? { to: city } : {}),
+    ...(gap ? { gap } : {}),
+    at: to,
+  } as never);
 }

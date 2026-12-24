@@ -63,6 +63,11 @@ export function layRoad(state: GameState, at: number, grade: RoadGrade, cities: 
   const pave = (i: number) => {
     const tile = state.tiles[i]!;
     if ((tile.rd ?? 0) < grade) tile.rd = grade;
+    // Nobody needs to finish what is already there.
+    if (tile.w?.i === 'road' || (tile.w?.i === 'railway' && tile.rd === 2)) {
+      if (tile.w.after) tile.w = tile.w.after;
+      else delete tile.w;
+    }
   };
   pave(at);
   for (const n of neighbours(state.grid, at)) if (cities.has(n)) pave(n);

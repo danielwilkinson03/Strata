@@ -51,28 +51,43 @@ export function resolveTrade(state: GameState): void {
 
 /**
  * Traders wear a path that becomes a road, one tile at a time, starting from the city that sends them. Once
- * their country has railways, the same way becomes a railway. Their country learns of each tile they pave.
+ * their country has railways, the same way becomes a railway. They tell their country which roads they
+ * found along the way, so it also learns of the stretches that others built.
  */
 export function resolveTraders(state: GameState): void {
   if (state.turn % scaled(TRADERS_PAVE, state.speed)) return;
   const cities = citiesByTile(state);
-  let net = networkOf(state.grid, state.tiles);
+  let real = networkOf(state.grid, state.tiles);
   for (const from of Object.values(state.cities)) {
     const to = from.route ? state.cities[from.route] : undefined;
-    const grade = to && bestRoad(state.players[from.owner]!.techs);
-    if (!to || !grade || linkBetween(net, from.at, to.at) >= grade) continue;
-    const next = tradersWay(state, from, to)?.find((i) => !cities.has(i) && worn(state, i, grade));
-    if (next === undefined) continue;
-    layRoad(state, next, grade, cities);
-    reveal(state, from.owner, next, 0, cities);
-    net = networkOf(state.grid, state.tiles);
-    if (linkBetween(net, from.at, to.at) >= grade)
+    const owner = state.players[from.owner]!;
+    const grade = to && bestRoad(owner.techs);
+    if (!to || !grade) continue;
+    const joined = () =>
+      linkBetween(real, from.at, to.at) >= grade &&
+      linkBetween(networkOf(state.grid, owner.known), from.at, to.at) >= grade;
+    if (joined()) continue;
+    const way = tradersWay(state, from, to);
+    if (!way) continue;
+    const next = way.find((i) => !cities.has(i) && worn(state, i, grade));
+    if (next !== undefined) {
+      layRoad(state, next, grade, cities);
+      real = networkOf(state.grid, state.tiles);
+    }
+    for (const i of [from.at, ...way]) {
+      const known = owner.known[i];
+      const { rd } = state.tiles[i]!;
+      if (!known) reveal(state, from.owner, i, 0, cities);
+      else if (rd) known.rd = rd;
+      else delete known.rd;
+    }
+    if (joined())
       tell(state, from.owner, {
         type: 'road',
         what: roadOf(grade),
         from: from.name,
         to: to.name,
-        at: next,
+        at: to.at,
       } as never);
   }
 }

@@ -193,6 +193,10 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     // Stops at the first tile that has no road yet, to build it there.
     const gap = works ? (path?.findIndex(works) ?? -1) : -1;
     if (gap >= 0) path = path!.slice(0, gap + 1);
+    // Land of others stays as it is. The player is told about it at the end.
+    const grade = bestRoad(techsOf(state, u.owner));
+    const wild = (i: number) => !cities.has(i) && !works!(i) && (state.tiles[i]!.rd ?? 0) < grade;
+    if (order.do === 'road' && path && [u.at, ...path].some(wild)) order.gap = true;
     if (!path?.length) {
       u.order = null;
       continue;

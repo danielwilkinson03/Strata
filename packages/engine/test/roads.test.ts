@@ -16,6 +16,7 @@ import {
   UNITS,
   viewFor,
 } from '../src/index.ts';
+import { layRoad } from '../src/roads.ts';
 import { syncVision } from '../src/vision.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
 
@@ -153,6 +154,30 @@ describe('workers', () => {
     for (let turn = 0; turn < 20 && unit[0]!.order; turn++) endTurn(state);
     expect(unit[0]!.at).toBe(1006);
     expect(state.tiles.every((t) => t.o !== 1 || !t.rd)).toBe(true);
+    // They do not claim to have finished it.
+    expect(state.players[0]!.events.filter((e) => e.type === 'road')).toEqual([
+      expect.objectContaining({ to: 'b', gap: true }),
+    ]);
+  });
+
+  it('leave a half-built farm as it was, to be finished later', () => {
+    const { state } = twoCities([{ type: 'worker', owner: 0, at: 1000 }]);
+    Object.assign(state.tiles[1002]!, { o: 0, w: { i: 'farm', left: 1 } });
+    act(state, 0, road(1006));
+    for (let turn = 0; turn < 5 * scaled(ROADS.road.turns, state.speed); turn++) endTurn(state);
+    expect(state.tiles[1002]).toMatchObject({ rd: 1, w: { i: 'farm', left: 1 } });
+  });
+
+  it('leave no building site where someone else finished the road', () => {
+    const { state } = arena([]);
+    const tile = state.tiles[1000]!;
+    tile.w = { i: 'road', left: 1 };
+    layRoad(state, 1000, 1, new Map());
+    expect(tile).toMatchObject({ rd: 1 });
+    expect(tile.w).toBeUndefined();
+    tile.w = { i: 'railway', left: 2 };
+    layRoad(state, 1000, 1, new Map());
+    expect(tile.w).toEqual({ i: 'railway', left: 2 });
   });
 });
 
@@ -195,6 +220,18 @@ describe('traders', () => {
       for (const c of [3, 40]) s.tiles[r * s.grid.width + ((1000 + c) % s.grid.width)]!.t = 'coast';
     syncVision(s);
   }
+
+  it('tell their country of the stretches that others built', () => {
+    const state = trading(1);
+    pave(state, row(1000, 1006), 1);
+    state.players[0]!.known[1004] = 0;
+    const gold = () => viewFor(state, 0).cities.find((c) => c.id === 'a')!.own!.yields.gold;
+    const plain = gold();
+    for (let n = 0; n < scaled(TRADERS_PAVE, state.speed); n++) endTurn(state);
+    expect(linkBetween(networkOf(state.grid, state.players[0]!.known), 1000, 1006)).toBe(1);
+    expect(gold()).toBeGreaterThan(plain);
+    expect(state.players[0]!.events.filter((e) => e.type === 'road')).toHaveLength(1);
+  });
 
   it('earn more along a road, as far as their country knows it goes', () => {
     const state = trading(1);

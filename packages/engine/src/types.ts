@@ -47,12 +47,19 @@ export interface Tile {
   o?: number;
   /** City that works this tile */
   c?: string;
-  /** Improvement or road being built, and the turns of work left */
-  w?: { i: ImprovementId | RoadId; left: number };
+  w?: Work;
   /** Road (1) or railway (2) */
   rd?: RoadGrade;
   /** Fallout from a nuclear weapon, and the turns until it fades */
   x?: number;
+}
+
+/** An improvement or road being built, and the turns of work left. */
+export interface Work {
+  i: ImprovementId | RoadId;
+  left: number;
+  /** An unfinished improvement that a road is being laid through. Work on it can go on afterwards. */
+  after?: Work;
 }
 
 /** What a player last saw on a tile, beyond the terrain, which never changes. */
@@ -90,7 +97,7 @@ export type Order =
   | { do: 'found' }
   | { do: 'improve'; what: ImprovementId }
   /** Workers only: build a road, or the best thing after it, all the way to a tile. */
-  | { do: 'road'; to: number }
+  | { do: 'road'; to: number /** Set by the game once part of the way could not be paved. */; gap?: true }
   /** Workers only: uncover what is buried here. */
   | { do: 'dig' }
   /** Dig in. Aircraft and missiles simply stand by. */
@@ -217,8 +224,11 @@ export type GameEvent = { turn: number } & (
   | { type: 'wonder-built'; wonder: WonderId; seat: number | null; city?: string; at?: number }
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
   | { type: 'trade-ended'; city: string; to: string; at: number }
-  /** A road is complete. `from` is left out when a Worker built it, and `to` when it ends outside a city. */
-  | { type: 'road'; what: RoadId; from?: string; to?: string; at: number }
+  /**
+   * A road is complete, or as much of it as could be built if there is a `gap`. `from` is left out when a
+   * Worker built it, and `to` when it ends outside a city.
+   */
+  | { type: 'road'; what: RoadId; from?: string; to?: string; gap?: true; at: number }
   | { type: 'finished' }
   | { type: 'wonder'; wonder: NaturalWonderId; science: number; at: number }
   | { type: 'camp-cleared'; gold: number; at: number }
@@ -446,7 +456,7 @@ export interface ViewTile {
   /** Own tiles only: the city that works it. */
   c?: string;
   /** Work in progress, on own tiles and where a unit of one's own stands. */
-  w?: { i: ImprovementId | RoadId; left: number };
+  w?: Work;
   /** Something is buried here: turns of digging left for this player. */
   dig?: number;
   /** In sight right now. Otherwise this is how the player remembers it. */
