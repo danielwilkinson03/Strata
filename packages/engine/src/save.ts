@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -130,9 +130,33 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     finds: [],
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, names: {} } })),
   }),
+  // Cities and promises in deals, reputation, embargoes and public statements. Nobody has a past yet.
+  10: (old) => {
+    type OldDeal = { give: object; take: object };
+    const deals = (list: Record<number, OldDeal>) =>
+      Object.fromEntries(
+        Object.entries(list).map(([seat, d]) => [
+          seat,
+          { ...d, give: { ...d.give, cities: [], vows: [] }, take: { ...d.take, cities: [], vows: [] } },
+        ]),
+      );
+    type OldPlayer = { plan: { deals: Record<number, OldDeal> }; proposals: Record<number, OldDeal> };
+    return {
+      ...old,
+      vows: [],
+      deeds: [],
+      embargoes: [],
+      statements: [],
+      players: (old.players as OldPlayer[]).map((p) => ({
+        ...p,
+        plan: { ...p.plan, deals: deals(p.plan.deals), words: {}, embargo: {} },
+        proposals: deals(p.proposals),
+      })),
+    };
+  },
   // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
   // have counts when the next turn ends.
-  10: (old) => ({
+  11: (old) => ({
     ...old,
     players: (old.players as { society: object }[]).map((p) => ({
       ...p,

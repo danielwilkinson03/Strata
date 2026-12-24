@@ -114,7 +114,7 @@ export function cityReport(
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
   const end = city.route ? state.cities[city.route] : undefined;
-  if (end) addYields(total, routeYields(end.owner !== city.owner, end.size, era));
+  if (end) addYields(total, routeYields(end.owner !== city.owner, end.size, era, empire.merchants));
   total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
   addYields(total, empire.everywhere);
   const percent = addYields(noYields(), empire.everywherePercent);
@@ -174,7 +174,7 @@ export function pointsFrom(city: City, jobs: Jobs, people: number): Harvest['poi
 }
 
 /** Works out what every city made. Returns the part that shapes how each country is run. */
-export function resolveEconomy(state: GameState, rng: Rng): Harvest[] {
+export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<number>): Harvest[] {
   const empires = state.players.map((p) => empireOf(state, p.seat));
   // Independent towns look after themselves: see world/towns.ts.
   const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
@@ -206,7 +206,7 @@ export function resolveEconomy(state: GameState, rng: Rng): Harvest[] {
   for (const p of state.players) {
     if (!p.alive) continue;
     p.gold = round1(p.gold + totals[p.seat]!.gold - upkeep(state, p.seat));
-    if (p.gold < 0) goBroke(state, p);
+    if (!waiting.has(p.seat)) goBroke(state, p);
     study(state, p, totals[p.seat]!.science);
   }
   // Last of all, so that lists can use what was finished and learned this turn.
@@ -314,7 +314,9 @@ function expand(state: GameState, city: City): void {
   state.tiles[pick]!.c = city.id;
 }
 
-function goBroke(state: GameState, p: Player): void {
+/** A country that cannot pay its upkeep loses a unit. */
+export function goBroke(state: GameState, p: Player): void {
+  if (p.gold >= 0) return;
   p.gold = 0;
   const army = Object.values(state.units).filter((u) => u.owner === p.seat && isMilitary(u));
   if (army.length <= FREE_UNITS + effectsOf(p.society, state.turn).freeUnits) return;

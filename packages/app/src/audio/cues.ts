@@ -95,6 +95,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return 'peace';
     case 'ally-war':
       return 'war';
+    case 'ceded':
+      return e.to === seat ? 'triumph' : 'loss';
+    case 'promise':
+      return e.kept ? null : 'warning';
     case 'pact-ending':
       return e.byMe ? null : 'warning';
     case 'spied':

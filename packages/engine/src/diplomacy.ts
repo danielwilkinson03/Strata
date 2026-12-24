@@ -9,6 +9,7 @@ import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { ResourceId, Yields } from './content/terrain.ts';
 import type { TreasureId } from './content/treasures.ts';
+import type { VowKey } from './content/vows.ts';
 import type { GameState, Item } from './types.ts';
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -53,6 +54,10 @@ export interface Terms {
   resources: ResourceId[];
   /** Handed over for good. */
   treasures: TreasureId[];
+  /** Handed over for good, by city id. Only in a deal that ends a war. */
+  cities: string[];
+  /** Promises, for as long as the deal runs. */
+  vows: VowKey[];
 }
 /** What one country offers another. `give` and `take` are seen from the one who offers it. */
 export interface Deal {
@@ -60,10 +65,27 @@ export interface Deal {
   take: Terms;
   pacts: PactId[];
 }
-export const noTerms = (): Terms => ({ gold: 0, income: 0, resources: [], treasures: [] });
+export const noTerms = (): Terms => ({
+  gold: 0,
+  income: 0,
+  resources: [],
+  treasures: [],
+  cities: [],
+  vows: [],
+});
+/** The most cities one side can hand over in a deal. */
+export const MOST_CEDED = 3;
 export const isEmptyDeal = (d: Deal): boolean =>
   !d.pacts.length &&
-  [d.give, d.take].every((t) => !t.gold && !t.income && !t.resources.length && !t.treasures.length);
+  [d.give, d.take].every(
+    (t) =>
+      !t.gold &&
+      !t.income &&
+      !t.resources.length &&
+      !t.treasures.length &&
+      !t.cities.length &&
+      !t.vows.length,
+  );
 
 /** A part of a deal that goes on for a number of turns. */
 export interface Flow {
@@ -75,7 +97,7 @@ export interface Flow {
   /** The last turn it is delivered on. */
   until: number;
 }
-/** Turns that gold by the turn and resources are delivered for. */
+/** Turns that gold by the turn, resources and promises run for. */
 export const dealTurns = (speed: SpeedId): number => scaled(30, speed);
 
 /** Gold a country gains or loses each turn through its deals. */

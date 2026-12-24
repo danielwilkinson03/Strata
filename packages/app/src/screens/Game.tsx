@@ -26,6 +26,7 @@ import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
+import { Standing } from './game/Standing.tsx';
 import {
   aimNeeds,
   needsOrders,
@@ -359,6 +360,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+      case 'standing':
+        return <Standing key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'chat':
         return chat ? (
           <ChatSheet

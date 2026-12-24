@@ -11,7 +11,7 @@ import type { TechId } from './content/techs.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
-import { dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { listOnly } from './queue.ts';
 import {
@@ -39,6 +39,7 @@ import {
   treasureRoom,
   treasuresIn,
 } from './society.ts';
+import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
@@ -96,8 +97,40 @@ function relations(state: GameState, seat: number, other: number): Partial<ViewP
         ...(resource ? { resource } : {}),
         until,
       })),
-    ...(proposal ? { proposal: structuredClone(proposal) } : {}),
+    vows: state.vows
+      .filter((v) => between(v.by, v.to))
+      .map(({ by, what, until }) => ({ mine: by === seat, what, until })),
+    ...(atWar(state, seat, other)
+      ? {}
+      : { reasons: reasonsFor(state, seat, other), warAs: warDeed(state, seat, other) }),
+    ...(proposal ? { proposal: structuredClone(proposal), offered: offeredBy(state, proposal) } : {}),
     ...(sent ? { sent: structuredClone(sent) } : {}),
+  };
+}
+
+/** Naming the cities in an offer is part of making it, so this shows even those the player never found. */
+const offeredBy = (state: GameState, deal: Deal): NonNullable<ViewPlayer['offered']> =>
+  deal.give.cities.flatMap((id) => {
+    const c = state.cities[id];
+    return c ? [{ id, name: c.name, size: c.size }] : [];
+  });
+
+/** What a player knows of a country's reputation. All of it changes only as a turn ends. */
+function standingOf(state: GameState, seat: number, other: number): Partial<ViewPlayer> {
+  return {
+    trust: trustOf(state, other, seat),
+    deeds: deedsOf(state, other, seat).map((d) => ({
+      to: d.to,
+      what: d.what,
+      turn: d.turn,
+      points: Math.round(deedPoints(state, d)),
+    })),
+    statements: state.statements
+      .filter((w) => w.by === other && hears(state, seat, other, w.on))
+      .map(({ by: _, ...w }) => w),
+    embargoes: state.embargoes
+      .filter((e) => e.by === other && hears(state, seat, other, e.on))
+      .map((e) => e.on),
   };
 }
 
@@ -274,7 +307,7 @@ export function viewFor(state: GameState, seat: number): View {
         offersPeace: p.offers[o.seat] !== undefined,
         ...(met || over ? { score: scoreOf(state, o), government: o.society.government } : {}),
         ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
-        ...(met ? { race: raceOf(state, seat, o.seat) } : {}),
+        ...(met ? { race: raceOf(state, seat, o.seat), ...standingOf(state, seat, o.seat) } : {}),
       };
     }),
     towns: townsFor(state, seat),
