@@ -15,6 +15,8 @@ export const ON_HOME_SCREEN =
 export interface FromHelper {
   strata: 'tapped' | 'arrived' | 'old';
   match: string;
+  /** 'chat' when it is about messages. */
+  about?: string;
   title: string;
 }
 

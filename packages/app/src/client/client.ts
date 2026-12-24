@@ -1,8 +1,8 @@
 import type { Action, CivId, Difficulty, SpeedId, VictoryId, World } from '@strata/engine';
-import type { RoomError, Summary, Update } from '@strata/match';
+import type { ChatNews, ChatRequest, RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
-  RoomError | 'sign-in-needed' | 'not-invited' | 'update-needed' | 'server-error' | 'offline';
+  RoomError | 'too-fast' | 'sign-in-needed' | 'not-invited' | 'update-needed' | 'server-error' | 'offline';
 export type Reply = { ok: true; update: Update } | { ok: false; error: ClientError; update?: Update };
 
 /**
@@ -31,7 +31,11 @@ export interface Client {
     on: (update: Update) => void,
     onConnection: (online: boolean) => void,
     onRefused: (error: ClientError) => void,
+    /** Hears what players write to each other, and when the server sent it. */
+    onChat?: (news: ChatNews, at: number) => void,
   ): () => void;
+  /** Missing where there is nobody to write to. */
+  chat?(id: string, request: ChatRequest): Promise<Answer<{ at: number; chat: ChatNews }>>;
 }
 
 export interface Person {
@@ -49,6 +53,8 @@ export interface Alerts {
   on: boolean;
   /** Hours into a turn, from 1 to 11, at which to remind the player. Empty means no reminders. */
   hours: number[];
+  /** Whether to say that a friend wrote something. */
+  chat: boolean;
   /** Whether the server is able to send notifications at all. */
   ready: boolean;
 }

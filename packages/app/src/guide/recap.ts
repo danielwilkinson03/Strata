@@ -1,4 +1,5 @@
-import type { View } from '@strata/engine';
+import type { GameEvent, View } from '@strata/engine';
+import { topicOf } from '@strata/match';
 import { type News, newsFor } from '../text.ts';
 import { recall, remember } from '../ui/storage.ts';
 
@@ -9,12 +10,31 @@ export interface TurnNews {
 
 const WEIGHT = { bad: 0, good: 1, plain: 2 };
 
+/** Names this news for reactions, if a real player other than this one can have heard it too. */
+function topicFor(e: GameEvent, view: View): string | null {
+  const topic = topicOf(e, view.seat);
+  const between =
+    e.type === 'took-city'
+      ? e.from
+      : e.type === 'lost-city'
+        ? e.to
+        : e.type === 'war' || e.type === 'peace' || e.type === 'deal' || e.type === 'pact'
+          ? e.seat
+          : null;
+  const others = view.players.filter(
+    (p) => p.kind === 'human' && p.seat !== view.seat && (between === null || p.seat === between),
+  );
+  return others.length ? topic : null;
+}
+
 /** What happened from turn `since` until now, newest turn first, and the most urgent first within a turn. */
 export function newsSince(view: View, since: number): TurnNews[] {
   const turns = new Map<number, News[]>();
   for (const e of view.you.events) {
     const news = e.turn >= since && newsFor(e, view);
-    if (news) turns.set(e.turn, [...(turns.get(e.turn) ?? []), news]);
+    if (!news) continue;
+    const topic = topicFor(e, view);
+    turns.set(e.turn, [...(turns.get(e.turn) ?? []), topic ? { ...news, topic } : news]);
   }
   return [...turns]
     .sort(([a], [b]) => b - a)
