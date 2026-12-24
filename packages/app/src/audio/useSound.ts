@@ -5,8 +5,10 @@ import { sound, type Volumes } from './sound.ts';
 import { playlistFor, TITLE } from './tracks.ts';
 
 /** Plays the title music while the start screens are open. */
-export function useTitleMusic(): void {
-  useEffect(() => sound.setMusic(TITLE), []);
+export function useTitleMusic(playing: boolean): void {
+  useEffect(() => {
+    if (playing) sound.setMusic(TITLE);
+  }, [playing]);
 }
 
 /** Plays the music and effects of a match. */
