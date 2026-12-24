@@ -25,10 +25,12 @@ them out, so they show as holes, but the picture hides them. Keep it under 1%.
 Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.html?turn=90&all&zoom=1.7`.
 - `unit=tank` shows that unit in every movement (`clip=walk`, `attack` or `die`), `sampler` puts every
   improvement round the city, and `props=wonders/colosseum,natural/uluru` stands models on nearby tiles.
+- `unit=archer&civ=japan` shows it in that country's dress.
 - `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
   in it, and `walls` surrounds it.
 - `woe=eruption` warns of a disaster near the city (any kind in `content/disasters.ts`), `play()` in the browser's
   console lets it strike, and `woe=flood&after` shows what it leaves.
+- `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.
 - `hour=0` shows midnight (0.5 is noon), `year=0` midwinter in the north, `wind=300` other clouds, and `clear` no weather.
 
 A model is used as soon as its file exists. Nothing else has to be registered. Until then the map shows the
@@ -38,10 +40,11 @@ closest thing it has.
 | What | File name | Units |
 |---|---|---|
 | Units | `units/<unit id>` | metres |
+| The same unit in the dress of one part of the world | `units/<dress>/<unit id>` | metres |
 | Boat for land units at sea | `units/embarked` | metres |
 | City buildings | `cities/<style>/house-a`, `house-b`, `house-c`, `grand` | tile units |
 | Later buildings, every country | `cities/industrial/{factory,terrace}`, `cities/modern/{block-a,block-b,tower-a,tower-b}`, `cities/future/{tower-a,tower-b}` | tile units |
-| Improvements | `improvements/<id>`, also `building-site`, `raider-camp` and `ruins` | tile units |
+| Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge` and `rail-bridge` | tile units |
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |
 | Every volcano that is not a wonder | `natural/volcano` | tile units |
@@ -49,6 +52,10 @@ closest thing it has.
 
 City styles are `mediterranean`, `desert`, `east-asian`, `south-asian`, `mesoamerican` and `northern`.
 `scenery.ts` says which country uses which.
+
+Soldiers wear one of the dresses `near-eastern`, `african`, `south-asian`, `east-asian`, `mesoamerican` or `northern`, and
+`formation.ts` says which country wears which. Greece, Rome and Brazil use the shared models in `units/`, and so does
+anything without a model of its own dress, such as tanks, ships and soldiers of the future.
 
 ## Sizes
 - Everything stands on z = 0, is centred on x = 0, y = 0 and **faces -Y**, which is towards the player.
@@ -97,6 +104,9 @@ Units need four clips, which `save` takes as name to (seconds, pose function):
 - `info={"count": 4, "hit": 0.42, "space": 1.25}`: figures in the unit, how far into the attack the blow or shot
   lands, and metres between figures.
 - People use `people.py` (`body`, clothes, `keyed`, `wave`, `march`, `fall`). `warrior` is the example.
+- A unit has the same movements in every dress: `dress_*.py` calls the `..._moves` functions of the shared unit.
+  `dress_common.py` has the clothes, armour, hats, shields and weapons. Its `strap`, `cloak` and `over` lie on what is
+  already worn, so make them after the clothes. Look at every soldier from behind too.
 - Anything else has its own skeleton: `{bone: (parent or None, head, tail)}`, and a pose function that takes
   0 to 1 and returns `{bone: 4x4 matrix}` in model space for each bone that moves. Give each part its `bones`.
 - Buildings and nature have no clips.

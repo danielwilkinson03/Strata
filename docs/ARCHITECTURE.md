@@ -49,6 +49,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
+- A road is part of the land: whoever sees the tile sees the road, and otherwise remembers it as it last was. Whether a trade route follows a road all the way, and so earns more, goes by the roads its owner knows of. Going by the real ones would reveal a road, or a gap in one, out of sight.
 - Offers, votes, spy orders and notices to end a treaty are plans, so the other side learns of them only when the turn ends. A deal is carried out whole or not at all, before anything else that turn can spend the gold.
 - A deal that ends a war waits until that turn's fighting is over. Its gold is held back from the start of the turn and returned if the deal falls through.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
@@ -65,13 +66,16 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - `turn/disasters.ts` lets nature strike. `brewDisasters` picks the next disaster at the very end of a turn, so everyone gets the warning with the new turn, and `strikeDisasters` carries it out after all movement. Never let the choice of kind or place depend on who owns the land. Kinds, harm and pace are in `content/disasters.ts`, and `world/volcanoes.ts` turns a few mountains into volcanoes. `state.disasters` is null in a match without them.
 - A player hears only of disasters on tiles they can see, only about those tiles, and only of their own losses.
+- Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
+- Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
 ## Drawing the map
 Everything is in `packages/app/src/map`, and works only from the view the player was sent.
 
 - `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
-- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
+- `glsl.ts` draws roads and railways straight onto the ground, so they cost no triangles. `roads.ts` says which sides of a tile they leave by, and `scenery.ts` clears trees out of their way and puts bridges over rivers.
+- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands and which dress a country's soldiers wear. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `nature.ts`: smoke over volcanoes, the moment a disaster strikes, and the water and ash it leaves. Drought and rich soil come from the tiles, and water and ash from the player's own news. `land.ts` paints all four into one picture (`uWoes`).
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.

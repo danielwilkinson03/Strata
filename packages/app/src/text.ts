@@ -9,6 +9,7 @@ import {
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
+  type ImprovementId,
   type Item,
   MISSIONS,
   type MissionId,
@@ -24,6 +25,8 @@ import {
   parseVow,
   placeTitle,
   RAIDERS,
+  ROADS,
+  type RoadId,
   resourceDef,
   TECHS,
   type TechId,
@@ -44,6 +47,9 @@ export const itemName = (item: Item): string => {
   if (project) return PROJECTS[project].name;
   return unit ? UNITS[unit].name : wonder ? WONDERS[wonder].name : BUILDINGS[building!].name;
 };
+/** What a Worker is building or an enemy has wrecked. */
+export const workName = (id: ImprovementId | RoadId): string =>
+  id === 'road' || id === 'railway' ? ROADS[id].name : IMPROVEMENTS[id].name;
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -67,6 +73,8 @@ export function orderText(order: Order | null | undefined): string {
       return 'Founding a city when the turn ends';
     case 'improve':
       return `Building a ${IMPROVEMENTS[order.what].name.toLowerCase()}`;
+    case 'road':
+      return 'Building a road on the way';
     case 'dig':
       return 'Digging for artifacts';
     case 'fortify':
@@ -83,7 +91,7 @@ export function orderText(order: Order | null | undefined): string {
 /** What a unit of your own is doing, and whether it chose that by itself. */
 export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
   if (!u.auto) return orderText(u.order);
-  const working = u.order?.do === 'improve' || u.order?.do === 'dig';
+  const working = ['improve', 'dig', 'road'].includes(u.order?.do ?? '');
   if (autoTask(u.type) === 'explore')
     return `Exploring alone${u.order?.do === 'fortify' ? ': resting until it is fit again' : ''}`;
   return `Working alone: ${working ? orderText(u.order).toLowerCase() : u.order?.do === 'move' ? 'on the way' : 'nothing to do right now'}`;
@@ -238,13 +246,13 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()} belonging to ${who(e.seat)} and took ${e.gold} gold.`,
+        text: `You wrecked a ${workName(e.what).toLowerCase()} belonging to ${who(e.seat)}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
     case 'lost-land':
       return {
-        text: `${who(e.seat)} wrecked your ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        text: `${who(e.seat)} wrecked your ${workName(e.what).toLowerCase()}.`,
         tone: 'bad',
         at: e.at,
       };
@@ -527,6 +535,18 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: `${HAPPENED[e.kind]}${lost.length ? `: ${listed(lost)}` : ', and you lost nothing'}.${soil}`,
         tone: lost.length ? 'bad' : soil ? 'good' : 'plain',
+        at: e.at,
+      };
+    }
+    case 'road': {
+      const { name } = ROADS[e.what];
+      return {
+        text: e.from
+          ? `Traders have worn a ${name.toLowerCase()} all the way from ${e.from} to ${e.to}.`
+          : e.gap
+            ? `Your Worker built what it could of a ${name.toLowerCase()}${e.to ? ` to ${e.to}` : ''}. The rest of the way is on land that is not yours.`
+            : `Your Worker finished a ${name.toLowerCase()}${e.to ? ` to ${e.to}` : ''}.`,
+        tone: e.gap ? 'plain' : 'good',
         at: e.at,
       };
     }

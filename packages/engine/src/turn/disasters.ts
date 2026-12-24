@@ -187,7 +187,9 @@ export function strikeDisasters(state: GameState, rng: Rng): void {
       }
       if (tile.i && rng() < def.wreck) {
         // What is left standing saves half the work of putting it right, unless something else is being built.
-        tile.w ??= { i: tile.i, left: Math.ceil(scaled(IMPROVEMENTS[tile.i].turns, state.speed) / 2) };
+        const repair = { i: tile.i, left: Math.ceil(scaled(IMPROVEMENTS[tile.i].turns, state.speed) / 2) };
+        if (!tile.w) tile.w = repair;
+        else if (!(tile.w.i in IMPROVEMENTS)) tile.w.after ??= repair;
         delete tile.i;
         toll(tile.o).land += 1;
       }

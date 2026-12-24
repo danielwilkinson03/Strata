@@ -478,9 +478,13 @@ try {
     // News and buttons may lie on top of the map.
     if (await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.matches('canvas'), at)) continue;
     await tapTile(tile);
-    await page.getByText('Your land').waitFor();
-    break;
+    await page.waitForTimeout(400);
+    if (await page.getByText('Your land').isVisible()) break;
+    // The flag or name of something nearby was in the way.
+    while (await button('Deselect').isVisible()) await button('Deselect').tap();
+    while (await button('Close').first().isVisible()) await button('Close').first().tap();
   }
+  await page.getByText('Your land').waitFor();
   await shot('26-tile');
   await reopen(() => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));

@@ -60,10 +60,13 @@ def scout():
     for x in (-0.13, 0.13):
         lathe([(0.08, -0.015), (0.083, 0), (0.08, 0.015)], M.leather("#4b2f1c"), "chest", 9, (x, 0.26, 1.2), (1, 0, 0))
     E.spear(-0.85, 0.95, 0.24)
+    scout_moves("scout")
 
+
+def scout_moves(name):
     idle = {**STANCE, "hand_R": (-0.36, -0.3, -0.12), "tool_R": (0.02, -0.06, 1), "hand_L": (0.27, -0.12, -0.34), "chest": (2, 0, -6), "head": (-2, 0, 18)}
     soldier(
-        "scout", idle,
+        name, idle,
         [
             (0, {}),
             (0.26, {"hand_R": (-0.36, 0.2, 0.12), "tool_R": (0.1, -1, 0.12), "chest": (-4, 0, -34), "head": (0, 0, 30), "hand_L": (0.3, -0.42, -0.05)}),
@@ -107,10 +110,13 @@ def spearman():
     plate(E.star(0.26, 8), 0.03, M.trim_paint(), "tool.L", c + V((0, -0.086, 0)), bevel=0)
     ball((0.075, 0.04, 0.075), c + V((0, -0.1, 0)), bronze, "tool.L", 2)
     E.spear(-0.9, 1.35, 0.32, M.bronze("#c99a55"))
+    spearman_moves("spearman")
 
+
+def spearman_moves(name):
     idle = {**STANCE, "hand_R": (-0.36, -0.24, -0.2), "tool_R": (-0.04, -0.1, 1), "hand_L": (0.17, -0.38, -0.2), "elbow_L": (0.8, 0.3, -0.7), "chest": (4, 0, -10), "head": (-2, 0, 9)}
     soldier(
-        "spearman", idle,
+        name, idle,
         [
             (0, {}),
             (0.27, {"hand_R": (-0.36, 0.16, 0.24), "tool_R": (0.12, -1, -0.02), "elbow_R": (-1, 0.5, 0.4), "chest": (-4, 0, -34), "head": (0, 0, 28), "hips": (0, 0.05, -0.06)}),
@@ -160,10 +166,13 @@ def swordsman():
             E.bent([(z0 + (0.28 if z0 > 0 else -0.28) * u, *sorted((k * (0.05 + 0.15 * u), k * (0.1 + 0.16 * u)))) for u in (0, 0.5, 1)], M.trim_paint(), c, "tool.L", 0.75, 0.02, 0.018, 1)
     lathe([(0, 0.1), (0.05, 0.085), (0.085, 0.03), (0.11, 0.018), (0.11, 0)], bronze, "tool.L", 14, c, (0, -1, 0))
     E.sword(0.56, 0.05)
+    swordsman_moves("swordsman")
 
+
+def swordsman_moves(name):
     idle = {**STANCE, "hand_R": (-0.36, -0.24, -0.28), "tool_R": (-0.05, -0.7, 0.6), "hand_L": (0.14, -0.36, -0.28), "elbow_L": (0.8, 0.3, -0.7), "chest": (5, 0, -12), "head": (-3, 0, 11)}
     soldier(
-        "swordsman", idle,
+        name, idle,
         [
             (0, {}),
             (0.26, {"hand_R": (-0.42, 0.12, 0.16), "tool_R": (-0.2, 0.4, 0.9), "chest": (-6, 0, -36), "head": (0, 0, 28), "hand_L": (0.12, -0.42, -0.14), "hips": (0, 0.04, -0.05)}),
@@ -242,7 +251,10 @@ def archer():
     E.quiver()
     tube([(-0.2, -0.05, 1.46), (0.0, -0.2, 1.3), (0.19, -0.09, 1.13)], 0.018, M.leather("#4b2f1c"), "chest", 5)
     bow()
+    archer_moves("archer")
 
+
+def archer_moves(name):
     idle = {
         **STANCE, "hips_turn": (0, 0, -16), "chest": (2, 0, -10), "head": (-2, 0, 22), "hand_L": (0.36, -0.34, -0.3), "tool_L": (0.35, -0.25, 1), "face_L": (0.4, -1, -0.2),
         "hand_R": (-0.32, -0.12, -0.42), "elbow_L": (0.8, 0.5, -0.6),
@@ -270,7 +282,7 @@ def archer():
             lambda t: "hand" if t < 0.15 else "string" if t <= 0.42 else None,
         )
 
-    soldier("archer", idle, attack, 0.42, wrap=wrap, rig=BOW_RIG, seconds=1.3)
+    soldier(name, idle, attack, 0.42, wrap=wrap, rig=BOW_RIG, seconds=1.3)
 
 
 def worker():
@@ -288,12 +300,15 @@ def worker():
     loft([(top + V((0, -0.36, -0.09)), 0.01, 0.012, (0, -1, -0.4)), (top + V((0, -0.18, 0.01)), 0.024, 0.03, (0, -1, -0.3)), (top, 0.036, 0.045, (0, -1, 0)), (top + V((0, 0.17, 0.01)), 0.03, 0.026, (0, -1, 0.3)), (top + V((0, 0.29, -0.05)), 0.052, 0.01, (0, -1, 0.4))], iron, "tool.R", 8, power=3)
     lathe([(0.0, 0.0), (0.11, 0.01), (0.15, 0.3), (0.165, 0.3), (0.165, 0.33), (0.135, 0.33), (0.12, 0.2), (0, 0.2)], M.surface("basket", "#a87f45", 0.9, pattern="weave", scale=5, bump=0.9), "chest", 12, (0, 0.28, 1.08))
     blob((0.12, 0.12, 0.08), (0, 0.28, 1.38), M.stone("#9d9384"), "chest", 2, 0.4, 2.2, 3)
+    worker_moves("worker")
 
+
+def worker_moves(name):
     idle = {**STANCE, "hand_R": (-0.28, -0.24, -0.14), "tool_R": (-0.12, 0.62, 0.75), "face_R": (0, -0.8, 0.6), "hand_L": (0.28, -0.2, -0.38), "chest": (4, 0, 4), "head": (-2, 0, -8)}
     lifted = held({"hand_R": (-0.12, -0.24, 0.12), "tool_R": (0.1, 0.45, 0.9), "face_R": (0, -0.9, 0.45)}, -0.14)
     struck = held({"hand_R": (-0.03, -0.5, -0.32), "tool_R": (0.04, -0.85, -0.5), "face_R": (0, -0.5, -0.85)}, -0.14)
     soldier(
-        "worker", idle,
+        name, idle,
         [
             (0, {}),
             (0.3, {**lifted, "chest": (-10, 0, -8), "head": (0, 0, 6), "hips": (0, 0.03, -0.03)}),
@@ -335,13 +350,16 @@ def pikeman():
     E.spear(-1.0, 2.05, 0.3, M.steel("#c3cad1"), thick=0.022)
     pennon = M.trim_cloth()
     plate([(0, 0), (0.34, -0.06), (0.0, -0.17)], 0.014, pennon, "tool.R", R + V((0.02, 0, 1.98)), bevel=0)
+    pikeman_moves("pikeman")
 
+
+def pikeman_moves(name):
     idle = held({**STANCE, "hand_R": (-0.25, -0.34, -0.34), "tool_R": (0.06, -0.06, 1), "elbow_L": (0.8, 0.4, -0.7), "chest": (3, 0, -8), "head": (-2, 0, 8)}, 0.36)
     walk = held({**idle, "hand_R": (-0.24, -0.3, -0.36), "tool_R": (0.12, 0.16, 1)}, 0.34)
     level = held({"hand_R": (-0.26, -0.02, -0.16), "tool_R": (0.34, -0.94, 0.0)}, 0.4)
     push = held({"hand_R": (-0.16, -0.36, -0.12), "tool_R": (0.02, -1, 0.22)}, 0.27)
     soldier(
-        "pikeman", idle,
+        name, idle,
         [
             (0, {}),
             (0.27, {**level, "chest": (4, 0, -26), "head": (0, 0, 22), "hips": (0, 0.06, -0.09), "foot_L": (0.16, -0.26, 0), "foot_R": (-0.18, 0.26, 0)}),
@@ -394,7 +412,10 @@ def crossbowman():
     for x in (-0.03, 0.0, 0.03):
         box((0.018, 0.03, 0.09), (-0.2 + x, -0.05 - x * 0.4, 1.1), M.trim_cloth(), "hips", 0)
     crossbow()
+    crossbowman_moves("crossbowman")
 
+
+def crossbowman_moves(name):
     idle = held({**STANCE, "hand_R": (-0.2, -0.3, -0.24), "tool_R": (0.6, -0.42, 0.42), "face_R": (0, -0.5, 0.8), "chest": (3, 0, -8), "head": (-2, 0, 10)}, 0.26)
     aim = held({"hand_R": (-0.17, -0.3, 0.09), "tool_R": (0.5, -0.866, 0.02), "face_R": (0, 0, 1)}, 0.27)
     kick = held({"hand_R": (-0.17, -0.24, 0.11), "tool_R": (0.5, -0.866, 0.1), "face_R": (0, 0, 1)}, 0.27)
@@ -412,7 +433,7 @@ def crossbowman():
         return at
 
     soldier(
-        "crossbowman", idle,
+        name, idle,
         [
             (0, {}),
             (0.24, {**aim, "chest": (3, 0, -30), "head": (6, 6, 26), "hips": (0, 0, -0.06), "foot_L": (0.16, -0.22, 0)}),
@@ -480,7 +501,10 @@ def musketeer():
     E.plume([(0.15, -0.06, 1.9), (0.19, 0.04, 2.03), (0.17, 0.18, 2.09), (0.1, 0.32, 2.04), (0.05, 0.4, 1.93)], M.trim_cloth(), thick=0.055)
     musket()
     burst(R + V((0, -0.035, 0.98)), "flash")
+    musketeer_moves("musketeer")
 
+
+def musketeer_moves(name):
     idle = held({**STANCE, "hand_R": (-0.27, -0.3, -0.36), "tool_R": (0.12, -0.12, 1), "face_R": (0.1, -1, 0.1), "chest": (2, 0, -8), "head": (-2, 0, 10)}, 0.3)
     walk = {**idle, "hand_R": (-0.24, -0.28, -0.22), "tool_R": (-0.1, 0.62, 0.78), "face_R": (0, -0.8, 0.6), "hand_L": (0.3, -0.12, -0.42)}
     aim = held({"hand_R": (-0.17, -0.3, 0.08), "tool_R": (0.5, -0.866, 0.02), "face_R": (0, 0, 1)}, 0.29)
@@ -498,7 +522,7 @@ def musketeer():
         return at
 
     soldier(
-        "musketeer", idle,
+        name, idle,
         [
             (0, {}),
             (0.26, {**aim, "chest": (4, 0, -30), "head": (6, 6, 26), "hips": (0, 0, -0.05), "foot_L": (0.16, -0.24, 0)}),

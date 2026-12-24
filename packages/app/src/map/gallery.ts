@@ -8,6 +8,7 @@ import {
   type DisasterKind,
   disc,
   distance,
+  neighbourIn,
   neighbours,
   nextStep,
   runStep,
@@ -86,6 +87,8 @@ const wonders = params.get('wonders');
 if (wonders) home.wonders = wonders.split(',') as NonNullable<typeof home.wonders>;
 if (params.has('walls')) home.own?.buildings.push('walls');
 const unit = params.get('unit');
+const civ = params.get('civ');
+if (civ) Object.assign(view.players.find((p) => p.seat === view.units[0]!.owner)!, { civ });
 if (unit) {
   view.units = view.units.slice(0, 1);
   Object.assign(view.units[0]!, { type: unit, at: land[0]!.i, hp: 100, order: undefined });
@@ -118,6 +121,17 @@ if (woe) {
     else if (DISASTERS[woe].soil && n % 2) t.rs = 2;
   });
 }
+// Roads (1) or railways (2) from the city in three directions, across whatever is in the way.
+const rd = num('roads', 0);
+if (rd)
+  for (const d of [0, 2, 4])
+    for (let i: number | undefined = home.at, n = 0; i !== undefined && n < 6; n++) {
+      const t = view.tiles[i];
+      if (!t || ['ocean', 'coast', 'mountain'].includes(t.t)) break;
+      Object.assign(t, { rd: rd === 3 ? 1 + (d % 4) / 2 : rd });
+      // A bend now and then.
+      i = neighbourIn(view.grid, i, n % 3 === 2 ? (d + 1) % 6 : d);
+    }
 
 const map = new MapView(
   document.getElementById('map')!,

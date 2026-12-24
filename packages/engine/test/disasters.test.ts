@@ -133,6 +133,11 @@ describe('disasters', () => {
     strikeDisasters(state, () => 0);
     expect(state.tiles[i]!.i).toBeUndefined();
     expect(state.tiles[i]!.w).toEqual({ i: 'mine', left: 1 });
+    // A road being laid is finished first, and the repair comes after it.
+    Object.assign(state.tiles[i]!, { i: 'farm', w: { i: 'road', left: 1 } });
+    threaten(state, 'eruption', [i]);
+    strikeDisasters(state, () => 0);
+    expect(state.tiles[i]!.w).toEqual({ i: 'road', left: 1, after: { i: 'farm', left: 2 } });
   });
 
   it('are held off by Levees and Aqueducts', () => {

@@ -30,13 +30,16 @@ def warrior():
     for z in (0.32, 0.37):
         tube([R + V((-0.045, -0.03, z)), R + V((0.045, 0.03, z + 0.05))], 0.014, M.leather("#c0a070"), "tool.R", 6)
     round_shield()
+    warrior_moves("warrior")
 
+
+def warrior_moves(name):
     ready = {
         "hand_R": (-0.32, -0.26, -0.28), "tool_R": (-0.15, -0.35, 1), "hand_L": (0.2, -0.36, -0.2), "elbow_L": (0.8, 0.3, -0.7),
         "foot_R": (-0.17, 0.16, 0), "foot_L": (0.15, -0.14, 0), "hips": (0, 0, -0.045), "chest": (5, 0, -12), "head": (-3, 0, 10),
     }
     save(
-        "units/warrior", P.RIG,
+        f"units/{name}", P.RIG,
         {
             "idle": (2.6, P.wave(ready, {"chest": (1.8, 0, 1.5), "hips": (0, 0, 0.008), "hand_R": (0, 0, 0.02), "hand_L": (0, 0, 0.015)})),
             "walk": (0.9, P.march(ready)),

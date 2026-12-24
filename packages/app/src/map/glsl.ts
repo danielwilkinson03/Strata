@@ -107,6 +107,53 @@ vec4 woesOf(vec2 c) {
 bool has(ivec4 t, int flag) { return (t.z & flag) != 0; }
 `;
 
+/**
+ * Roads and railways, drawn on the ground from the ways each tile's roads lead. They bend inside a tile, but
+ * always cross its edges in the middle, where the bridges are.
+ */
+export const ROADS = /* glsl */ `
+uniform sampler2D uRoads;
+vec3 drawRoads(vec3 c, vec2 p, float unit, vec4 soft, vec4 fine) {
+  vec2 middle = nearest(p);
+  ivec4 ways = dotAt(uRoads, middle);
+  if ((ways.x | ways.y) == 0) return c;
+  vec2 from = p - middle;
+  float out_ = clamp(length(from) / APOTHEM, 0.0, 1.0);
+  from += (soft.rb - 0.5) * 13.0 * out_ * (1.0 - out_);
+  float road = 1e3, rail = 1e3, along = 0.0;
+  for (int d = 0; d < 6; d++) {
+    bool iron = (ways.y & (1 << d)) != 0;
+    if (!iron && (ways.x & (1 << d)) == 0) continue;
+    vec2 o = around(d + 1) / W;
+    float t = dot(from, o);
+    float off = length(from - o * max(t, 0.0));
+    if (iron) { if (off < rail) { rail = off; along = t; } }
+    else road = min(road, off);
+  }
+  float blur = max(unit, 0.16);
+  if (road < 1e2) {
+    float wide = max(0.74, unit * 1.5) + (fine.r - 0.5) * 0.35;
+    float ruts = smoothstep(0.16, 0.0, abs(road - 0.36)) * (1.0 - smoothstep(0.08, 0.2, unit));
+    vec3 paved = mix(vec3(0.27, 0.205, 0.13), vec3(0.47, 0.385, 0.265), fine.b) * (1.0 - 0.28 * ruts);
+    c *= 1.0 - 0.35 * (1.0 - smoothstep(wide, wide + 0.6 + unit, road));
+    c = mix(c, paved, 0.94 * (1.0 - smoothstep(wide - blur, wide, road)));
+  }
+  if (rail < 1e2) {
+    float wide = max(0.98, unit * 1.7);
+    float near = 1.0 - smoothstep(0.07, 0.2, unit);
+    vec3 bed = mix(vec3(0.085, 0.078, 0.072), vec3(0.24, 0.22, 0.20), fine.b * (0.35 + 0.65 * near));
+    float tie = smoothstep(0.5, 0.62, abs(fract(along * 1.55) - 0.5) * 2.0) * (1.0 - smoothstep(0.62, 0.72, rail));
+    bed = mix(bed, vec3(0.13, 0.072, 0.036), tie * near);
+    float line = 1.0 - smoothstep(0.05, 0.05 + max(unit, 0.05), abs(rail - 0.42));
+    bed = mix(bed, vec3(0.60, 0.63, 0.67), line * near);
+    // From far away a railway is a dark line with pale ties, as on a paper map.
+    bed = mix(bed, vec3(0.62, 0.59, 0.53), (1.0 - near) * step(0.62, fract(along * 0.4)) * 0.75);
+    c = mix(c, bed, 0.96 * (1.0 - smoothstep(wide - blur, wide, rail)));
+  }
+  return c;
+}
+`;
+
 /** Borders, the tile grid and the blank chart, drawn over land and sea alike. */
 export const CHART = /* glsl */ `
 #define OWNERS 32

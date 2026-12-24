@@ -37,6 +37,8 @@ describe('hidden information', () => {
   it('does not change a view when anything out of sight changes', () => {
     const s = newMatch(5);
     playTo(s, 60);
+    // A country notices when goods it buys stop coming, so nothing is being delivered here.
+    s.flows = [];
     const before = JSON.stringify(viewFor(s, 0));
     const view = viewFor(s, 0);
     const shown = new Set(view.units.map((u) => u.id));
@@ -44,6 +46,7 @@ describe('hidden information', () => {
     s.tiles.forEach((t, i) => {
       if (!view.tiles[i]?.v) {
         t.i = 'farm';
+        t.rd = 2;
         delete t.o;
         delete t.w;
       }
@@ -103,8 +106,12 @@ describe('hidden information', () => {
         expect(p.score).toBeUndefined();
         expect(p.government).toBeUndefined();
       }
-    v.tiles.forEach((t) => {
-      if (t && t.o !== 0) expect(t.c ?? t.w).toBeUndefined();
+    const mine = new Set(v.units.filter((u) => u.owner === 0).map((u) => u.at));
+    v.tiles.forEach((t, i) => {
+      if (!t || t.o === 0) return;
+      expect(t.c).toBeUndefined();
+      // Where one of your own Workers builds a road on land nobody owns, you see how far it is.
+      if (t.o !== undefined || !mine.has(i)) expect(t.w).toBeUndefined();
     });
   });
 

@@ -1,13 +1,13 @@
 /** What a bot knows and has decided so far this turn. Every part of the bot reads it and adds to its plan. */
+import { MOVE_PARTS } from '../content/roads.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance } from '../hex.ts';
 import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
-import { enterCost, findPath, slotOf } from '../rules.ts';
+import { enterCost, fastestStep, findPath, type Mover, slotOf, stepCost, stepsThisTurn } from '../rules.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
-import { wadeCost } from '../world/rivers.ts';
 import { stormy } from './disasters.ts';
 import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
 import { DIFFICULTIES, type Skill } from './skill.ts';
@@ -60,7 +60,8 @@ export interface Mind {
   free(u: ViewUnit): boolean;
   /** Whether something stops this unit from passing through a tile: a stranger, a border or a danger to avoid. */
   closed(u: ViewUnit, at: number, avoid?: ReadonlySet<number>): boolean;
-  reach(u: ViewUnit, to: number, avoid?: ReadonlySet<number>): number[] | null;
+  /** `byLand` is for building roads, which cannot cross water. */
+  reach(u: ViewUnit, to: number, avoid?: ReadonlySet<number>, byLand?: boolean): number[] | null;
   go(u: ViewUnit, to: number): boolean;
   /** Whether it gets all the way there this turn, as far as the bot can see. */
   arrives(u: ViewUnit, to: number): boolean;
@@ -93,6 +94,17 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       .filter((p) => p.pacts?.some((x) => x.kind === 'borders' || x.kind === 'alliance'))
       .map((p) => p.seat),
   );
+  const fastest = fastestStep(tiles);
+  const walker = (u: ViewUnit): Mover => ({
+    def: UNITS[u.type],
+    techs: view.you.techs,
+    shut: (o) => enemies.has(o),
+  });
+  const costs = (u: ViewUnit, path: readonly number[]): number[] =>
+    path.map((at, n) => {
+      const from = n ? path[n - 1]! : u.at;
+      return stepCost(grid, from, at, tiles[from], tiles[at], walker(u), cityAt.has(at)) ?? 999;
+    });
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
   const plan: Action[] = [];
@@ -164,14 +176,16 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
         tiles[u.at]?.o !== o
       );
     },
-    reach(u, to, avoid) {
-      const def = UNITS[u.type];
+    reach(u, to, avoid, byLand) {
+      const mover = walker(u);
+      if (byLand) mover.techs = mover.techs.filter((t) => t !== 'sailing');
       return findPath({
         grid,
         tile: (i) => tiles[i] ?? null,
-        mover: { def, techs: view.you.techs },
+        mover,
         from: u.at,
         to,
+        fastest,
         ownCity: (i) => cityAt.get(i)?.owner === me,
         blocked: (i) => m.closed(u, i, avoid),
       });
@@ -183,31 +197,21 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     },
     arrives(u, to) {
       const moves = movesOf(u);
-      if (distance(grid, u.at, to) > moves) return false;
-      const who = { def: UNITS[u.type], techs: view.you.techs };
-      let [from, spent] = [u.at, 0];
+      if (distance(grid, u.at, to) * fastest > moves * MOVE_PARTS) return false;
       // The server goes around friends who stay where they are, so their tiles do not count as a way through.
       const parked = new Set(
         mine.filter((o) => o !== u && slotOf(o) === slotOf(u) && o.order?.do !== 'move').map((o) => o.at),
       );
       const path = m.reach(u, to, parked);
-      for (const [n, at] of (path ?? []).entries()) {
-        const [here, next] = [tiles[from], tiles[at]];
-        if (!here || !next) return false;
-        const cost = (enterCost(next, who, cityAt.has(at)) ?? 99) + wadeCost(grid, from, at, here, next, who);
-        // Everyone can take one step, however hard it is.
-        if (n > 0 && spent + cost > moves) return false;
-        spent += cost;
-        from = at;
-      }
-      return !!path?.length;
+      if (!path?.length || path.some((at) => !tiles[at])) return false;
+      return stepsThisTurn(costs(u, path), moves) === path.length;
     },
     sneak(u, to) {
       if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);
       const path = m.reach(u, to, m.perilous);
       if (!path?.length) return false;
       // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
-      const leg = path.slice(0, movesOf(u));
+      const leg = path.slice(0, stepsThisTurn(costs(u, path), movesOf(u)));
       return m.go(u, leg.findLast((i) => !claimed.has(i)) ?? leg[0]!);
     },
     canStand(u, at) {

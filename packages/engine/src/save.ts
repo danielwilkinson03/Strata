@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -154,8 +154,10 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
+  11: (old) => old,
   // Natural disasters. A match begun without them stays without.
-  11: (old) => ({ ...old, disasters: null }),
+  12: (old) => ({ ...old, disasters: null }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

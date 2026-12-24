@@ -125,6 +125,10 @@ Each piece mostly owns its own files, so they rarely collide.
 | 15 ✓ | Balance | Hundreds of bot matches at every speed, tuned so no country or start has an edge |
 | 16 ✓ | Release check | Long online matches, a security review, battery and speed checks, a permanently signed Android build |
 
+## Done: piece 19, roads and railways
+
+Workers build a road or railway to any of their own cities, tile by tile, and trade routes slowly pave their own way. Roads halve the time land units need, bridges included, and railways cut it to a fifth. Trade that can follow a road the whole way brings in more. Enemies can tear roads up. Bots join their cities by themselves.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -157,6 +161,9 @@ Daniel can change any of these.
 | Which matches have them? | New ones, unless whoever makes the match switches them off. A match begun before them stays without. |
 | Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
+| Who may use a road? | Everyone, except on the land of a country they are at war with. An invader gets no help from its victim's roads. |
+| Where can a road go? | On a country's own land or on nobody's. Traders may also pave land of others that they pass through in peace. |
+| What do roads cost? | Only a Worker's time: 2 turns a tile for a road and 3 for a railway, at standard speed. There is no upkeep. |
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
 | Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
@@ -176,13 +183,13 @@ Daniel can change any of these.
 | --- | --- | --- | --- | --- |
 | 17 | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
 | 18 ✓ | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
-| 19 | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
+| 19 ✓ | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
 | 20 ✓ | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
 | 21 ✓ | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
 | 22 ✓ | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 ✓ | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
 | 24 ✓ | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
-| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Delivered in sets. The special units of piece 17 are the last set | `art`, `map/models`, `formation.ts` | nothing |
+| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Done: 82 models for six parts of the world. Left: the special units of piece 17, as the last set | `art`, `map/models`, `formation.ts` | nothing |
 
 ### Wave 5
 

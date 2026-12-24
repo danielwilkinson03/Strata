@@ -175,12 +175,16 @@ def rifleman():
     line_infantry()
     long_rifle()
     flash_shape(0.8)
+    rifleman_moves("rifleman")
+
+
+def rifleman_moves(name):
     # Bayonet forward, ready to advance.
     ready = {
         "right": (-0.2, -0.14, 1.08), "aim": (0.3, -1, 0.42), "top": (-0.1, 0.3, 1), "reach": 0.36, "look": (0, 0, 4),
         "chest": (4, 0, -22), "hips": (0, 0, -0.04), "foot_R": (-0.17, 0.17, 0), "foot_L": (0.13, -0.16, 0), "elbow_R": (-0.7, 0.9, -0.2), "elbow_L": (0.7, 0.1, -1),
     }
-    finish("units/rifleman", ready, G(0, -0.032, 0.92), [(0.42, 0.5)], kick=0.08)
+    finish(f"units/{name}", ready, G(0, -0.032, 0.92), [(0.42, 0.5)], kick=0.08)
 
 
 def infantry():
@@ -209,11 +213,15 @@ def infantry():
     tube([a.lerp(b, 0.42), a.lerp(b, 0.72)], [0.085, 0.077], M.trim_cloth(), "upper.L", 9)
     service_rifle()
     flash_shape(0.8)
+    infantry_moves("infantry")
+
+
+def infantry_moves(name):
     ready = {
         "right": (-0.21, -0.2, 1.1), "aim": (0.62, -0.75, 0.5), "top": (-0.3, 0.2, 1), "reach": 0.33, "look": (0, 0, -4),
         "chest": (7, 0, -14), "hips": (0, 0, -0.06), "foot_R": (-0.18, 0.15, 0), "foot_L": (0.15, -0.14, 0), "elbow_R": (-0.8, 0.8, -0.3), "elbow_L": (0.8, 0.1, -0.8),
     }
-    finish("units/infantry", ready, G(0, -0.025, 0.8), [(0.3, 0.36), (0.45, 0.51), (0.6, 0.66)], hit=0.46, march={"chest": (12, 0, -10)}, walk=0.85, step=0.38)
+    finish(f"units/{name}", ready, G(0, -0.025, 0.8), [(0.3, 0.36), (0.45, 0.51), (0.6, 0.66)], hit=0.46, march={"chest": (12, 0, -10)}, walk=0.85, step=0.38)
 
 
 def modern_infantry():
@@ -250,12 +258,16 @@ def modern_infantry():
     tube([(0.14, 0.25, 1.5), (0.16, 0.27, 2.12)], [0.012, 0.006], black, "chest", 5)
     assault_rifle()
     flash_shape(0.75)
+    modern_infantry_moves("mechanized-infantry")
+
+
+def modern_infantry_moves(name):
     ready = {
         "right": (-0.17, -0.24, 1.2), "aim": (0.42, -0.9, -0.12), "top": (0, 0.1, 1), "reach": 0.34, "look": (2, 0, -6),
         "chest": (8, 0, -16), "hips": (0, 0, -0.07), "foot_R": (-0.19, 0.15, 0), "foot_L": (0.16, -0.14, 0), "elbow_R": (-0.8, 0.6, -0.6), "elbow_L": (0.7, 0.0, -1),
     }
     shots = [(0.28 + i * 0.08, 0.31 + i * 0.08) for i in range(5)]
-    finish("units/mechanized-infantry", ready, G(0, -0.01, 0.75), shots, hit=0.44, march={"chest": (12, 0, -12)}, walk=0.85, step=0.38, kick=0.03)
+    finish(f"units/{name}", ready, G(0, -0.01, 0.75), shots, hit=0.44, march={"chest": (12, 0, -12)}, walk=0.85, step=0.38, kick=0.03)
 
 
 def exosuit_infantry():

@@ -863,7 +863,7 @@ export class MapView {
     for (const u of view.units) {
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
-      const moving = u.order?.do === 'move';
+      const moving = u.order?.do === 'move' || u.order?.do === 'road';
       const route = moving ? routeOf(view, u) : [to];
       if (route.length)
         this.routes.push({
@@ -1224,7 +1224,8 @@ export class MapView {
     const t = this.view!.tiles[a.unit.at];
     const sails = domainOf(a.unit.type) !== 'land';
     if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
-    return unitModel(a.unit.type);
+    const { owner } = a.unit;
+    return unitModel(a.unit.type, this.view!.players.find((p) => p.seat === owner)?.civ);
   }
   private readonly dyes = new Map<string, Color>();
   private dye(owner: number): [Color, Color] {
