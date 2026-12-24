@@ -11,6 +11,7 @@ import {
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
+  DIFFICULTIES,
   ERAS,
   FEATURES,
   FRIEND,
@@ -21,6 +22,8 @@ import {
   isSeat,
   isTown,
   itemCost,
+  LEADERS,
+  MANNERS,
   NATURAL_WONDERS,
   RESOURCES,
   researchCost,
@@ -300,6 +303,16 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
     ],
   ],
+  [
+    'bots',
+    'Computer opponents',
+    [
+      'Bots take the seats nobody else does. They follow the same rules as you and see no more than you would in their place. A harder bot only plays better. It gets no extra gold or help, and it never cares whether a rival is a person or a bot.',
+      ...Object.values(DIFFICULTIES).map((d) => `${d.name}: ${d.blurb}`),
+      'Each leader also has a manner of their own. It is shown under Rivals and changes what they prefer, never what they are given.',
+      ...Object.values(MANNERS).map((m) => `${m.name}: ${m.blurb}`),
+    ],
+  ],
 ];
 
 const builds = [
@@ -542,6 +555,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       body: story(d),
       facts: [
         ['Leader', d.leader],
+        ['As a bot', MANNERS[LEADERS[id]].name],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
       ],

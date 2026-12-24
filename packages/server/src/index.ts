@@ -1,5 +1,12 @@
 /** The game server's front door: checks who is asking, then passes the request to the right match. */
-import { DEFAULT_WORLD, parseWorld, randomId, secureRng } from '@strata/engine';
+import {
+  DEFAULT_DIFFICULTY,
+  DEFAULT_WORLD,
+  isDifficulty,
+  parseWorld,
+  randomId,
+  secureRng,
+} from '@strata/engine';
 import { cleanName, isCiv, isSpeed } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
@@ -108,12 +115,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
-    // Apps from before there was a choice of map do not send one.
+    // Apps from before there was a choice of map or bots do not send one.
     const world = body.world === undefined ? DEFAULT_WORLD : parseWorld(body.world);
-    if (!world) return fail('bad-request', 400);
+    const bots = body.bots ?? DEFAULT_DIFFICULTY;
+    if (!world || !isDifficulty(bots)) return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, body.speed, world)
+        ? await match.create(matchId, uid, name, civ, body.speed, world, bots)
         : await match.join(uid, name, civ);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.
