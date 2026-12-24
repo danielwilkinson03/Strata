@@ -74,7 +74,7 @@ Losing a phone's address or a player's choices is harmless: the app sends the ad
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
 
-The same run builds the iPhone app and plays it in Apple's simulator. No release waits for that. Once `PUBLISH_WEB` in `setup.mjs` is `true`, it also puts the web version online.
+The iPhone app has a workflow of its own, `iphone.yml`, which builds it and plays it in Apple's simulator once a day. Once `PUBLISH_WEB` in `setup.mjs` is `true`, a merge also puts the web version online.
 
 Both sides are built with `rules-version.mjs`, a code that changes whenever `packages/engine/src` or `packages/match/src` does. The server asks an app with a different code to update, because it could misread the match.
 

@@ -1,8 +1,11 @@
 name: Build and try the iPhone app
 
-# A file of its own, because only GitHub's Macs can do it, and few of them run at once. "Build and check" also
-# runs it for main, with what the app needs for online play. No release waits for it.
+# A file of its own, because only GitHub's Macs can do it. They are scarce, so this runs once a day and when a pull
+# request changes something only the iPhone app has. No release waits for it.
 on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/iphone.yml
@@ -11,10 +14,6 @@ on:
       - packages/app/package.json
       - packages/app/vite.config.ts
       - tools/iphone/**
-  workflow_call:
-    inputs:
-      server: { type: string, default: "" }
-      settings: { type: string, default: "" }
 
 permissions:
   contents: read
@@ -40,11 +39,20 @@ jobs:
           phone=$(xcrun simctl create Strata "iPhone 17 Pro")
           xcrun simctl boot "$phone"
           echo "PHONE=$phone" >> "$GITHUB_ENV"
-      - name: Add what the app needs to reach the server and sign in
-        if: inputs.settings != ''
+      - name: Look up what the app needs for online play
+        # Only for main, so that no other branch ever uses the real accounts.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: setup
+        run: node tools/online/setup.mjs
         env:
-          SERVER: ${{ inputs.server }}
-          SETTINGS: ${{ inputs.settings }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OTHERS_SET: ${{ secrets.OWNER_EMAIL != '' && secrets.TEST_SIGNING_KEY != '' }}
+      - name: Add it to the app
+        if: steps.setup.outputs.iphone != ''
+        env:
+          SERVER: ${{ steps.setup.outputs.server }}
+          SETTINGS: ${{ steps.setup.outputs.iphone }}
         run: |
           file=packages/app/ios/App/App/GoogleService-Info.plist
           printf '%s' "$SETTINGS" | xxd -r -p > "$file"

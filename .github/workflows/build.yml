@@ -72,7 +72,6 @@ jobs:
       server: ${{ steps.setup.outputs.server }}
       project: ${{ steps.setup.outputs.project }}
       google: ${{ steps.setup.outputs.google }}
-      iphone: ${{ steps.setup.outputs.iphone }}
       web: ${{ steps.setup.outputs.web }}
       site: ${{ steps.setup.outputs.site }}
     steps:
@@ -130,16 +129,6 @@ jobs:
       - run: mv packages/app/android/app/build/outputs/apk/debug/app-debug.apk Strata.apk
       - uses: actions/upload-artifact@v7
         with: { name: android, path: Strata.apk, retention-days: 14 }
-
-  iphone:
-    name: iPhone
-    needs: online
-    # Nothing waits for this, so trouble with it never holds back a release.
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/iphone.yml
-    with:
-      server: ${{ needs.online.outputs.server }}
-      settings: ${{ needs.online.outputs.iphone }}
 
   server:
     name: Update the game server
