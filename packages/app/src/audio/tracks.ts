@@ -23,6 +23,9 @@ export interface Playlist {
 
 export const TITLE: Playlist = { lead: 'title', pieces: ['title'] };
 
+/** Played over the film of a finished wonder. */
+export const WONDER_PIECE = 'wonder';
+
 /** The era from which war sounds modern. */
 const GUNS = ERAS.findIndex((e) => e.id === 'industrial');
 

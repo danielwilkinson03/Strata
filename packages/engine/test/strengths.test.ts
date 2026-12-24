@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { featCounter } from '../src/feats.ts';
 import {
   ABILITIES,
   BUILDING_IDS,
@@ -397,6 +398,16 @@ describe('abilities', () => {
     expect(after.length).toBeGreaterThan(0);
     const { later } = viewFor(state, 0).cities.find((c) => c.own)!.own!;
     for (const b of after) expect(later.map((l) => l.item)).toContain(`building:${b}`);
+  });
+
+  it('count for feats like what they replace', () => {
+    const { state, a } = realm('rome', [{ type: 'legionary', owner: 0, at: 1000 }]);
+    a.buildings = ['forum'];
+    const count = featCounter(state, 0);
+    expect(count('building:market')).toBe(1);
+    expect(count('unit:swordsman')).toBe(1);
+    expect(count('unit:warrior')).toBe(1);
+    expect(count('unit:musketeer')).toBe(0);
   });
 
   it('stay behind when a city is handed over in a peace deal', () => {

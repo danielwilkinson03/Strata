@@ -173,12 +173,18 @@ Daniel can change any of these.
 | Who can search an abandoned settlement? | Any unit, not only a Scout, so losing a Scout early does not cost a country its share. Three of equal worth lie around every start. |
 | What happens to a list that gets stuck? | Something that is not possible yet keeps its place, and the city goes on with what follows it. Lists hold up to 8 things, and give nothing that choosing by hand each turn would not. |
 | What may units do alone? | Scouts explore and Workers improve the land. They avoid danger they can see, never attack, and obey again as soon as they get an order. |
+| When does a wonder get a film? | When you finish one yourself, after the battles of that turn. It lasts 16 seconds, can be skipped, and can be watched again from the city's overview. A rival's wonder is only news, because its place may be secret. With "Less movement" on, the story appears without a film. |
+| What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
 | What makes a country special? | One ability, one unit and one building each. The own unit and building take the place of an ordinary one at the same price and time, only better, so nobody has to choose them. |
 | Do strengths follow a captured city? | No. A building of its old country's own becomes the ordinary one. |
 | Do matches that already began get them? | Yes, from their next turn, for every country at once. |
 | Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
+| How much is a deed worth? | 30% of the technology it belongs to. All technologies cost a little more in return, so matches last as long as before. |
+| How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
+| Can rivals see your goal? | No, only your score. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
+| What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -193,15 +199,15 @@ Daniel can change any of these.
 | 22 ✓ | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 ✓ | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
 | 24 ✓ | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
-| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Done: 82 models for six parts of the world. Left: the special units of piece 17, as the last set | `art`, `map/models`, `formation.ts` | nothing |
+| 25 ✓ | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. 82 models for six parts of the world, and one for each of the 20 units of piece 17 | `art`, `map/models`, `formation.ts` | nothing |
 
 ### Wave 5
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 26 | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
+| 26 ✓ | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
-| 28 | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | new `deeds.ts`, `Research` | 18 |
+| 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
@@ -209,7 +215,7 @@ Daniel can change any of these.
 | 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
 | 36 | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
-| 37 | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |
+| 37 ✓ | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |
 
 ### Wave 6
 

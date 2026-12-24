@@ -18,6 +18,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes two minutes. Name pieces to redo only those: `npm run audio -- marble tap`. What to install is at the top of `tools/audio/build.ts`.
 - iPhone: `npm run build:ios`, then open `packages/app/ios/App/App.xcodeproj` in Xcode. Needs a Mac, so normally let GitHub's "Build and try the iPhone app" do it. It plays a practice match in the iPhone simulator, following `tools/iphone`.
 - Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
+- `npm run widget-check -- <test build>` tries the Android home screen widget on a virtual phone. It needs one running, so normally let GitHub's "Try the Android widget" do it.
 
 ## Layout
 - `packages/engine` (rules, bots, content), `packages/match` (one match, saving, turn limit), `packages/server` (Cloudflare), `packages/app` (React, Three.js, Capacitor), `art` (the Blender files that make every 3D model), `tools` (`tools/online` sets up and updates the live server).

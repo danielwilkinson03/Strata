@@ -1,9 +1,14 @@
 import {
+  AIMS,
   autoTask,
   BELIEFS,
   type Bond,
   BUILDINGS,
+  type BuildingId,
+  buildingFor,
+  type CivId,
   ERAS,
+  type Feat,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -22,7 +27,9 @@ import {
   PACTS,
   PEOPLE,
   PERKS,
+  PLAIN_FEATS,
   type PlaceKind,
+  type PlainFeat,
   POLICIES,
   PROJECTS,
   parseItem,
@@ -37,8 +44,11 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  taskOf,
   UNITS,
+  type UnitDef,
   type UnitTypeId,
+  unitFor,
   type View,
   type ViewUnit,
   VOWS,
@@ -66,6 +76,39 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". Names a country’s own version of things. */
+export function featText(feat: Feat, n: number, civ?: CivId): string {
+  const [kind, id] = feat.split(':');
+  if (kind === 'building')
+    return `Have ${article(BUILDINGS[buildingFor(civ, id as BuildingId)].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
+  if (kind === 'unit') {
+    const { name, upgrade }: UnitDef = UNITS[unitFor(civ, id as UnitTypeId)];
+    return `Have ${n === 1 ? article(name) : `${n} units: ${name}`}${upgrade ? ' or better' : ''}`;
+  }
+  if (kind === 'land') {
+    const { name } = IMPROVEMENTS[id as ImprovementId];
+    return n === 1 ? `Build ${article(name)}` : `Have ${n} ${name.toLowerCase()}s`;
+  }
+  const { one, many } = PLAIN_FEATS[feat as PlainFeat];
+  return n === 1 ? one : many.replace('#', `${n}`);
+}
+/** What a feat counts, in a word or two. */
+export function featName(feat: Feat): string {
+  const [kind, id] = feat.split(':');
+  if (kind === 'land') return `${IMPROVEMENTS[id as ImprovementId].name.toLowerCase()}s`;
+  if (kind === 'building') return BUILDINGS[id as keyof typeof BUILDINGS].name;
+  return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_FEATS[feat as PlainFeat].short;
+}
+const article = (name: string): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+/** "Build 2 libraries: 1 of 2", for a technology whose feat is still to be done. */
+export function taskText(view: View, tech: TechId): string | null {
+  const have = view.you.feats.tasks[tech];
+  const task = taskOf(tech, view.speed);
+  return task && have !== undefined
+    ? `${featText(task.feat, task.n, view.players[view.seat]!.civ)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    : null;
+}
 
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
@@ -513,6 +556,21 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: mine ? 'good' : 'bad',
       };
     }
+    case 'head-start': {
+      const names = e.techs.map((t) => TECHS[t].name);
+      const last = names.length > 1 && names.length < 4 ? names.pop() : undefined;
+      const list = names.length > 3 ? `${names.length} technologies` : names.join(', ');
+      return {
+        text: `What your people did gives them a head start on ${list}${last ? ` and ${last}` : ''}.`,
+        tone: 'good',
+      };
+    }
+    case 'aim-offer':
+      return { text: 'Your people suggest new goals. Choose one under Country, Goals.', tone: 'plain' };
+    case 'aim-reached':
+      return { text: `You reached your goal: ${AIMS[e.aim].name}!`, tone: 'good' };
+    case 'aim-missed':
+      return { text: `Time ran out for your goal: ${AIMS[e.aim].name}.`, tone: 'bad' };
     case 'agenda':
       return {
         text: `The World Council will vote on turn ${e.on}: ${listText(e.laws.map((l) => lowerFirst(LAWS[l].name)))}. Open Rivals, then Council, to read more.`,

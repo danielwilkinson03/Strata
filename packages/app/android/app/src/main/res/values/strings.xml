@@ -4,4 +4,15 @@
     <string name="title_activity_main">Strata</string>
     <string name="package_name">io.github.danielwilkinson03.strata</string>
     <string name="custom_url_scheme">io.github.danielwilkinson03.strata</string>
+    <string name="widget_name">Your matches</string>
+    <string name="widget_about">Whose turn it is, and the time left</string>
+    <string name="widget_sign_in">Open Strata and sign in to see your matches here</string>
+    <string name="widget_loading">Looking up your matches…</string>
+    <string name="widget_empty">No matches with friends right now</string>
+    <string name="widget_time_up">Time is up</string>
+    <string name="widget_title">Turn %1$d · %2$s</string>
+    <string name="widget_more">and %1$d more</string>
+    <string name="widget_sample_status">Your move</string>
+    <string name="widget_sample_clock">9:41:07</string>
+    <string name="widget_sample_title">Turn 42 · Ann and Ben</string>
 </resources>

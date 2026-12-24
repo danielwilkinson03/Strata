@@ -46,4 +46,9 @@ describe('national dress', () => {
     for (const name of modelNames().filter((n) => /^units\/.+\//.test(n)))
       expect(shown, name).toContain(name);
   });
+
+  it("has a model for every country's own unit", () => {
+    const own = Object.keys(UNITS).filter((id) => 'replaces' in UNITS[id as keyof typeof UNITS]);
+    for (const id of own) expect(hasModel(`units/${id}`), id).toBe(true);
+  });
 });
