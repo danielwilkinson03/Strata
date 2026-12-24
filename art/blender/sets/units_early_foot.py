@@ -78,6 +78,18 @@ def scout_moves(name):
     )
 
 
+def closed_helmet(bronze):
+    """The Corinthian kind, with a narrow opening for eyes and mouth."""
+    loft(
+        [((0, -0.01, 1.575), 0.118, 0.15), ((0, -0.01, 1.66), 0.142, 0.175), ((0, 0, 1.76), 0.158, 0.18), ((0, 0.004, 1.85), 0.15, 0.17), ((0, 0.006, 1.925), 0.1, 0.115), ((0, 0.006, 1.955), 0.015, 0.015)],
+        bronze, "head", 14,
+    )
+    for k in (-1, 1):
+        ball((0.036, 0.02, 0.02), (k * 0.055, -0.172, 1.752), E.dark(), "head", 1)
+    box((0.026, 0.03, 0.14), (0, -0.172, 1.645), E.dark(), "head", 0)
+    box((0.03, 0.03, 0.1), (0, -0.188, 1.745), bronze, "head", 0.008)
+
+
 def spearman():
     bronze = M.bronze()
     P.body(0, legs=M.skin(0), boots=M.leather("#6a4527"), bare_arms=True, girth=1.05, hair="#2c1d14", beard="hood", face=False)
@@ -93,15 +105,7 @@ def spearman():
     for k in (-1, 1):
         box((0.1, 0.27, 0.03), (k * 0.14, -0.015, 1.5), M.trim_cloth(), "chest", 0.012, (0, k * 12, 0))
     P.greaves(bronze)
-    # Closed helmet with the narrow opening for eyes and mouth, and a crest.
-    loft(
-        [((0, -0.01, 1.575), 0.118, 0.15), ((0, -0.01, 1.66), 0.142, 0.175), ((0, 0, 1.76), 0.158, 0.18), ((0, 0.004, 1.85), 0.15, 0.17), ((0, 0.006, 1.925), 0.1, 0.115), ((0, 0.006, 1.955), 0.015, 0.015)],
-        bronze, "head", 14,
-    )
-    for k in (-1, 1):
-        ball((0.036, 0.02, 0.02), (k * 0.055, -0.172, 1.752), E.dark(), "head", 1)
-    box((0.026, 0.03, 0.14), (0, -0.172, 1.645), E.dark(), "head", 0)
-    box((0.03, 0.03, 0.1), (0, -0.188, 1.745), bronze, "head", 0.008)
+    closed_helmet(bronze)
     E.crest(M.trim_cloth())
     # The large round shield, with a star.
     c = L + V((0.0, -0.07, 0.02))
@@ -128,11 +132,8 @@ def spearman_moves(name):
     )
 
 
-def swordsman():
-    steel, bronze = M.steel(), M.bronze()
-    P.body(2, legs=M.skin(2), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), girth=1.06, hair="#3a2618")
-    E.tunic(M.main_cloth(), 0.6, 1.3)
-    # Overlapping iron hoops round the body.
+def hoops(steel):
+    """Overlapping iron hoops round the body and over the shoulders, as Roman soldiers wore."""
     for i in range(5):
         z = 1.08 + i * 0.062
         g = 1.12 + 0.012 * i
@@ -141,6 +142,24 @@ def swordsman():
     for k, s in ((-1, "R"), (1, "L")):
         for i in range(3):
             ball((0.1 - 0.008 * i, 0.112 - 0.004 * i, 0.05), (k * (0.215 + 0.045 * i), 0, 1.475 - 0.045 * i), steel, f"upper.{s}" if i else "chest", 1, (0, k * (26 + 14 * i), 0))
+
+
+def scutum(rim):
+    """The long curved shield of a Roman soldier. Returns where its middle is."""
+    c = L + V((-0.02, -0.12, 0.0))
+    E.bent([(z, -0.33, 0.33) for z in (-0.5, 0, 0.5)], M.main_paint(), c, "tool.L", 0.75, 0.035)
+    for z in (-0.5, 0.5):
+        E.bent([(z - 0.022, -0.34, 0.34), (z + 0.022, -0.34, 0.34)], rim, c, "tool.L", 0.75, 0.055)
+    for x in (-0.335, 0.335):
+        box((0.035, 0.055, 1.02), c + V((x, 1.5 * x * x, 0)), rim, "tool.L", 0.008)
+    return c
+
+
+def swordsman():
+    steel, bronze = M.steel(), M.bronze()
+    P.body(2, legs=M.skin(2), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), girth=1.06, hair="#3a2618")
+    E.tunic(M.main_cloth(), 0.6, 1.3)
+    hoops(steel)
     E.collar(M.trim_cloth(), 0.17, 1.48, 1.575)
     # Belt with hanging studded straps.
     loft([((0, 0, 1.03), 0.2, 0.155), ((0, 0, 1.09), 0.2, 0.155)], M.leather("#5a3018"), "hips", 14, power=2.4)
@@ -153,13 +172,7 @@ def swordsman():
     E.cheeks(steel, 1.61)
     tube([(0, 0, 1.94), (0, 0, 2.02)], 0.018, bronze, "head", 6)
     E.crest(M.trim_cloth(), 1.98, 0.13, 0.07, low=1.83)
-    # The long curved shield.
-    c = L + V((-0.02, -0.12, 0.0))
-    E.bent([(z, -0.33, 0.33) for z in (-0.5, 0, 0.5)], M.main_paint(), c, "tool.L", 0.75, 0.035)
-    for z in (-0.5, 0.5):
-        E.bent([(z - 0.022, -0.34, 0.34), (z + 0.022, -0.34, 0.34)], bronze, c, "tool.L", 0.75, 0.055)
-    for x in (-0.335, 0.335):
-        box((0.035, 0.055, 1.02), c + V((x, 1.5 * x * x, 0)), bronze, "tool.L", 0.008)
+    c = scutum(bronze)
     for k in (-1, 1):
         E.bent([(z, min(k * 0.03, k * 0.25), max(k * 0.03, k * 0.25)) for z in (-0.04, 0.04)], M.trim_paint(), c, "tool.L", 0.75, 0.02, 0.018, 3)
         for z0 in (0.12, -0.12):
@@ -353,7 +366,7 @@ def pikeman():
     pikeman_moves("pikeman")
 
 
-def pikeman_moves(name):
+def pikeman_moves(name, **more):
     idle = held({**STANCE, "hand_R": (-0.25, -0.34, -0.34), "tool_R": (0.06, -0.06, 1), "elbow_L": (0.8, 0.4, -0.7), "chest": (3, 0, -8), "head": (-2, 0, 8)}, 0.36)
     walk = held({**idle, "hand_R": (-0.24, -0.3, -0.36), "tool_R": (0.12, 0.16, 1)}, 0.34)
     level = held({"hand_R": (-0.26, -0.02, -0.16), "tool_R": (0.34, -0.94, 0.0)}, 0.4)
@@ -367,7 +380,7 @@ def pikeman_moves(name):
             (0.62, {}),
             (1, idle),
         ],
-        0.42, walk=walk, step={"swing": 0},
+        0.42, walk=walk, step={"swing": 0}, **more,
     )
 
 
