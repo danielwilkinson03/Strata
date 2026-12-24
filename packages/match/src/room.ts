@@ -13,6 +13,7 @@ import {
   DEFAULT_WORLD,
   type Difficulty,
   deserialize,
+  type GameEvent,
   type GameState,
   NewerSave,
   nextStep,
@@ -210,6 +211,15 @@ export class Room {
   /** The account in each taken seat. */
   members(): string[] {
     return this.meta?.seats.map((s) => s.uid) ?? [];
+  }
+
+  /** The account and state of each player's seat in a running match, or null before it starts. Bots are not in it. */
+  people(): { uid: string; away: boolean }[] | null {
+    return this.game && this.meta ? this.meta.seats.map(({ uid, away }) => ({ uid, away })) : null;
+  }
+  /** The news a player was given over the last turns. */
+  newsOf(seat: number): readonly GameEvent[] {
+    return this.game?.players[seat]?.events ?? [];
   }
 
   /** The match as last saved, for a backup. Null if there is no match here. */

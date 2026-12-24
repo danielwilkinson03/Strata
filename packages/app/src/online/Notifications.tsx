@@ -103,8 +103,16 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
   /** Shows the change at once, then what the server made of it. */
   const change = async (what: AlertChange): Promise<boolean> => {
     setProblem('');
-    const { on, hours } = what;
-    setNow((old) => old && { ...old, ...(on === undefined ? {} : { on }), ...(hours ? { hours } : {}) });
+    const { on, hours, chat } = what;
+    setNow(
+      (old) =>
+        old && {
+          ...old,
+          ...(on === undefined ? {} : { on }),
+          ...(hours ? { hours } : {}),
+          ...(chat === undefined ? {} : { chat }),
+        },
+    );
     waiting.current++;
     const reply = await alerts.choices(what);
     waiting.current--;
@@ -198,6 +206,9 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
                 </fieldset>
               )}
             </>
+          )}
+          {toggle(now.chat, 'Messages', 'When a friend writes to you, without saying what', () =>
+            change({ chat: !now.chat }),
           )}
           {permission === 'granted' && now.ready && (
             <button type="button" className="big quiet" onClick={() => void test()}>

@@ -32,7 +32,9 @@ export function Sheet({ title, onClose, onBack, covered = false, tall, top, foot
   }, []);
   const keepInside = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab') return;
-    const stops = box.current!.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input');
+    const stops = box.current!.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input, textarea',
+    );
     const [first, last] = [stops[0], stops[stops.length - 1]];
     const at = document.activeElement;
     if (e.shiftKey ? at === first || at === box.current : at === last) {

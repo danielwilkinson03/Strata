@@ -1,4 +1,7 @@
 import { ERAS, type View } from '@strata/engine';
+import { Fragment } from 'react';
+import { Cheers } from '../../chat/Chat.tsx';
+import type { Chat } from '../../chat/useChat.ts';
 import { newsSince } from '../../guide/recap.ts';
 import { plural } from '../../text.ts';
 import { useBack } from '../../ui/back.ts';
@@ -12,8 +15,15 @@ export function NewsSheet({
   since,
   away,
   go,
+  chat,
   ...place
-}: Place & { view: View; since: number; away: boolean; go: (at: number) => void }) {
+}: Place & {
+  view: View;
+  since: number;
+  away: boolean;
+  go: (at: number) => void;
+  chat: Chat | null;
+}) {
   const turns = newsSince(view, since);
   const missed = view.turn - since;
   const older = away && turns.length > 0 && view.you.events[0]!.turn > since;
@@ -30,17 +40,19 @@ export function NewsSheet({
         <section key={t.turn}>
           <h4>Turn {t.turn}</h4>
           {t.items.map((n, i) => (
-            <button
-              type="button"
-              // biome-ignore lint/suspicious/noArrayIndexKey: news never reorders within a turn
-              key={i}
-              className="line"
-              data-tone={n.tone}
-              disabled={n.at === undefined}
-              onClick={() => (n.place ? place.open({ at: 'place', id: n.place }) : go(n.at!))}
-            >
-              {n.text}
-            </button>
+            // biome-ignore lint/suspicious/noArrayIndexKey: news never reorders within a turn
+            <Fragment key={i}>
+              <button
+                type="button"
+                className="line"
+                data-tone={n.tone}
+                disabled={n.at === undefined}
+                onClick={() => (n.place ? place.open({ at: 'place', id: n.place }) : go(n.at!))}
+              >
+                {n.text}
+              </button>
+              {chat && n.topic && <Cheers topic={n.topic} chat={chat} view={view} />}
+            </Fragment>
           ))}
         </section>
       ))}
