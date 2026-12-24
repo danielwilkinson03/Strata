@@ -264,12 +264,10 @@ try {
   await close();
   await button('Rivals').tap();
   await shot('10-rivals');
-  const towns = page.getByText('Independent towns');
-  if (await towns.count()) {
-    await towns.scrollIntoViewIfNeeded();
-    await page.locator('.sheet .list').evaluate((e) => e.scrollTo(0, e.scrollHeight));
-    await shot('11-towns');
-  }
+  await page.getByRole('tab', { name: 'Towns' }).tap();
+  await shot('11-towns');
+  await page.getByRole('tab', { name: 'Winning' }).tap();
+  await shot('12-winning');
   await close();
   await button('Country').tap();
   await shot('13-country');

@@ -1,0 +1,231 @@
+/**
+ * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
+ * between countries by tapping: answering a deal, offering one, ending a treaty, sending a spy, voting in the
+ * World Council and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
+ */
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import {
+  councilTurns,
+  createMatch,
+  dealTurns,
+  type GameState,
+  nextStep,
+  noTerms,
+  runStep,
+  seededRng,
+  serialize,
+  TECH_IDS,
+  viewFor,
+} from '@strata/engine';
+import { preview } from 'vite';
+import { TIPS } from '../packages/app/src/guide/tips.ts';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+mkdirSync(path('shots'), { recursive: true });
+
+function stage(): GameState {
+  const rng = seededRng(33);
+  const s = createMatch({ speed: 'quick', seats: [] }, rng);
+  const vote = councilTurns(s.turnLimit)[1]!;
+  while (s.turn < vote) runStep(s, nextStep(s)!, rng);
+  const [me, ally, trader, rival] = s.players as [
+    GameState['players'][0],
+    GameState['players'][0],
+    GameState['players'][0],
+    GameState['players'][0],
+  ];
+  Object.assign(me, { kind: 'human', name: 'Ann', gold: 900, techs: [...TECH_IDS], projects: ['satellite'] });
+  s.wars = {};
+  for (const p of s.players) {
+    p.met = s.players.map((o) => o.seat).filter((o) => o !== p.seat);
+    p.known = p.known.map((k, i) => k ?? me.known[i] ?? null);
+    p.society.renown = s.players.map((o) => Math.round(o.society.total * 0.6));
+  }
+  // So that rival cities are on Ann's map.
+  me.known = me.known.map((k, i) => k ?? s.players.map((p) => p.known[i]).find(Boolean) ?? null);
+  s.pacts = [
+    { kind: 'alliance', pair: [0, ally.seat], since: s.turn - 20 },
+    { kind: 'borders', pair: [0, trader.seat], since: s.turn - 9 },
+  ];
+  s.flows = [
+    { from: trader.seat, to: 0, gold: 6, since: s.turn - 3, until: s.turn + dealTurns(s.speed) - 3 },
+  ];
+  me.proposals = {
+    [trader.seat]: {
+      give: { ...noTerms(), gold: Math.min(80, Math.floor(trader.gold)), income: 4 },
+      take: { ...noTerms(), gold: 25 },
+      pacts: ['research'],
+    },
+  };
+  trader.techs = [...TECH_IDS];
+  me.spies = [0, 1].map((skill) => ({
+    id: `spy${skill}`,
+    skill,
+    city: null,
+    mission: null,
+    due: null,
+    next: null,
+  }));
+  s.council.leader = rival.seat;
+  s.council.last = {
+    turn: councilTurns(s.turnLimit)[0]!,
+    needed: 9,
+    votes: s.players.map((p) => ({ seat: p.seat, to: p.seat === 4 ? null : rival.seat, count: 2 })),
+  };
+  s.treasures['lewis-chessmen'] = { owner: 0, city: null };
+  return s;
+}
+
+const scene = stage();
+const before = viewFor(scene, 0);
+const meta = {
+  version: 1,
+  id: 'practice',
+  status: 'playing',
+  speed: 'quick',
+  seats: [{ uid: 'me', name: 'Ann', civ: scene.players[0]!.civ }],
+  deadline: null,
+  active: true,
+  idleTurns: 0,
+};
+const saved = JSON.stringify({ meta: JSON.stringify(meta), state: serialize(scene) });
+
+const server = await preview({ root: path('packages/app'), preview: { port: 4197 } });
+const browser = await chromium.launch();
+const problems: string[] = [];
+try {
+  const page = await browser.newPage({
+    viewport: { width: 427, height: 952 },
+    deviceScaleFactor: 3,
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', (e: Error) => problems.push(e.message));
+  const shot = async (name: string) => {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${path('shots')}/${name}.png` });
+  };
+  const button = (name: string | RegExp) => page.getByRole('button', { name }).first();
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  const view = () => page.evaluate(() => (globalThis as any).strataTest.view());
+  const tab = (name: string | RegExp) => page.getByRole('tab', { name }).tap();
+  /** Scrolls the open panel, as a share of its length. */
+  const scroll = (share: number) =>
+    // biome-ignore lint/suspicious/noExplicitAny: runs in the page
+    list.evaluate((e: any, n: number) => e.scrollTo(0, e.scrollHeight * n), share);
+  const list = page.locator('.sheet:not([data-covered]) .list');
+  const close = () => page.getByRole('button', { name: 'Close', exact: true }).last().tap();
+  /** Waits until the match itself holds what was tapped. */
+  const until = async (what: string, test: (you: ReturnType<typeof viewFor>['you']) => boolean) => {
+    for (let i = 0; i < 40; i++) {
+      if (test((await view()).you)) return;
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`Never happened: ${what}`);
+  };
+
+  const endTurn = async () => {
+    await button(/^End turn/).tap();
+    const anyway = button('End turn anyway');
+    await page.waitForTimeout(300);
+    if (await anyway.isVisible()) await anyway.tap();
+  };
+
+  const url = server.resolvedUrls!.local[0]!;
+  await page.goto(url);
+  await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
+  // Beginner tips would sit on top of the screens.
+  const tips = JSON.stringify(TIPS.map((t) => t.id));
+  await page.evaluate((all: string) => localStorage.setItem('strata.tips', all), tips);
+  await page.goto(`${url}?test&seed=5`);
+  await button(/^Continue practice/).tap();
+  await page.waitForFunction(() => 'strataTest' in globalThis);
+  await page.waitForTimeout(700);
+  await button('Close news')
+    .tap({ timeout: 1000 })
+    .catch(() => {});
+
+  const trader = before.players[2]!;
+  await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
+  await page.getByText(`${trader.name} offers you a deal`).waitFor();
+  await shot('50-rivals');
+  await button('See their deal').tap();
+  await shot('51-their-deal');
+  await button('Accept').tap();
+  await until('accepting the deal', (you) => you.plan.accept[2] === 25);
+  await button(/^End it, with/).tap();
+  await until('ending the treaty', (you) => you.plan.leave.length === 1);
+  await button('More: Gold').tap();
+  await button('Lewis Chessmen').tap();
+  await scroll(0.45);
+  await shot('52-build-a-deal');
+  await scroll(1);
+  await button('More: Their gold each turn').tap();
+  await shot('53-ask');
+  await button('Offer this deal').tap();
+  await until('offering a deal', (you) => you.plan.deals[2]?.give.treasures.length === 1);
+  await scroll(1);
+  await shot('54-offered');
+  await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
+
+  await tab(/^Towns/);
+  await shot('55-towns');
+  await tab(/^Spies/);
+  await button('Choose a mission').tap();
+  await shot('56-spies');
+  await button(/^Steal plans/).tap();
+  await shot('57-where');
+  await page.locator('.sheet .rival button.row').first().tap();
+  await until('sending the spy', (you) => !!you.spies[0]!.next);
+  await tab(/^Vote/);
+  await page.locator('.sheet .rival button.row').first().tap();
+  await until('voting', (you) => you.plan.vote === 0);
+  await shot('58-vote');
+  await scroll(0.5);
+  await shot('59-winning');
+  await close();
+
+  const home = before.cities.find((c) => c.own)!;
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
+  await page.locator('.card .gold').tap();
+  await page.getByText('Space projects').waitFor();
+  await shot('60-space-projects');
+  await button(/^Moon Landing/).tap();
+
+  await endTurn();
+  await page.getByText(new RegExp(`^Turn ${before.turn + 1}/`)).waitFor();
+  await page.waitForTimeout(500);
+  const after = await view();
+  if (!after.players[2].pacts.some((p: { kind: string }) => p.kind === 'research'))
+    throw new Error('The deal was not carried out');
+  if (!after.you.spies[0].city) throw new Error('The spy never left');
+  await shot('61-news');
+  await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
+  await shot('62-after');
+  await tab(/^Spies/);
+  await shot('63-spy-at-work');
+  await tab(/^Winning/);
+  await shot('64-winning');
+} catch (error) {
+  problems.push(String(error));
+  await browser
+    .contexts()[0]
+    ?.pages()[0]
+    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+} finally {
+  await browser.close();
+  await server.close();
+}
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exit(1);
+}
+console.log(
+  'Deals, treaties, spies, the council vote and space projects all worked. Pictures are in shots/.',
+);
+process.exit(0);

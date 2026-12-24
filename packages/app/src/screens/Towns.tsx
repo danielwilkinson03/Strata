@@ -17,7 +17,6 @@ export function Towns(props: Props) {
   if (!towns.length) return null;
   return (
     <>
-      <h3>Independent towns</h3>
       {towns.map((t) => (
         <TownRow key={t.owner} town={t} {...props} />
       ))}

@@ -127,7 +127,7 @@ function Culture({ view }: { view: View }) {
     <>
       <p className="note">
         {techs.includes(RENOWN_TECH)
-          ? `Your wonders, treasures on display and settled artists make ${renown} renown a turn. It has to grow past all the culture the other country ever made.`
+          ? `Your wonders, treasures on display and settled artists make ${Math.round(renown)} renown a turn. It has to grow past all the culture the other country ever made.`
           : `Your culture starts to travel once you know ${techDef(RENOWN_TECH).name}.`}
       </p>
       <h4>Your renown abroad</h4>
@@ -142,7 +142,7 @@ function Culture({ view }: { view: View }) {
               note={
                 mine.have > 0 && mine.have >= mine.need
                   ? 'favourite'
-                  : `${mine.have} of ${mine.need}${mine.gain > 0 ? `, +${mine.gain}` : ''}`
+                  : `${mine.have} of ${mine.need}${mine.gain > 0 ? `, +${Math.round(mine.gain)}` : ''}`
               }
             />
           ) : (

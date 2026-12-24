@@ -103,7 +103,7 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
           <>
             <button
               type="button"
-              className={spy.city ? '' : 'gold'}
+              className={spy.city || picking ? '' : 'gold'}
               disabled={locked}
               aria-expanded={picking !== null}
               onClick={() => setPicking(picking ? null : 'mission')}

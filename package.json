@@ -21,6 +21,7 @@
     "shots": "node tools/screenshots.mjs",
     "online-check": "node tools/online-check.mjs",
     "combat-check": "node tools/combat-check.ts",
+    "talks-check": "node tools/talks-check.ts",
     "audio": "node tools/audio/build.ts",
     "simulate": "node tools/simulate.ts"
   },

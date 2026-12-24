@@ -1307,8 +1307,11 @@ summary {
 .terms dt {
   flex: none;
 }
-.terms dd {
-  text-align: right;
+.terms div:last-child {
+  font-weight: inherit;
+}
+.chips + .note {
+  margin-top: 12px;
 }
 .rival .row {
   background: var(--raised);
