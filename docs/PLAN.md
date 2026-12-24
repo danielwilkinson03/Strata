@@ -92,6 +92,10 @@ A tool that plays hundreds of bot matches at once (`npm run balance`), and the c
 
 A security review, whole online matches at every speed with the server cut off again and again, limits on graphics memory, and a finished Android build signed with one permanent key. How it runs and feels on a real phone is for Daniel to check.
 
+## Done: piece 22, chat
+
+Messages to everyone or to one player, reactions to messages and to shared news, mute, delete, and a notification that never says who wrote.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -153,6 +157,9 @@ Daniel can change any of these.
 | When does a wonder get a film? | When you finish one yourself, after the battles of that turn. It lasts 16 seconds, can be skipped, and can be watched again from the city's overview. A rival's wonder is only news, because its place may be secret. With "Less movement" on, the story appears without a film. |
 | What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
+| Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
+| Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
+| What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
 
@@ -163,7 +170,7 @@ Daniel can change any of these.
 | 19 | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
 | 20 | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
 | 21 | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
-| 22 | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
+| 22 ✓ | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
 | 24 ✓ | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
 | 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Delivered in sets. The special units of piece 17 are the last set | `art`, `map/models`, `formation.ts` | nothing |

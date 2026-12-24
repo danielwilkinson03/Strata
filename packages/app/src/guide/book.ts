@@ -454,6 +454,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'chat',
+    'Messages',
+    [
+      'In a match with friends, the speech bubble at the top opens your messages. Write to everyone, or pick a name to write to one player in private. Nobody else can see a private message, or that there is one. Bots never read any.',
+      'Tap a message to react to it, or to delete it if it is yours. A deleted message disappears for everyone, and only shows that something was there.',
+      'You can also react to news that others heard too, such as a finished wonder or a war between the two of you.',
+      'Mute hides everything a player writes, and they are not told. You find it in your conversation with them.',
+      'Promises in messages bind nobody. To make a deal the game enforces, use Treaties and trade under Rivals.',
+    ],
+  ],
+  [
     'bots',
     'Computer opponents',
     [

@@ -2,6 +2,8 @@ import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatchSound } from '../audio/useSound.ts';
+import { ChatButton, ChatSheet, Cheers, friendsIn } from '../chat/Chat.tsx';
+import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
@@ -42,6 +44,9 @@ interface Props {
   match: MatchUpdate;
   act: (turn: number, action: Action) => Promise<boolean>;
   onLeave: () => void;
+  /** Null in a practice match. */
+  chat: Chat | null;
+  openChat?: number | undefined;
 }
 
 /** The time now, refreshed often enough for a countdown in minutes. */
@@ -54,8 +59,9 @@ function useClock(): number {
   return now;
 }
 
-export function Game({ match, act, onLeave }: Props) {
+export function Game({ match, act, onLeave, openChat, ...props }: Props) {
   const { view } = match;
+  const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
   useMatchSound(view, () => map.current?.motion ?? false);
   const host = useRef<HTMLDivElement>(null);
@@ -239,6 +245,10 @@ export function Game({ match, act, onLeave }: Props) {
   useEffect(() => {
     if (over) setPanels([{ at: 'ending' }]);
   }, [over]);
+  // After the panels a turn opens with, so that it lies on top of them.
+  useEffect(() => {
+    if (openChat) setPanels((p) => [...p.filter((o) => o.at !== 'chat'), { at: 'chat' }]);
+  }, [openChat]);
 
   const news = useMemo(() => newsSince(view, view.turn - 1).flatMap((t) => t.items), [view]);
   const [read, setRead] = useState(0);
@@ -349,6 +359,15 @@ export function Game({ match, act, onLeave }: Props) {
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+      case 'chat':
+        return chat ? (
+          <ChatSheet
+            key={key}
+            {...rest}
+            {...{ view, chat }}
+            {...(panel.to === undefined ? {} : { first: panel.to })}
+          />
+        ) : null;
       case 'society':
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
@@ -362,6 +381,7 @@ export function Game({ match, act, onLeave }: Props) {
             since={panel.since}
             away={panel.away ?? false}
             go={(at) => goTo({}, at)}
+            chat={chat}
           />
         );
       case 'era':
@@ -433,32 +453,35 @@ export function Game({ match, act, onLeave }: Props) {
           <Amount icon="science" label="science a turn" value={signed(Math.round(you.income.science))} />
           <Amount icon="culture" label="culture a turn" value={signed(Math.round(you.income.culture))} />
         </header>
-        <button
-          type="button"
-          ref={top}
-          className="research"
-          data-hint="research"
-          onClick={() => only({ at: 'research' })}
-        >
-          {you.research ? (
-            <>
-              <span>
-                {TECHS[you.research].name}
-                {you.goal && you.goal !== you.research && <small> towards {TECHS[you.goal].name}</small>}
-              </span>
-              <Progress
-                share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
-                note={studyTime(
-                  view,
-                  researchCost(you.research, view.speed),
-                  you.progress[you.research] ?? 0,
-                )}
-              />
-            </>
-          ) : (
-            <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
-          )}
-        </button>
+        <div className="tops">
+          <button
+            type="button"
+            ref={top}
+            className="research"
+            data-hint="research"
+            onClick={() => only({ at: 'research' })}
+          >
+            {you.research ? (
+              <>
+                <span>
+                  {TECHS[you.research].name}
+                  {you.goal && you.goal !== you.research && <small> towards {TECHS[you.goal].name}</small>}
+                </span>
+                <Progress
+                  share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
+                  note={studyTime(
+                    view,
+                    researchCost(you.research, view.speed),
+                    you.progress[you.research] ?? 0,
+                  )}
+                />
+              </>
+            ) : (
+              <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
+            )}
+          </button>
+          {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
+        </div>
 
         {mapless && (
           <p className="speed">
@@ -494,6 +517,7 @@ export function Game({ match, act, onLeave }: Props) {
                   >
                     {n.text}
                   </button>
+                  {chat && n.topic && <Cheers topic={n.topic} chat={chat} view={view} />}
                 </li>
               ))}
             </ul>
