@@ -1,0 +1,156 @@
+import { DurableObject } from 'cloudflare:workers';
+import { type CivId, type SpeedId, secureRng } from '@strata/engine';
+import { Room, type RoomResult, SNAPSHOTS_KEPT, type Store, type Summary, type Update } from '@strata/match';
+import type { Env } from './env.ts';
+
+class SqlStore implements Store {
+  constructor(private readonly storage: DurableObjectStorage) {
+    storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS saved (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS actions (
+        seat INTEGER NOT NULL, id TEXT NOT NULL, turn INTEGER NOT NULL, at INTEGER NOT NULL, action TEXT NOT NULL,
+        PRIMARY KEY (seat, id)
+      ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS snapshots (turn INTEGER PRIMARY KEY, state TEXT NOT NULL);
+    `);
+  }
+  atomically<T>(work: () => T): T {
+    return this.storage.transactionSync(work);
+  }
+  read(key: string): string | null {
+    const row = this.storage.sql
+      .exec<{ value: string }>('SELECT value FROM saved WHERE key = ?', key)
+      .toArray()[0];
+    return row?.value ?? null;
+  }
+  write(key: string, value: string): void {
+    this.storage.sql.exec('INSERT OR REPLACE INTO saved VALUES (?, ?)', key, value);
+  }
+  hasAction(seat: number, id: string): boolean {
+    return (
+      this.storage.sql.exec('SELECT 1 FROM actions WHERE seat = ? AND id = ?', seat, id).toArray().length > 0
+    );
+  }
+  addAction(seat: number, id: string, turn: number, at: number, action: string): void {
+    this.storage.sql.exec('INSERT INTO actions VALUES (?, ?, ?, ?, ?)', seat, id, turn, at, action);
+  }
+  addSnapshot(turn: number, state: string): void {
+    this.storage.sql.exec('INSERT OR REPLACE INTO snapshots VALUES (?, ?)', turn, state);
+    this.storage.sql.exec('DELETE FROM snapshots WHERE turn <= ?', turn - SNAPSHOTS_KEPT);
+  }
+}
+
+export interface Reply {
+  result: RoomResult;
+  /** When this was put together, so an app can ignore one that arrives late. */
+  at: number;
+  update: Update | null;
+}
+
+/**
+ * One match, alone in its own small database. Cloudflare runs it one request at a time, so two players can
+ * never change the match at the same moment.
+ */
+export class MatchObject extends DurableObject<Env> {
+  private readonly room: Room;
+  private lastAt = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.room = new Room(new SqlStore(ctx.storage), secureRng(), () => Date.now());
+  }
+
+  async create(id: string, uid: string, name: string, civ: CivId | null, speed: SpeedId): Promise<Reply> {
+    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed));
+  }
+  async join(uid: string, name: string, civ: CivId | null): Promise<Reply> {
+    return this.run(uid, () => this.room.join({ uid, name, civ }));
+  }
+  async start(uid: string): Promise<Reply> {
+    return this.run(uid, () => this.room.start(uid));
+  }
+  async act(uid: string, request: { id: unknown; turn: unknown; action: unknown }): Promise<Reply> {
+    return this.run(uid, () => this.room.act(uid, request));
+  }
+  async look(uid: string): Promise<Reply> {
+    const member = this.room.updateFor(uid) !== null;
+    return this.run(uid, () => (member ? { ok: true } : { ok: false, error: 'not-found' }));
+  }
+  async summary(uid: string): Promise<Summary | null> {
+    return this.room.summaryFor(uid);
+  }
+
+  /** Opens a live connection. The outer server has already checked who `uid` is. */
+  override async fetch(request: Request): Promise<Response> {
+    const uid = request.headers.get('X-Strata-User');
+    if (!uid || !this.room.updateFor(uid)) return new Response('Not found', { status: 404 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server, [uid]);
+    server.serializeAttachment({ uid });
+    this.send(server, uid);
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+      headers: { 'Sec-WebSocket-Protocol': 'strata' },
+    });
+  }
+
+  /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
+  override async alarm(): Promise<void> {
+    this.settle();
+  }
+  // Live connections only carry news to players. Anything they send is ignored.
+  override webSocketMessage(): void {}
+  override webSocketClose(ws: WebSocket): void {
+    ws.close();
+  }
+
+  private run(uid: string, work: () => RoomResult): Reply {
+    const result = work();
+    // Booked before moving on, so that if the server stops here the alarm finishes the turn by itself.
+    this.bookAlarm();
+    this.settle();
+    return { result, at: this.stamp(), update: this.room.updateFor(uid) };
+  }
+
+  private settle(): void {
+    try {
+      this.room.advance();
+    } catch (error) {
+      // Nothing half-done was saved. The player's own action already was, so try the rest again shortly.
+      console.error('Turn could not finish, will retry', error);
+      void this.ctx.storage.setAlarm(Date.now() + 5_000);
+      return;
+    }
+    this.bookAlarm();
+    for (const ws of this.ctx.getWebSockets()) {
+      const { uid } = ws.deserializeAttachment() as { uid: string };
+      this.send(ws, uid);
+    }
+  }
+
+  private bookAlarm(): void {
+    const at = this.room.nextWake();
+    if (at === null) void this.ctx.storage.deleteAlarm();
+    else void this.ctx.storage.setAlarm(at);
+  }
+
+  private stamp(): number {
+    this.lastAt = Math.max(this.lastAt + 1, Date.now());
+    return this.lastAt;
+  }
+
+  private readonly sent = new WeakMap<WebSocket, string>();
+  /** Sends a player their view, but only if it changed, so silence never hints at what rivals are doing. */
+  private send(ws: WebSocket, uid: string): void {
+    const update = this.room.updateFor(uid);
+    const json = JSON.stringify(update);
+    if (!update || this.sent.get(ws) === json) return;
+    this.sent.set(ws, json);
+    try {
+      ws.send(`{"at":${this.stamp()},"update":${json}}`);
+    } catch {
+      // The phone has gone. It asks for the latest when it reconnects.
+    }
+  }
+}

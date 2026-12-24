@@ -19,14 +19,5 @@ export const SPEEDS = {
 
 export type SpeedId = keyof typeof SPEEDS;
 
-/** Time limits per turn, in seconds. There is always one, so an absent player can never stall a match. */
-export const TURN_LIMITS = {
-  '3m': { name: '3 minutes', seconds: 180, blurb: 'Playing live together' },
-  '10m': { name: '10 minutes', seconds: 600, blurb: 'Live, at a relaxed pace' },
-  '2h': { name: '2 hours', seconds: 7_200, blurb: 'Several turns through the day' },
-  '12h': { name: '12 hours', seconds: 43_200, blurb: 'Sleep through without missing a turn' },
-  '24h': { name: '24 hours', seconds: 86_400, blurb: 'At least one turn a day' },
-  '72h': { name: '3 days', seconds: 259_200, blurb: 'No rush' },
-} as const;
-
-export type TurnLimitId = keyof typeof TURN_LIMITS;
+/** How long everyone has for a turn before a bot finishes it for them. Daniel set this to 12 hours. */
+export const TURN_LIMIT_MS = 12 * 60 * 60 * 1000;
