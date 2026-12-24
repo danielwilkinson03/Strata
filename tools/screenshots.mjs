@@ -108,28 +108,82 @@ try {
   // Play on, choosing whatever is offered first, to see a developed country.
   const slow = [];
   let eras = 0;
-  for (let turn = 2; turn < 90; turn++) {
-    if (await page.locator('.sheet').isVisible()) break;
-    if (await page.locator('.moment').isVisible()) {
-      if (!eras++) await shot('08-new-era');
-      await button('Continue').tap();
+  let wonders = 0;
+  // A new era and a finished wonder each open a panel at the start of a turn.
+  const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
+  const celebrate = async () => {
+    for (let i = 0; i < 3; i++) {
+      if (await page.locator('.moment').isVisible()) {
+        if (!eras++) await shot('08-new-era');
+        await button('Continue').tap();
+      } else if (await story.isVisible()) {
+        if (!wonders++) await shot('28-wonder');
+        await story.getByRole('button', { name: 'Close' }).tap();
+      }
+      await page.waitForTimeout(60);
     }
+  };
+  for (let turn = 2; turn < 90; turn++) {
+    await celebrate();
+    if (await page.locator('.sheet').isVisible()) break;
     for (let i = 0; i < 6; i++) {
       const next = await page.locator('.next').textContent();
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const city = (await view()).cities.filter((c) => c.own).length;
-      const rows = page.locator('.sheet .row');
+      const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
+      const jobs = rows.filter({ hasText: 'room for' }).first();
+      const wonder = page.locator('.sheet [data-kind=wonder]').first();
       const pick =
-        next === 'Choose production' && city < 4 && turn % 9 === 0 && (await settler.count())
+        next === 'Choose production' && city < 3 && turn > 15 && turn % 4 === 0 && (await settler.count())
           ? settler
-          : rows.last();
+          : next === 'Choose production' && turn > 30 && turn % 2 && (await wonder.count())
+            ? wonder
+            : next === 'Choose production'
+              ? (await jobs.count())
+                ? jobs
+                : rows.first()
+              : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
-    const found = button('Found city');
-    if (await found.isVisible()) await found.tap();
+    // Send settlers to the nearest free land, and found a city there.
+    await page.evaluate(async () => {
+      const { view, send } = window.strataTest;
+      const v = view();
+      const { width } = v.grid;
+      const gap = (a, b) => {
+        const across = Math.abs((a % width) - (b % width));
+        return Math.max(
+          Math.min(across, width - across),
+          Math.abs(Math.floor(a / width) - Math.floor(b / width)),
+        );
+      };
+      const scout = v.units.find((x) => x.owner === v.seat && x.type === 'scout' && !x.order);
+      const edge = v.tiles
+        .map((t, i) => ({ t, i }))
+        .filter(({ t, i }) => t && ['grassland', 'plains', 'desert'].includes(t.t) && i !== scout?.at)
+        .filter(({ i }) => [1, -1, width, -width].some((d) => v.tiles[i + d] === null))
+        .sort((a, b) => gap(a.i, scout?.at ?? 0) - gap(b.i, scout?.at ?? 0))[0];
+      if (scout && edge) await send({ type: 'order', unit: scout.id, order: { do: 'move', to: edge.i } });
+      for (const u of v.units.filter((x) => x.owner === v.seat && x.type === 'settler' && !x.order)) {
+        const near = v.cities.some((c) => gap(c.at, u.at) < 5);
+        if (!near && (await send({ type: 'order', unit: u.id, order: { do: 'found' } }))) continue;
+        const free = v.tiles
+          .map((t, i) => ({ t, i }))
+          .filter(
+            ({ t, i }) =>
+              t &&
+              ['grassland', 'plains'].includes(t.t) &&
+              t.o === undefined &&
+              v.cities.every((c) => gap(c.at, i) > 4),
+          )
+          .sort((a, b) => gap(a.i, u.at) - gap(b.i, u.at));
+        for (const { i } of free.slice(0, 5))
+          if (await send({ type: 'order', unit: u.id, order: { do: 'move', to: i } })) break;
+      }
+    });
     const end = page.getByRole('button', { name: /^End turn/ });
     const started = Date.now();
     await end.first().tap();
@@ -142,10 +196,53 @@ try {
   console.log(`Slowest turn: ${Math.max(...slow)} ms`);
   await shot('09-turn-90');
   if (!eras) throw new Error('Reaching a new era was never celebrated');
-  if (await page.locator('.moment').isVisible()) await button('Continue').tap();
+  await celebrate();
+  if (!wonders) throw new Error('No world wonder was finished');
 
   // Every screen that can be opened, each closed again before the next.
   const close = () => button('Close').last().tap();
+
+  // Run a city by hand: every tab, a purchase, a specialist and a trade route.
+  const first = (await view()).cities.find((c) => c.own && Object.keys(c.own.slots).length);
+  if (!first) throw new Error('No city has a building with jobs');
+  const cityNow = async () => (await view()).cities.find((c) => c.id === first.id).own;
+  const until = (what) =>
+    page.waitForFunction(
+      ([id, key]) => {
+        const { own } = window.strataTest.view().cities.find((c) => c.id === id);
+        return key === 'paid' ? own.paid > 0 : key === 'trade' ? own.trade : Object.keys(own.chosen).length;
+      },
+      [first.id, what],
+    );
+  await page.evaluate((id) => window.strataTest.open(id), first.id);
+  await page.locator('.card').waitFor();
+  await page.locator('.card .gold').tap();
+  await page.locator('.sheet .row').first().tap();
+  await page.locator('.sheet').waitFor({ state: 'detached' });
+  await shot('29-city-card');
+  const buy = page.getByRole('button', { name: /^Buy for/ });
+  if ((await buy.count()) && (await buy.isEnabled())) {
+    await buy.tap();
+    await until('paid');
+    await shot('30-bought');
+  }
+  await page.locator('.card .gold').tap();
+  await shot('31-build');
+  await page.getByRole('tab', { name: 'People' }).tap();
+  const more = page.locator('.sheet .stepper').getByRole('button', { name: /^More/ }).first();
+  await more.tap();
+  await until('jobs');
+  await shot('32-people');
+  await page.getByRole('tab', { name: 'Trade' }).tap();
+  const partner = page.locator('.sheet button.row').first();
+  if ((await cityNow()).trade === null && (await partner.count()) && (await partner.isEnabled())) {
+    await partner.tap();
+    await until('trade');
+  }
+  await shot('33-trade');
+  await page.getByRole('tab', { name: 'Overview' }).tap();
+  await shot('34-overview');
+  await close();
   await button('Rivals').tap();
   await shot('10-rivals');
   await close();
@@ -170,6 +267,10 @@ try {
   await page.getByLabel('Search the encyclopedia').fill('iron');
   await shot('20-search');
   // The phone's back gesture steps back one screen at a time.
+  await page.getByLabel('Search the encyclopedia').fill('Petra');
+  await page.locator('.sheet button.row', { hasText: 'Petra' }).first().tap();
+  await shot('35-wonder-entry');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
