@@ -348,7 +348,7 @@ def chariot():
 
     save(
         "units/chariot", cast.rig, {"idle": (2.8, idle), "walk": (0.8, walk), "attack": (1.2, attack), "die": (1.5, die)},
-        texture=768, limit=6800, info={"count": 2, "hit": 0.42, "space": 2.1},
+        texture=768, limit=8000, info={"count": 2, "hit": 0.42, "space": 2.1},
     )
 
 

@@ -43,7 +43,7 @@ def disc_wheel(at, radius, bones, wide=0.05):
     lathe([(0, wide * 2), (radius * 0.2, wide * 1.8), (radius * 0.24, 0), (radius * 0.2, -wide * 1.8), (0, -wide * 2)], M.iron(), bones, 9, at, OUT)
 
 
-def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42, limit=7000, texture=768, die=None):
+def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42):
     """Saves a machine with its crew.
 
     spots: {tag: (where at work, where when pushing)}. poses: {tag: (idle pose, attack keys)}.
@@ -67,7 +67,7 @@ def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42, limit=7000,
 
     save(
         f"units/{name}", cast.rig, {"idle": (2.8, clip("idle")), "walk": (1.0, clip("walk")), "attack": (seconds, clip("attack")), "die": (1.5, clip("die"))},
-        texture=texture, limit=limit, info={"count": 1, "hit": hit},
+        texture=768, limit=8000, info={"count": 1, "hit": hit},
     )
 
 
@@ -304,7 +304,7 @@ def trebuchet():
                 (1, lean),
             ]),
         },
-        machine, seconds=1.9, limit=7600,
+        machine, seconds=1.9,
     )
 
 
@@ -558,7 +558,7 @@ def settler():
 
     save(
         "units/settler", cast.rig, {"idle": (3.0, clip("idle")), "walk": (1.1, clip("walk")), "attack": (1.3, clip("attack")), "die": (1.5, clip("die"))},
-        texture=768, limit=7600, info={"count": 1, "hit": 0.42},
+        texture=768, limit=8000, info={"count": 1, "hit": 0.42},
     )
 
 
