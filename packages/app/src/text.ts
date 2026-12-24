@@ -7,8 +7,10 @@ import {
   type Item,
   type Order,
   parseItem,
+  resourceDef,
   TECHS,
   UNITS,
+  type UnitTypeId,
   type View,
 } from '@strata/engine';
 import type { ClientError } from './client/client.ts';
@@ -19,6 +21,7 @@ export const itemName = (item: Item): string => {
 };
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 export function orderText(order: Order | null | undefined): string {
@@ -194,3 +197,26 @@ export const ERRORS: Record<ClientError, string> = {
   'server-error': 'The game server had a problem. Nothing was lost. Please try again.',
   offline: 'No connection. Nothing was lost. Please try again.',
 };
+
+export const range = ([low, high]: readonly [number, number]): string =>
+  low === high ? `${low}` : `${low} to ${high}`;
+
+/** One line on what a unit does, for its card and the production list. */
+export function strengthText(type: UnitTypeId): string {
+  const u = UNITS[type];
+  const parts = u.nuke
+    ? [`nuclear weapon, used once`, `range ${u.nuke.range}`, `blast ${plural(u.nuke.blast, 'tile')}`]
+    : [
+        ...(u.domain === 'air' ? [] : [`strength ${u.strength}`]),
+        ...(u.ranged
+          ? [
+              `${u.domain === 'air' ? 'strikes' : 'shoots'} for ${u.ranged.strength} within ${plural(u.ranged.range, 'tile')}`,
+            ]
+          : []),
+        ...(u.carries ? [`carries ${u.carries} aircraft`] : []),
+        ...(u.guardsAir ? ['fights aircraft'] : []),
+        ...(u.hidden ? ['hard to spot'] : []),
+      ];
+  if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
+  return parts.join(', ');
+}

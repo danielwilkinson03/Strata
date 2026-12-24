@@ -127,7 +127,7 @@ try {
   await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
   await page.goto(`${url}?test&seed=5`);
   await button(/^Continue practice/).tap();
-  await page.waitForFunction('strataTest' in window);
+  await page.waitForFunction(() => 'strataTest' in globalThis);
   await page.waitForTimeout(700);
   const close = page.getByRole('button', { name: 'Close news' });
   if (await close.isVisible()) await close.tap();

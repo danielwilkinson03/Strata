@@ -14,7 +14,7 @@ import {
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
-import { plural } from '../../text.ts';
+import { range } from '../../text.ts';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
 interface Props {
@@ -23,9 +23,6 @@ interface Props {
   locked: boolean;
   send: (a: Action) => Promise<boolean>;
 }
-
-const range = ([low, high]: readonly [number, number]): string =>
-  low === high ? `${low}` : `${low} to ${high}`;
 
 /** What the ordered attack would probably do. Players can still cancel it until they end their turn. */
 function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
@@ -148,24 +145,4 @@ export function ServiceOrders({
       )}
     </>
   );
-}
-
-/** One line on what a unit does, for its card and the production list. */
-export function strengthText(type: ViewUnit['type']): string {
-  const u = UNITS[type];
-  const parts = u.nuke
-    ? [`nuclear weapon, used once`, `range ${u.nuke.range}`, `blast ${plural(u.nuke.blast, 'tile')}`]
-    : [
-        ...(u.domain === 'air' ? [] : [`strength ${u.strength}`]),
-        ...(u.ranged
-          ? [
-              `${u.domain === 'air' ? 'strikes' : 'shoots'} for ${u.ranged.strength} within ${plural(u.ranged.range, 'tile')}`,
-            ]
-          : []),
-        ...(u.carries ? [`carries ${u.carries} aircraft`] : []),
-        ...(u.guardsAir ? ['fights aircraft'] : []),
-        ...(u.hidden ? ['hard to spot'] : []),
-      ];
-  if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
-  return parts.join(', ');
 }

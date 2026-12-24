@@ -60,11 +60,15 @@ try {
     return page;
   };
   const turnIs = (page, n) => page.getByText(`Turn ${n}/`).waitFor();
-  const endTurn = (page) =>
-    page
+  const endTurn = async (page) => {
+    await page
       .getByRole('button', { name: /^End turn/ })
       .first()
       .tap();
+    // The game checks first while something still needs a decision.
+    const anyway = page.getByRole('button', { name: 'End turn anyway' });
+    if (await anyway.isVisible()) await anyway.tap();
+  };
 
   const ann = await phone('Ann');
   await ann.getByRole('button', { name: /^Play with friends/ }).tap();
@@ -87,6 +91,11 @@ try {
   await ann.getByText('Waiting for Ben').waitFor();
   await ann.waitForTimeout(500);
   await ann.screenshot({ path: path('shots/12-waiting.png') });
+  // After ending the turn everything can still be read, and nothing can be changed.
+  await ann.locator('.research').tap();
+  const usable = await ann.locator('.sheet .row:not(:disabled)').count();
+  if (usable) throw new Error(`${usable} research choices still work after ending the turn`);
+  await ann.getByRole('button', { name: 'Close', exact: true }).tap();
   await endTurn(ben);
   await Promise.all([turnIs(ann, 2), turnIs(ben, 2)]);
 

@@ -41,7 +41,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 4 | Units and combat (done) | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
 | 6 | Look of the map | Terrain, city and unit art, movement and battle animation, turn replay | `packages/app/src/map` |
-| 7 | Screens and guidance | City, technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility | `packages/app/src/screens` |
+| 7 ✓ | Screens and guidance | Technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility. The city screen comes with piece 3 | `packages/app/src/screens`, `guide`, `ui` |
 | 8 | Sound and music | Original or freely licensed music by era, effects, volume settings, licence records | new `packages/app/src/audio`, `docs/CREDITS.md` |
 
 ## Wave 2: each waits for the pieces named
@@ -66,6 +66,8 @@ Each piece mostly owns its own files, so they rarely collide.
 
 - Any new field in a saved match needs a new save version, a migration and a fixture. If two pieces both add one, the second to merge renumbers its own.
 - Add a new system as its own file and call it from `turn/index.ts`. Avoid growing shared files.
+- Build new screens from `packages/app/src/ui` (`Sheet`, `Icon`, `useBack`), and size text in `rem` so the text-size setting works.
+- The encyclopedia (`packages/app/src/guide/book.ts`) reads the content tables. A new kind of content, such as wonders, needs its own section there, and a new system needs a guide page and often a tip in `tips.ts`.
 - Keep `npm run check` passing, including the full-length matches.
 - The technology and era facts in the foundation are a placeholder spine without sources. Piece 2 must add them.
 

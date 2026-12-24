@@ -1,0 +1,467 @@
+/**
+ * The in-game encyclopedia. Entries are built from the same tables the rules use, so their numbers are
+ * always right and new units, buildings or technologies appear by themselves. Only the guide pages are
+ * written by hand.
+ */
+import {
+  BUILDINGS,
+  CITY_AIR_SPACE,
+  CITY_RADIUS,
+  CITY_SPACING,
+  CIVS,
+  ERAS,
+  FEATURES,
+  featureDef,
+  HILL_YIELDS,
+  IMPROVEMENTS,
+  itemCost,
+  RESOURCES,
+  researchCost,
+  resourceDef,
+  SPEEDS,
+  type SpeedId,
+  TECHS,
+  TERRAIN,
+  TURN_LIMIT_MS,
+  techDef,
+  terrainDef,
+  UNITS,
+  UNITS_PER_SOURCE,
+  type Yields,
+} from '@strata/engine';
+import { capital, strengthText } from '../text.ts';
+import type { IconName } from '../ui/Icon.tsx';
+
+export const SECTIONS = [
+  ['guide', 'How to play', 'book'],
+  ['tech', 'Technologies', 'science'],
+  ['unit', 'Units', 'strength'],
+  ['building', 'Buildings', 'city'],
+  ['improvement', 'Improvements', 'production'],
+  ['resource', 'Resources', 'gold'],
+  ['land', 'Land and sea', 'land'],
+  ['civ', 'Countries', 'country'],
+  ['era', 'Eras', 'culture'],
+] as const satisfies readonly (readonly [string, string, IconName])[];
+export type Section = (typeof SECTIONS)[number][0];
+export type EntryId = `${Section}:${string}`;
+
+export interface Entry {
+  id: EntryId;
+  name: string;
+  /** One line for lists and search. */
+  brief: string;
+  body?: readonly string[];
+  facts: readonly (readonly [label: string, value: string])[];
+  links: readonly (readonly [label: string, to: readonly EntryId[]])[];
+  sources: readonly string[];
+}
+
+const listOf = <T extends object>(table: T) => Object.entries(table) as [keyof T & string, T[keyof T]][];
+const yieldText = (y: Partial<Yields> | undefined, unit = ''): string =>
+  Object.entries(y ?? {})
+    .filter(([, n]) => n)
+    .map(([k, n]) => `+${n}${unit} ${k}`)
+    .join(', ');
+const known = (rows: readonly (readonly [string, string | false | 0 | undefined])[]) =>
+  rows.filter((r): r is readonly [string, string] => !!r[1]);
+const some = (rows: readonly (readonly [string, readonly EntryId[]])[]) => rows.filter(([, to]) => to.length);
+const tech = (id: string | undefined): EntryId[] => (id ? [`tech:${id}`] : []);
+/** History text, for content that has it. */
+const story = (def: object): readonly string[] =>
+  'story' in def && typeof def.story === 'string' ? [def.story] : [];
+const sources = (def: object): readonly string[] =>
+  'sources' in def && Array.isArray(def.sources) ? def.sources : [];
+
+const ROLE_NAMES = {
+  city: 'cities',
+  civilian: 'civilians',
+  recon: 'scouts',
+  melee: 'foot soldiers',
+  spear: 'spears and pikes',
+  ranged: 'shooters',
+  siege: 'siege weapons',
+  mounted: 'mounted units',
+  armour: 'tanks',
+  antiair: 'anti-air units',
+  helicopter: 'helicopters',
+  ship: 'ships',
+  submarine: 'submarines',
+  carrier: 'carriers',
+  fighter: 'fighters',
+  bomber: 'bombers',
+  missile: 'missiles',
+};
+const HOURS = TURN_LIMIT_MS / 3_600_000;
+const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
+  [
+    'start',
+    'Your first turns',
+    [
+      'Found a city straight away: the starting places are chosen to be good ones. Then choose something to study and something for the city to make.',
+      'Use your Scout to explore. Finding other countries early tells you who your neighbours are and where there is room to grow.',
+      'The big button always takes you to the next thing that needs a decision. When nothing is left, it ends your turn.',
+    ],
+  ],
+  [
+    'turns',
+    'How turns work',
+    [
+      'Everyone plays the same turn at the same time. Moves and attacks are plans, and all of them happen together when the turn ends. Until then you can change them, and nobody else can see them.',
+      `The turn ends once every player has ended it. If someone takes longer than ${HOURS} hours, a bot finishes that turn for them, keeping whatever they already chose.`,
+      'An ended turn cannot be reopened, and results are final for everyone.',
+    ],
+  ],
+  [
+    'cities',
+    'Cities and growth',
+    [
+      `A new city needs at least ${CITY_SPACING - 1} empty tiles between it and any other city. It uses land up to ${CITY_RADIUS} tiles away.`,
+      'Each citizen works one tile and eats 2 food a turn. Citizens pick the most useful tiles by themselves. Spare food is stored until the city grows. A city that runs out of food shrinks.',
+      'Culture pushes a city’s borders outward, one tile at a time.',
+    ],
+  ],
+  [
+    'making',
+    'Making things',
+    [
+      'Production is how fast a city makes units and buildings. You can switch to something else at any time: work already done on each item is kept.',
+      'A city with nothing to make turns its production into a little gold.',
+    ],
+  ],
+  [
+    'land',
+    'Improving the land',
+    [
+      'Workers build farms, mines and more on tiles inside your borders. If a tile has a resource, only the improvement that fits that resource can be built there.',
+      'Some resources stay hidden until your people learn what they are for.',
+    ],
+  ],
+  [
+    'gold',
+    'Gold and upkeep',
+    [
+      'Cities earn gold. Many buildings cost some every turn, and so do soldiers beyond your first few. If your gold runs out, units leave one by one.',
+    ],
+  ],
+  [
+    'research',
+    'Science and research',
+    [
+      'Cities and their citizens make science, which goes into the technology you are studying. Libraries and schools speed it up.',
+      'If you forget to choose, your people study the cheapest technology available, and leftover science carries over to your next choice.',
+      'To plan ahead, open the technology tree, tap any technology and see what to study first.',
+    ],
+  ],
+  [
+    'moving',
+    'Moving units',
+    [
+      'Select a unit and tap where it should go. Bright tiles can be reached this turn. For anywhere further away, it keeps walking on later turns.',
+      'Hills, forests, rainforest and marsh take twice as long to enter. Sailing lets land units cross coasts, and Navigation opens the oceans.',
+      'At peace you cannot cross another country’s borders, except with a Scout. If two countries at peace send units to the same tile, chance decides who gets it.',
+    ],
+  ],
+  [
+    'combat',
+    'Fighting',
+    [
+      'You can only attack countries you are at war with. Send a unit onto an enemy to attack, or tap an enemy in range with a unit that shoots.',
+      'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests and fortifying all help the defender.',
+      'Units that shoot are not hit back, but are weak if someone reaches them. Units heal when they neither move nor fight, fastest inside a city.',
+      'After you order an attack, the unit’s card shows what will probably happen. You can cancel until you end your turn.',
+    ],
+  ],
+  [
+    'training',
+    'Experience and upgrades',
+    [
+      'Units gain experience by fighting. When one earns a promotion, open its card and choose what it learns. The promotion takes effect when the turn ends.',
+      'On your own land, a unit can be upgraded to a newer kind for gold. It keeps its experience.',
+      `Some units need a resource such as horses, iron or oil. Each improved source supports ${UNITS_PER_SOURCE} units. If you lose the source, those units fight at three quarters strength.`,
+    ],
+  ],
+  [
+    'sieges',
+    'Attacking cities',
+    [
+      'Siege weapons wear a city down, and then a soldier has to walk in to take it. Ships and aircraft can weaken a city but cannot take it.',
+      'A city with walls shoots at one enemy within 2 tiles every turn. With three enemy units at its gates, a city cannot repair itself.',
+      'Citizens cannot work land that an enemy stands on. Soldiers can also pillage enemy improvements for gold.',
+    ],
+  ],
+  [
+    'air',
+    'Aircraft and nuclear weapons',
+    [
+      `Aircraft strike from a city or a carrier and return. Up to ${CITY_AIR_SPACE} fit in a city. To move one, tap another base within its reach.`,
+      'Fighters on patrol and anti-air units meet enemy aircraft first. A plane that is shot down drops nothing.',
+      'A nuclear weapon is used once. It wrecks everything in its blast and leaves fallout for 10 turns. It cannot be aimed at a country you are at peace with, and every country that has met you hears that you used it.',
+    ],
+  ],
+  [
+    'diplomacy',
+    'War and peace',
+    [
+      'You can declare war on anyone you have met. War starts when the turn ends, so the other side always gets one full turn of warning.',
+      'Peace needs both sides. An offer stays open for the other side’s next turn.',
+    ],
+  ],
+  [
+    'winning',
+    'Winning the match',
+    [
+      'The match ends when only one country is left, or after its last turn, when the highest score wins.',
+      'Score comes from technologies, cities, citizens, buildings and land. Your own is explained under Country. A tie goes to the country with more technologies.',
+    ],
+  ],
+  [
+    'speeds',
+    'Match speeds',
+    [
+      'Speed is chosen when a match is made. A faster match has fewer turns, and everything costs less to match, so every speed runs from the ancient world to the future.',
+      ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
+    ],
+  ],
+];
+
+const builds = [
+  ...listOf(UNITS).map(([id, d]) => ({ id: `unit:${id}` as EntryId, tech: d.tech, later: d.obsolete })),
+  ...listOf(BUILDINGS).map(([id, d]) => ({
+    id: `building:${id}` as EntryId,
+    tech: d.tech,
+    later: undefined,
+  })),
+  ...listOf(IMPROVEMENTS).map(([id, d]) => ({
+    id: `improvement:${id}` as EntryId,
+    tech: d.tech,
+    later: d.later?.tech,
+  })),
+  ...listOf(RESOURCES).map(([id]) => ({
+    id: `resource:${id}` as EntryId,
+    tech: resourceDef(id).revealedBy,
+    later: undefined,
+  })),
+];
+/** Everything a technology makes possible. */
+export const unlockedBy = (id: string): EntryId[] => builds.filter((b) => b.tech === id).map((b) => b.id);
+
+export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
+  const entries: Entry[] = [];
+  const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
+    entries.push({ facts: [], links: [], sources: [], ...e });
+
+  for (const [id, name, body] of GUIDE) add({ id: `guide:${id}`, name, brief: body[0]!, body });
+
+  for (const [id, d] of listOf(TECHS))
+    add({
+      id: `tech:${id}`,
+      name: d.name,
+      brief: ERAS[d.era]!.name,
+      body: story(d),
+      facts: [
+        ['Era', ERAS[d.era]!.name],
+        ['Cost', `${researchCost(id, speed)} science`],
+      ],
+      links: some([
+        ['Unlocks', unlockedBy(id)],
+        [
+          'Improves',
+          builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
+        ],
+        ['Needs', techDef(id).needs.map((n) => `tech:${n}` as const)],
+        [
+          'Leads to',
+          listOf(TECHS)
+            .filter(([t]) => techDef(t).needs.includes(id))
+            .map(([t]) => `tech:${t}` as const),
+        ],
+      ]),
+      sources: sources(d),
+    });
+
+  for (const [id, d] of listOf(UNITS))
+    add({
+      id: `unit:${id}`,
+      name: d.name,
+      brief: d.can?.includes('found')
+        ? 'Founds new cities'
+        : d.can?.includes('improve')
+          ? 'Improves the land'
+          : capital(strengthText(id)),
+      body: story(d),
+      facts: known([
+        ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
+        ['Shooting', d.ranged && `${d.ranged.strength}, up to ${d.ranged.range} tiles`],
+        ['Nuclear', d.nuke && `Reaches ${d.nuke.range} tiles, blast of ${d.nuke.blast}`],
+        [
+          'Good against',
+          Object.entries(d.against ?? {})
+            .filter(([, n]) => n > 1)
+            .map(([k, n]) => `${ROLE_NAMES[k as keyof typeof ROLE_NAMES]} +${Math.round((n - 1) * 100)}%`)
+            .join(', '),
+        ],
+        ['Air defence', d.guardsAir && `${d.guardsAir.strength}, up to ${d.guardsAir.range} tiles`],
+        ['Carries', d.carries && `${d.carries} aircraft`],
+        ['Hidden', d.hidden && 'Until a rival is next to it or has sonar'],
+        ['Sonar', d.sonar && 'Finds submarines within 3 tiles'],
+        ['Moves', d.moves > 0 && `${d.moves}`],
+        ['Sees', `${d.sight} ${d.sight === 1 ? 'tile' : 'tiles'}`],
+        ['Cost', `${itemCost(`unit:${id}`, speed)} production`],
+        ['Uses', d.population && `${d.population} citizen`],
+        ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
+        ['Borders', d.crossesBorders && 'May cross them in peacetime'],
+      ]),
+      links: some([
+        ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
+        ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
+        ['Outdated by', tech(d.obsolete)],
+      ]),
+      sources: sources(d),
+    });
+
+  for (const [id, d] of listOf(BUILDINGS)) {
+    const effect = [yieldText(d.yields), yieldText(d.percent, '%'), d.defence ? `+${d.defence} defence` : '']
+      .filter(Boolean)
+      .join(', ');
+    add({
+      id: `building:${id}`,
+      name: d.name,
+      brief: effect,
+      body: story(d),
+      facts: known([
+        ['Gives', effect],
+        ['Cost', `${itemCost(`building:${id}`, speed)} production`],
+        ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
+        ['Where', d.coastal && 'Cities beside water'],
+      ]),
+      links: some([
+        ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
+        [
+          'Leads to',
+          listOf(BUILDINGS)
+            .filter(([, o]) => o.needs === id)
+            .map(([o]) => `building:${o}` as const),
+        ],
+      ]),
+      sources: sources(d),
+    });
+  }
+
+  for (const [id, d] of listOf(IMPROVEMENTS))
+    add({
+      id: `improvement:${id}`,
+      name: d.name,
+      brief: yieldText(d.yields),
+      facts: known([
+        ['Gives', yieldText(d.yields)],
+        ['Later', d.later && `${yieldText(d.later.yields)} with ${techDef(d.later.tech).name}`],
+      ]),
+      links: some([
+        ['Needs', tech(d.tech)],
+        [
+          'Used for',
+          listOf(RESOURCES)
+            .filter(([r]) => resourceDef(r).improvement === id)
+            .map(([r]) => `resource:${r}` as const),
+        ],
+      ]),
+    });
+
+  for (const [id] of listOf(RESOURCES)) {
+    const d = resourceDef(id);
+    add({
+      id: `resource:${id}`,
+      name: d.name,
+      brief: yieldText(d.yields),
+      facts: known([
+        ['Gives', yieldText(d.yields)],
+        ['Kind', { food: 'Food', strategic: 'Strategic', luxury: 'Luxury' }[d.kind]],
+        ['Found on', d.on.map((t) => terrainDef(t).name.toLowerCase()).join(', ')],
+        ['With', d.feature && featureDef(d.feature).name.toLowerCase()],
+      ]),
+      links: some([
+        ['Revealed by', tech(d.revealedBy)],
+        ['Improved with', d.improvement ? [`improvement:${d.improvement}`] : []],
+      ]),
+    });
+  }
+
+  for (const [id] of listOf(TERRAIN)) {
+    const d = terrainDef(id);
+    const gives = d.impassable ? 'Nobody can enter' : yieldText(d.yields) || 'Yields nothing by itself';
+    add({ id: `land:${id}`, name: d.name, brief: gives, facts: [['Gives', gives]] });
+  }
+  add({
+    id: 'land:hills',
+    name: 'Hills',
+    brief: yieldText(HILL_YIELDS),
+    facts: [
+      ['Gives', yieldText(HILL_YIELDS)],
+      ['Entering', 'Uses 2 moves'],
+      ['Defending', '+25%'],
+    ],
+  });
+  for (const [id] of listOf(FEATURES)) {
+    const d = featureDef(id);
+    add({
+      id: `land:${id}`,
+      name: d.name,
+      brief: yieldText(d.yields),
+      facts: known([
+        ['Gives', yieldText(d.yields)],
+        ['Entering', d.rough && 'Uses 2 moves'],
+        ['Defending', '+25%'],
+      ]),
+    });
+  }
+
+  for (const [id, d] of listOf(CIVS))
+    add({
+      id: `civ:${id}`,
+      name: d.name,
+      brief: `Led by ${d.leader}`,
+      body: story(d),
+      facts: [
+        ['Leader', d.leader],
+        ['Capital', d.cities[0]!],
+        ['Cities', d.cities.slice(1).join(', ')],
+      ],
+      sources: d.sources,
+    });
+
+  ERAS.forEach((d, i) => {
+    add({
+      id: `era:${d.id}`,
+      name: d.name,
+      brief: d.year < 0 ? `From ${-d.year} BCE` : `From ${d.year}`,
+      body: story(d),
+      links: [
+        [
+          'Technologies',
+          listOf(TECHS)
+            .filter(([, t]) => t.era === i)
+            .map(([t]) => `tech:${t}` as const),
+        ],
+      ],
+      sources: sources(d),
+    });
+  });
+  return new Map(entries.map((e) => [e.id, e]));
+}
+
+export const sectionOf = (id: EntryId): Section => id.slice(0, id.indexOf(':')) as Section;
+
+/** Entries whose name matches come first, then ones that only mention the words. */
+export function search(book: Map<EntryId, Entry>, words: string): Entry[] {
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const want = plain(words.trim());
+  if (!want) return [];
+  const all = [...book.values()];
+  const named = all.filter((e) => plain(e.name).includes(want));
+  const start = (e: Entry) => (plain(e.name).startsWith(want) ? 0 : 1);
+  return [
+    ...named.sort((a, b) => start(a) - start(b)),
+    ...all.filter((e) => !named.includes(e) && plain([e.brief, ...(e.body ?? [])].join(' ')).includes(want)),
+  ];
+}
