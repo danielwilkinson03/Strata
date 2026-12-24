@@ -304,7 +304,7 @@ describe('what players learn of disasters', () => {
     const { state } = arena([{ type: 'swordsman', owner: 0, at: HERE }]);
     const eye = [...disc(state.grid, HERE, 1)].slice(0, 3);
     threaten(state, 'eruption', eye);
-    const order = planTurn(viewFor(state, 0), seededRng(1), 'play').find(
+    const order = planTurn(viewFor(state, 0), seededRng(1), 'cover').find(
       (a) => a.type === 'order' && a.unit === 'u0',
     );
     expect(order).toMatchObject({ order: { do: 'move' } });
@@ -318,7 +318,7 @@ describe('what players learn of disasters', () => {
     threaten(state, 'eruption', [...disc(state.grid, HERE, 1)].slice(0, 3));
     const stays = () => {
       syncVision(state);
-      const m = createMind(viewFor(state, 0), seededRng(1), 'play');
+      const m = createMind(viewFor(state, 0), seededRng(1), 'cover');
       takeShelter(m);
       return m.free(m.army[0]!);
     };
