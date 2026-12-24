@@ -7,6 +7,7 @@ import { isOwner, verifyFirebase, whoIs } from '../src/auth.ts';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import config from '../wrangler.jsonc?raw';
+import { told } from './told.ts';
 
 const BASE = 'http://localhost';
 const bindings = env as unknown as Env;
@@ -64,6 +65,7 @@ describe('playing online', () => {
 
   it('keeps the match when the server restarts in the middle of ending a turn', async () => {
     const id = await newMatch('cat');
+    await told(bindings, id);
     const stub = bindings.MATCHES.getByName(id);
     // Save the confirmation but stop before the turn is worked out, as a crash would.
     await runInDurableObject(stub, async (object, state) => {
@@ -231,11 +233,12 @@ describe('keeping people out', () => {
       worker.fetch(new Request(`${BASE}/api${path}`, { headers: { Authorization: 'Bearer dev.owner' } }), {
         ...bindings,
         RULES_VERSION: 'abc',
+        RELEASE: 'one',
       });
     expect((await ask('/matches')).status).toBe(426);
     expect((await ask('/matches?rules=old')).status).toBe(426);
     expect((await ask('/matches?rules=abc')).status).toBe(200);
-    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc' });
+    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc', release: 'one' });
   });
 
   it('does not set up a database for codes that lead nowhere', async () => {

@@ -2,10 +2,13 @@
  * Rivers run along the sides of tiles, from high ground to the sea. Each side with a river is marked on both
  * of the tiles it separates, so a player who knows either tile knows the river.
  */
+import type { PerkId } from '../content/perks.ts';
 import { terrainDef } from '../content/terrain.ts';
-import { directionTo, disc, type Grid, neighbourIn, neighbours } from '../hex.ts';
+import { UNITS, type UnitTypeId } from '../content/units.ts';
+import { directionTo, disc, distance, type Grid, neighbourIn, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import type { Mover } from '../rules.ts';
+import { hasPerk } from '../strength.ts';
 import type { GameState, Tile, ViewTile } from '../types.ts';
 
 /** Attacks across a river lose this share of their strength. */
@@ -22,6 +25,21 @@ export function riverBetween(
   if (tileA?.rv) return (tileA.rv >> directionTo(g, a, b)) % 2 === 1;
   return !!tileB?.rv && (tileB.rv >> directionTo(g, b, a)) % 2 === 1;
 }
+
+/** What is left of an attack's strength after crossing whatever lies between two neighbouring tiles. */
+export const crossing = (
+  g: Grid,
+  u: { type: UnitTypeId; at: number; perks: readonly PerkId[] },
+  to: number,
+  from: Tile | ViewTile | null | undefined,
+  target?: Tile | ViewTile | null,
+): number =>
+  UNITS[u.type].domain === 'land' &&
+  !hasPerk(u, 'amphibious') &&
+  distance(g, u.at, to) === 1 &&
+  riverBetween(g, u.at, to, from, target)
+    ? RIVER_ATTACK
+    : 1;
 
 /** Extra movement to wade across a river. Bridges make it free. */
 export const wadeCost = (

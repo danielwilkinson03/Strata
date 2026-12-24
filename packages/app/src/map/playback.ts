@@ -73,6 +73,7 @@ export const follows = (before: Moment, after: View): boolean =>
   before.seat === after.seat && !before.over && before.turn === endedTurn(after);
 
 function pathOf(view: View, u: ViewUnit, to: number): number[] {
+  if (UNITS[u.type].domain === 'air') return [to];
   const path = findPath({
     grid: view.grid,
     tile: (i) => view.tiles[i] ?? null,
@@ -85,8 +86,6 @@ function pathOf(view: View, u: ViewUnit, to: number): number[] {
   return path && path.length <= UNITS[u.type].moves + 1 ? path : [to];
 }
 
-/** Units that are used up by being launched. */
-const WEAPONS = new Set<string>(['atomic-bomb', 'nuclear-missile']);
 const NEAR = 5;
 const near = (g: Grid, a: number, b: number): boolean => distance(g, a, b) <= NEAR;
 
@@ -106,7 +105,9 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       : cityHere;
     const [owner, type] = defending ? [e.seat, e.theirs] : [seat, e.mine];
     const range = (type && UNITS[type].ranged?.range) || 0;
-    const ranged = range > 0 && (defending ? e.dealt : e.taken) === 0;
+    const flies = !!type && UNITS[type].domain === 'air';
+    // Aircraft always strike from where they are based, even when they are shot at.
+    const ranged = flies || (range > 0 && (defending ? e.dealt : e.taken) === 0);
     // Whoever struck is of the right kind, was in reach, and was ordered there if it was ours.
     const attacker = before.units
       .filter((u) => u.owner === owner && u.type === type && u.at !== e.at && !used.has(u.id))
@@ -138,10 +139,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     };
   });
 
-  // Another piece adds this news, so it is read by shape.
-  const nukes = (news as { type: string; by?: number; at?: number; stopped?: boolean }[]).filter(
-    (e) => e.type === 'nuke',
-  );
+  const nukes = news.filter((e) => e.type === 'nuke');
   const blasts = nukes.flatMap((e) => (e.at !== undefined && !e.stopped ? [e.at] : []));
   const launched: ViewUnit[] = [];
 
@@ -157,13 +155,15 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       const from = fight?.attacker?.from;
       if (from !== undefined && from !== u.at)
         moves.push({ id: u.id, path: pathOf(after, u, from), waits: false });
-      if (nukes.some((e) => e.by === u.owner) && WEAPONS.has(u.type)) {
+      if (nukes.some((e) => e.by === u.owner) && UNITS[u.type].nuke) {
         launched.push(u);
         continue;
       }
       // A rival's unit that is missing may only have walked out of sight, so the news has to say it fell.
       const fell =
-        told.some((f) => f.at === u.at && f.killedThere) || (u.owner === seat && fightTiles.has(u.at));
+        blasts.some((at) => distance(grid, at, u.at) <= 1) ||
+        told.some((f) => f.at === u.at && f.killedThere) ||
+        (u.owner === seat && fightTiles.has(u.at));
       gone.push({ id: u.id, died: fight ? fight.killedAttacker : fell, at: fight?.at ?? u.at });
     }
   }

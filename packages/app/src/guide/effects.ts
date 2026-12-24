@@ -12,7 +12,7 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { plural } from '../text.ts';
+import { capital, plural, strengthText } from '../text.ts';
 
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
@@ -28,6 +28,7 @@ export function buildingEffects(id: BuildingId): string {
     ...bonus(b.percent, '%'),
     ...plus(b.happiness, 'happiness'),
     ...plus(b.defence, 'defence'),
+    ...plus(b.xp, 'experience for new units'),
     ...routes(b.routes),
     ...SPECIALIST_IDS.flatMap((k) =>
       b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
@@ -67,5 +68,5 @@ export function itemBlurb(item: Item): string {
   const u = UNITS[unit!];
   if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';
   if (u.can?.includes('improve')) return 'Improves the land around your cities.';
-  return `Strength ${u.strength}${u.ranged ? `, ranged ${u.ranged.strength}` : ''}, moves ${u.moves}`;
+  return `${capital(strengthText(unit!))}${u.moves ? `, ${plural(u.moves, 'move')}` : ''}`;
 }
