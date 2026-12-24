@@ -1,4 +1,4 @@
-import { CIVS, knowsPact, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
+import { autoTask, CIVS, knowsPact, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
@@ -50,6 +50,13 @@ export const TIPS: readonly Tip[] = [
     text: 'Tap a bright tile to send this unit there. Exploring early finds good land and other countries.',
     when: (m) => !!m.unit && !m.unit.order && UNITS[m.unit.type].kind === 'military',
     done: (m) => mine(m).some((u) => u.order?.do === 'move'),
+  },
+  {
+    id: 'explore',
+    text: 'A Scout can also explore alone. Tap here, and it finds its own way every turn until you call it back.',
+    hint: 'alone',
+    when: (m) => m.view.turn > 1 && !!m.unit && !m.unit.order && autoTask(m.unit.type) === 'explore',
+    done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'explore'),
   },
   {
     id: 'end',
@@ -151,6 +158,26 @@ export const TIPS: readonly Tip[] = [
     text: 'Workers improve land inside your borders. Send this one to a tile near your city, then choose what to build.',
     when: (m) => can(m, 'improve') && !m.unit!.order && cities(m).length > 0,
     done: (m) => mine(m).some((u) => u.order?.do === 'improve'),
+  },
+  {
+    id: 'work-alone',
+    text: 'Workers can look after your land alone. Tap Work alone, and this one chooses its own jobs until you call it back.',
+    hint: 'alone',
+    when: (m) => can(m, 'improve') && !m.unit!.order && m.view.turn > 20,
+    done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'improve'),
+  },
+  {
+    id: 'list',
+    text: 'You can line up what a city makes next. Select a city, tap Change, and tap + beside anything to add it to the list.',
+    when: (m) => cities(m).length > 1,
+    done: (m) => cities(m).some((c) => c.own!.queue.length > 0),
+  },
+  {
+    id: 'goal',
+    text: 'Research can follow a plan. Open the technology tree, tap something far away and choose Work towards this.',
+    hint: 'research',
+    when: (m) => m.view.turn > 12,
+    done: (m) => m.view.you.goal !== null,
   },
   {
     id: 'hurt',

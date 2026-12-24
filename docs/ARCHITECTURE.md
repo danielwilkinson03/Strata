@@ -30,6 +30,12 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A match night ends by itself when someone here has not agreed to it, when fewer than two real players are left, after a restored backup, or when someone misses 3 turns in a row, because they may have fallen asleep. A proposal lapses after an hour.
 - Days away belong to the player. `UserObject` keeps them, and the server passes them on to each match, which then acts on them by itself. Friends see until when a bot plays for someone, but never plans for later days.
 
+## Lists and units that work alone
+- `queue.ts` holds what a city makes next. `followList` runs after everything else in the economy, so a list starts its next item exactly when a player could have chosen it by hand.
+- `Player.goal` is a technology to work towards. `study` in `turn/economy.ts` takes the cheapest step towards it each time something is learned.
+- A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
+- Bots use none of this: they choose again every turn.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.

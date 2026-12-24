@@ -27,6 +27,9 @@ const SHAPES = {
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v6M12 7.200v.1',
   night: 'M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z',
   done: 'M4 13l5 5L20 6',
+  add: 'M12 5v14M5 12h14',
+  up: 'M12 20V5M5 12l7-7 7 7',
+  remove: 'M6 6l12 12M18 6 6 18',
   tree: 'M3 9h5v6H3V9Zm13-6h5v6h-5V3Zm0 12h5v6h-5v-6ZM8 12h4M16 6h-4v12h4',
 } as const;
 export type IconName = keyof typeof SHAPES;

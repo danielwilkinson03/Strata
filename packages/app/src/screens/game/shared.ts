@@ -42,7 +42,7 @@ export interface Place {
 }
 
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order);
+  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;

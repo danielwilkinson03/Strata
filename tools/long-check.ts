@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPEEDS, type SpeedId, seededRng } from '@strata/engine';
+import { type Action, autoTask, SPEEDS, type SpeedId, seededRng, TECH_IDS, type View } from '@strata/engine';
 import type { MatchUpdate, Update } from '@strata/match';
 import { planTurn } from '../packages/engine/src/bots/index.ts';
 
@@ -80,6 +80,26 @@ class Server {
   }
 }
 
+/** Ann leaves what she can to lists, a goal, and units that work alone. */
+function delegate(view: View): Action[] {
+  const goal = TECH_IDS.findLast((t) => !view.you.techs.includes(t));
+  const city = view.cities.find((c) => c.own && c.own.queue.length < 2);
+  const own = city?.own;
+  const next = own?.options.find(
+    ({ item }) => item.startsWith('building:') && item !== own.making && !own.queue.includes(item),
+  );
+  const out: Action[] = [];
+  if (goal && !view.you.goal) out.push({ type: 'goal', tech: goal });
+  if (city && own && next) out.push({ type: 'queue', city: city.id, items: [...own.queue, next.item] });
+  for (const u of view.units)
+    if (u.owner === view.seat && autoTask(u.type) && !u.auto)
+      out.push({ type: 'automate', unit: u.id, on: true });
+  return out;
+}
+const leftAlone = (view: View, a: Action): boolean =>
+  a.type === 'research' ||
+  (a.type === 'order' && view.units.some((u) => u.id === a.unit && autoTask(u.type) !== null));
+
 async function play(speed: SpeedId, port: number): Promise<string> {
   const server = new Server(port);
   const rng = seededRng(port);
@@ -125,7 +145,10 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (const who of PLAYERS) {
         const { view } = seen.get(who)!;
         if (!view.players[view.seat]!.alive) continue;
-        const plan = planTurn(view, rng, 'play').slice(0, MOST_ACTIONS);
+        const plan = [
+          ...(who === 'ann' ? delegate(view) : []),
+          ...planTurn(view, rng, 'play').filter((a) => who !== 'ann' || !leftAlone(view, a)),
+        ].slice(0, MOST_ACTIONS);
         for (const [n, action] of plan.entries()) {
           const request = { id: `${who}-turn-${turn}-${n}`, turn, action };
           const { status } = await act(who, request);
