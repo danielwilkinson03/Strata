@@ -25,9 +25,9 @@ concurrency:
 jobs:
   simulator:
     name: Play the app in the iPhone simulator
-    # GitHub has more of its older Intel Macs to spare than of the newer ones.
-    runs-on: macos-26-intel
-    timeout-minutes: 50
+    # The older Intel Macs are easier to get, but need over half an hour to build this instead of five minutes.
+    runs-on: macos-26
+    timeout-minutes: 25
     env:
       MAESTRO_CLI_NO_ANALYTICS: 1
     steps:
@@ -35,11 +35,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - name: Start an iPhone while the app is built
-        run: |
-          phone=$(xcrun simctl create Strata "iPhone 17 Pro")
-          xcrun simctl boot "$phone"
-          echo "PHONE=$phone" >> "$GITHUB_ENV"
       - name: Look up what the app needs for online play
         # Only for main, so that no other branch ever uses the real accounts.
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -69,18 +64,23 @@ jobs:
           path: ${{ runner.temp }}/packages
           key: swift-${{ hashFiles('package-lock.json') }}
       - name: Build the app
+        # Before the iPhone starts, because both want the whole Mac.
         run: |
           xcodebuild build -project packages/app/ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination "id=$PHONE" -derivedDataPath "$RUNNER_TEMP/build" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/build" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" -skipPackagePluginValidation -quiet
       - name: Get the tool that taps the screen
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip
           echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+      - name: Start an iPhone
+        run: |
+          phone=$(xcrun simctl create Strata "iPhone 17 Pro")
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$phone" -b
       - name: Play
         run: |
-          xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
           "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/practice.yaml
           if [ -n "$ONLINE" ]; then "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
