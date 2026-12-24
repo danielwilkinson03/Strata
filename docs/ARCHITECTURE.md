@@ -62,6 +62,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
 - `world/places.ts` works out which rivers, ranges and deserts have names, and who found them first. Real places on the Earth map keep their own. A name tells who gave it, so a player who has not met the finder gets the place without its name. A new name is a plan until the turn ends.
 - `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
+- `world/asks.ts` holds what towns ask for. A town picks from the land around it and the calendar, never from what a country owns, and each player is told only whether they did it themselves. Luxuries on loan are `flows` whose receiver is a town, so check `isSeat(flow.to)` before treating one as a deal between countries. To add a kind of request, add it to `Wish`, `wishes` and `fulfilled`, to `wishText` in the app, and to `bots/towns.ts`.
+- What an allied town gives (`TOWNS[id].ally`) goes through `effectsOf` like a policy. Pass `allyEffects` wherever a country's effects are added up.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 

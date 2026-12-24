@@ -1,8 +1,7 @@
 /**
  * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
  * between countries by tapping: answering a deal, taking a city for peace, condemning a rival, an embargo,
- * offering one, ending a treaty, sending a spy, voting in the
- * World Council and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
+ * offering one, ending a treaty, lending a town what it asks for, sending a spy, voting in the World Council and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -102,6 +101,22 @@ function stage(): GameState {
     take: { ...noTerms(), gold: 40 },
     pacts: ['peace'],
   };
+  // Independent towns that ask for something: a luxury to borrow, a soldier near by, and the end of a camp.
+  const [lender, guarded, camped] = s.towns;
+  if (!lender || !guarded || !camped) throw new Error('The scene needs three towns');
+  const mine = s.tiles.findIndex((t, i) => t.o === 0 && !Object.values(s.cities).some((c) => c.at === i));
+  Object.assign(s.tiles[mine]!, { r: 'silk', i: 'plantation' });
+  const ask = { until: s.turn + 7, done: [], watch: [1, 0, 0, 0, 0] };
+  lender.ask = { kind: 'goods', resource: 'silk', ...ask };
+  guarded.ask = { kind: 'guard', ...ask };
+  camped.ask = { kind: 'camp', at: s.cities[camped.city]!.at + 2, ...ask };
+  s.camps.push({ at: camped.ask.at, ready: 0 });
+  for (const t of [lender, guarded, camped]) {
+    if (!t.met.includes(0)) t.met.push(0);
+    delete s.wars[`0-${t.owner}`];
+    t.standing[0] = Math.round(t.standing[0]!);
+  }
+  lender.ally = 0;
   return s;
 }
 
@@ -227,6 +242,11 @@ try {
 
   await tab(/^Towns/);
   await shot('55-towns');
+  await button('Lend silk').tap();
+  await until('lending silk', (you) => you.plan.aid.length === 1);
+  await scroll(0.4);
+  await shot('55b-town-asks');
+  await scroll(0);
   await tab(/^Spies/);
   await button('Choose a mission').tap();
   await shot('56-spies');
@@ -256,6 +276,8 @@ try {
   const after = await view();
   if (!after.players[2].pacts.some((p: { kind: string }) => p.kind === 'research'))
     throw new Error('The deal was not carried out');
+  if (!after.towns.some((t: { loan?: object; grateful?: number }) => t.loan && t.grateful))
+    throw new Error('The town did not get what it asked for');
   const won = before.players[4]!.proposal!.give.cities[0];
   if (!after.cities.find((c: { id: string; own?: object }) => c.id === won)?.own)
     throw new Error('The city did not change hands');

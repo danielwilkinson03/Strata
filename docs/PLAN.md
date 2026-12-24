@@ -161,6 +161,9 @@ Daniel can change any of these.
 | Who can search an abandoned settlement? | Any unit, not only a Scout, so losing a Scout early does not cost a country its share. Three of equal worth lie around every start. |
 | What happens to a list that gets stuck? | Something that is not possible yet keeps its place, and the city goes on with what follows it. Lists hold up to 8 things, and give nothing that choosing by hand each turn would not. |
 | What may units do alone? | Scouts explore and Workers improve the land. They avoid danger they can see, never attack, and obey again as soon as they get an order. |
+| What do towns ask for? | A trade route, a luxury on loan, a building, a great person, a soldier near by, or the end of a raider camp. All countries a town knows get the same request, and everyone who does it in time is thanked, so nobody has to be first. The exception is a camp, which only one can clear. |
+| How much is a request worth? | 45 standing, and goodwill there fades half as fast for a while. Gifts of gold buy less as the eras pass, so helping counts for more. Ignoring a request costs nothing. |
+| What does each town give its ally? | Something no other town gives, from its own history, such as an extra trade route from Ragusa. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
 | Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
@@ -190,7 +193,7 @@ Daniel can change any of these.
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
-| 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
+| 32 ✓ | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
 | 33 | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
 | 36 | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
