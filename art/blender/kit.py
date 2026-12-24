@@ -66,12 +66,14 @@ def loft(rings, mat, bones=None, sides=12, caps=True, smooth=True, power=2.0):
     bm = bmesh.new()
     loops = []
     centres = [V(r[0]) for r in rings]
+    # Each ring turns on from the last one, so that the skin between them never twists.
+    facing, q = V((0, 0, 1)), Quaternion()
     for i, r in enumerate(rings):
         if len(r) > 3:
             up = V(r[3]).normalized()
         else:
             up = (centres[min(i + 1, len(rings) - 1)] - centres[max(i - 1, 0)]).normalized()
-        q = V((0, 0, 1)).rotation_difference(up)
+        q, facing = facing.rotation_difference(up) @ q, up
         loop = []
         for k in range(sides):
             a = 2 * math.pi * (k + 0.5) / sides

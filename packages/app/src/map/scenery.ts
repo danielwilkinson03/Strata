@@ -12,8 +12,7 @@ export interface Item {
 /** Models put on tiles by hand. Only the gallery does so. */
 export const extras = new Map<number, string>();
 /** Fields other pieces of the plan add to tiles. Reading them this way means neither has to wait. */
-type AnyTile = ViewTile & { n?: string; camp?: 1; x?: number };
-type AnyCity = ViewCity & { wonders?: string[] };
+type AnyTile = ViewTile & { x?: number };
 
 /** Repeatable chance, so a wood looks the same on every phone and every turn. */
 function chance(seed: number): () => number {
@@ -112,7 +111,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const extra = extras.get(i);
   if (extra) put(extra);
   if (city) return out;
-  if (t.f && t.f !== 'marsh' && t.f !== 'oasis') {
+  if (t.f && t.f !== 'marsh' && t.f !== 'oasis' && !t.x) {
     const cold = t.t === 'tundra' || t.t === 'snow';
     const kind =
       t.f === 'rainforest'
@@ -161,7 +160,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
 }
 
 /** Streets fill from the middle outwards as a city grows. Each era builds in its own way. */
-export function itemsInCity(view: View, c: AnyCity): Item[] {
+export function itemsInCity(view: View, c: ViewCity): Item[] {
   const out: Item[] = [];
   const own = c.owner === view.seat;
   // A rival's era is not public, so their cities follow the calendar instead.

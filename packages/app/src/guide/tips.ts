@@ -1,4 +1,4 @@
-import { CIVS, UNITS, type View, type ViewUnit } from '@strata/engine';
+import { CIVS, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
@@ -70,6 +70,19 @@ export const TIPS: readonly Tip[] = [
     text: 'You are spending more gold than you earn. If it runs out, soldiers start to leave. Markets and fewer units both help.',
     hint: 'country',
     when: (m) => m.view.you.income.gold < 0,
+  },
+  {
+    id: 'unhappy',
+    text: 'One of your cities is unhappy, so it works and grows more slowly. Select it and tap its mood to see why. An Amphitheatre, a Courthouse or a luxury resource can help.',
+    when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
+  },
+  {
+    id: 'trade',
+    text: 'You can open a trade route. Select a city, tap its mood, and then tap Trade to choose a partner.',
+    when: ({ view }) =>
+      view.you.routes.used < view.you.routes.limit &&
+      view.cities.some((c) => c.own && !c.own.trade && tradePartners(view, c).length > 0),
+    done: (m) => m.view.you.routes.used > 0,
   },
   {
     id: 'war',
