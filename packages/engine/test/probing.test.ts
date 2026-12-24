@@ -45,6 +45,8 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
     income: randomInt(rng, 3),
     resources: on ? [] : [key(RESOURCES)],
     treasures,
+    cities: randomInt(rng, 6) ? [] : [anyCity],
+    vows: randomInt(rng, 3) ? [] : [pick(['no-war', 'no-spies', `embargo:${randomInt(rng, 5)}`])],
   });
   const item = pick([`unit:${key(UNITS)}`, `building:${key(BUILDINGS)}`, `wonder:${key(WONDERS)}`]);
   return parseAction(
@@ -69,8 +71,14 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       {
         type: 'propose',
         seat: rival,
-        deal: { give: terms(on ? [] : [key(TREASURES)]), take: terms([]), pacts: [] },
+        deal: {
+          give: terms(on ? [] : [key(TREASURES)]),
+          take: terms([]),
+          pacts: randomInt(rng, 3) ? [] : ['peace'],
+        },
       },
+      { type: 'embargo', seat: rival, on },
+      { type: 'statement', seat: rival, say: pick(['praise', 'condemn', null]) },
       { type: 'accept', seat: rival, on },
       { type: 'vote', seat: rival },
       {

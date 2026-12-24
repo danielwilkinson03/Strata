@@ -19,6 +19,7 @@ import {
   POLICIES,
   PROJECTS,
   parseItem,
+  parseVow,
   placeTitle,
   RAIDERS,
   resourceDef,
@@ -30,6 +31,8 @@ import {
   type UnitTypeId,
   type View,
   type ViewUnit,
+  VOWS,
+  type VowKey,
   WONDERS,
 } from '@strata/engine';
 import type { ClientError } from './client/client.ts';
@@ -86,6 +89,14 @@ export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
 
 export const TRUCE = 'Truce';
 export const bondName = (kind: Bond): string => (kind === 'truce' ? TRUCE : PACTS[kind].name);
+
+/** A promise by name. An embargo also names the country it is against. */
+export function vowName(view: View, key: VowKey): string {
+  const { kind, on } = parseVow(key);
+  return on === undefined
+    ? VOWS[kind].name
+    : `Embargo on ${on === view.seat ? 'you' : view.players[on]!.name}`;
+}
 
 /** What a spy did, or what was done to you, for the news. */
 const deed = (e: { mission: MissionId; tech?: TechId; amount?: number; item?: Item }): string =>
@@ -359,6 +370,48 @@ export function newsFor(e: GameEvent, view: View): News | null {
         text: `${who(e.seat)} attacked your ally ${who(e.ally)}, so you are at war with them too.`,
         tone: 'bad',
       };
+    case 'ceded':
+      return e.to === view.seat
+        ? { text: `${who(e.from)} handed ${e.city} over to you.`, tone: 'good', at: e.at }
+        : { text: `You handed ${e.city} over to ${who(e.to)}.`, tone: 'bad', at: e.at };
+    case 'attacked': {
+      // Those at war hear of it in their own way.
+      if (e.on === view.seat || e.by === view.seat) return null;
+      const how =
+        e.how === 'just-war'
+          ? 'and had a good reason'
+          : e.how === 'warned-war'
+            ? 'after condemning them in public'
+            : 'without a good reason';
+      return { text: `${who(e.by)} declared war on ${who(e.on)}, ${how}.`, tone: 'plain' };
+    }
+    case 'promise': {
+      const mine = e.by === view.seat;
+      const by = mine ? 'You' : who(e.by);
+      const to = e.to === view.seat ? 'you' : who(e.to);
+      return {
+        text: `${by} ${e.kept ? 'kept' : 'broke'} a promise to ${to}: ${vowName(view, e.what)}.`,
+        tone: e.kept ? 'good' : 'bad',
+      };
+    }
+    case 'embargo': {
+      const by = e.by === view.seat ? 'You' : who(e.by);
+      const on = e.on === view.seat ? 'you' : who(e.on);
+      return {
+        text: e.start
+          ? `${by} stopped all trade with ${on}.${e.by !== view.seat && e.on !== view.seat ? ' You can join in, under Rivals.' : ''}`
+          : `${by} will trade with ${on} again.`,
+        tone: e.on === view.seat ? (e.start ? 'bad' : 'good') : 'plain',
+      };
+    }
+    case 'statement': {
+      const by = e.by === view.seat ? 'You' : who(e.by);
+      const on = e.on === view.seat ? 'you' : who(e.on);
+      return {
+        text: `${by} ${e.say === 'praise' ? 'praised' : 'condemned'} ${on} in public.`,
+        tone: e.on !== view.seat ? 'plain' : e.say === 'praise' ? 'good' : 'bad',
+      };
+    }
     case 'spy-new':
       return { text: 'A spy has joined your service. Open Rivals to send them somewhere.', tone: 'good' };
     case 'spy-home':
@@ -434,6 +487,7 @@ export const ERRORS: Record<ClientError, string> = {
   'cannot-reach': 'There is no way to get there.',
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
+  embargo: 'There is an embargo between you.',
   treaty: 'A treaty with them does not allow that.',
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',

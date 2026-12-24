@@ -363,6 +363,8 @@ describe('turn rules for talks', () => {
     { type: 'propose', seat: 1, deal: deal({ give: { gold: 1 } }) },
     { type: 'accept', seat: 1, on: false },
     { type: 'end-pact', seat: 1, pact: 'borders', on: false },
+    { type: 'embargo', seat: 1, on: true },
+    { type: 'statement', seat: 1, say: 'condemn' },
     { type: 'vote', seat: null },
     { type: 'spy', spy: 'spy1', to: null },
   ];
@@ -391,6 +393,12 @@ describe('turn rules for talks', () => {
     for (const bad of [
       {},
       { ...good, pacts: ['truce'] },
+      { ...good, give: { ...good.give, vows: ['embargo:9'] } },
+      { ...good, give: { ...good.give, vows: ['no-war', 'no-war'] } },
+      { ...good, give: { ...good.give, vows: ['embargo:1x'] } },
+      { ...good, give: { ...good.give, cities: ['__proto__'] } },
+      { ...good, give: { ...good.give, cities: ['a', 'b', 'c', 'd'] } },
+      { ...good, give: { ...good.give, cities: undefined } },
       { ...good, pacts: ['borders', 'borders'] },
       { ...good, pacts: ['constructor'] },
       { ...good, give: { ...good.give, gold: -5 } },

@@ -6,6 +6,7 @@ import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
 import { Spies } from './Spies.tsx';
+import { TrustRow, warCost } from './Standing.tsx';
 import { type Place, type RivalsTab, type Send, votesNow } from './shared.ts';
 import { Winning } from './Winning.tsx';
 
@@ -123,6 +124,9 @@ function Countries({
                 </i>
               </div>
             )}
+            {p.trust !== undefined && p.alive && (
+              <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
+            )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {bonds.length > 0 && (
               <p className="note">
@@ -140,6 +144,9 @@ function Countries({
               <p className="note">Allied with {names(view, p.allies)}</p>
             )}
             {!you && p.alive && !!p.wars?.length && <p className="note">At war with {names(view, p.wars)}</p>}
+            {!you && p.alive && !!p.embargoes?.length && (
+              <p className="note">Refuses to trade with {names(view, p.embargoes)}</p>
+            )}
             {p.proposal && p.alive && (
               <p data-tone="good">
                 {accepted
@@ -191,7 +198,11 @@ function Countries({
                 </button>
               </div>
             )}
-            {war && <p className="note">War starts when this turn ends. They get one turn of warning.</p>}
+            {war && (
+              <p className="note">
+                War starts when this turn ends. They get one turn of warning. {warCost(view, p.seat)}
+              </p>
+            )}
             {offered && (
               <p className="note">
                 {p.offersPeace

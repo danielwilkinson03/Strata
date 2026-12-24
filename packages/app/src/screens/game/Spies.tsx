@@ -78,6 +78,9 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
     : spy.next === 'home'
       ? 'Comes home when the turn ends'
       : `Sets out when the turn ends: ${MISSIONS[spy.next.mission].name.toLowerCase()}, ${city(spy.next.city)}`;
+  const { next } = spy;
+  const target = next && next !== 'home' ? view.cities.find((c) => c.id === next.city) : undefined;
+  const promised = target && view.players[target.owner]?.vows?.some((v) => v.mine && v.what === 'no-spies');
   return (
     <section className="rival">
       <header>
@@ -94,6 +97,11 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
         </div>
       </header>
       {plan && <p data-tone="good">{plan}</p>}
+      {promised && (
+        <p data-tone="bad">
+          You promised to send no spies there. If this one is caught, you have broken your word.
+        </p>
+      )}
       <div className="actions">
         {spy.next ? (
           <button type="button" disabled={locked} onClick={() => order(null)}>
