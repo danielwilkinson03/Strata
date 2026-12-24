@@ -50,6 +50,11 @@ Practice runs `packages/match` on the phone, so the game can be tried without a 
 ## Saved matches
 The whole match is one JSON text of about 170 KB with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
+The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
+
+## Notes kept on the phone
+Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.
+
 ## Limits of the free plan
 - Measured on Cloudflare on 2026-12-24 with a 150-turn match of five bots: ending a turn took up to 31 milliseconds of computing time and nothing was cut off, so the 10-millisecond limit in some of Cloudflare's pages does not apply to a match. The player waited 0.12 seconds for a typical new turn and 0.33 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
 
 const NAME = 'strata.name';
 
@@ -17,6 +18,7 @@ export function Setup(props: {
   onBack: () => void;
 }) {
   const { kind, client } = props;
+  useBack(props.onBack);
   const [name, setName] = useState(() => localStorage.getItem(NAME) ?? props.suggested ?? '');
   const [code, setCode] = useState('');
   const [speed, setSpeed] = useState<SpeedId>('standard');

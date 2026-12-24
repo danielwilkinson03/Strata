@@ -2,6 +2,7 @@ import { CIVS, type CivId, SEATS, SPEEDS } from '@strata/engine';
 import type { Lobby as LobbyState } from '@strata/match';
 import { useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
+import { useBack } from '../ui/back.ts';
 import { invite } from './invite.ts';
 
 /** Where players gather before a match starts. */
@@ -13,6 +14,7 @@ export function Lobby(props: {
 }) {
   const { lobby } = props;
   const [choosing, setChoosing] = useState(false);
+  useBack(() => (choosing ? setChoosing(false) : props.onBack()));
   const [copied, setCopied] = useState(false);
   const me = lobby.seats[lobby.you]!;
 

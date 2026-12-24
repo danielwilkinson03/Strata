@@ -65,12 +65,20 @@ try {
     await page.getByRole('button', { name: /^Play with friends/ }).tap();
     await page.getByRole('button', { name: 'Sign in with Google' }).tap();
   };
+  const closeMatch = async (page) => {
+    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('button', { name: /^Close match/ }).tap();
+  };
   const turnIs = (page, n) => page.getByText(`Turn ${n}/`).waitFor();
-  const endTurn = (page) =>
-    page
+  const endTurn = async (page) => {
+    await page
       .getByRole('button', { name: /^End turn/ })
       .first()
       .tap();
+    // The game checks first while something still needs a decision.
+    const anyway = page.getByRole('button', { name: 'End turn anyway' });
+    if (await anyway.isVisible()) await anyway.tap();
+  };
 
   const ann = await phone('Ann');
   await ann.getByRole('button', { name: /^Play with friends/ }).tap();
@@ -100,6 +108,11 @@ try {
   await ann.getByText('Waiting for Ben').waitFor();
   await ann.waitForTimeout(500);
   await ann.screenshot({ path: path('shots/14-waiting.png') });
+  // After ending the turn everything can still be read, and nothing can be changed.
+  await ann.locator('.research').tap();
+  const usable = await ann.locator('.sheet .row:not(:disabled)').count();
+  if (usable) throw new Error(`${usable} research choices still work after ending the turn`);
+  await ann.getByRole('button', { name: 'Close', exact: true }).tap();
   await endTurn(ben);
   await Promise.all([turnIs(ann, 2), turnIs(ben, 2)]);
 
@@ -119,7 +132,7 @@ try {
   await turnIs(ann, 3);
 
   // Ben leaves, so Ann no longer waits for him. Then he comes back.
-  await ben.getByRole('button', { name: 'Leave match' }).tap();
+  await closeMatch(ben);
   await ben.getByRole('button', { name: 'Leave match' }).tap();
   await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
   await ben.getByText('A bot is playing for you').waitFor();
@@ -141,7 +154,7 @@ try {
   await turnIs(ben, 4);
 
   // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
-  await ann.getByRole('button', { name: 'Leave match' }).tap();
+  await closeMatch(ann);
   await ann.getByRole('button', { name: 'Friends list' }).tap();
   await ann.getByText('Ben').first().waitFor();
   await ann.getByRole('button', { name: 'Remove', exact: true }).tap();

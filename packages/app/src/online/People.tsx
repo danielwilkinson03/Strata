@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { Answer, OnlineClient, Person } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
 
 /** The owner's list of who may play. Friends get on it by joining a match with its code. */
 export function People({ client, onBack }: { client: OnlineClient; onBack: () => void }) {
+  useBack(onBack);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<string | null>(null);

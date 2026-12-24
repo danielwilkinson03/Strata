@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ClientError, OnlineClient } from '../client/client.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
 import { DOWNLOAD } from './invite.ts';
 import { People } from './People.tsx';
 import type { Session } from './session.ts';
@@ -22,6 +23,7 @@ export function Online(props: {
   onBack: () => void;
 }) {
   const { session, client, onOpen, onBack } = props;
+  useBack(onBack);
   const [state, setState] = useState<State>({ is: 'loading' });
   const [page, setPage] = useState<'create' | 'join' | 'people' | null>(null);
   const [name, setName] = useState('');
