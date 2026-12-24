@@ -6,6 +6,7 @@ import {
   missionOdds,
   missionTurns,
   ownerLook,
+  rescueInTime,
   SPY_TECHS,
   techDef,
   type View,
@@ -34,7 +35,9 @@ function placesFor(view: View, mission: MissionId): ViewCity[] {
     return view.cities.filter((c) => open.has(c.owner));
   }
   if (mission === 'rescue') {
-    const held = new Set(view.you.spies.map((s) => s.held?.city));
+    const held = new Set(
+      view.you.spies.filter((s) => rescueInTime(s, view.turn, view.speed)).map((s) => s.held!.city),
+    );
     return view.cities.filter((c) => held.has(c.id));
   }
   const allies = new Set(
@@ -99,7 +102,7 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
           </strong>
           <span>
             {spy.held
-              ? `Held in ${spy.where?.name ?? 'a lost city'} · ${plural(Math.max(1, spy.held.until - view.turn + 1), 'turn')} left to free them`
+              ? `Held in ${spy.where?.name ?? 'a lost city'} · ${plural(Math.max(1, spy.held.until - view.turn + 1), 'turn')} until someone new comes`
               : spy.mission
                 ? `${MISSIONS[spy.mission].name} in ${spy.where?.name ?? 'a lost city'}${left ? ` · ${plural(left, 'turn')} left` : ''}`
                 : 'At home, with nothing to do'}
@@ -113,9 +116,10 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
         </p>
       )}
       {spy.held && (
-        <p>
-          Caught at work. Another spy of yours can free them, with all they have learned. Otherwise someone
-          new takes their place.
+        <p className="note">
+          {rescueInTime(spy, view.turn, view.speed)
+            ? 'Caught at work. Another spy of yours can free them, with all they have learned. Otherwise someone new takes their place.'
+            : 'Caught at work. It is too late to send someone to free them. Someone new will take their place.'}
         </p>
       )}
       {!spy.held && (

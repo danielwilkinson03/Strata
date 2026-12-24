@@ -6,6 +6,7 @@ import {
   GOVERNMENTS,
   type GovernmentId,
   isCollected,
+  isSeat,
   MOST_BELIEFS,
   ownerLook,
   PEOPLE,
@@ -332,7 +333,8 @@ function Travels({ view, locked, send, about }: Shared) {
     setPicking(false);
     void send({ type: 'pilgrims', city });
   };
-  const place = (c: ViewCity) => `${ownerLook(view, c.owner).name} · ${Math.round(shareIn(view, c))}%`;
+  const place = (c: ViewCity) =>
+    `${isSeat(c.owner) ? ownerLook(view, c.owner).name : 'Independent town'} · ${Math.round(shareIn(view, c))}%`;
   return (
     <>
       <h4>Cities abroad that share your beliefs: {s.sharedBy}</h4>

@@ -1,6 +1,6 @@
 /** Where a bot sends its spies. It knows only what a person would: the cities on its map and what is public. */
 import type { MissionId } from '../content/missions.ts';
-import { missionOdds } from '../diplomacy.ts';
+import { missionOdds, rescueInTime } from '../diplomacy.ts';
 import { isSeat } from '../world/owners.ts';
 import { dislikes, nearlyWon } from './deals.ts';
 import type { Mind } from './mind.ts';
@@ -46,7 +46,7 @@ export function runSpies(m: Mind): void {
       const ahead = (p.score ?? mine) / Math.max(1, mine);
       if (view.you.choices.length) add(c.id, 'plans', 6 * friend * Math.min(1.6, ahead));
       // A trained spy is worth more than the new one who would come in time.
-      const held = spies.find((s) => s.held?.city === c.id);
+      const held = spies.find((s) => s.held?.city === c.id && rescueInTime(s, view.turn, view.speed));
       if (held) add(c.id, 'rescue', 10 + held.skill * 3);
       // Without a report, the capital of a country far enough to have museums is the best guess.
       if (c.spied ? c.spied.treasures.length : c.capital && view.you.era >= 5)

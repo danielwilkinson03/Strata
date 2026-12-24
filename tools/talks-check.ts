@@ -80,6 +80,7 @@ function stage(): GameState {
   });
   Object.assign(me.society, { beliefs: ['pilgrimage', 'almsgiving'], faith: 400 });
   prison.followers = { 0: 46 };
+  for (const c of Object.values(s.cities)) if (c.owner === 0) c.followers = { 1: 22, [rival.seat]: 44 };
 
   s.council.leader = rival.seat;
   s.council.last = {
@@ -301,6 +302,9 @@ try {
   await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
   await page.locator('.card .gold').tap();
   await page.getByText('Space projects').waitFor();
+  await tab('Overview');
+  await shot('60b-beliefs-in-a-city');
+  await tab('Build');
   await shot('60-space-projects');
   await button(/^Moon Landing/).tap();
 

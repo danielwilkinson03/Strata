@@ -5,6 +5,7 @@ import {
   knowsPact,
   missingLinks,
   pilgrimGoals,
+  rescueInTime,
   tradePartners,
   UNITS,
   type View,
@@ -203,7 +204,9 @@ export const TIPS: readonly Tip[] = [
     id: 'held-spy',
     text: 'One of your spies was caught and is held abroad. Another spy can free them: open Rivals, then Spies.',
     hint: 'rivals',
-    when: (m) => m.view.you.spies.some((s) => s.held) && m.view.you.spies.some((s) => !s.held),
+    when: (m) =>
+      m.view.you.spies.some((s) => rescueInTime(s, m.view.turn, m.view.speed)) &&
+      m.view.you.spies.some((s) => !s.held),
     done: (m) => m.view.you.spies.some((s) => s.next && s.next !== 'home' && s.next.mission === 'rescue'),
   },
   {

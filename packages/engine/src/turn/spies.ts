@@ -56,7 +56,7 @@ export function resolveSpies(state: GameState, rng: Rng): void {
   for (const p of state.players) if (p.alive) recruit(state, p, rng);
 }
 
-/** Spies who were caught come home if nobody holds them any more. After a while someone takes their place. */
+/** Spies who were caught come home if nobody holds them any more. */
 function freeHeld(state: GameState): void {
   for (const p of state.players) {
     if (!p.alive) continue;
@@ -68,7 +68,6 @@ function freeHeld(state: GameState): void {
       delete spy.held;
       tell(state, p.seat, { type: 'spy-free', city: city?.name ?? '' } as never);
     }
-    p.spies = p.spies.filter((s) => !s.held || s.held.until > state.turn);
   }
 }
 
@@ -219,6 +218,8 @@ function sendOut(state: GameState, p: Player, spy: Spy): void {
 }
 
 function recruit(state: GameState, p: Player, rng: Rng): void {
+  // Only now, so that a rescue on the very last turn still counts.
+  p.spies = p.spies.filter((s) => !s.held || s.held.until > state.turn);
   p.recruits = p.recruits.filter((turn) => turn > state.turn);
   while (p.spies.length + p.recruits.length < spiesAllowed(p.techs)) {
     p.spies.push({

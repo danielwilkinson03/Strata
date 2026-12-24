@@ -145,6 +145,9 @@ export const missionTurns = (id: MissionId, speed: SpeedId): number | null => {
 };
 /** Turns before someone replaces a spy who was caught. Until then, another spy can free them. */
 export const recruitTurns = (speed: SpeedId): number => scaled(12, speed);
+/** Whether a rescue that begins now would be done before someone takes the place of a spy who is held. */
+export const rescueInTime = (spy: Pick<Spy, 'held'>, turn: number, speed: SpeedId): boolean =>
+  !!spy.held && turn + missionTurns('rescue', speed)! <= spy.held.until;
 /** What a good spy adds to the chance of success, and what a guard takes away. */
 export const SKILL_ODDS = 10;
 export const GUARD_ODDS = 35;

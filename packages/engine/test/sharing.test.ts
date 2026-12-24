@@ -3,14 +3,17 @@ import {
   type Action,
   applyAction,
   BELIEF_IDS,
+  eraOf,
   type GameState,
   parseAction,
   pilgrimCost,
   pilgrimGoals,
   recruitTurns,
+  rescueInTime,
   seededRng,
   serialize,
   TECH_IDS,
+  TECHS,
   viewFor,
 } from '../src/index.ts';
 import { startPact } from '../src/turn/diplomacy.ts';
@@ -105,6 +108,22 @@ describe('pilgrims', () => {
     expect(s.cities.b!.followers).toEqual({ 0: 60 });
     expect(news(s, 0)).toContain('sharing');
     expect(news(s, 1)).toContain('sharing');
+  });
+
+  it('cost what they did when they were sent, even if a new era begins', () => {
+    const s = world();
+    const [ann] = s.players;
+    ann!.society.faith = COST;
+    act(s, 0, send('b'));
+    ann!.techs = TECH_IDS.filter((t) => TECHS[t].era === 0);
+    const next = TECH_IDS.find(
+      (t) => TECHS[t].era === 1 && TECHS[t].needs.every((n) => ann!.techs.includes(n)),
+    )!;
+    ann!.research = next;
+    ann!.spareScience = 9999;
+    endTurn(s);
+    expect(eraOf(ann!.techs)).toBeGreaterThan(0);
+    expect(s.cities.b!.followers).toEqual({ 0: 30 });
   });
 
   it('stay at home and keep their faith when the way closes', () => {
@@ -289,6 +308,14 @@ describe('spies who were caught', () => {
     const s = finish('rescue', true, (o) => o.players[0]!.spies.push(held(o)));
     expect(s.players[0]!.spies.find((o) => o.id === 'h')).toEqual(spy('h', { skill: 2 }));
     expect(s.players[1]!.events.at(-1)).toMatchObject({ type: 'spied', mission: 'rescue', worked: true });
+  });
+
+  it('can still be freed on the last turn', () => {
+    const last = (s: GameState) => held(s, { held: { city: 'b', by: 1, until: s.turn } });
+    const s = finish('rescue', true, (o) => o.players[0]!.spies.push(last(o)));
+    expect(s.players[0]!.spies.find((o) => o.id === 'h')).toEqual(spy('h', { skill: 2 }));
+    expect(rescueInTime(held(s), s.turn, s.speed)).toBe(true);
+    expect(rescueInTime(last(s), s.turn, s.speed)).toBe(false);
   });
 
   it('can only be freed where they are held', () => {
