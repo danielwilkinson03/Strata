@@ -158,7 +158,12 @@ try {
       const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
-      const wonder = page.locator('.sheet [data-kind=wonder]').first();
+      // The one that takes the fewest turns, because rivals race for the same wonders.
+      const offered = page.locator('.sheet [data-kind=wonder]');
+      const waits = (await offered.allTextContents()).map((t) =>
+        t.includes('ready') ? 0 : Number(/(\d+) turns?/.exec(t)?.[1] ?? 999),
+      );
+      const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
       const pick =
         next === 'Choose production' && city < 3 && turn > 15 && turn % 4 === 0 && (await settler.count())
           ? settler
