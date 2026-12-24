@@ -138,7 +138,7 @@ try {
       const pick =
         next === 'Choose production' && city < 3 && turn > 15 && turn % 4 === 0 && (await settler.count())
           ? settler
-          : next === 'Choose production' && turn > 30 && turn % 2 && (await wonder.count())
+          : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
             ? wonder
             : next === 'Choose production'
               ? (await jobs.count())
