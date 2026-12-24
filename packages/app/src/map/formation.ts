@@ -1,15 +1,43 @@
-import { UNITS, type UnitDef } from '@strata/engine';
+import { type CivId, UNITS, type UnitDef } from '@strata/engine';
 import { standInFor } from './art/figures.ts';
 import { hasModel } from './models.ts';
 
 /** World units for each metre of a unit's model. People are drawn larger than buildings, as on a board game. */
 export const METRE = 2.5;
 
-/** The model for a unit, or for the closest kind of unit that has one. */
-export function unitModel(type: string): string | null {
+/**
+ * How a country's soldiers dress, by part of the world. Countries not listed wear what the others share, which is
+ * the dress of the Mediterranean, and of all Europe from the Middle Ages on.
+ */
+export const DRESS: Partial<Record<CivId, string>> = {
+  egypt: 'near-eastern',
+  persia: 'near-eastern',
+  ottomans: 'near-eastern',
+  mali: 'african',
+  ethiopia: 'african',
+  maurya: 'south-asian',
+  khmer: 'south-asian',
+  china: 'east-asian',
+  japan: 'east-asian',
+  korea: 'east-asian',
+  inca: 'mesoamerican',
+  maya: 'mesoamerican',
+  aztec: 'mesoamerican',
+  england: 'northern',
+  france: 'northern',
+  russia: 'northern',
+  america: 'northern',
+};
+
+/** The model for a unit in its country's dress, or for the closest kind of unit that has one. */
+export function unitModel(type: string, civ?: CivId): string | null {
+  const dress = civ && DRESS[civ];
   // A country's own unit looks like the one it replaces until it has a model.
   const plain = (UNITS[type as keyof typeof UNITS] as UnitDef | undefined)?.replaces ?? type;
-  for (const id of [type, plain, ...standInFor(type)]) if (hasModel(`units/${id}`)) return `units/${id}`;
+  for (const id of [type, plain, ...standInFor(type)]) {
+    if (dress && hasModel(`units/${dress}/${id}`)) return `units/${dress}/${id}`;
+    if (hasModel(`units/${id}`)) return `units/${id}`;
+  }
   return null;
 }
 
