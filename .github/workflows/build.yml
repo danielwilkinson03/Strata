@@ -126,6 +126,8 @@ jobs:
           OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
           SERVER: ${{ needs.online.outputs.server }}
           FIREBASE_PROJECT_ID: ${{ needs.online.outputs.project }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST_SIGNING_KEY: ${{ secrets.TEST_SIGNING_KEY }}
           WRANGLER_SEND_METRICS: "false"
 
   download:
