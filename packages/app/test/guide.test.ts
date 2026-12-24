@@ -40,7 +40,7 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import { lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
 import { newsFor } from '../src/text.ts';
@@ -253,6 +253,14 @@ describe('small things', () => {
     expect(undecided(viewFor(s, 0)).join(' ')).toMatch(
       /Free trade.*World heritage.*last turn to join forces/,
     );
+    // A vote sold this turn is already promised.
+    s.players[0]!.proposals = {
+      1: { give: { ...noTerms(), gold: 9 }, take: { ...noTerms(), vows: ['no:heritage'] }, pacts: [] },
+    };
+    expect(applyAction(s, 0, 150, { type: 'accept', seat: 1, on: true }).ok).toBe(true);
+    expect(lawsOpen(viewFor(s, 0))).toEqual(['free-trade']);
+    s.players[0]!.plan.accept = {};
+    s.players[0]!.proposals = {};
     s.vows = [{ by: 0, to: 1, what: 'yes:free-trade', since: 140, until: 150 }];
     applyAction(s, 0, 150, { type: 'law-vote', law: 'heritage', yes: false });
     applyAction(s, 0, 150, { type: 'coalition', against: 3, on: true });

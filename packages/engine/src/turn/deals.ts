@@ -24,6 +24,7 @@ import { goodsOf, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { cedeCity } from './capture.ts';
+import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
 import { cityReport, goBroke, upkeep, WEALTH_RATE } from './economy.ts';
 import { freeGold } from './service.ts';
@@ -187,7 +188,11 @@ export function resolveDeals(state: GameState, rng: Rng): Agreed[] {
   for (const a of shuffle(rng, agreed)) {
     const [giver, taker] = [state.players[a.from]!, state.players[a.to]!];
     // Nobody can take payment and attack in the same breath.
-    const attack = giver.plan.declare.includes(a.to) || taker.plan.declare.includes(a.from);
+    const attack =
+      giver.plan.declare.includes(a.to) ||
+      taker.plan.declare.includes(a.from) ||
+      marches(state, a.from, a.to) ||
+      marches(state, a.to, a.from);
     const poor = giver.gold < a.deal.give.gold || taker.gold < a.deal.take.gold;
     if (attack || poor || !ready(state, a)) {
       report(state, a, 'deal-failed');

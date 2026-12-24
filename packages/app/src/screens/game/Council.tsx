@@ -14,7 +14,7 @@ import type { EntryId } from '../../guide/book.ts';
 import { lawPrice, listText, nameOf, plural, proposalName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Bar } from './Bar.tsx';
-import { lawsNow, promiseOn, type Send, turnsLeft, votesNow } from './shared.ts';
+import { lawsNow, promisedLeader, promiseOn, type Send, turnsLeft, votesNow } from './shared.ts';
 
 interface Shared {
   view: View;
@@ -233,12 +233,8 @@ function Leader({ view, locked, send, about }: Shared) {
   const { vote } = view.you.plan;
   const voters = view.players.filter((p) => p.race && p.alive);
   const name = (seat: number | null) => (seat === null ? 'nobody' : nameOf(view, seat));
-  const word = view.players.flatMap((p) =>
-    (p.vows ?? [])
-      .filter((v) => v.mine && v.what.startsWith('elect:'))
-      .map((v) => ({ to: p.name, what: v.what })),
-  );
-  const bound = word[0] && Number(word[0].what.slice('elect:'.length));
+  const word = promisedLeader(view);
+  const bound = word[0]?.seat;
   return (
     <section className="rival">
       <Head name="Leader of the council" go={() => about('guide:council')} />

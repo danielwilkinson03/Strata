@@ -191,7 +191,7 @@ describe('rules of the World Council', () => {
     endTurn(s);
     expect(s.laws.active[0]!.law).toBe('no-nukes');
     expect(act(s, 0, launch)).toEqual({ ok: false, error: 'law' });
-    expect(s.cities.a.making).toBeNull();
+    expect(s.cities.a.making).toBe('unit:warrior');
     expect(s.cities.a.stock['unit:atomic-bomb']).toBeGreaterThanOrEqual(9);
     expect(act(s, 0, { type: 'produce', city: 'a', item: 'unit:atomic-bomb' }).ok).toBe(false);
   });
@@ -269,6 +269,31 @@ describe('bargaining for votes', () => {
     expect(act(s, 0, offer('yes:heritage')).ok).toBe(false);
     s.laws.agenda = null;
     expect(act(s, 0, offer('yes:free-trade')).ok).toBe(false);
+  });
+
+  it('has bots stand by a vote they have just sold', () => {
+    const s = council(['free-trade'], 1);
+    s.players[1]!.kind = 'bot';
+    act(s, 0, { type: 'propose', seat: 1, deal: promise('yes:free-trade', 450) });
+    endTurn(s);
+    const plan = planTurn(viewFor(s, 1), seededRng(2), 'play');
+    expect(plan).toContainEqual({ type: 'accept', seat: 0, on: true });
+    expect(plan.some((a) => a.type === 'law-vote' && a.law === 'free-trade')).toBe(false);
+  });
+
+  it('ends quietly with either country', () => {
+    for (const gone of [0, 1]) {
+      const s = council(['free-trade']);
+      makeVow(s, 1, 0, 'yes:free-trade');
+      if (gone === 0) act(s, 1, vote('free-trade', false));
+      delete s.cities[`c${gone}`];
+      for (const u of Object.values(s.units)) if (u.owner === gone) delete s.units[u.id];
+      endTurn(s);
+      expect(s.players[gone]!.alive).toBe(false);
+      expect(s.deeds).toEqual([]);
+      expect(events(s, 2, 'promise')).toEqual([]);
+      expect(s.vows).toEqual([]);
+    }
   });
 
   it('works for the election of a leader too', () => {
@@ -365,6 +390,60 @@ describe('coalitions', () => {
     expect(Object.values(s.cities).filter((c) => c.owner === 0 && c.capital)).toHaveLength(1);
   });
 
+  it('is no way to take payment and attack in the same breath', () => {
+    const { s } = fall();
+    act(s, 2, join(1));
+    act(s, 3, join(1));
+    while (s.turn < s.coalitions[0]!.until - 1) endTurn(s);
+    s.players[1]!.gold = 300;
+    const buy: Deal = {
+      give: { ...noTerms(), gold: 200 },
+      take: { ...noTerms(), vows: ['no-war'] },
+      pacts: [],
+    };
+    expect(act(s, 1, { type: 'propose', seat: 2, deal: buy })).toEqual({ ok: true });
+    endTurn(s);
+    expect(act(s, 2, { type: 'accept', seat: 1, on: true })).toEqual({ ok: true });
+    endTurn(s);
+    expect(s.coalitions[0]!.formed).toBe(true);
+    expect(events(s, 2, 'deal-failed')).toHaveLength(1);
+    expect(s.players[1]!.gold).toBeGreaterThan(200);
+  });
+
+  it('does not count a capital as freed when someone else ends up with it', () => {
+    const { s } = fall();
+    act(s, 2, join(1));
+    act(s, 3, join(1));
+    pass(s, joinTurns(s.speed) + 1);
+    // Handed to a member in a peace of their own.
+    s.cities.cap!.owner = 2;
+    delete s.wars['1-2'];
+    endTurn(s);
+    expect(s.coalitions).toEqual([]);
+    expect(events(s, 3, 'coalition').at(-1)).toMatchObject({ end: 'failed' });
+    expect(s.deeds.some((d) => d.what === 'stood-up')).toBe(false);
+  });
+
+  it('keeps borders open between members for as long as it lasts, and no longer', () => {
+    const { s } = fall();
+    startPact(s, 2, 3, 'borders', s.turn + 6);
+    startPact(s, 0, 3, 'borders');
+    for (const m of [0, 2, 3]) act(s, m, join(1));
+    pass(s, joinTurns(s.speed) + 1);
+    expect(pactBetween(s, 2, 3, 'borders')!.until).toBe(s.coalitions[0]!.until);
+    expect(pactBetween(s, 0, 2, 'borders')).toBeDefined();
+    delete s.wars['0-1'];
+    endTurn(s);
+    expect(pactBetween(s, 0, 2, 'borders')).toBeUndefined();
+    expect(pactBetween(s, 2, 3, 'borders')).toBeDefined();
+    s.cities.cap!.owner = 0;
+    endTurn(s);
+    expect(s.coalitions).toEqual([]);
+    expect(pactBetween(s, 2, 3, 'borders')).toBeUndefined();
+    // A treaty of their own is not touched.
+    expect(pactBetween(s, 0, 3, 'borders')).toBeDefined();
+  });
+
   it('comes to nothing with a single member, or with those who changed their mind', () => {
     const { s } = fall();
     act(s, 2, join(1));
@@ -454,6 +533,23 @@ describe('bots and older matches', () => {
     const votes = plan.filter((a) => a.type === 'law-vote');
     expect(votes.some((a) => a.law === 'heritage')).toBe(false);
     expect(votes.length).toBeGreaterThan(0);
+  });
+
+  it('does not let the other side buy off members one by one', () => {
+    const { state: s } = arena([]);
+    for (const seat of [1, 2])
+      s.cities[`c${seat}`] = { ...city(`c${seat}`, seat, 800 + seat * 400), size: 3 };
+    war(s, 1, 2);
+    s.players[2]!.kind = 'bot';
+    syncVision(s);
+    const peace: Deal = { give: { ...noTerms(), gold: 50 }, take: noTerms(), pacts: ['peace'] };
+    s.players[2]!.proposals = { 1: peace };
+    const accepts = () =>
+      planTurn(viewFor(s, 2), seededRng(3), 'play').some((a) => a.type === 'accept' && a.seat === 1);
+    expect(accepts()).toBe(true);
+    const c = { against: 1, why: 'nuke' as const, since: 1, until: 40, formed: true, members: [2, 3] };
+    s.coalitions = [c];
+    expect(accepts()).toBe(false);
   });
 
   it('never votes or joins a war for a player who is only late', () => {

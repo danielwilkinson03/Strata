@@ -4,6 +4,7 @@ import { LAW_IDS, LAWS, type LawId } from '../content/laws.ts';
 import { UNITS } from '../content/units.ts';
 import { parseVow } from '../content/vows.ts';
 import { isAnnounced, type LawResult, lawOn, nextSession, PROPOSALS } from '../laws.ts';
+import { followList } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { parseItem } from '../rules.ts';
 import type { GameState, Player } from '../types.ts';
@@ -56,7 +57,9 @@ function count(state: GameState, law: LawId): LawResult {
 function stopNukes(state: GameState): void {
   for (const c of Object.values(state.cities)) {
     const unit = c.making && parseItem(c.making).unit;
-    if (unit && UNITS[unit].nuke) c.making = null;
+    if (!unit || !UNITS[unit].nuke) continue;
+    c.making = null;
+    followList(state, c);
   }
 }
 

@@ -89,6 +89,11 @@ export function keepWord(state: GameState, kept: (v: Vow) => boolean | null): vo
   for (const v of [...state.vows]) {
     const how = kept(v);
     if (how === null) continue;
+    // A promise ends with either country. Nobody can keep or break it any more.
+    if (!state.players[v.by]!.alive || !state.players[v.to]!.alive) {
+      state.vows = state.vows.filter((x) => x !== v);
+      continue;
+    }
     if (!how) {
       breakVow(state, v);
       continue;

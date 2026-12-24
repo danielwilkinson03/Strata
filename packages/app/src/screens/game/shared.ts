@@ -1,4 +1,13 @@
-import type { Action, LawId, View, ViewCoalition, ViewUnit, WonderId } from '@strata/engine';
+import {
+  type Action,
+  type LawId,
+  parseVow,
+  type View,
+  type ViewCoalition,
+  type ViewUnit,
+  type VowKey,
+  type WonderId,
+} from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { plural } from '../../text.ts';
 
@@ -68,18 +77,29 @@ export const lawsNow = (view: View): LawId[] => {
   const { agenda } = view.laws;
   return agenda?.turn === view.turn ? agenda.laws : [];
 };
-/** What the player promised others to vote on a rule. Everyone was promised the same. */
+/** What the player promised others, also in deals accepted this turn. */
+const promises = (view: View): { to: string; what: VowKey }[] =>
+  view.players.flatMap((p) => [
+    ...(p.vows ?? []).filter((v) => v.mine).map((v) => ({ to: p.name, what: v.what })),
+    ...(view.you.plan.accept[p.seat] === undefined ? [] : (p.proposal?.take.vows ?? [])).map((what) => ({
+      to: p.name,
+      what,
+    })),
+  ]);
+/** To whom the player promised a vote on a rule, and which. Everyone was promised the same. */
 export const promiseOn = (view: View, law: LawId): { to: string; yes: boolean }[] =>
-  view.players.flatMap((p) =>
-    (p.vows ?? [])
-      .filter((v) => v.mine && (v.what === `yes:${law}` || v.what === `no:${law}`))
-      .map((v) => ({ to: p.name, yes: v.what === `yes:${law}` })),
-  );
+  promises(view)
+    .filter(({ what }) => what === `yes:${law}` || what === `no:${law}`)
+    .map(({ to, what }) => ({ to, yes: what === `yes:${law}` }));
+/** To whom the player promised a vote for a leader, and whom to elect. */
+export const promisedLeader = (view: View): { to: string; seat: number }[] =>
+  promises(view).flatMap(({ to, what }) => {
+    const { kind, on } = parseVow(what);
+    return kind === 'elect' ? [{ to, seat: on! }] : [];
+  });
 /** Whether the player still has a leader to choose. A promise votes by itself. */
 export const leaderOpen = (view: View): boolean =>
-  votesNow(view) &&
-  view.you.plan.vote === null &&
-  !view.players.some((p) => p.vows?.some((v) => v.mine && v.what.startsWith('elect:')));
+  votesNow(view) && view.you.plan.vote === null && !promisedLeader(view).length;
 /** Rules the player still has to vote on. */
 export const lawsOpen = (view: View): LawId[] =>
   lawsNow(view).filter((law) => view.you.plan.laws[law] === undefined && !promiseOn(view, law).length);

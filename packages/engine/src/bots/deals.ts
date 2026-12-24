@@ -5,7 +5,7 @@ import { parseVow, type VowKey } from '../content/vows.ts';
 import { type Deal, dealTurns, knowsPact, noTerms, type Terms } from '../diplomacy.ts';
 import { START_TRUST, tradeOpenIn, WINNING_PROJECTS } from '../standing.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
-import { wish } from './council.ts';
+import { sworn, wish } from './council.ts';
 import { pressure, wantsPeace } from './diplomacy.ts';
 import type { Mind } from './mind.ts';
 
@@ -125,9 +125,12 @@ export function runDeals(m: Mind): void {
       (!deal.take.cities.length || deal.take.cities.length < m.myCities.length) &&
       deal.take.cities.every((id) => m.myCities.some((c) => c.id === id && !c.capital));
     const affordable = deal.take.income <= Math.max(0, view.you.income.gold);
+    // Those who joined forces do not let themselves be bought off one by one.
+    if (deal.pacts.includes('peace') && sworn(m, p.seat) && pressure(m, p) < 0.8) continue;
     if (!allowed || !has || !affordable || m.guess(value) <= 0) continue;
     m.add({ type: 'accept', seat: p.seat, on: true });
     m.gold -= deal.take.gold;
+    m.sold.push(...deal.take.vows);
     m.talking.add(p.seat);
   }
   // A new idea now and then. Anyone who just turned one down is left alone for a while.

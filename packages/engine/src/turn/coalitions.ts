@@ -85,6 +85,19 @@ function signUp(state: GameState, c: Coalition): void {
   }
 }
 
+/** Who would be a member once this turn's changes of mind are counted. */
+const joining = (state: GameState, c: Coalition): number[] =>
+  state.players
+    .filter((p) => canJoin(state, p.seat, c) && (p.plan.join[c.against] ?? c.members.includes(p.seat)))
+    .map((p) => p.seat);
+/** Whether a country goes to war with another as this turn ends, as part of a coalition. */
+export function marches(state: GameState, seat: number, against: number): boolean {
+  const c = callAgainst(state, against);
+  if (!c || c.formed || state.turn < c.until) return false;
+  const all = joining(state, c);
+  return all.length >= LEAST_MEMBERS && all.includes(seat);
+}
+
 /** Whether what set it off is still true: a capital may be free again before anyone marches. */
 const stillHeld = (state: GameState, c: Coalition): boolean =>
   !c.city || state.cities[c.city]?.owner === c.against;
@@ -125,9 +138,28 @@ function form(state: GameState, c: Coalition): void {
     tell(state, c.against, { type: 'war', seat: m, byMe: false } as never);
   }
   for (const m of c.members)
-    for (const o of c.members)
-      if (m < o && !atWar(state, m, o) && !pactBetween(state, m, o, 'borders'))
+    for (const o of c.members) {
+      if (m >= o || atWar(state, m, o)) continue;
+      const open = pactBetween(state, m, o, 'borders');
+      // Borders that were about to close stay open for as long as the coalition lasts.
+      if (!open || (open.until !== undefined && open.until < c.until))
         startPact(state, m, o, 'borders', c.until);
+    }
+}
+
+/** Closes the borders that were only open for the coalition, for these members or for all of them. */
+function closeBorders(state: GameState, c: Coalition, of: readonly number[]): void {
+  state.pacts = state.pacts.filter((p) => {
+    const ours = p.kind === 'borders' && p.since === c.since && p.until === c.until;
+    if (!ours || !p.pair.some((seat) => of.includes(seat))) return true;
+    const [a, b] = p.pair;
+    for (const [me, them] of [
+      [a, b],
+      [b, a],
+    ] as const)
+      tell(state, me, { type: 'pact-ended', pact: 'borders', seat: them } as never);
+    return false;
+  });
 }
 
 /** Whether a city was taken from the other side since the coalition formed, by one of its members. */
@@ -136,19 +168,30 @@ const tookOne = (state: GameState, c: Coalition): boolean =>
     (d) => d.what === 'took-city' && d.to === c.against && c.members.includes(d.by) && d.turn > c.since,
   );
 
+/** Whether the capital is back with its country, or with a member who will hand it back. */
+const freed = (state: GameState, c: Coalition): boolean => {
+  const owner = state.cities[c.city!]?.owner;
+  return owner !== undefined && (owner === c.victim || c.members.includes(owner));
+};
+
 /** Returns false once it has reached its aim or run out of time or members. */
 function goesOn(state: GameState, c: Coalition): boolean {
   if (state.turn === c.since) return true;
   // Whoever makes peace on their own leaves, and gets nothing.
-  c.members = c.members.filter(
-    (m) => alive(state, m) && (!alive(state, c.against) || atWar(state, m, c.against)),
+  const left = c.members.filter(
+    (m) => !alive(state, m) || (alive(state, c.against) && !atWar(state, m, c.against)),
   );
-  const done = !alive(state, c.against) || (c.why === 'capital' ? !stillHeld(state, c) : tookOne(state, c));
+  c.members = c.members.filter((m) => !left.includes(m));
+  closeBorders(state, c, left);
+  const done = !alive(state, c.against) || (c.why === 'capital' ? freed(state, c) : tookOne(state, c));
+  // Someone else may have the capital now. Then there is nothing left to free from this country.
+  const goes = c.members.length > 0 && !done && state.turn < c.until && stillHeld(state, c);
+  if (goes) return true;
+  closeBorders(state, c, c.members);
   if (done && c.members.length) {
     succeed(state, c);
     return false;
   }
-  if (c.members.length && !done && state.turn < c.until) return true;
   announce(state, c, 'failed');
   return false;
 }

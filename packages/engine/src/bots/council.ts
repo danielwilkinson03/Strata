@@ -76,9 +76,11 @@ function worthOf(m: Mind, law: LawId): number {
 /** How much a bot wants a proposal to pass, in gold a turn. Below zero, it would rather keep things as they are. */
 export const wish = (m: Mind, law: LawId): number => worthOf(m, law) * (lawOn(m.view, law) ? -1 : 1);
 
-/** Votes this country has promised to others. */
+/** What this country has promised to others, also in deals it has just accepted. */
 export const promised = (m: Mind) =>
-  m.view.players.flatMap((p) => (p.vows ?? []).filter((v) => v.mine).map((v) => parseVow(v.what)));
+  [...m.view.players.flatMap((p) => (p.vows ?? []).filter((v) => v.mine).map((v) => v.what)), ...m.sold].map(
+    parseVow,
+  );
 
 export function voteOnLaws(m: Mind): void {
   const { agenda } = m.view.laws;
