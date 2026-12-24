@@ -270,7 +270,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     }
     case 'deal-offer':
-      return { text: `${who(e.seat)} offers you a deal. It stands until this turn ends.`, tone: 'plain' };
+      return { text: `${who(e.seat)} offered you a deal, good for one turn.`, tone: 'plain' };
     case 'deal':
       return { text: `Your deal with ${who(e.seat)} was carried out.`, tone: 'good' };
     case 'deal-refused':

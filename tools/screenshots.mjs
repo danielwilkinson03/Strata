@@ -333,7 +333,16 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  await page.getByText('While you were away').waitFor();
+  // A wonder finished in those turns is announced first, on top.
+  const away = page.getByText('While you were away');
+  const wonder = page.getByText('You finished a world wonder');
+  await away.waitFor({ state: 'attached' });
+  await page.waitForTimeout(600);
+  while (!(await away.isVisible()) && (await wonder.isVisible())) {
+    await button('Close').last().tap();
+    await page.waitForTimeout(600);
+  }
+  await away.waitFor();
   await shot('25-away');
   await button('Close').last().tap();
   // A country further on, with great people to welcome and treasures to show.

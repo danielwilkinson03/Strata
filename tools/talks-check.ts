@@ -212,6 +212,25 @@ try {
   await shot('63-spy-at-work');
   await tab(/^Winning/);
   await shot('64-winning');
+  // The same screens with the largest text.
+  await page.evaluate(() =>
+    // biome-ignore lint/suspicious/noExplicitAny: runs in the page
+    (globalThis as any).localStorage.setItem('strata.settings', JSON.stringify({ text: 'largest' })),
+  );
+  await page.reload();
+  await button(/^Continue practice/).tap();
+  await button('Close news')
+    .tap({ timeout: 2000 })
+    .catch(() => {});
+  await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
+  await shot('65-rivals-largest');
+  await button('Treaties and trade').tap();
+  await scroll(0.3);
+  await shot('66-deal-largest');
+  await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
+  await tab(/^Winning/);
+  await scroll(0.3);
+  await shot('67-winning-largest');
 } catch (error) {
   problems.push(String(error));
   await browser

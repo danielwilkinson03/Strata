@@ -384,7 +384,7 @@ input {
 }
 .meters {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: fit-content(42%) 1fr;
   align-items: center;
   gap: 6px 10px;
   margin-top: 8px;
