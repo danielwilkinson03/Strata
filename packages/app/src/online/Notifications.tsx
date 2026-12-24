@@ -4,6 +4,8 @@ import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { ON_IPHONE } from '../web/browser.ts';
 import type { Permission, PhoneAlerts } from './alerts.ts';
+import { HomeScreen } from './HomeScreen.tsx';
+import type { PhoneWidget } from './widget.ts';
 
 /** A turn lasts 12 hours. The server also checks these. */
 const HOURS = Array.from({ length: 11 }, (_, i) => i + 1);
@@ -53,7 +55,8 @@ export function OfferNotifications(props: {
 }
 
 /** The page for them outside a match. The same choices are in Settings. */
-export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack: () => void }) {
+export function Notifications(props: { alerts: PhoneAlerts; widget: PhoneWidget; onBack: () => void }) {
+  const { alerts, widget, onBack } = props;
   useBack(onBack);
   return (
     <main className="home">
@@ -64,6 +67,7 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
         <h2>Notifications</h2>
       </header>
       <NotificationChoices alerts={alerts} />
+      <HomeScreen widget={widget} />
     </main>
   );
 }
@@ -228,9 +232,11 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
 }
 
 /** Lets Settings show these choices from anywhere in the game. Null when this app has no online play. */
-export const OnlineAlerts = createContext<{ alerts: PhoneAlerts; signedIn: () => Promise<boolean> } | null>(
-  null,
-);
+export const OnlineAlerts = createContext<{
+  alerts: PhoneAlerts;
+  widget: PhoneWidget;
+  signedIn: () => Promise<boolean>;
+} | null>(null);
 
 /** The part of Settings about notifications. */
 export function NotificationSettings() {
@@ -244,7 +250,10 @@ export function NotificationSettings() {
     <>
       <h4>Notifications</h4>
       {signedIn ? (
-        <NotificationChoices alerts={online.alerts} />
+        <>
+          <NotificationChoices alerts={online.alerts} />
+          <HomeScreen widget={online.widget} />
+        </>
       ) : (
         <p className="note">Sign in under “Play with friends” to choose when you are notified.</p>
       )}

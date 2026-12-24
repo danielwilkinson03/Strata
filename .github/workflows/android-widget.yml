@@ -1,0 +1,80 @@
+name: Try the Android widget
+
+# A file of its own, because it needs a virtual phone and only a few changes can break the widget.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/android-widget.yml
+      - packages/app/android/**
+      - packages/app/src/online/widget.ts
+      - packages/server/src/widget.ts
+      - tools/widget-check.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-widget-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  widget:
+    name: Use the widget on a virtual phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+      # Otherwise the two tools below look for the phone in different places.
+      ANDROID_AVD_HOME: /tmp/phones
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - name: Start a phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7_pro
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+      - name: Build the app for a server on this computer
+        env:
+          VITE_SERVER_URL: http://localhost:8787
+        # Made-up Google settings, because the app does not start online play without any.
+        run: |
+          echo '{"project_info":{"project_number":"1","project_id":"none"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"io.github.danielwilkinson03.strata"}},"api_key":[{"current_key":"none"}]}],"configuration_version":"1"}' \
+            > packages/app/android/app/google-services.json
+          npm run build:android
+          cd packages/app/android && ./gradlew assembleDebug --no-daemon -q
+      - name: Wait for the phone
+        timeout-minutes: 6
+        run: |
+          sleep 5
+          pgrep -f qemu-system > /dev/null || { cat emulator.log; exit 1; }
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+      - run: npm run widget-check -- packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Show the pictures
+        # In the log itself, because Claude can read the log but cannot download the pictures.
+        if: always()
+        run: |
+          shopt -s nullglob
+          for picture in shots/widget-*.png; do
+            python3 -c 'import PIL' 2>/dev/null || pip install -q --break-system-packages pillow
+            python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); i.thumbnail((720, 1600)); i.save("small.jpg", quality=60)' "$picture"
+            echo "PICTURE $(basename "$picture")"; xxd -p small.jpg; echo "END PICTURE"
+          done
+      - run: tail -40 emulator.log
+        if: failure()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: widget-screenshots, path: shots, retention-days: 14 }

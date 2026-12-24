@@ -20,6 +20,7 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
+import { useHeadStarts } from '../feats.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
 import { followList, setAside } from '../queue.ts';
@@ -371,6 +372,7 @@ function learn(state: GameState, p: Player, tech: TechId): void {
   p.techs.push(tech);
   delete p.progress[tech];
   if (p.goal === tech) p.goal = null;
+  useHeadStarts(p, state.speed);
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }

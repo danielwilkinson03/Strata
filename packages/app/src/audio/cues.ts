@@ -84,9 +84,11 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'policy':
     case 'belief':
     case 'government':
+    case 'head-start':
       return 'learned';
     case 'person':
     case 'treasure':
+    case 'aim-reached':
       return 'triumph';
     case 'deal-offer':
       return 'met';
@@ -139,6 +141,7 @@ const plans = (view: View): string =>
   JSON.stringify([
     view.you.research,
     view.you.goal,
+    view.you.feats.aim?.aim,
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     [view.you.society.guests, view.you.society.storage],
@@ -148,14 +151,17 @@ const plans = (view: View): string =>
 
 /**
  * What to play when a match changes on screen, in order. It only ever sees the player's own view, so a sound
- * can never give away something the player is not allowed to know.
+ * can never give away something the player is not allowed to know. `filmed` leaves finished wonders to their film,
+ * which has music of its own.
  */
-export function cuesFor(before: View | null, after: View): Cue[] {
+export function cuesFor(before: View | null, after: View, filmed = false): Cue[] {
   if (!before) return [];
   if (after.ending) return before.ending ? [] : [after.ending.winner === after.seat ? 'victory' : 'defeat'];
   if (after.turn !== before.turn) {
     const heard = new Set(
-      after.you.events.filter((e) => e.turn === after.turn - 1).flatMap((e) => cueFor(e, after.seat) ?? []),
+      after.you.events
+        .filter((e) => e.turn === after.turn - 1 && !(filmed && e.type === 'wonder-built'))
+        .flatMap((e) => cueFor(e, after.seat) ?? []),
     );
     return ['new-turn', ...CUES.filter((c) => heard.has(c)).slice(0, MOST)];
   }

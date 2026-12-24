@@ -1,5 +1,5 @@
 import type { Grid } from '@strata/engine';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { HEX_W, type Point, ROW_H, tilePoint, tileUnder, worldWidth, wrap } from './geometry.ts';
 
 const MIN_ZOOM = 0.36;
@@ -10,6 +10,20 @@ const GLIDE_MS = 420;
 export const POINTS = 3.6;
 const FIELD = 28;
 const RAD = Math.PI / 180;
+
+/** A camera that circles one place instead of looking north. Only the film of a wonder uses it. */
+export interface Orbit {
+  /** The place it looks at, and how high above level ground. */
+  x: number;
+  y: number;
+  height: number;
+  distance: number;
+  /** 0 looks north, as the map does. */
+  yaw: number;
+  pitch: number;
+  /** Where that place is on the screen, as a share of its height from the top. */
+  middle: number;
+}
 
 /** Where the player is looking, and the fingers that move it. x and y are the ground in the middle of the view. */
 export class Camera {
@@ -35,7 +49,7 @@ export class Camera {
     this.grid = grid;
   }
   get middle(): number {
-    return this.height / 2;
+    return this.height * (this.orbit?.middle ?? 0.5);
   }
   /** Middle of the part of the screen that no panel covers. */
   private get clear(): number {
@@ -53,19 +67,57 @@ export class Camera {
   }
   /** How far the view tips towards straight down. Close up it is lower, to see faces and mountains. */
   get pitch(): number {
+    if (this.orbit) return this.orbit.pitch;
     const t = Math.max(0, Math.min(1, Math.log(this.zoom / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM)));
     return (64 - 20 * t) * RAD;
   }
   /** Pixels from the lens to a one-pixel picture plane. */
-  private get focal(): number {
+  get focal(): number {
     return this.height / 2 / Math.tan((FIELD / 2) * RAD);
   }
   get distance(): number {
+    if (this.orbit) return this.orbit.distance;
     return this.focal / (POINTS * this.zoom);
   }
   /** World units across one screen point in the middle of the view. */
   get unit(): number {
     return 1 / (POINTS * this.zoom);
+  }
+
+  private orbit: Orbit | null = null;
+  /** How far the land reaches on every side while it circles. */
+  private reach = 0;
+  /** Where the player was looking before, to go back to. */
+  private kept: { x: number; y: number; zoom: number; tile: number | null } | null = null;
+  /** Starts circling. `widest` is the farthest and lowest it will ever look from. */
+  circle(widest: Orbit): void {
+    const { x, y, zoom, glide } = this;
+    this.kept ??= { x: x + (glide ? glide.from.x + glide.by.x - x : 0), y, zoom, tile: null };
+    if (glide) this.kept.y = glide.from.y + glide.by.y;
+    this.glide = null;
+    this.drift = { x: 0, y: 0 };
+    this.orbit = widest;
+    this.x = widest.x;
+    this.y = widest.y;
+    this.zoom = this.focal / (POINTS * widest.distance);
+    const down = Math.max(0.09, widest.pitch - Math.atan(this.middle / this.focal));
+    const far = (widest.height + widest.distance * Math.sin(widest.pitch)) / Math.tan(down);
+    const ahead = far - widest.distance * Math.cos(widest.pitch);
+    this.reach = Math.max(50, Math.min(170, Math.hypot(ahead, (far * this.width) / 2 / this.focal)));
+  }
+  /** Moves on along the circle. */
+  set circling(to: Orbit) {
+    this.orbit = to;
+    this.x = to.x;
+    this.y = to.y;
+  }
+  /** Goes back to the map as it was, or to where the player was sent in the meantime. */
+  release(): void {
+    const { kept } = this;
+    if (!kept) return;
+    this.orbit = this.kept = null;
+    this.jump(kept);
+    if (kept.tile !== null) this.goTo(kept.tile, false);
   }
 
   /** The place on level ground under a point on the screen. */
@@ -80,6 +132,12 @@ export class Camera {
   }
   /** Where a place in the world is on the screen. */
   toScreen(x: number, y: number, height = 0): Point & { scale: number } {
+    if (this.orbit) {
+      const at = this.spot.set(this.x + wrap(this.grid, x - this.x), height, y);
+      const depth = Math.max(1, -at.applyMatrix4(this.lens.matrixWorldInverse).z);
+      const k = this.focal / depth;
+      return { x: this.width / 2 + at.x * k, y: this.middle - at.y * k, scale: k / POINTS };
+    }
     const [s, c, d] = [Math.sin(this.pitch), Math.cos(this.pitch), this.distance];
     const dx = wrap(this.grid, x - this.x);
     const dy = height - d * s;
@@ -89,6 +147,7 @@ export class Camera {
     const k = this.focal / depth;
     return { x: this.width / 2 + dx * k, y: this.middle - up * k, scale: k / POINTS };
   }
+  private readonly spot = new Vector3();
   screenOf(tile: number, height = 0): Point {
     const p = tilePoint(this.grid, tile);
     const { x, y } = this.toScreen(p.x, p.y, height);
@@ -101,6 +160,10 @@ export class Camera {
 
   /** The part of the ground that is on screen. */
   get window(): { left: number; right: number; top: number; bottom: number } {
+    if (this.orbit) {
+      const { x, y, reach } = this;
+      return { left: x - reach, right: x + reach, top: y - reach, bottom: y + reach };
+    }
     const a = this.groundUnder({ x: 0, y: 0 });
     const b = this.groundUnder({ x: this.width, y: 0 });
     const c = this.groundUnder({ x: 0, y: this.height });
@@ -112,17 +175,22 @@ export class Camera {
     const { lens } = this;
     const [s, c, d] = [Math.sin(this.pitch), Math.cos(this.pitch), this.distance];
     lens.aspect = this.width / this.height;
-    lens.near = d * 0.25;
-    lens.far = d * 3.2;
+    lens.near = d * (this.orbit ? 0.1 : 0.25);
+    lens.far = this.orbit ? d + this.reach * 2 : d * 3.2;
     lens.setViewOffset(this.width, this.height, 0, this.height / 2 - this.middle, this.width, this.height);
-    lens.position.set(this.x, d * s, this.y + d * c);
-    lens.lookAt(this.x, 0, this.y);
+    const { height, yaw } = this.orbit ?? { height: 0, yaw: 0 };
+    lens.position.set(this.x + d * c * Math.sin(yaw), height + d * s, this.y + d * c * Math.cos(yaw));
+    lens.lookAt(this.x, height, this.y);
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld();
   }
 
   /** Moves to a tile. The first time there is nothing to glide from, so it jumps. */
   goTo(tile: number, smooth = true): void {
+    if (this.kept) {
+      this.kept.tile = tile;
+      return;
+    }
     const to = tilePoint(this.grid, tile);
     const aside = this.groundUnder({ x: this.width / 2, y: this.clear }).y - this.y;
     const by = { x: wrap(this.grid, to.x - this.x), y: to.y - aside - this.y };
@@ -149,6 +217,7 @@ export class Camera {
 
   /** Moves the camera on by some milliseconds. */
   advance(ms: number): void {
+    if (this.orbit) return;
     if (this.glide) {
       this.glide.at = Math.min(1, this.glide.at + ms / GLIDE_MS);
       const { from, by, at } = this.glide;
@@ -200,7 +269,8 @@ export class Camera {
     });
     el.addEventListener('pointermove', (e) => {
       const before = this.fingers.get(e.pointerId);
-      if (!before) return;
+      // A finger that was already down when a film began has no say in it.
+      if (!before || this.orbit) return;
       const now = at(e);
       const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
       this.travelled += Math.hypot(now.x - before.x, now.y - before.y);
@@ -226,7 +296,7 @@ export class Camera {
       this.changed();
     });
     const lift = (e: PointerEvent, tap: boolean) => {
-      if (!this.fingers.delete(e.pointerId) || this.fingers.size) return;
+      if (!this.fingers.delete(e.pointerId) || this.fingers.size || this.orbit) return;
       // A finger that rested before letting go meant to stop there.
       if (e.timeStamp - this.lastMove > 60 || this.travelled < TAP_SLOP) this.drift = { x: 0, y: 0 };
       this.changed();
@@ -242,6 +312,7 @@ export class Camera {
       'wheel',
       (e) => {
         e.preventDefault();
+        if (this.orbit) return;
         touched();
         this.zoomBy(Math.exp(-e.deltaY / 400), at(e));
       },
