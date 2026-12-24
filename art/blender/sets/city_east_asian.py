@@ -9,8 +9,7 @@ Worked from these real ways of building:
 import math
 
 import materials as M
-from city_mediterranean import gable
-from city_parts import banner, beam, block, decal, door, framed, rect, ribbed, swept
+from city_parts import banner, beam, block, decal, door, framed, pitched, rect, ribbed, swept
 from kit import ball, blob, box, lathe, save, tube
 
 SLATE, BROWN, TEAL = "#7f8b94", "#8a6a55", "#34857c"
@@ -74,7 +73,7 @@ def house_b():
     for s in (-1, 1):
         decal([beam(u, -0.1, u, 1.05) for u in (-0.85, 0, 0.85)] + [beam(-0.85, 0.62, 0.85, 0.62)], timber(), (s * 0.95, 0, 0), 90 * s % 360, 0.03)
     # A lantern by the door.
-    lathe([(0.05, 0.5), (0.13, 0.56), (0.13, 0.76), (0.05, 0.82)], lacquer(), sides=6, at=(1.02, -1.08, 0))
+    lathe([(0, 0.5), (0.05, 0.5), (0.13, 0.56), (0.13, 0.76), (0.05, 0.82), (0, 0.82)], lacquer(), sides=6, at=(1.02, -1.08, 0))
     swept(1.56, 1.44, 2.12, 0.95, BROWN, over=0.36, lift=0.2, inner=(0.72, 0.48), end=w, n=2)
     save("cities/east-asian/house-b", texture=256, limit=500, samples=48)
 
@@ -88,7 +87,7 @@ def house_c():
     for s in (-1, 1):
         x = s * 0.93
         block(0.66, 1.3, -0.35, 0.8, w, (x, -0.35), top=False)
-        gable(0.66, 1.3, 0.8, 0.38, (x, -0.35), over=0.12, along="y", mat=ribbed(SLATE, "Y"), end=w)
+        pitched(0.66, 1.3, 0.8, 0.38, ribbed(SLATE, "Y"), w, (x, -0.35), over=0.12, along="y")
         framed([rect(0, 0.3, 0.3, 0.3)], (x, -1.0, 0), 0, timber(), paper(), 0.05)
         framed([rect(0.0, 0.3, 0.3, 0.3)], (s * 1.26, -0.35, 0), 90 * s % 360, timber(), paper(), 0.05)
     framed([rect(-0.7, 0.4, 0.3, 0.32), rect(0.7, 0.4, 0.3, 0.32)], (0, 1.205, 0), 180, timber(), paper(), 0.05)
@@ -154,7 +153,7 @@ def grand():
                 ball(0.09, (s * a, t * b, z - 0.12), gold, detail=1)
         banner(s * 1.2, -2.25, 2.35)
     # Bronze burners on the terrace.
-        lathe([(0.12, 0.34), (0.06, 0.42), (0.2, 0.56), (0.22, 0.72), (0.14, 0.76), (0, 0.76)], M.bronze(), sides=8, at=(s * 2.0, -1.75, 0.0))
+        lathe([(0, 0.34), (0.12, 0.34), (0.06, 0.42), (0.2, 0.56), (0.22, 0.72), (0.14, 0.76), (0, 0.76)], M.bronze(), sides=8, at=(s * 2.0, -1.75, 0.0))
     save("cities/east-asian/grand", texture=512, limit=2600, samples=48)
 
 

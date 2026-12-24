@@ -9,7 +9,7 @@ import math
 
 import materials as M
 from city_mediterranean import gable
-from city_parts import arch, banner, beam, block, decal, door, framed, glass, rect
+from city_parts import arch, banner, beam, block, decal, door, framed, glass, pitched, rect
 from kit import box, lathe, save, tube
 
 CREAM = "#ece0c4"
@@ -48,11 +48,11 @@ def house_a():
     w = M.plaster(CREAM)
     block(2.2, 1.6, -0.35, 0.22, M.stone("#9a958a"))
     block(2.1, 1.5, 0.2, 1.2, w, top=False)
-    gable(2.1, 1.5, 1.2, 1.25, over=0.2, mat=M.thatch("#b8944e"), end=w)
+    pitched(2.1, 1.5, 1.2, 1.25, M.thatch("#b8944e"), w, over=0.2)
     # A thicker layer covers the ridge, and a small window looks out of the roof.
     gable(2.16, 0.56, 2.06, 0.47, over=0.19, mat=M.thatch("#94713a"))
     block(0.5, 0.8, 1.25, 1.72, w, (-0.45, -0.38), top=False)
-    gable(0.5, 0.9, 1.72, 0.38, (-0.45, -0.33), over=0.12, along="y", mat=M.thatch("#b8944e"), end=w)
+    pitched(0.5, 0.9, 1.72, 0.38, M.thatch("#b8944e"), w, (-0.45, -0.33), over=0.12, along="y")
     framed([rect(-0.45, 1.38, 0.24, 0.28)], (0, -0.78, 0), 0, oak(), glass(), 0.05)
     frame(2.1, 0.2, 1.2, (0, -0.75, 0), 0, 4)
     frame(2.1, 0.2, 1.2, (0, 0.75, 0), 180, 4)
@@ -97,11 +97,11 @@ def house_c():
     w, stone = M.plaster(CREAM), M.stone("#aaa291")
     block(2.4, 1.2, -0.35, 1.0, stone, (0, 0.35), top=False)
     block(2.5, 1.3, 1.0, 1.75, w, (0, 0.35), top=False)
-    gable(2.5, 1.3, 1.75, 1.05, (0, 0.35), over=0.14, mat=slates("#9a4a34"), end=w)
+    pitched(2.5, 1.3, 1.75, 1.05, slates("#9a4a34"), w, (0, 0.35), over=0.14)
     # The cross wing stands out towards the street.
     block(1.1, 1.3, -0.35, 1.0, stone, (-0.62, -0.62), top=False)
     block(1.2, 1.4, 1.0, 1.75, w, (-0.62, -0.62), top=False)
-    gable(1.2, 1.6, 1.75, 0.95, (-0.62, -0.52), over=0.12, along="y", mat=slates("#9a4a34"), end=w)
+    pitched(1.2, 1.6, 1.75, 0.95, slates("#9a4a34"), w, (-0.62, -0.52), over=0.12, along="y")
     frame(1.2, 1.0, 1.75, (-0.62, -1.32, 0), 0, 3)
     gable_frame(0.6, 1.75, 0.95, (-0.62, -1.34, 0), 0)
     frame(1.3, 1.0, 1.75, (0.62, -0.3, 0), 0, 3, False)
@@ -130,7 +130,7 @@ def grand():
     block(5.0, 4.2, -0.35, 0.16, M.stone("#a39c8b", 2.0))
     # The hall runs across, behind the tower.
     block(4.2, 2.3, 0.1, 2.3, stone, (0, 0.55), top=False)
-    gable(4.2, 2.3, 2.3, 1.7, (0, 0.55), over=0.12, mat=roof, end=stone)
+    pitched(4.2, 2.3, 2.3, 1.7, roof, stone, (0, 0.55), over=0.12)
     decal([rect(0, 2.12, 4.2, 0.14)], pale, (0, -0.6, 0), 0, 0.06, 0.06)
     decal([rect(0, 2.12, 4.2, 0.14)], pale, (0, 1.7, 0), 180, 0.06, 0.06)
     windows = glass("#3b6684")
@@ -148,12 +148,12 @@ def grand():
         decal([[(math.cos(k / 8 * math.tau) * 0.22, 2.95 + math.sin(k / 8 * math.tau) * 0.22) for k in range(8)]], windows, (s * 2.1, 0.55, 0), turn, 0.03)
         # Round turrets at the corners.
         for y in (-0.62, 1.72):
-            lathe([(0.3, 0.1), (0.27, 2.6), (0.36, 2.72), (0.36, 2.95)], stone, sides=8, at=(s * 2.1, y, 0), smooth=False)
+            lathe([(0.3, 0.1), (0.27, 2.6), (0.36, 2.72), (0.36, 2.95), (0, 2.95)], stone, sides=8, at=(s * 2.1, y, 0), smooth=False)
             spire(0.4, 2.95, 1.15, roof, (s * 2.1, y))
         # Dormers on the roof.
         x = s * 1.35
         block(0.42, 0.7, 2.5, 3.0, pale, (x, -0.02), top=False)
-        gable(0.42, 0.8, 3.0, 0.32, (x, 0.02), over=0.07, along="y", mat=roof, end=pale)
+        pitched(0.42, 0.8, 3.0, 0.32, roof, pale, (x, 0.02), over=0.07, along="y")
         decal([rect(0, 2.68, 0.24, 0.3)], windows, (x, -0.37, 0), 0, 0.02)
     # The tower, with the door at its foot.
     y = -0.85

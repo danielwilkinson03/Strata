@@ -1,11 +1,14 @@
 """Cheap building parts for city styles: walls, flat details on walls and swept roofs. In tile units.
 
 Houses have about 500 triangles, so nothing here draws a side that nobody can see.
+The game shows only the outside of a surface, and Blender cannot tell which side of an open shape is out.
+So open shapes are made with `sheet`, which is told, and never with `custom` or an open `lathe`.
 A `turn` of 0 faces -Y, 90 faces +X, 180 faces +Y and 270 faces -X.
 """
 import math
 
 import materials as M
+from city_mediterranean import gable
 from kit import V, custom, plate, tube
 
 DARK = "#2a2420"
@@ -29,6 +32,16 @@ def block(w, d, z0, z1, mat, at=(0, 0), taper=1.0, top=True, turn=0):
     faces = [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)] + ([(4, 5, 6, 7)] if top else [])
     middle = V((*at, (z0 + z1) / 2))
     return sheet(ring(1, z0) + ring(taper, z1), faces, mat, lambda p: V((0, 0, 1)) if p.z > z1 - 1e-4 else V((p.x, p.y, 0)) - V((middle.x, middle.y, 0)))
+
+
+def pitched(w, d, z, rise, mat, end, at=(0, 0), over=0.14, along="x"):
+    """A `gable` roof whose end walls are sure to face outwards."""
+    gable(w, d, z, rise, at, over, along, mat)
+    x, y = (1, 0) if along == "x" else (0, 1)
+    l, h = (w / 2, d / 2) if along == "x" else (d / 2, w / 2)
+    for s in (-1, 1):
+        put = lambda side, zz: (at[0] + x * s * l + y * side, at[1] + y * s * l + x * side, zz)
+        sheet([put(-h, z), put(h, z), put(0, z + rise)], [(0, 1, 2)], end, (x * s, y * s, 0))
 
 
 def decal(outlines, mat, at=(0, 0, 0), turn=0, out=0.03, back=0.0):

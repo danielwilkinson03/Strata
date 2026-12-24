@@ -150,7 +150,7 @@ def grand():
         block(0.24, 0.18, 2.93, 3.15, c, (-0.88 + i * 0.44, -1.65))
     decal([arch(0, 0.25, 0.6, 1.15)], door("#6b3a1e"), (0, -1.27, 0), 0, 0.03)
     # The dome on its drum.
-    lathe([(1.22, 2.0), (1.22, 2.62), (1.3, 2.66), (1.3, 2.76), (1.15, 2.76)], w, sides=16, at=(0, 0.45, 0), smooth=False)
+    lathe([(0, 2.0), (1.22, 2.0), (1.22, 2.62), (1.3, 2.66), (1.3, 2.76), (0, 2.76)], w, sides=16, at=(0, 0.45, 0), smooth=False)
     for k in range(8):
         a = k / 8 * 360 + 11.25
         r = math.radians(a)
@@ -159,8 +159,8 @@ def grand():
     # Towers at the front corners, with a gallery in the country's colours.
     for s in (-1, 1):
         at = (s * 2.05, -1.35, 0)
-        lathe([(0.42, 0.1), (0.34, 3.0), (0.5, 3.12), (0.5, 3.3), (0.3, 3.3), (0.28, 3.85), (0.36, 3.9)], w, sides=10, at=at)
-        lathe([(0.36, 2.62), (0.375, 2.62), (0.365, 2.9), (0.35, 2.9)], M.main_paint(), sides=10, at=at)
+        lathe([(0, 0.1), (0.42, 0.1), (0.34, 3.0), (0.5, 3.12), (0.5, 3.3), (0.3, 3.3), (0.28, 3.85), (0.36, 3.9), (0, 3.9)], w, sides=10, at=at)
+        lathe([(0, 2.62), (0.375, 2.62), (0.365, 2.9), (0, 2.9)], M.main_paint(), sides=10, at=at)
         dome(0.33, 3.88, blue, at[:2], sides=10, tall=1.15)
         dome(0.42, 2.08, w, (s * 1.45, 1.15), sides=10, tip=False)
         banner(s * 1.35, -2.0, 2.5)
