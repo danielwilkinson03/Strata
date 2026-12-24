@@ -413,6 +413,7 @@ def svalbard_seed_vault():
             strut((s * 0.42, y, -0.1), (s * 0.42, y, 0.85), 0.03, dark, 4)
         for z in (0.62, 0.85):
             strut((s * 0.42, -2.6, z), (s * 0.42, f + 0.15, z), 0.025, dark, 4)
+    raised()
     save("wonders/svalbard-seed-vault", texture=1024, limit=5000, samples=32)
 
 
@@ -537,6 +538,7 @@ def iter_reactor():
         tube([(s * 2.2, -1.4, 0.35), (s * 2.2, -1.4, 1.0), (s * 2.0, -1.0, 1.25), (s * 1.9, -0.5, 1.25)], 0.09, steel, sides=8)
         box((0.45, 0.28, 0.5), (s * 1.35, -2.05, 0.6), paint("#e4e4df"), bevel=0.015)
         box((0.3, 0.3, 0.14), (s * 1.35, -2.06, 0.7), glass(), bevel=0)
+    raised()
     save("wonders/iter", texture=1024, limit=5000, samples=32)
 
 

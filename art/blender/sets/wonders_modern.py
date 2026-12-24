@@ -493,30 +493,30 @@ def panama_canal():
     # A cargo ship going down the right-hand lane.
     hull, red = paint("#23384d", 0.4), paint("#96392e", 0.6)
     x = mid + lane / 2
-    ring = lambda z, k, bow: [(x - 0.55 * k, 0.62, z), (x - 0.55 * k, -1.2, z), (x - 0.3 * k, -1.75, z), (x, -1.98 - bow, z), (x + 0.3 * k, -1.75, z), (x + 0.55 * k, -1.2, z), (x + 0.55 * k, 0.62, z)]
-    lift = 0.0
-    for z0, z1, mat, k0, k1, b0, b1 in ((0.75, 0.98, red, 0.92, 0.96, 0, 0.02), (0.98, 1.45, hull, 0.96, 1.0, 0.02, 0.12)):
-        a, b = ring(z0 + lift, k0, b0), ring(z1 + lift, k1, b1)
+    # It floats in the middle lock, between the gate behind it and the closed gate ahead.
+    ring = lambda z, k, bow: [(x - 0.45 * k, 0.62, z), (x - 0.45 * k, -0.48, z), (x - 0.27 * k, -0.74, z), (x, -0.84 - bow, z), (x + 0.27 * k, -0.74, z), (x + 0.45 * k, -0.48, z), (x + 0.45 * k, 0.62, z)]
+    for z0, z1, mat, k0, k1, b0, b1 in ((0.7, 0.98, red, 0.92, 0.96, 0, 0.02), (0.98, 1.42, hull, 0.96, 1.0, 0.02, 0.07)):
+        a, b = ring(z0, k0, b0), ring(z1, k1, b1)
         custom(a + b, [tuple(range(7)), tuple(range(7, 14))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], mat)
-    slab([(p[0], p[1]) for p in ring(0, 0.92, 0.04)], 1.45, 1.47, paint("#7d4a38", 0.8))
-    block(x - 0.46, x + 0.46, 0.18, 0.55, 1.45, 2.25, paint("#efeee8"))
-    block(x - 0.56, x + 0.56, 0.14, 0.32, 2.06, 2.24, paint("#efeee8"))
-    block(x - 0.5, x + 0.5, 0.125, 0.15, 2.11, 2.2, pane)
-    lathe([(0.13, 0), (0.12, 0.42), (0, 0.42)], paint("#c5762c"), sides=10, at=(x, 0.44, 2.24))
+    slab([(p[0], p[1]) for p in ring(0, 0.92, 0.02)], 1.42, 1.44, paint("#7d4a38", 0.8))
+    block(x - 0.38, x + 0.38, 0.28, 0.58, 1.42, 2.15, paint("#efeee8"))
+    block(x - 0.46, x + 0.46, 0.25, 0.4, 1.97, 2.14, paint("#efeee8"))
+    block(x - 0.41, x + 0.41, 0.235, 0.26, 2.02, 2.1, pane)
+    lathe([(0.11, 0), (0.1, 0.36), (0, 0.36)], paint("#c5762c"), sides=10, at=(x, 0.48, 2.14))
     colours = ("#a5492f", "#3e6f8f", "#c9a24a", "#597a55", "#8c8f92", "#7a3b45")
-    for i in range(5):
+    for i in range(3):
         for j in range(3):
             for h in range(2 if (i + j) % 3 else 3):
-                box((0.3, 0.25, 0.17), (x - 0.32 + j * 0.32, -0.02 - i * 0.3, 1.56 + h * 0.175), paint(colours[(i * 2 + j * 3 + h) % 6], 0.6), bevel=0)
-    # Electric mules on the walls beside it.
+                box((0.24, 0.22, 0.16), (x - 0.255 + j * 0.255, 0.1 - i * 0.25, 1.52 + h * 0.165), paint(colours[(i * 2 + j * 3 + h) % 6], 0.6), bevel=0)
+    # Electric mules on the walls beside it, clear of the control house.
     silver = paint("#c4c9ca", 0.35, 0.5)
-    for y, top in ((0.35, 1.15), (-1.0, 1.15)):
-        for mx in (mid - 0.1, mid + lane + 0.12):
-            box((0.17, 0.42, 0.15), (mx, y, top + 0.12), silver, bevel=0.015)
-            for e in (-0.14, 0.14):
-                box((0.16, 0.12, 0.12), (mx, y + e, top + 0.24), silver, bevel=0)
-                box((0.17, 0.08, 0.06), (mx, y + e, top + 0.25), pane, bevel=0)
-            strut((mx, y, top + 0.2), (x + (-0.5 if mx < x else 0.5), y - 0.25, 1.46), 0.012, M.iron())
+    top = 1.15
+    for mx, y, tow in ((mid - 0.1, -0.88, -0.6), (mid + lane + 0.12, -0.88, -0.6), (mid + lane + 0.12, 0.3, 0.5)):
+        box((0.17, 0.42, 0.15), (mx, y, top + 0.12), silver, bevel=0.015)
+        for e in (-0.14, 0.14):
+            box((0.16, 0.12, 0.12), (mx, y + e, top + 0.24), silver, bevel=0)
+            box((0.17, 0.08, 0.06), (mx, y + e, top + 0.25), pane, bevel=0)
+        strut((mx, y, top + 0.2), (x + (-0.36 if mx < x else 0.36), tow, 1.4), 0.012, M.iron())
     for x, y, z in ((2.42, 1.9, 1.75), (-2.38, 1.4, 1.75), (-2.38, -0.5, 1.15), (2.42, -0.4, 1.15)):
         with group() as tree:
             palm(-0.12, 0, 0.8, M.leaves("#4d7a33"), M.wood("#8a7355"))
@@ -649,6 +649,7 @@ def hoover_dam():
             block(*sorted((s * 0.68, s * 0.71)), -2.45 + i * 0.17, -2.36 + i * 0.17, 0.25, 0.65, pane)
     for i in range(7):
         box((0.1, 0.03, 0.34), (-0.54 + i * 0.18, -1.055, 0.38), pane, bevel=0)
+    raised()
     save("wonders/hoover-dam", texture=1024, limit=5000, samples=32)
 
 
@@ -656,7 +657,7 @@ def hoover_dam():
 def empire_state():
     """Limestone tower with stepped sides, lines of steel windows and the mast that airships were meant to use."""
     lime, wall, steel = M.surface("limestone", "#d3c5a8", 0.8, scale=3, vary=0.12, bump=0.1, wear=0.45), windows("#77797a", "#2a3540", 2.6), M.steel("#c3c8cc")
-    slab([(-2.3, -1.65), (2.3, -1.65), (2.3, 1.65), (-2.3, 1.65)], -0.3, 0.08, concrete("#a9a59b"))
+    slab([(-2.3, -1.65), (2.3, -1.65), (2.3, 1.65), (-2.3, 1.65)], -0.3, 0.16, concrete("#a9a59b"))
 
     def stage(w, d, z0, z1, piers, deep=0, cap=0.05):
         """One step of the tower: walls of windows between stone piers."""
@@ -912,6 +913,7 @@ def aswan_high_dam():
         with group() as tree:
             palm(0, 0, 1.3, M.leaves("#5c8a3c"), M.wood("#8a7355"))
         moved(tree.parts, (x, y, 0.6), scale=0.65)
+    raised()
     save("wonders/aswan-high-dam", texture=1024, limit=5000, samples=32)
 
 
