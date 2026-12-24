@@ -9,6 +9,8 @@ import {
   type World,
 } from '@strata/engine';
 import {
+  type ChatNews,
+  type ChatRequest,
   Room,
   type RoomResult,
   type SavedMatch,
@@ -17,6 +19,7 @@ import {
   type Summary,
   type Update,
 } from '@strata/match';
+import { type ChatError, ChatLog, type Waiting } from './chat.ts';
 import { backups, type Env, missed } from './env.ts';
 import { newsKey } from './reminders.ts';
 
@@ -116,6 +119,8 @@ export interface Reply {
   update: Update | null;
 }
 
+export type ChatReply = { ok: true; at: number; chat: ChatNews } | { ok: false; error: ChatError };
+
 /** How long to wait before telling a player's account again, if it could not be reached. */
 const RETELL_MS = 30_000;
 
@@ -158,6 +163,7 @@ class Rehearsed extends Error {}
  */
 export class MatchObject extends DurableObject<Env> {
   private readonly store: SqlStore;
+  private readonly log: ChatLog;
   private opened: Room | null = null;
   private lastAt = 0;
   private failures = 0;
@@ -171,6 +177,7 @@ export class MatchObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new SqlStore(ctx.storage);
+    this.log = new ChatLog(ctx.storage);
   }
 
   /** Opened on first use rather than at the start, so that a damaged match can still be reached to repair it. */
@@ -214,6 +221,45 @@ export class MatchObject extends DurableObject<Env> {
   }
   async summary(uid: string): Promise<Summary | null> {
     return this.room.summaryFor(uid);
+  }
+
+  /**
+   * Chat. It only reads the match, to know who sits where and what they heard, and saves in its own tables, so
+   * nothing that goes wrong here can harm the match. It is allowed after confirming, because it changes nothing.
+   */
+  async chat(uid: string, request: ChatRequest): Promise<ChatReply> {
+    const people = this.room.people();
+    const seat = this.room.members().indexOf(uid);
+    if (seat < 0) return { ok: false, error: 'not-found' };
+    if (!people) return { ok: false, error: 'not-started' };
+    const done = this.log.handle(seat, request, people.length, (s) => this.room.newsOf(s));
+    if (!done.ok) return done;
+    const at = this.stamp();
+    for (const ws of this.ctx.getWebSockets()) {
+      const theirs = people.findIndex((p) => p.uid === (ws.deserializeAttachment() as Attachment).uid);
+      const news = done.tell.get(theirs);
+      if (news) this.sendChat(ws, at, news);
+    }
+    for (const other of done.notify) {
+      const { uid: friend, away } = people[other]!;
+      if (away) continue;
+      // The message is safe already. If this fails, the friend sees it when they next open the match.
+      const { id } = this.room.summaryFor(friend)!;
+      this.ctx.waitUntil(
+        this.env.USERS.getByName(friend)
+          .hearChat(id)
+          .catch((error) => console.error('A player could not be told about a message', error)),
+      );
+    }
+    return { ok: true, at, chat: done.reply };
+  }
+  /** Whether messages wait for this player, for their notifications. */
+  async waitingChat(uid: string): Promise<(Waiting & { players: string[] }) | null> {
+    const people = this.room.people();
+    const seat = this.room.members().indexOf(uid);
+    if (!people?.[seat] || people[seat].away) return null;
+    const players = this.room.summaryFor(uid)!.players.filter((_, i) => i !== seat);
+    return { ...this.log.waiting(seat, people.length), players };
   }
 
   /** The whole match for the backups, secrets included. Never reachable from an app. */
@@ -285,6 +331,10 @@ export class MatchObject extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [uid]);
     server.serializeAttachment({ uid } satisfies Attachment);
     this.send(server, uid);
+    const people = this.room.people();
+    const seat = this.room.members().indexOf(uid);
+    if (people)
+      this.sendChat(server, this.stamp(), this.log.all(seat, people.length, this.room.newsOf(seat)));
     return new Response(null, {
       status: 101,
       webSocket: client,
@@ -400,6 +450,14 @@ export class MatchObject extends DurableObject<Env> {
       this.telling = false;
     }
     this.bookAlarm();
+  }
+
+  private sendChat(ws: WebSocket, at: number, chat: ChatNews): void {
+    try {
+      ws.send(JSON.stringify({ at, chat }));
+    } catch {
+      // The phone has gone. It gets everything when it reconnects.
+    }
   }
 
   private stamp(): number {

@@ -9,7 +9,8 @@ const PHONE = (who: string) => `phone-of-${who}`;
 interface Sent {
   fid: string;
   notification: { title: string; body: string };
-  data: { match: string };
+  data: { match: string; about?: string };
+  android: { notification: { channel_id: string; tag: string } };
   apns: { headers: Record<string, string> };
   webpush: { headers: Record<string, string> };
 }
@@ -302,6 +303,59 @@ it('keeps retrying a match that cannot be opened when its time is up', async () 
   });
 });
 
+it('tells a player about unread messages, without saying who wrote or what', async () => {
+  const id = await newMatch('ros', 'sam', 'tia');
+  await deliver('ros', 'sam', 'tia');
+  sent = [];
+  const say = (n: number, to: number) =>
+    call('ros', `/matches/${id}/chat`, { do: 'say', id: `message-${n}`, to, text: 'Attack at dawn' });
+  /** Makes the wait before a notification end now. */
+  const look = async (who: string) => {
+    // The match passes it on just after answering.
+    await vi.waitFor(
+      () =>
+        runInDurableObject(user(who), async (_, state) => {
+          const { sql } = state.storage;
+          expect(sql.exec('SELECT 1 FROM chats WHERE next IS NOT NULL').toArray()).toHaveLength(1);
+          sql.exec('UPDATE chats SET next = 1');
+          await state.storage.setAlarm(Date.now() + 60_000);
+        }),
+      { timeout: 5000, interval: 10 },
+    );
+    await runDurableObjectAlarm(user(who));
+  };
+  expect((await say(1, 1)).status).toBe(200);
+  await look('sam');
+  expect(sent).toHaveLength(1);
+  expect(to('sam')[0]).toMatchObject({
+    notification: {
+      title: 'New message',
+      body: 'There is something new to read in your match with ros and tia.',
+    },
+    data: { match: id, about: 'chat' },
+    // Never takes the place of the reminder to play.
+    android: { notification: { channel_id: 'messages', tag: `chat-${id}` } },
+  });
+  // One is enough until Sam has looked.
+  await say(2, 1);
+  await look('sam');
+  expect(sent).toHaveLength(1);
+  await call('sam', `/matches/${id}/chat`, { do: 'seen', message: '0-message-2' });
+  await say(3, 1);
+  await look('sam');
+  expect(sent).toHaveLength(2);
+  // Tia muted Ros, and Sam switched messages off.
+  await call('tia', `/matches/${id}/chat`, { do: 'mute', seat: 0, on: true });
+  await call('sam', `/matches/${id}/chat`, { do: 'seen', message: '0-message-3' });
+  expect((await call('sam', '/alerts', { chat: false })).alerts).toMatchObject({ on: true, chat: false });
+  await say(4, -1);
+  await look('sam');
+  expect(sent).toHaveLength(2);
+  await runInDurableObject(user('tia'), (_, state) => {
+    expect(state.storage.sql.exec('SELECT * FROM chats').toArray()).toEqual([]);
+  });
+});
+
 it('sends a test on request, and keeps choices private to friends', async () => {
   expect((await call('stranger', '/alerts')).status).toBe(403);
   expect((await call('stranger', '/alerts', { phone: PHONE('stranger') })).status).toBe(403);
@@ -309,6 +363,7 @@ it('sends a test on request, and keeps choices private to friends', async () => 
   expect((await call('ida', '/alerts')).alerts).toEqual({
     on: true,
     hours: [1, 3, 6, 9, 11],
+    chat: true,
     ready: true,
   });
   expect((await call('ida', '/alerts', { hours: [12] })).status).toBe(400);
