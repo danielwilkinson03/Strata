@@ -1,0 +1,84 @@
+name: Build and try the iPhone app
+
+# A file of its own, because only GitHub's Macs can do it, and few of them run at once. "Build and check" also
+# runs it for main, with what the app needs for online play. No release waits for it.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/iphone.yml
+      - packages/app/capacitor.config.json
+      - packages/app/ios/**
+      - packages/app/package.json
+      - packages/app/vite.config.ts
+      - tools/iphone/**
+  workflow_call:
+    inputs:
+      server: { type: string, default: "" }
+      settings: { type: string, default: "" }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  simulator:
+    name: Play the app in the iPhone simulator
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Start an iPhone while the app is built
+        run: |
+          phone=$(xcrun simctl create Strata "iPhone 17 Pro")
+          xcrun simctl boot "$phone"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+      - name: Add what the app needs to reach the server and sign in
+        if: inputs.settings != ''
+        env:
+          SERVER: ${{ inputs.server }}
+          SETTINGS: ${{ inputs.settings }}
+        run: |
+          file=packages/app/ios/App/App/GoogleService-Info.plist
+          printf '%s' "$SETTINGS" | xxd -r -p > "$file"
+          # Google's page hands the player back to the app through this address.
+          back=$(plutil -extract REVERSED_CLIENT_ID raw "$file")
+          plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLSchemes\":[\"$back\"]}]" packages/app/ios/App/App/Info.plist
+          echo "VITE_SERVER_URL=$SERVER" >> "$GITHUB_ENV"
+          echo "VITE_RULES_VERSION=$(node tools/online/rules-version.mjs)" >> "$GITHUB_ENV"
+          echo "ONLINE=yes" >> "$GITHUB_ENV"
+      - run: npm run build:ios
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/packages
+          key: swift-${{ hashFiles('package-lock.json') }}
+      - name: Build the app
+        run: |
+          xcodebuild build -project packages/app/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=$PHONE" -derivedDataPath "$RUNNER_TEMP/build" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" -skipPackagePluginValidation -quiet
+      - name: Get the tool that taps the screen
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip
+          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+      - name: Play
+        run: |
+          mkdir -p shots
+          xcrun simctl bootstatus "$PHONE"
+          xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/practice.yaml
+          if [ -n "$ONLINE" ]; then "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
+      - name: Take a last picture if it got stuck
+        if: failure() && env.PHONE != ''
+        run: mkdir -p shots && xcrun simctl io "$PHONE" screenshot shots/stuck.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: iphone-screenshots, path: shots, retention-days: 14 }

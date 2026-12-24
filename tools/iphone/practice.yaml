@@ -1,0 +1,49 @@
+# Plays the start of a practice match in the iPhone simulator, by tapping what a person would read on the screen.
+# GitHub runs it from .github/workflows/iphone.yml, using a tool called Maestro.
+appId: io.github.danielwilkinson03.strata
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New practice match.*"
+    timeout: 60000
+- takeScreenshot: shots/iphone-1-home
+- tapOn: "New practice match.*"
+- extendedWaitUntil:
+    visible: "How long.*|Blitz.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Start"
+    direction: DOWN
+- tapOn: "Start"
+- extendedWaitUntil:
+    visible: "Turn 1/.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Got it"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/iphone-2-first-turn
+- repeat:
+    while:
+      visible: "Got it"
+    times: 5
+    commands:
+      - tapOn: "Got it"
+- tapOn: "End turn now"
+- tapOn: "End turn anyway"
+- extendedWaitUntil:
+    visible: "Turn 2/.*"
+    timeout: 60000
+- takeScreenshot: shots/iphone-3-second-turn
+# The match must still be there after the app is closed and opened again.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue practice.*"
+    timeout: 60000
+- tapOn: "Continue practice.*"
+- extendedWaitUntil:
+    visible: "Turn 2/.*"
+    timeout: 60000

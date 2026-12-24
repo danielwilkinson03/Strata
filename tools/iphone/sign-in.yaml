@@ -1,0 +1,16 @@
+# Checks that "Sign in with Google" opens Google's own page. Nobody signs in.
+appId: io.github.danielwilkinson03.strata
+---
+- launchApp
+- tapOn: "Play with friends.*"
+- tapOn: "Sign in with Google"
+# iPhone asks whether the app may use google.com.
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 20000
+- takeScreenshot: shots/iphone-4-sign-in
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: ".*(Email or phone|Sign in).*"
+    timeout: 45000
+- takeScreenshot: shots/iphone-5-google

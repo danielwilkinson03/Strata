@@ -1,12 +1,13 @@
 /**
  * Gets everything online play needs from Cloudflare and Firebase, creating what is missing: the server's web
- * address, and Google's settings file for the Android app. GitHub runs this before each release from main.
+ * address, and Google's settings for the Android, iPhone and web versions. GitHub runs this before each release
+ * from main.
  * It is safe to run again. The log is public, so it never prints account names, addresses or keys.
  *
  * Reads CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT, and checks that the other secrets are set. Writes
- * `server`, `project` and `google` (the settings file in hex, because
- * GitHub withholds base64 text that looks like part of a secret) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
- * nothing, and the release goes ahead without online play.
+ * `server`, `project`, and the settings `google` (Android), `iphone` and `web` to GITHUB_OUTPUT. The settings are
+ * in hex, because GitHub withholds base64 text that looks like part of a secret. If something still needs doing by
+ * hand, it says so, writes nothing, and the release goes ahead without online play.
  */
 import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
@@ -57,18 +58,21 @@ async function googleSettings() {
     return data;
   };
   const project = `projects/${key.project_id}`;
-  const app = async () =>
-    (await firebase(`${project}/androidApps?pageSize=100`)).apps?.find((a) => a.packageName === PACKAGE);
-  let android = await app();
-  if (!android) {
-    await firebase(`${project}/androidApps`, { packageName: PACKAGE, displayName: 'Strata' });
-    for (let i = 0; i < 20 && !android; i++) {
+  const list = async (kind) => (await firebase(`${project}/${kind}?pageSize=100`)).apps ?? [];
+  /** Finds the app in Firebase, and adds it the first time. */
+  const app = async (kind, mine, details) => {
+    let found = (await list(kind)).find(mine);
+    if (found) return found;
+    await firebase(`${project}/${kind}`, { ...details, displayName: 'Strata' });
+    for (let i = 0; i < 20 && !found; i++) {
       await pause(2000);
-      android = await app();
+      found = (await list(kind)).find(mine);
     }
-    if (!android) throw new Error('Firebase did not finish adding the Android app');
-    console.log('Added the Android app to Firebase.');
-  }
+    if (!found) throw new Error(`Firebase did not finish adding ${kind}`);
+    console.log(`Added ${kind} to Firebase.`);
+    return found;
+  };
+  const android = await app('androidApps', (a) => a.packageName === PACKAGE, { packageName: PACKAGE });
   const prints = (await firebase(`${android.name}/sha`)).certificates ?? [];
   if (!prints.some((c) => c.shaHash.toLowerCase() === SHA1)) {
     try {
@@ -97,7 +101,21 @@ async function googleSettings() {
     console.log(
       `::warning title=Notifications will not be sent::Google answered ${push.status} to a trial one`,
     );
-  return { project: key.project_id, google: Buffer.from(JSON.stringify(settings)).toString('hex') };
+  const hex = (text) => Buffer.from(text).toString('hex');
+  const others = {};
+  try {
+    const iphone = await app('iosApps', (a) => a.bundleId === PACKAGE, { bundleId: PACKAGE });
+    const plist = Buffer.from((await firebase(`${iphone.name}/config`)).configFileContents, 'base64');
+    if (!plist.includes('REVERSED_CLIENT_ID')) throw new Error('Firebase has no sign-in client for iPhone');
+    others.iphone = plist.toString('hex');
+    const web = await app('webApps', (a) => a.displayName === 'Strata', {});
+    const { apiKey, appId, authDomain, messagingSenderId, projectId } = await firebase(`${web.name}/config`);
+    others.web = hex(JSON.stringify({ apiKey, appId, authDomain, messagingSenderId, projectId }));
+  } catch (error) {
+    // Trouble with these must not hold back the Android app.
+    console.log(`::warning title=The iPhone or web version has no online play::${error.message}`);
+  }
+  return { project: key.project_id, google: hex(JSON.stringify(settings)), ...others };
 }
 
 try {

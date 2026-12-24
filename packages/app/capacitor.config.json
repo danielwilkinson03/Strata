@@ -4,6 +4,18 @@
   "webDir": "dist",
   "backgroundColor": "#14202b",
   "plugins": {
-    "FirebaseAuthentication": { "providers": ["google.com"] }
+    "FirebaseAuthentication": {
+      "providers": ["google.com"]
+    }
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageTraits": {
+          "@capacitor-firebase/authentication": ["Google"]
+        }
+      }
+    }
   }
 }
