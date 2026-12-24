@@ -46,8 +46,8 @@ def scout():
     P.tunic(M.linen("#c2ab7c"), 0.62, 1.2, M.leather("#4b2f1c"))
     P.cloak(M.main_cloth(), 0.5)
     # The cloak runs over the shoulders and is pinned at the front.
-    loft([((0, 0.01, 1.38), 0.285, 0.185), ((0, 0.01, 1.46), 0.25, 0.165), ((0, 0.01, 1.52), 0.14, 0.13), ((0, 0.0, 1.565), 0.068, 0.072)], M.main_cloth(), ["chest"], 14, caps=False)
-    ball((0.03, 0.018, 0.03), (0.09, -0.17, 1.42), M.gold(), "chest", 1)
+    loft([((0, 0.0, 1.37), 0.29, 0.21), ((0, 0.0, 1.46), 0.25, 0.185), ((0, 0.01, 1.52), 0.14, 0.13), ((0, 0.0, 1.565), 0.068, 0.072)], M.main_cloth(), ["chest"], 14, caps=False)
+    ball((0.03, 0.018, 0.03), (0.05, -0.205, 1.42), M.gold(), "chest", 1)
     felt = M.surface("felt", "#a5804f", 0.95, scale=8, vary=0.2, bump=0.3, wear=0.5)
     E.bowl(felt, 1.8, 0.15, 0.165, 1.97)
     E.brim(felt, 1.825, 0.13, 0.29, 0.02, 0.018)
@@ -236,11 +236,11 @@ def archer():
     for x in (-0.03, 0.03):
         plate([(-0.02, 0), (0.02, 0), (0.03, -0.24), (-0.012, -0.22)], 0.014, M.trim_cloth(), "head", (x, 0.165, 1.83), up=(0, -0.25, 1), bevel=0)
     # A stiff leather vest and arm guards.
-    loft([((0, -0.005, 1.1), 0.187, 0.142), ((0, -0.01, 1.3), 0.215, 0.163), ((0, 0, 1.42), 0.2, 0.146), ((0, 0, 1.5), 0.13, 0.112)], M.leather("#8d5c33"), "chest", 14, power=2.4)
+    loft([((0, -0.005, 1.08), 0.205, 0.16), ((0, -0.01, 1.3), 0.23, 0.185), ((0, 0, 1.42), 0.215, 0.168), ((0, 0, 1.5), 0.13, 0.112)], M.leather("#8d5c33"), "chest", 14, power=2.4)
     P.bracers(M.leather("#5a3018"))
     E.collar(M.main_cloth(), 0.17, 1.46)
     E.quiver()
-    tube([(-0.2, -0.05, 1.46), (0.0, -0.175, 1.3), (0.18, -0.08, 1.13)], 0.018, M.leather("#4b2f1c"), "chest", 5)
+    tube([(-0.2, -0.05, 1.46), (0.0, -0.2, 1.3), (0.19, -0.09, 1.13)], 0.018, M.leather("#4b2f1c"), "chest", 5)
     bow()
 
     idle = {
@@ -277,7 +277,7 @@ def worker():
     P.body(2, legs=M.linen("#7f6b4b"), boots=M.leather("#5a3a22"), sleeves=M.linen("#d8caa4"), hair="#4a2f1b")
     P.tunic(M.main_cloth(), 0.7, 1.15, M.leather("#4b2f1c"), 1.03)
     # Apron, neckerchief and a wide straw hat.
-    E.bent([(0.72, -0.17, 0.17, 0.2), (0.95, -0.17, 0.17, 0.172), (1.1, -0.15, 0.15, 0.158), (1.25, -0.13, 0.13, 0.178), (1.36, -0.11, 0.11, 0.178)], M.leather("#9a6a3c"), (0, 0, 0), ["chest", "hips"], 1.3, 0.022, steps=4)
+    E.bent([(0.72, -0.17, 0.17, 0.2), (0.95, -0.17, 0.17, 0.19), (1.1, -0.15, 0.15, 0.19), (1.25, -0.13, 0.13, 0.205), (1.36, -0.11, 0.11, 0.2)], M.leather("#9a6a3c"), (0, 0, 0), ["chest", "hips"], 1.3, 0.022, steps=4)
     E.collar(M.trim_cloth(), 0.18)
     lathe([(0, 0.2), (0.08, 0.185), (0.135, 0.12), (0.155, 0.03), (0.33, -0.035), (0.33, -0.05), (0.15, 0.01)], E.straw(), "head", 18, (0, 0.004, 1.8))
     lathe([(0.153, 0.0), (0.164, 0.0), (0.156, 0.045), (0.146, 0.045)], M.trim_cloth(), "head", 16, (0, 0.004, 1.835))
@@ -318,6 +318,7 @@ def pikeman():
     P.body(2, legs=M.trim_cloth(), boots=M.leather("#3f2a1a"), sleeves=M.main_cloth(), girth=1.08, hair="#5a3a20")
     P.tunic(M.main_cloth(), 0.72, 1.25, None, 1.04)
     P.cuirass(steel, girth=1.22)
+    E.cuffs(M.leather("#3f2a1a"))
     loft([((0, 0, 1.05), 0.208, 0.162), ((0, 0, 1.1), 0.196, 0.15)], M.leather("#3f2616"), "hips", 16, power=2.4)
     # Steel flaps over the thighs, shoulder plates and a mail collar.
     for k in (-1, 1):
@@ -449,6 +450,7 @@ def musket():
 def musketeer():
     P.body(2, legs=M.linen("#d8ceb6"), boots=M.leather("#4a2e1c"), sleeves=M.main_cloth(), girth=1.06, hair="#4a2c18")
     P.tunic(M.main_cloth(), 0.74, 1.35, None, 1.05)
+    E.cuffs(M.leather("#4a2e1c"))
     # Wide breeches, a lace collar and a sash.
     for s, k in (("R", -1), ("L", 1)):
         a, b = V(P.RIG[f"thigh.{s}"][1]), V(P.RIG[f"thigh.{s}"][2])

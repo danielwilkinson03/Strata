@@ -369,6 +369,7 @@ def cannon():
             P.body(2 if match else 0, legs=M.linen("#d8ceb6"), boots=M.leather("#3f2616"), sleeves=M.main_cloth() if match else M.linen("#e8e0cc"), girth=1.05, hair="#4a2c18")
             P.tunic(M.main_cloth(), 0.72, 1.35, None, 1.05)
             E.collar(M.linen("#f1ecdf"), 0.22, 1.45, 1.57)
+            E.cuffs(M.leather("#3f2616"))
             loft([((0, 0, 1.03), 0.2, 0.158), ((0, 0, 1.12), 0.19, 0.148)], M.trim_cloth(), "hips", 14, power=2.4)
             felt = M.surface("black felt", "#4b3425", 0.95, scale=8, vary=0.25, bump=0.3, wear=0.5)
             loft([((0, 0.004, 1.82), 0.153, 0.168), ((0, 0.004, 1.93), 0.132, 0.145), ((0, 0.004, 1.965), 0.08, 0.09)], felt, "head", 12)

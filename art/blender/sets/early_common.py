@@ -75,6 +75,12 @@ def collar(mat, wide=0.2, low=1.45, high=1.56):
     )
 
 
+def cuffs(mat):
+    """Turned-down boot tops."""
+    for s, x in (("R", -0.14), ("L", 0.14)):
+        loft([((x, 0.012, 0.29), 0.08, 0.086), ((x, 0.012, 0.38), 0.088, 0.094), ((x, 0.012, 0.395), 0.06, 0.066)], mat, f"shin.{s}", 9)
+
+
 def cheeks(mat, low=1.6, bones="head"):
     """Side pieces that leave the face open."""
     for k in (-1, 1):
