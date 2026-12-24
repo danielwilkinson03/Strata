@@ -39,7 +39,8 @@ function stage() {
     techs: [...TECH_IDS],
     research: null,
   });
-  s.wars = { '0-1': s.turn };
+  // With everyone, so that the atomic bomb at the end can harm no country at peace.
+  s.wars = { '0-1': s.turn, '0-2': s.turn, '0-3': s.turn, '0-4': s.turn };
   const home = Object.values(s.cities).find((c) => c.owner === 0)!;
   for (const u of Object.values(s.units)) {
     if (distance(s.grid, u.at, home.at) <= 6) delete s.units[u.id];

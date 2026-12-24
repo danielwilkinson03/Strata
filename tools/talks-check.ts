@@ -175,11 +175,14 @@ try {
     .tap({ timeout: 1000 })
     .catch(() => {});
 
+  // By its heading: a card also names the country's allies and enemies.
+  const card = (name: string) =>
+    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   const trader = before.players[2]!;
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
   await page.getByText(`${trader.name} offers you a deal`).waitFor();
   await shot('50-rivals');
-  await button('See their deal').tap();
+  await card(trader.name).getByRole('button', { name: 'See their deal' }).tap();
   await shot('51-their-deal');
   await button('Accept').tap();
   await until('accepting the deal', (you) => you.plan.accept[2] === 25);
@@ -199,9 +202,6 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
 
   const enemy = before.players[4]!;
-  // By its heading: a card also names the country's allies and enemies.
-  const card = (name: string) =>
-    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   await card(enemy.name).locator('.trust').tap();
   await page.getByText('What people remember').waitFor();
   await shot('54b-reputation');
