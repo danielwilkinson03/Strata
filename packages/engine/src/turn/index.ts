@@ -9,6 +9,7 @@ import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
+import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { resolveDeals } from './deals.ts';
 import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
@@ -100,4 +101,5 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     p.confirmed = !p.alive;
     p.events = p.events.filter((e) => e.turn >= state.turn - NEWS_TURNS);
   }
+  resolveAuto(state);
 }

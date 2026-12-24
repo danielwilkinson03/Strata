@@ -265,6 +265,35 @@ try {
   }
   await page.locator('.card .gold').tap();
   await shot('31-build');
+  // Line up two things, change their order, and take one off again.
+  const listed = async (n) =>
+    page.waitForFunction(
+      ([id, want]) => window.strataTest.view().cities.find((c) => c.id === id).own.queue.length === want,
+      [first.id, n],
+    );
+  const plus = page.locator('.sheet').getByRole('button', { name: /^Add .* to the list$/ });
+  for (const n of [1, 2, 3]) {
+    await page.locator('.sheet').getByRole('button', { name: 'Add Worker to the list' }).tap();
+    await listed(n);
+  }
+  await plus.and(page.locator(':enabled')).first().tap();
+  await listed(4);
+  const last = (await cityNow()).queue[3];
+  await page
+    .getByRole('button', { name: /^Move .* up$/ })
+    .last()
+    .tap();
+  await page.waitForFunction(
+    ([id, item]) => window.strataTest.view().cities.find((c) => c.id === id).own.queue[2] === item,
+    [first.id, last],
+  );
+  await page
+    .getByRole('button', { name: /^Take .* off the list$/ })
+    .last()
+    .tap();
+  await listed(3);
+  await page.locator('.queue').scrollIntoViewIfNeeded();
+  await shot('45-list');
   await page.getByRole('tab', { name: 'People' }).tap();
   const more = page.locator('.sheet .stepper').getByRole('button', { name: /^More/ }).first();
   await more.tap();
@@ -299,8 +328,27 @@ try {
   await shot('16-tree');
   await page.locator('[data-tech="flight"]').tap();
   await shot('17-technology');
-  await button('Back').last().tap();
+  await button('Work towards this').tap();
+  await page.waitForFunction(() => window.strataTest.view().you.goal === 'flight');
+  await page.locator('.research', { hasText: 'towards Flight' }).waitFor();
+  await page.locator('.research').tap();
+  await shot('46-goal');
+  await page.getByRole('tab', { name: 'Technology tree' }).tap();
+  await shot('47-goal-tree');
   await close();
+  // Let a Scout or a Worker get on with it.
+  await button('Country').tap();
+  await page.getByRole('tab', { name: /^Units/ }).tap();
+  await page
+    .locator('.sheet button', { hasText: /Scout|Worker/ })
+    .first()
+    .tap();
+  const cancel = button('Cancel');
+  if (await cancel.isVisible()) await cancel.tap();
+  await shot('48-before-alone');
+  await page.getByRole('button', { name: /^(Explore|Work) alone$/ }).tap();
+  await button('Call back').waitFor();
+  await shot('49-alone');
   await button('More').tap();
   await shot('18-more');
   await page.getByRole('button', { name: /^Encyclopedia/ }).tap();

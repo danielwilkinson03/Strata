@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -114,9 +114,17 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Lists of what to make next, and a technology to work towards.
+  8: (old) => ({
+    ...old,
+    players: (old.players as object[]).map((p) => ({ ...p, goal: null })),
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, queue: [] }]),
+    ),
+  }),
   // Places get names when the next turn ends, because that needs chance. There are no abandoned settlements,
   // because the land around some countries is already explored and around others it is not.
-  8: (old) => ({
+  9: (old) => ({
     ...old,
     places: null,
     finds: [],

@@ -380,6 +380,13 @@ describe('abandoned settlements', () => {
     expect(events(s, 0, 'find')).toMatchObject([{ gives: 'gold' }]);
   });
 
+  it('are visited by a Scout that explores alone', () => {
+    const s = withFind('gold');
+    expect(act(s, 0, { type: 'automate', unit: 'u0', on: true }).ok).toBe(true);
+    for (let n = 0; n < 4; n++) endTurn(s);
+    expect(events(s, 0, 'find')).toHaveLength(1);
+  });
+
   it('are found by bots too', () => {
     const s = newMatch(0, 5, 'blitz');
     const all = s.finds.length;

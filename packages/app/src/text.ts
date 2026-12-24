@@ -1,4 +1,5 @@
 import {
+  autoTask,
   BELIEFS,
   type Bond,
   BUILDINGS,
@@ -28,6 +29,7 @@ import {
   UNITS,
   type UnitTypeId,
   type View,
+  type ViewUnit,
   WONDERS,
 } from '@strata/engine';
 import type { ClientError } from './client/client.ts';
@@ -71,6 +73,15 @@ export function orderText(order: Order | null | undefined): string {
     default:
       return 'Needs orders';
   }
+}
+
+/** What a unit of your own is doing, and whether it chose that by itself. */
+export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
+  if (!u.auto) return orderText(u.order);
+  const working = u.order?.do === 'improve' || u.order?.do === 'dig';
+  if (autoTask(u.type) === 'explore')
+    return `Exploring alone${u.order?.do === 'fortify' ? ': resting until it is fit again' : ''}`;
+  return `Working alone: ${working ? orderText(u.order).toLowerCase() : u.order?.do === 'move' ? 'on the way' : 'nothing to do right now'}`;
 }
 
 export const TRUCE = 'Truce';
@@ -156,6 +167,12 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: `Your ${UNITS[e.unit].name} could not move: the way is blocked.`,
         tone: 'bad',
+        at: e.at,
+      };
+    case 'explored':
+      return {
+        text: `Your ${UNITS[e.unit].name} has explored everywhere it can safely reach, and needs new orders.`,
+        tone: 'plain',
         at: e.at,
       };
     case 'switched':
@@ -419,6 +436,7 @@ export const ERRORS: Record<ClientError, string> = {
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',
   'no-room': 'There is no room for that.',
+  'all-explored': 'There is nowhere left to explore that it can safely reach.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the host can start the match.',

@@ -111,6 +111,8 @@ export interface Unit {
   perks: PerkId[];
   /** The promotion chosen for this unit. It takes effect as the turn ends. */
   pick: PerkId | null;
+  /** Works alone until its player gives it an order or calls it back. */
+  auto?: true;
 }
 
 export type Item =
@@ -127,6 +129,8 @@ export interface City {
   culture: number;
   claimed: number;
   making: Item | null;
+  /** What to make after that, in order. */
+  queue: Item[];
   /** Production already put into each item. */
   stock: Partial<Record<Item, number>>;
   buildings: BuildingId[];
@@ -224,6 +228,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'eliminated'; seat: number }
   | { type: 'broke'; unit: UnitTypeId }
   | { type: 'blocked'; unit: UnitTypeId; at: number }
+  /** A unit exploring alone has nowhere left to go, and asks for orders again. */
+  | { type: 'explored'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
   | { type: 'level'; unit: UnitTypeId; at: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
@@ -333,6 +339,8 @@ export interface Player {
   gold: number;
   techs: TechId[];
   research: TechId | null;
+  /** A technology to work towards. Whatever it needs is studied first, one after another. */
+  goal: TechId | null;
   progress: Partial<Record<TechId, number>>;
   /** Science left over from the last discovery, waiting for the next choice. */
   spareScience: number;
@@ -420,8 +428,14 @@ export interface GameState {
 /** Everything a player can do. Each one only edits that player's own plan for the open turn. */
 export type Action =
   | { type: 'research'; tech: TechId }
+  /** Work towards a technology, or stop doing so. */
+  | { type: 'goal'; tech: TechId | null }
   | { type: 'produce'; city: string; item: Item | null }
+  /** Everything the city should make after its current item. */
+  | { type: 'queue'; city: string; items: Item[] }
   | { type: 'order'; unit: string; order: Order | null }
+  /** Let a unit work alone, or call it back. */
+  | { type: 'automate'; unit: string; on: boolean }
   | { type: 'promote'; unit: string; perk: PerkId | null }
   | { type: 'buy'; city: string; on: boolean }
   | { type: 'specialists'; city: string; jobs: Jobs }
@@ -459,6 +473,7 @@ export type ActionError =
   | 'too-poor'
   | 'no-routes'
   | 'no-room'
+  | 'all-explored'
   | 'at-peace'
   | 'treaty';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
@@ -496,6 +511,7 @@ export interface ViewUnit {
   order?: Order | null;
   xp?: number;
   pick?: PerkId | null;
+  auto?: true;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -513,6 +529,9 @@ export interface ViewCity extends CityGlimpse {
     culture: number;
     cultureNeeded: number;
     making: Item | null;
+    queue: Item[];
+    /** What the city cannot start yet, but could make once the rest of its list is done. */
+    later: { item: Item; cost: number }[];
     stock: Partial<Record<Item, number>>;
     buildings: BuildingId[];
     options: { item: Item; cost: number }[];
@@ -635,6 +654,7 @@ export interface View {
     era: number;
     score: ScoreParts;
     research: TechId | null;
+    goal: TechId | null;
     progress: Partial<Record<TechId, number>>;
     /** Cost of each technology you could study now. */
     choices: { tech: TechId; cost: number }[];

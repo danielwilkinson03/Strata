@@ -14,6 +14,13 @@ export function explore(m: Mind, u: ViewUnit): number | null {
   return null;
 }
 
+/** The closest abandoned settlement in sight that it can get to. */
+export function findNear(m: Mind, u: ViewUnit, avoid?: ReadonlySet<number>): number | null {
+  const { grid, tiles } = m.view;
+  const near = disc(grid, u.at, 12);
+  return near.find((i) => tiles[i]?.find && i !== u.at && m.canStand(u, i) && m.reach(u, i, avoid)) ?? null;
+}
+
 export function commandScouts(m: Mind): void {
   for (const u of m.mine) {
     if (UNITS[u.type].role !== 'recon' || !m.free(u)) continue;
@@ -29,10 +36,8 @@ export function commandScouts(m: Mind): void {
         !m.foes.some((o) => o.at === f.at && UNITS[o.type].kind === 'military'),
     );
     if (lone && m.go(u, lone.at)) continue;
-    const find = disc(m.view.grid, u.at, 12).find(
-      (i) => m.view.tiles[i]?.find && i !== u.at && m.canStand(u, i) && m.reach(u, i),
-    );
-    if (find !== undefined && m.go(u, find)) continue;
+    const find = findNear(m, u);
+    if (find !== null && m.go(u, find)) continue;
     const frontier = explore(m, u);
     if (frontier !== null && m.go(u, frontier)) continue;
     if (m.progress > 0.4 && m.mode === 'play') m.order(u, { do: 'disband' });

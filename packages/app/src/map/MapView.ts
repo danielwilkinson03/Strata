@@ -1220,7 +1220,7 @@ export class MapView {
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
       if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
-      if (mine && !a.unit.order && !view.you.confirmed) {
+      if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed) {
         pen.beginPath();
         pen.arc(s.x + 11 * near, s.y - 11 * near, 5, 0, 7);
         pen.fillStyle = GOLD;
