@@ -3,15 +3,15 @@ import type { SpecialistId } from './specialists.ts';
 import { addYields, noYields, YIELD_KEYS, type YieldKey, type Yields } from './terrain.ts';
 
 /** Kinds of land that a country can be good at using. */
-export type LandKind = 'hills' | 'tundra' | 'woods' | 'river-farms';
+export type LandKind = 'worked-hills' | 'tundra' | 'woods' | 'river-farms';
 export interface LandBonus {
   on: LandKind;
   yields: Partial<Yields>;
 }
 export const onLand = (tile: Pick<Tile, 't' | 'h' | 'f' | 'i' | 'rv'>, kind: LandKind): boolean => {
   switch (kind) {
-    case 'hills':
-      return !!tile.h;
+    case 'worked-hills':
+      return !!tile.h && !!tile.i;
     case 'tundra':
       return tile.t === 'tundra';
     case 'woods':

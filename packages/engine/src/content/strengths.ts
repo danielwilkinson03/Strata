@@ -31,7 +31,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Monument Builders',
     story:
       'Hatshepsut commissioned hundreds of building projects across Upper and Lower Egypt. The obelisks she raised at Karnak were the tallest in the world at the time.',
-    effects: { making: { wonder: 20 } },
+    effects: { making: { wonder: 15 } },
     sources: wiki('Hatshepsut'),
   },
   rome: {
@@ -60,42 +60,42 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Mountain Terraces',
     story:
       'Farming terraces called andenes level a slope, slow erosion and lower the risk of frost. The Inca built more of them than anyone before, and they helped to feed about ten million people.',
-    effects: { land: [{ on: 'hills', yields: { food: 1 } }] },
+    effects: { land: [{ on: 'worked-hills', yields: { food: 1 } }] },
     sources: wiki('And%C3%A9n'),
   },
   england: {
     name: 'Chartered Companies',
     story:
       'The Muscovy Company, chartered in 1555, was the first major chartered joint-stock company. Businesses of its kind went on to pay for much of England’s trade and exploration.',
-    effects: { routes: 1, abroad: { gold: 1 } },
+    effects: { routes: 1, abroad: { gold: 2 } },
     sources: wiki('Muscovy_Company'),
   },
   persia: {
     name: 'Satrapies',
     story:
       'Cyrus divided his empire among satraps, who ruled provinces in the king’s name. A satrap collected the taxes and kept control of local officials, tribes and cities.',
-    effects: { everywhere: { gold: 1 } },
+    effects: { everywhere: { gold: 2 } },
     sources: wiki('Satrap'),
   },
   maurya: {
     name: 'Edicts of Dhamma',
     story:
       'Ashoka had more than thirty inscriptions cut into pillars, boulders and cave walls. They speak of moral conduct, care for people and animals, and tolerance between religions.',
-    effects: { happiness: 1 },
+    effects: { happiness: 1, everywhere: { culture: 1 } },
     sources: wiki('Edicts_of_Ashoka'),
   },
   greece: {
     name: 'Golden Age of Athens',
     story:
       'In the 5th century BC, wealth and power made Athens a centre of the arts and of thought. The playwrights Aeschylus, Sophocles and Euripides all lived and worked there.',
-    effects: { people: 30 },
+    effects: { people: 40 },
     sources: wiki('Fifth-century_Athens'),
   },
   china: {
     name: 'Imperial Examinations',
     story:
       'China chose officials by examination, on merit and not by birth. Under the Tang dynasty the examinations were first held systematically, and became the main path to high office.',
-    effects: { everywhere: { science: 1 } },
+    effects: { capital: { science: 2 } },
     sources: wiki('Imperial_examination'),
   },
   ethiopia: {
@@ -117,14 +117,14 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Royal Manufactories',
     story:
       'In 1662 Colbert bought the Gobelins works in Paris for Louis XIV. Its workshops supplied the royal court with tapestries and furniture, and cast statues for the park of Versailles.',
-    effects: { making: { building: 10 } },
+    effects: { making: { building: 15 } },
     sources: wiki('Gobelins_Manufactory'),
   },
   khmer: {
     name: 'Great Reservoirs',
     story:
       'The Khmer dug vast rectangular reservoirs called barays, some about 8 km long. Historians still debate whether they watered the fields or stood for the Sea of Creation.',
-    effects: { land: [{ on: 'river-farms', yields: { food: 1 } }] },
+    effects: { land: [{ on: 'river-farms', yields: { food: 1, culture: 1 } }] },
     sources: wiki('Baray'),
   },
   maya: {
