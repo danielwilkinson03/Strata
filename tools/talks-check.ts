@@ -340,6 +340,8 @@ try {
   const soldier = after.units.find((u: { until?: number }) => u.until);
   if (!soldier) throw new Error('The hired soldier never came');
   await shot('61-news');
+  // A wonder finished this turn opens its story first.
+  if (await page.locator('.sheet').first().isVisible()) await close();
   // From the news to the camp on the map, and from its card to a bargain.
   await button(/^\d+ more$/).tap();
   await page
