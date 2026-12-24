@@ -21,7 +21,7 @@ function sourceValue(m: Mind, r: ResourceId, have: number): number {
 
 /** What a city is worth in gold. Nobody parts with one lightly. */
 export const cityWorth = (m: Mind, size: number, giving: boolean): number =>
-  (giving ? 350 + 70 * size : 250 + 50 * size) * m.pace;
+  (giving ? 220 + 60 * size : 150 + 50 * size) * m.pace;
 
 /** What a promise is worth in gold, to be given or to have to keep. */
 function vowValue(m: Mind, p: ViewPlayer, vow: VowKey, giving: boolean): number {
@@ -73,8 +73,10 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
   const mine = view.players[view.seat]!.score ?? 1;
   const ratio = (p.score ?? mine) / Math.max(1, mine);
   // An army at the gates makes peace worth a city.
-  if (id === 'peace')
-    return wantsPeace(m, p) ? 400 * m.pace * (1 + pressure(m, p)) : -60 * scale * manner.war;
+  if (id === 'peace') {
+    const worst = pressure(m, p);
+    return wantsPeace(m, p) || worst > 0.5 ? 500 * m.pace * (1 + worst) : -60 * scale * manner.war;
+  }
   if (nearlyWon(m, p)) return -500;
   if (id === 'borders') return 8 * scale * (1.4 - manner.war * 0.5);
   // Science helps whoever is behind to catch up.
@@ -82,7 +84,7 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
   const enemies = p.wars?.length ?? 0;
   const shared = p.wars?.some((s) => m.atWar.has(s)) ? 1 : 0;
   // A strong friend is worth having. A weak one, or one with many enemies, only brings trouble.
-  const faith = ((p.trust ?? START_TRUST) - START_TRUST) / 40;
+  const faith = ((p.trust ?? START_TRUST) - START_TRUST) / 100;
   return 10 * scale * (ratio - 0.8 + faith + shared * 1.5 - enemies * 0.6 - (manner.war - 1) * 0.4);
 }
 
@@ -160,7 +162,7 @@ function idea(m: Mind, p: ViewPlayer): Deal | null {
   const vows = (['no-war', 'no-spies'] as const).filter(
     (v) => !p.vows?.some((x) => x.what === v) && vowValue(m, p, v, false) > vowValue(m, p, v, true),
   );
-  if (vows[0] && rng() < 0.35) {
+  if (vows[0] && rng() < 0.2 / m.manner.war) {
     const both = { ...noTerms(), vows: [vows[0]] };
     return { give: both, take: { ...both }, pacts: [] };
   }

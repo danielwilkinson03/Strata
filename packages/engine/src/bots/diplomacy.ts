@@ -71,7 +71,11 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
       const wants = !winning && (strike.length < 2 || wantsPeace(m, p) || weary);
       const tempted = !winning && rng() < 0.1 / (manner.war * m.pace ** 0.5);
       if (!p.offersPeace && !p.proposal) {
-        const ahead = power > theirs * 1.5 && (weary || tempted);
+        // With an army at their gates, there is something to ask for.
+        const gates = m.foeCities.some(
+          (c) => c.owner === p.seat && strike.filter((u) => distance(view.grid, u.at, c.at) <= 4).length > 1,
+        );
+        const ahead = power > theirs * 1.5 && (weary || tempted || (gates && rng() < 0.2 / m.pace ** 0.5));
         if (ahead ? rng() < 0.7 : wants && pressure(m, p) > 0.4 && rng() < 0.3) {
           const deal = peaceTerms(m, p, ahead);
           m.add({ type: 'propose', seat: p.seat, deal });
@@ -98,7 +102,7 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
       (p.warAs === 'just-war' ? 1.8 : p.warAs === 'warned-war' ? 1.4 : 1.1) *
       ((p.trust ?? START_TRUST) < 25 ? 1.3 : 1);
     const chance =
-      (0.07 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.5)) * mood;
+      (0.11 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.5)) * mood;
     if (rng() < chance) {
       m.add({ type: 'declare-war', seat: p.seat, on: true });
       break;
