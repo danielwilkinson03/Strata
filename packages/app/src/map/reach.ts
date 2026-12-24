@@ -1,17 +1,25 @@
-import { distance, enterCost, findPath, neighbours, UNITS, type View, type ViewUnit } from '@strata/engine';
+import {
+  distance,
+  enterCost,
+  findPath,
+  hostile,
+  neighbours,
+  UNITS,
+  type View,
+  type ViewUnit,
+  wadeCost,
+} from '@strata/engine';
 
 const mover = (view: View, u: ViewUnit) => ({ def: UNITS[u.type], techs: view.you.techs });
 const ownCityAt = (view: View) => {
   const own = new Set(view.cities.filter((c) => c.own).map((c) => c.at));
   return (i: number) => own.has(i);
 };
-const enemies = (view: View) => new Set(view.players.filter((p) => p.atWar).map((p) => p.seat));
 
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
   const m = mover(view, u);
   const own = ownCityAt(view);
-  const foes = enemies(view);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
@@ -25,13 +33,13 @@ export function reachable(view: View, u: ViewUnit): number[] {
       const tile = view.tiles[n];
       const cost = tile ? enterCost(tile, m, own(n)) : 1;
       if (cost === null) continue;
-      const total = spent.get(at)! + cost;
+      const total = spent.get(at)! + cost + wadeCost(view.grid, at, n, view.tiles[at], tile, m);
       if (total > m.def.moves && at !== u.at) continue;
       const o = tile?.o;
       if (
         o !== undefined &&
         o !== u.owner &&
-        !foes.has(o) &&
+        !hostile(view, o) &&
         !m.def.crossesBorders &&
         view.tiles[u.at]?.o !== o
       )
@@ -49,10 +57,13 @@ export function reachable(view: View, u: ViewUnit): number[] {
 export function targets(view: View, u: ViewUnit): number[] {
   const { ranged } = UNITS[u.type];
   if (!ranged) return [];
-  const foes = enemies(view);
   return [...view.units, ...view.cities]
     .filter(
-      (x) => foes.has(x.owner) && view.tiles[x.at]?.v && distance(view.grid, u.at, x.at) <= ranged.range,
+      (x) =>
+        x.owner !== view.seat &&
+        hostile(view, x.owner) &&
+        view.tiles[x.at]?.v &&
+        distance(view.grid, u.at, x.at) <= ranged.range,
     )
     .map((x) => x.at);
 }
