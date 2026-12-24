@@ -1,4 +1,4 @@
-"""Builds models. Usage: /opt/blender/bin/python art/blender/build.py units_ancient.warrior [more...]
+"""Builds models. Usage: /opt/blender/bin/python art/blender/build.py units_ancient.units/warrior [more...]
 
 Name a set to build all of it. Each model is saved for the game and pictured in shots/models.
 """
@@ -32,10 +32,12 @@ def show(key):
     if not clips:
         kit.picture(key)
         return
+    size = max(next(o for o in bpy.data.objects if o.type == "MESH").dimensions)
+    close = {"centre": (0, 0, 0.95), "reach": 1.05} if size < 2.8 else {}
     for clip in clips:
         length = int(bpy.data.actions[clip].frame_range[1])
         share = {"attack": 0.44, "die": 1.0, "walk": 0.25}.get(clip, 0)
-        kit.picture(f"{key}-{clip}", clip=clip, frame=int(length * share), centre=(0, 0, 0.95), reach=1.05)
+        kit.picture(f"{key}-{clip}", clip=clip, frame=int(length * share), **close)
 
 
 main()

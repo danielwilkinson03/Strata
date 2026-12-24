@@ -3,7 +3,7 @@ import { standInFor } from './art/figures.ts';
 import { hasModel } from './models.ts';
 
 /** World units for each metre of a unit's model. People are drawn larger than buildings, as on a board game. */
-export const METRE = 2.05;
+export const METRE = 2.5;
 
 /** The model for a unit, or for the closest kind of unit that has one. */
 export function unitModel(type: string): string | null {

@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
-      miniflare: { bindings: { DEV_AUTH: '1' } },
+      miniflare: { bindings: { DEV_AUTH: '1', OWNER_EMAIL: 'owner@dev.invalid' } },
     }),
   ],
   test: { include: ['test/**/*.test.ts'], testTimeout: 60_000 },

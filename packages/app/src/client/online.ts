@@ -1,5 +1,5 @@
-import type { RoomError, Summary, Update } from '@strata/match';
-import type { Client, ClientError, Reply } from './client.ts';
+import type { Update } from '@strata/match';
+import type { Answer, ClientError, OnlineClient, Reply } from './client.ts';
 
 const RETRIES = 4;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -7,11 +7,15 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 interface Wire {
   at?: number;
   update?: Update | null;
-  error?: RoomError;
+  error?: ClientError;
 }
 
-/** Talks to the game server. `token` gives the current sign-in token. */
-export function onlineClient(server: string, token: () => Promise<string>): Client {
+/** Refusals that stay the same however often the app asks. */
+const FINAL: ClientError[] = ['sign-in-needed', 'not-invited', 'update-needed', 'not-found'];
+
+/** Talks to the game server. `token` gives the current sign-in token, and `rules` this app's version. */
+export function onlineClient(server: string, rules: string, token: () => Promise<string>): OnlineClient {
+  const address = (path: string) => `${server}/api${path}?rules=${rules}`;
   /** The newest state seen of each match, so a slow reply never puts an old turn back on screen. */
   const newest = new Map<string, number>();
   const fresh = (id: string, at: number): boolean => {
@@ -22,21 +26,17 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
   const listeners = new Map<string, (update: Update) => void>();
 
   /** Repeats a request if the connection drops. Each action has its own id, so repeating it is harmless. */
-  async function ask(
-    path: string,
-    body?: unknown,
-    retries = RETRIES,
-  ): Promise<{ status: number; data: Wire & { matches?: Summary[] } }> {
+  async function ask(path: string, body?: unknown, retries = RETRIES): Promise<Wire> {
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await fetch(`${server}/api${path}`, {
+        const response = await fetch(address(path), {
           method: body === undefined ? 'GET' : 'POST',
           headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           signal: AbortSignal.timeout(15_000),
         });
         if (response.status >= 500 && attempt < retries) throw new Error('Server is busy');
-        return { status: response.status, data: await response.json() };
+        return (await response.json()) as Wire;
       } catch (error) {
         if (attempt >= retries) throw error;
         await pause(400 * 2 ** attempt);
@@ -46,7 +46,7 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
 
   async function send(path: string, body?: unknown, retries?: number): Promise<Reply> {
     try {
-      const { data } = await ask(path, body, retries);
+      const data = await ask(path, body, retries);
       const update = data.update ?? undefined;
       if (update && fresh(update.id, data.at ?? 0)) listeners.get(update.id)?.(update);
       if (data.error || !update)
@@ -57,25 +57,49 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
     }
   }
 
+  /** For requests whose answer is not a match. */
+  async function get<T extends object>(path: string, body?: unknown): Promise<Answer<T>> {
+    try {
+      const data = await ask(path, body);
+      return data.error ? { ok: false, error: data.error } : { ...(data as T), ok: true };
+    } catch {
+      return { ok: false, error: 'offline' };
+    }
+  }
+  const overview: OnlineClient['overview'] = () => get('/matches');
+
   return {
-    list: async () => (await ask('/matches')).data.matches ?? [],
+    overview,
+    list: async () => {
+      const reply = await overview();
+      return reply.ok ? reply.matches : [];
+    },
+    leave: (id) => get(`/matches/${id}/leave`, {}),
+    people: () => get('/people'),
+    setRemoved: (person, removed) => get(`/people/${person}`, { removed }),
     // Never repeated automatically: a second "create" would make a second match.
     create: (options) => send('/matches', options, 0),
     join: (id, options) => send(`/matches/${id}/join`, options),
     start: (id) => send(`/matches/${id}/start`, {}),
     act: (id, turn, action) => send(`/matches/${id}/act`, { id: crypto.randomUUID(), turn, action }),
-    watch(id, on, onConnection) {
+    watch(id, on, onConnection, onRefused) {
       let socket: WebSocket | null = null;
       let stopped = false;
       let wait = 500;
       let timer: ReturnType<typeof setTimeout> | undefined;
       newest.delete(id);
       listeners.set(id, on);
+      const look = async () => {
+        const reply = await send(`/matches/${id}`, undefined, 0);
+        if (stopped || reply.ok || !FINAL.includes(reply.error)) return;
+        stop();
+        onRefused(reply.error);
+      };
       const connect = async () => {
         clearTimeout(timer);
         if (stopped || (socket && socket.readyState <= WebSocket.OPEN)) return;
         try {
-          const url = `${server.replace(/^http/, 'ws')}/api/matches/${id}/live`;
+          const url = address(`/matches/${id}/live`).replace(/^http/, 'ws');
           const pass = await token();
           if (stopped) return;
           const ws = new WebSocket(url, ['strata', pass]);
@@ -90,7 +114,10 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
           };
           ws.onclose = () => {
             // An old connection closing late must not disturb the one that replaced it.
-            if (socket === ws) retry();
+            if (socket !== ws) return;
+            retry();
+            // The server may have refused us for good, which a live connection cannot say.
+            void look();
           };
         } catch {
           retry();
@@ -109,18 +136,19 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
         if (document.visibilityState !== 'visible') return;
         wait = 500;
         void connect();
-        void send(`/matches/${id}`);
+        void look();
       };
       document.addEventListener('visibilitychange', wake);
-      void send(`/matches/${id}`);
-      void connect();
-      return () => {
+      const stop = () => {
         stopped = true;
         clearTimeout(timer);
         listeners.delete(id);
         document.removeEventListener('visibilitychange', wake);
         socket?.close();
       };
+      void look();
+      void connect();
+      return stop;
     },
   };
 }

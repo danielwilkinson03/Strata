@@ -9,6 +9,8 @@ export interface Item {
   model: string;
   copy: Copy;
 }
+/** Models put on tiles by hand. Only the gallery does so. */
+export const extras = new Map<number, string>();
 /** Fields other pieces of the plan add to tiles. Reading them this way means neither has to wait. */
 type AnyTile = ViewTile & { n?: string; camp?: 1; x?: number };
 type AnyCity = ViewCity & { wonders?: string[] };
@@ -69,16 +71,20 @@ const STYLE: Partial<Record<string, string>> = {
   egypt: 'desert',
   mali: 'desert',
   persia: 'desert',
-  ottomans: 'desert',
-  maurya: 'desert',
   ethiopia: 'desert',
-  japan: 'east-asian',
+  ottomans: 'desert',
   china: 'east-asian',
+  japan: 'east-asian',
   korea: 'east-asian',
-  khmer: 'east-asian',
-  inca: 'american',
-  maya: 'american',
-  aztec: 'american',
+  maurya: 'south-asian',
+  khmer: 'south-asian',
+  inca: 'mesoamerican',
+  maya: 'mesoamerican',
+  aztec: 'mesoamerican',
+  england: 'northern',
+  france: 'northern',
+  russia: 'northern',
+  america: 'northern',
 };
 export const styleOf = (civ: string | undefined): string => {
   const style = (civ && STYLE[civ]) || 'mediterranean';
@@ -103,6 +109,8 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   };
   const sixth = (Math.floor(random() * 6) * Math.PI) / 3;
   if (t.n) put(`natural/${t.n}`);
+  const extra = extras.get(i);
+  if (extra) put(extra);
   if (city) return out;
   if (t.f && t.f !== 'marsh' && t.f !== 'oasis') {
     const cold = t.t === 'tundra' || t.t === 'snow';

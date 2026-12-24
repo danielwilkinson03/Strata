@@ -1,4 +1,4 @@
-import type { View, ViewCity, ViewUnit } from '@strata/engine';
+import { terrainDef, UNITS, type View, type ViewCity, type ViewUnit } from '@strata/engine';
 import {
   ACESFilmicToneMapping,
   BackSide,
@@ -19,7 +19,7 @@ import { Camera, MARGIN } from './camera.ts';
 import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
 import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
-import { type Copy, copyOf, Library } from './models.ts';
+import { type Copy, copyOf, hasModel, Library } from './models.ts';
 import { coloursOf } from './owners.ts';
 import {
   type Scene as Act,
@@ -270,6 +270,8 @@ export class MapView {
     return this.ready && this.library.ready && !this.playing && !this.camera.busy && this.frames > 1;
   }
   private frames = 0;
+  /** Holds every unit in one movement. Only the gallery does so. */
+  pose: string | null = null;
 
   get canReplay(): boolean {
     return !!this.before && !!this.view && scenesBetween(this.before, this.view).length > 0;
@@ -821,6 +823,7 @@ export class MapView {
     const top = Math.max(0, Math.floor((w.top - MARGIN) / ROW_H) - 1);
     const bottom = Math.min(height - 1, Math.ceil((w.bottom + MARGIN * 1.6) / ROW_H) + 1);
     const columns = Math.min(width, half * 2 + 1);
+    const far = camera.zoom < 0.62;
     for (let row = top; row <= bottom; row++)
       for (let k = 0; k < columns; k++) {
         const i = row * width + ((((middle - half + k) % width) + width) % width);
@@ -830,11 +833,13 @@ export class MapView {
           items = [...itemsOnTile(view, i, !!c), ...(c ? itemsInCity(view, c) : [])];
           this.items.set(i, items);
         }
-        for (const { model, copy } of items) {
+        items.forEach(({ model, copy }, n) => {
+          // From far away every second tree is enough.
+          if (far && n % 2 && model.startsWith('nature/')) return;
           const list = lists.get(model);
           if (list) list.push(copy);
           else lists.set(model, [copy]);
-        }
+        });
       }
     this.library.fill(lists, (n) => !n.startsWith('units/'));
   }
@@ -854,11 +859,12 @@ export class MapView {
           a.y > w.bottom + MARGIN
         )
           continue;
-        const name = unitModel(a.unit.type);
+        const name = this.modelOf(a);
         const model = name && this.library.get(name)?.model;
         if (!name || !model) continue;
         const { info } = model;
-        const clip = model.clips[a.clip] ?? model.clips.idle;
+        const posed = this.pose ?? a.clip;
+        const clip = model.clips[posed] ?? model.clips.idle;
         const [main, trim] = this.dye(a.unit.owner);
         const list = lists.get(name) ?? [];
         lists.set(name, list);
@@ -868,7 +874,7 @@ export class MapView {
         ranks(count, info.space ?? 1.25).forEach((p, i) => {
           let frame = 0;
           if (clip) {
-            const loops = a.clip === 'idle' || a.clip === 'walk';
+            const loops = this.pose !== 'die' && (this.pose || posed === 'idle' || posed === 'walk');
             // Nobody moves in perfect step.
             const late = loops ? i * 0.41 : i * 0.09;
             const f = Math.floor((loops ? a.time + late : Math.max(0, a.time - late)) * FPS);
@@ -892,6 +898,14 @@ export class MapView {
       }
     }
     this.library.fill(lists, (n) => n.startsWith('units/'));
+  }
+  /** Land units at sea are shown in a boat. */
+  private modelOf(a: Actor): string | null {
+    const t = this.view!.tiles[a.unit.at];
+    const def = UNITS[a.unit.type as keyof typeof UNITS] as { domain?: string } | undefined;
+    const sails = def?.domain === 'sea' || def?.domain === 'air';
+    if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
+    return unitModel(a.unit.type);
   }
   private readonly dyes = new Map<string, Color>();
   private dye(owner: number): [Color, Color] {

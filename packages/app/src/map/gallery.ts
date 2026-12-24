@@ -1,7 +1,11 @@
-/** Development only: shows the map of a bot match without playing it. Open /gallery.html?turn=60&seat=0&zoom=1 */
-import { createMatch, distance, nextStep, runStep, seededRng, viewFor } from '@strata/engine';
+/**
+ * Development only: shows the map of a bot match without playing it, and any model on it.
+ * Open /gallery.html?turn=60&seat=0&zoom=1. art/README.md lists what else can go in the address.
+ */
+import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
 import { MapView } from './MapView.ts';
 import { modelNames } from './models.ts';
+import { extras } from './scenery.ts';
 
 const params = new URLSearchParams(location.search);
 const num = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -14,27 +18,68 @@ if (params.has('all'))
     if (p.seat !== seat)
       state.players[seat]!.known = p.known.map((k, i) => k || state.players[seat]!.known[i]!);
 
-const map = new MapView(document.getElementById('map')!, () => {});
-const view = viewFor(state, seat);
+const view: View = viewFor(state, seat);
+const home = view.cities.find((c) => c.own) ?? view.cities[0]!;
 if (params.has('rivers'))
   view.tiles.forEach((t, i) => {
     if (t && i % 9 < 3) Object.assign(t, { rv: 3 });
   });
-const home = view.cities.find((c) => c.own) ?? view.units[0]!;
-// Puts one of everything round the city, to look at new models without waiting for a match to build them.
+const at = num('at', home.at);
+const land = view.tiles
+  .map((t, i) => ({ t, i }))
+  .filter(({ t, i }) => t && !['ocean', 'coast', 'mountain'].includes(t.t) && i !== home.at)
+  .sort((a, b) => distance(view.grid, a.i, at) - distance(view.grid, b.i, at));
+
+// Puts one of everything round the city, to see new models without waiting for a match to build them.
 if (params.has('sampler')) {
-  const all = ['farm', 'mine', ...modelNames().filter((n) => n.startsWith('improvements/')).map((n) => n.slice(13))];
-  const land = view.tiles
-    .map((t, i) => ({ t, i }))
-    .filter(({ t, i }) => t && !['ocean', 'coast', 'mountain'].includes(t.t) && i !== home.at)
-    .sort((a, b) => distance(view.grid, a.i, home.at) - distance(view.grid, b.i, home.at));
-  const kinds = [{ i: 'farm' }, { f: 'forest' }, { i: 'mine', h: 1 }, { f: 'rainforest' }, { f: 'forest', t: 'tundra' }, { f: 'oasis', t: 'desert' }, { f: 'marsh' }, ...all.map((i) => ({ i }))];
-  kinds.forEach((k, n) => {
+  const built = modelNames()
+    .filter((n) => n.startsWith('improvements/') && !/site|camp/.test(n))
+    .map((n) => ({ i: n.slice(13) }));
+  const wild = [
+    { f: 'forest' },
+    { f: 'rainforest' },
+    { f: 'forest', t: 'tundra' },
+    { f: 'oasis', t: 'desert' },
+    { f: 'marsh' },
+    { camp: 1 },
+    { w: { do: 'farm', left: 2 } },
+  ];
+  [...built, ...wild].forEach((k, n) => {
     const t = land[n]?.t;
     if (t) Object.assign(t, { i: undefined, f: undefined, h: undefined, w: undefined, v: 1 }, k);
   });
 }
+params
+  .get('props')
+  ?.split(',')
+  .forEach((model, n) => {
+    const spot = land[n * 2]!;
+    Object.assign(spot.t!, { i: undefined, f: undefined, h: undefined, v: 1 });
+    extras.set(spot.i, model);
+  });
+if (params.has('style') || params.has('era') || params.has('size')) {
+  const civ = {
+    desert: 'egypt',
+    'east-asian': 'japan',
+    'south-asian': 'maurya',
+    mesoamerican: 'maya',
+    northern: 'england',
+  }[params.get('style') ?? ''];
+  if (civ) Object.assign(view.players.find((p) => p.seat === home.owner)!, { civ });
+  view.you.era = num('era', view.you.era) as typeof view.you.era;
+  home.size = num('size', home.size);
+}
+const unit = params.get('unit');
+if (unit) {
+  view.units = view.units.slice(0, 1);
+  Object.assign(view.units[0]!, { type: unit, at: land[0]!.i, hp: 100, order: undefined });
+  const t = land[0]!.t!;
+  Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
+}
+
+const map = new MapView(document.getElementById('map')!, () => {});
 map.show(view, {});
-map.centreOn(num('at', home.at));
-map.zoomTo(num('zoom', 1));
+map.centreOn(unit ? land[0]!.i : at);
+map.zoomTo(num('zoom', unit ? 2.6 : 1));
+map.pose = params.get('clip');
 Object.assign(window, { map, view, ready: true });

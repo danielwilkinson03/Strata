@@ -2,5 +2,8 @@
   "appId": "io.github.danielwilkinson03.strata",
   "appName": "Strata",
   "webDir": "dist",
-  "backgroundColor": "#14202b"
+  "backgroundColor": "#14202b",
+  "plugins": {
+    "FirebaseAuthentication": { "providers": ["google.com"] }
+  }
 }

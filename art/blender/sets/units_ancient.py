@@ -53,4 +53,4 @@ def warrior():
     )
 
 
-ALL = {"warrior": warrior}
+ALL = {"units/warrior": warrior}
