@@ -46,20 +46,20 @@ try {
   rmSync(secrets, { force: true });
 }
 
-// A brand-new address can take a few minutes to start working.
-for (let i = 0; ; i++) {
-  const health = await fetch(`${SERVER}/api/health`)
-    .then((r) => r.json())
+// A brand-new address can take a few minutes to start working. While Cloudflare switches over, the old and the new
+// server take turns answering, so the new one has to answer several times in a row. Without a sign-in, it must
+// refuse to say anything.
+const ask = (path, headers = {}) => fetch(`${SERVER}/api/${path}`, { headers }).catch(() => null);
+for (let tries = 0, inARow = 0; inARow < 5; tries++) {
+  if (tries >= 90) throw new Error('The new server is not answering');
+  const health = await ask('health')
+    .then((r) => r?.json())
     .catch(() => null);
-  if (health?.rules === rules) break;
-  if (i >= 60) throw new Error('The new server is not answering');
-  await new Promise((done) => setTimeout(done, 5000));
+  const open = await ask(`matches?rules=${rules}`, { Authorization: 'Bearer dev.ann' });
+  if (open?.ok) throw new Error('The server let in someone who is not signed in');
+  inARow = health?.rules === rules && open?.status === 401 ? inARow + 1 : 0;
+  await new Promise((done) => setTimeout(done, inARow ? 1000 : 4000));
 }
-// Without a sign-in, the live server must refuse to say anything.
-const open = await fetch(`${SERVER}/api/matches?rules=${rules}`, {
-  headers: { Authorization: 'Bearer dev.ann' },
-});
-if (open.status !== 401) throw new Error(`The server let in someone who is not signed in (${open.status})`);
 console.log('The new server is live.');
 
 // Also starts the first round of backups after an update. Trouble with backups does not undo the release: the
