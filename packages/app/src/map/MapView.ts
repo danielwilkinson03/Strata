@@ -107,6 +107,8 @@ const sessionSeen = new Map<string, number>();
 let sharpness: number | null = null;
 /** Whether this phone also needs fewer trees, because less sharpness alone did not make it smooth. */
 let lean = false;
+/** How often that happened. The second time is for good, so that trees do not keep coming and going. */
+let leaned = 0;
 
 /** Draws the map, handles panning, pinching and tapping, and plays back each turn. It never changes the match. */
 export class MapView {
@@ -143,6 +145,8 @@ export class MapView {
     since: number;
     /** How long it has waited for models, or null once it has begun. */
     held: number | null;
+    /** Models of attackers, kept until their battle comes up. */
+    needs: string[];
   } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
   private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
@@ -374,13 +378,14 @@ export class MapView {
       guided,
       since: performance.now(),
       held: 0,
+      needs: [],
     };
     this.items.clear();
     this.setActors();
     for (const f of acts.flatMap((s) => s.fights)) {
       const a = f.attacker && this.actors.get(f.attacker.id);
       const name = a && this.modelOf(a);
-      if (name) this.library.get(name);
+      if (name) this.playing.needs.push(name);
     }
   }
 
@@ -896,6 +901,7 @@ export class MapView {
       // Sharpness is not everything: a phone can also be held up by how many things there are.
       if (this.sharp < this.finest * 0.75 && !lean) {
         lean = true;
+        leaned++;
         this.drawnFrom = null;
       }
       this.tooSharp = this.sharp;
@@ -904,7 +910,13 @@ export class MapView {
       return;
     }
     // What was too much once may be fine later, such as when the phone has cooled down.
-    if (this.steady > 60) this.tooSharp = Number.POSITIVE_INFINITY;
+    if (this.steady > 60) {
+      this.tooSharp = Number.POSITIVE_INFINITY;
+      if (lean && leaned < 2 && this.sharp > this.finest * 0.97) {
+        lean = false;
+        this.drawnFrom = null;
+      }
+    }
     const next = Math.min(this.finest, this.sharp * 1.12);
     if (this.steady % 5 === 0 && next < this.tooSharp) this.wanted = next;
   }
@@ -947,6 +959,7 @@ export class MapView {
       this.finish();
       return;
     }
+    for (const name of p.needs) this.library.get(name);
     if (p.held !== null) {
       // The figures set the timing of a fight, so give them a moment to load.
       p.held += ms;

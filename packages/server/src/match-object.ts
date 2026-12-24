@@ -163,6 +163,8 @@ export class MatchObject extends DurableObject<Env> {
   private failures = 0;
   /** After a turn failed to finish, the earliest moment to try again. */
   private retryAt = 0;
+  /** When the alarm is set for, null for never, or undefined when this was only just opened. */
+  private alarmAt: number | null | undefined;
   private telling = false;
   private untold = 0;
 
@@ -292,6 +294,7 @@ export class MatchObject extends DurableObject<Env> {
 
   /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
   override async alarm(): Promise<void> {
+    this.alarmAt = undefined;
     if (!this.settle()) return;
     this.tellBackups();
     await this.tellPlayers();
@@ -329,7 +332,7 @@ export class MatchObject extends DurableObject<Env> {
       console.error('Turn could not finish, will retry', error);
       this.retryAt = Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000);
       // Not through `bookAlarm`, which needs the match to be readable, and this may be why it failed.
-      void this.ctx.storage.setAlarm(this.retryAt);
+      this.setAlarm(this.retryAt);
       return false;
     }
     this.failures = 0;
@@ -348,8 +351,17 @@ export class MatchObject extends DurableObject<Env> {
     const next = wake === null ? null : Math.max(wake, this.retryAt);
     // Also wakes for a player who has not been told about their turn yet, in case the server stops first.
     const retell = this.news().length > 0 ? Date.now() + RETELL_MS * 2 ** Math.min(this.untold, 6) : null;
-    if (next === null && retell === null) void this.ctx.storage.deleteAlarm();
-    else void this.ctx.storage.setAlarm(Math.min(next ?? Infinity, retell ?? Infinity));
+    this.setAlarm(next === null && retell === null ? null : Math.min(next ?? Infinity, retell ?? Infinity));
+  }
+  /** Setting an alarm counts as saving something, so it is only done when it makes a difference. */
+  private setAlarm(at: number | null): void {
+    const { alarmAt } = this;
+    if (at === alarmAt) return;
+    // One that rings earlier does no harm, because it books the next one.
+    if (at !== null && alarmAt && alarmAt <= at && alarmAt > Date.now()) return;
+    this.alarmAt = at;
+    if (at === null) void this.ctx.storage.deleteAlarm();
+    else void this.ctx.storage.setAlarm(at);
   }
 
   /** Who is due to hear about a new turn or the end of the match, and has not been told. */

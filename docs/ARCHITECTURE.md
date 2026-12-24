@@ -114,7 +114,7 @@ GitHub stops daily workflows after 60 days without a change to the repository. B
 Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.
 
 ## Limits of the free plan
-- The day's allowance is shared by all matches, so one player can send at most 2,000 accepted actions in a turn, and a refused one writes nothing to the match. Nobody plays anywhere near that. It stops an altered or broken app from holding up everyone else.
+- The day's allowance is shared by all matches, so a player can have at most 1,000 actions accepted in a turn, and a refused one saves nothing. Nobody plays anywhere near that. It keeps a broken app from using up everyone's share.
 - Late in the largest match, the saved match is about 420 KB (the database allows 2 MB) and its backup about 60 KB (Firestore allows 1 MB).
 - Measured on Cloudflare on 2026-12-24 with a 150-turn Quick match of five Hard bots: every turn finished and nothing was cut off. Ending a turn took up to 0.23 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.21 seconds for a typical new turn and 0.48 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

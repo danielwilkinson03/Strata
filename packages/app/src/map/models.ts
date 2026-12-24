@@ -40,6 +40,8 @@ const FPS = 30;
 const ROOM = 500e6;
 /** A model that was drawn this recently, in milliseconds, is probably needed again at once. */
 const FRESH = 1500;
+/** How often a model that did not load is tried again. */
+const TRIES = 4;
 export interface Clip {
   first: number;
   frames: number;
@@ -360,6 +362,7 @@ export class Library {
   ) {}
   private gone = false;
   private waiting = 0;
+  private readonly failures = new Map<string, number>();
   /** Whether every model asked for so far has loaded. */
   get ready(): boolean {
     return this.waiting === 0;
@@ -391,7 +394,17 @@ export class Library {
         this.add(crowd.mesh);
       })
       // A picture that will not load must never stop the game. It stays undrawn, and its flag still shows.
-      .catch((error) => console.warn(`Model ${name} did not load`, error))
+      .catch((error) => {
+        console.warn(`Model ${name} did not load`, error);
+        const failed = (this.failures.get(name) ?? 0) + 1;
+        this.failures.set(name, failed);
+        if (failed >= TRIES) return;
+        // Often there was only too little memory for a moment.
+        setTimeout(() => {
+          this.crowds.delete(name);
+          if (!this.gone) this.arrived();
+        }, 2000 * failed);
+      })
       .finally(() => {
         this.waiting--;
         if (!this.gone) this.arrived();
