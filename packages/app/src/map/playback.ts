@@ -54,6 +54,8 @@ export interface Scene {
   fresh: string[];
   founded: string[];
   taken: string[];
+  /** Tiles hit by a nuclear weapon. */
+  blasts: number[];
 }
 
 /** The turn that ended to produce this view. */
@@ -150,6 +152,11 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     return old && old.owner !== c.owner;
   });
 
+  // Other pieces add this news, so it is read by shape.
+  const blasts = (news as { type: string; at?: number; stopped?: boolean }[]).flatMap((e) =>
+    e.type === 'nuke' && e.at !== undefined && !e.stopped ? [e.at] : [],
+  );
+
   // Nearby events share one scene, so the camera visits each part of the world once.
   const scenes: Scene[] = [];
   const empty = (at: number | null): Scene => ({
@@ -160,11 +167,18 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     fresh: [],
     founded: [],
     taken: [],
+    blasts: [],
   });
-  for (const at of [...told.map((f) => f.at), ...taken.map((c) => c.at), ...founded.map((c) => c.at)])
+  for (const at of [
+    ...blasts,
+    ...told.map((f) => f.at),
+    ...taken.map((c) => c.at),
+    ...founded.map((c) => c.at),
+  ])
     if (!scenes.some((s) => near(grid, s.at!, at))) scenes.push(empty(at));
   const quiet = empty(null);
   const sceneAt = (at: number): Scene => scenes.find((s) => near(grid, s.at!, at)) ?? quiet;
+  for (const at of blasts) sceneAt(at).blasts.push(at);
   for (const f of told) sceneAt(f.at).fights.push(f);
   for (const c of taken) sceneAt(c.at).taken.push(c.id);
   for (const c of founded) sceneAt(c.at).founded.push(c.id);
@@ -179,7 +193,8 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
 }
 
 /** True when a scene is worth moving the camera for without being asked. */
-export const isBig = (s: Scene): boolean => s.at !== null && s.fights.length + s.taken.length > 0;
+export const isBig = (s: Scene): boolean =>
+  s.at !== null && s.fights.length + s.taken.length + s.blasts.length > 0;
 
 const KEY = 'strata.replays';
 const KEEP = 6;
