@@ -19,10 +19,11 @@ const PACKAGE = 'io.github.danielwilkinson03.strata';
 const SHA1 = '78f553ebd146a66168194a85f0d3ce5e0b79970d';
 
 /**
- * Whether main also puts the web version on the internet, where anyone with the address can open it. Daniel decides
- * this. Until it is true, nothing is published and no invitation mentions it.
+ * Whether main also puts the web version on the internet, where anyone with the address can open it. Daniel said yes
+ * on 2026-12-24. If it is false, nothing new is published and no invitation mentions it, but what is already online
+ * stays there until it is switched off in Firebase, under Hosting.
  */
-const PUBLISH_WEB = false;
+const PUBLISH_WEB = true;
 
 const { CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, OTHERS_SET, GITHUB_OUTPUT } = process.env;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
