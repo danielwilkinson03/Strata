@@ -323,6 +323,8 @@ try {
   if (!after.you.events.some((e: { type: string; arrived?: boolean }) => e.type === 'pilgrims' && e.arrived))
     throw new Error('The pilgrims never arrived');
   await shot('61-news');
+  // One of Ann's cities may finish a wonder this turn, which opens its page.
+  if (await page.getByText('You finished a world wonder').isVisible()) await close();
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
   await shot('62-after');
   await tab(/^Spies/);
