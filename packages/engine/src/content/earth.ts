@@ -163,13 +163,17 @@ export function earthAt(x: number, y: number): EarthPoint {
   const lon = x * 360 - 180;
   // Look around the point as well, so that narrow lands such as Japan and Britain are not missed.
   let hits = 0;
+  let exact = false;
   for (const dy of [-1, 0, 1])
     for (const dx of [-1, 0, 1]) {
       const row = Math.max(0, Math.min(ROWS.length - 1, Math.floor(y * ROWS.length + dy * 0.7)));
       const col = (Math.floor(x * COLUMNS + dx * 0.9) + COLUMNS) % COLUMNS;
-      hits += (Number.parseInt(ROWS[row]![col >> 2]!, 16) >> (3 - (col & 3))) & 1;
+      const bit = (Number.parseInt(ROWS[row]![col >> 2]!, 16) >> (3 - (col & 3))) & 1;
+      hits += bit;
+      if (!dx && !dy) exact = bit === 1;
     }
-  const land = hits >= 4;
+  // New Zealand is narrower than a tile, so the empty far south needs less to count as land.
+  const land = exact || hits >= (lat < -33 ? 1 : 3);
   let toRange = Number.POSITIVE_INFINITY;
   for (const line of RANGES)
     for (let i = 1; i < line.length; i++) {

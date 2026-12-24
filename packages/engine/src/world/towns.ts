@@ -120,12 +120,30 @@ export function planTown(
 const peaceFrom = (state: GameState, seat: number, owner: number): number =>
   (state.wars[warKey(seat, owner)] ?? 0) + TOWN_WAR_TURNS;
 
+/**
+ * Hands over the gifts players promised. This is the first thing that happens when a turn ends, so upkeep or
+ * a raid can never swallow gold that was already on its way.
+ */
+export function deliverGifts(state: GameState): void {
+  for (const t of state.towns)
+    for (const p of state.players) {
+      const gift = p.plan.gifts[t.owner];
+      if (!gift || !p.alive || p.gold < gift || atWar(state, p.seat, t.owner)) continue;
+      p.gold = round1(p.gold - gift);
+      raise(t, p.seat, gift / (GOLD_PER_POINT * SPEEDS[state.speed].cost));
+    }
+}
+
 export function resolveTowns(state: GameState, rng: Rng): void {
   const pace = SPEEDS[state.speed].cost;
+  // The fall of a town is public: everyone who knew it hears the news, though not who did it.
+  state.towns = state.towns.filter((t) => {
+    if (free(state, t)) return true;
+    for (const seat of t.met) tell(state, seat, { type: 'town-fell', town: t.id } as never);
+    return false;
+  });
   for (const t of state.towns) {
-    const standing = free(state, t);
-    const city = state.cities[t.city];
-    // Goodwill fades either way, so a player far away cannot tell from it that a town has fallen.
+    const city = state.cities[t.city]!;
     // It fades faster the more there is, so nobody can buy a lead that lasts for the rest of the match.
     t.standing = t.standing.map((s) => Math.max(0, round1(s - (1 + s * 0.02) / pace)));
     for (const p of state.players) {
@@ -134,11 +152,6 @@ export function resolveTowns(state: GameState, rng: Rng): void {
         continue;
       }
       const key = warKey(p.seat, t.owner);
-      const gift = p.plan.gifts[t.owner];
-      if (gift && standing && state.wars[key] === undefined && p.gold >= gift) {
-        p.gold = round1(p.gold - gift);
-        raise(t, p.seat, gift / (GOLD_PER_POINT * pace));
-      }
       if (p.plan.declare.includes(t.owner) && state.wars[key] === undefined) {
         state.wars[key] = state.turn;
         t.standing[p.seat] = 0;
@@ -149,7 +162,6 @@ export function resolveTowns(state: GameState, rng: Rng): void {
       }
     }
     chooseAlly(state, t);
-    if (!standing || !city) continue;
     city.size = Math.max(city.size, 3 + calendarEra(state.turn, state.turnLimit));
     const guarded = unitsAt(state, city.at).some((u) => u.owner === t.owner && isMilitary(u));
     if (guarded || randomInt(rng, scaled(8, state.speed)) === 0) keepGuard(state, city, rng);
@@ -165,7 +177,7 @@ function chooseAlly(state: GameState, t: Town): void {
   const before = t.ally;
   const top = Math.max(...t.standing);
   const leaders = t.standing.flatMap((s, seat) => (s === top ? [seat] : []));
-  if (!free(state, t) || top < ALLY) t.ally = null;
+  if (top < ALLY) t.ally = null;
   else if (leaders.length === 1) t.ally = leaders[0]!;
   else if (before !== null && !leaders.includes(before)) t.ally = null;
   if (t.ally === before) return;
@@ -195,14 +207,12 @@ export function townGifts(state: GameState, seat: number): Yields {
   return out;
 }
 
-/** The towns this player has met, as far as they know. A fall they have not seen stays unknown to them. */
+/** The towns this player has met. */
 export function townsFor(state: GameState, seat: number): ViewTown[] {
   const p = state.players[seat]!;
   return state.towns.flatMap((t) => {
-    const at = state.cities[t.city]?.at;
-    if (at === undefined || !t.met.includes(seat)) return [];
-    const known = p.known[at];
-    if (!known || known.city?.owner !== t.owner) return [];
+    if (!t.met.includes(seat)) return [];
+    const { at } = state.cities[t.city]!;
     const best = Math.max(0, ...t.standing.filter((_, s) => s !== seat));
     const war = atWar(state, seat, t.owner);
     return [

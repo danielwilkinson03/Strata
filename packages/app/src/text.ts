@@ -130,6 +130,8 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'good',
         at: e.at,
       };
+    case 'town-fell':
+      return { text: `The independent town of ${TOWNS[e.town].name} has fallen.`, tone: 'plain' };
     case 'town-ally':
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }

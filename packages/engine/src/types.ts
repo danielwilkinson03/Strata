@@ -149,6 +149,7 @@ export type GameEvent = { turn: number } & (
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId; at: number }
   | { type: 'town-met'; town: TownId; at: number }
+  | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
 );
 

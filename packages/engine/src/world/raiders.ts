@@ -21,6 +21,7 @@ const CALM_START = 15;
 const PACE = 14;
 const NEW_CAMP = 12;
 const RAIDERS_PER_CAMP = 3;
+const CAPTIVITY = 10;
 const ROAM = 7;
 
 /** Soldiers an army with these technologies would field today. */
@@ -124,8 +125,10 @@ export function planRaiders(state: GameState, rng: Rng): void {
     };
     if (!calm) {
       const mine = unitStrength(state, u, false);
+      // Judged as if they had no orders. What a player has ordered this turn is still a secret.
       for (const p of prey)
-        if (!isMilitary(p) || mine > unitStrength(state, p, true) * 0.75) goal(p.at, 3, 1);
+        if (!isMilitary(p) || mine > unitStrength(state, { ...p, order: null }, true) * 0.75)
+          goal(p.at, 3, 1);
       for (const i of disc(grid, u.at, ROAM)) {
         const t = state.tiles[i]!;
         if (t.i && t.o !== undefined && isSeat(t.o)) goal(i, ROAM);
@@ -173,7 +176,11 @@ export function resolveCamps(state: GameState, rng: Rng): void {
     delete tile.w;
   }
 
-  let room = state.camps.length * RAIDERS_PER_CAMP - raiders.length;
+  // Captives can be won back for a while, and then they are gone.
+  for (const u of raiders)
+    if (!isMilitary(u) && rng() < 1 / scaled(CAPTIVITY, state.speed)) delete state.units[u.id];
+
+  let room = state.camps.length * RAIDERS_PER_CAMP - raiders.filter(isMilitary).length;
   for (const camp of state.camps) {
     camp.ready += 1;
     if (camp.ready < scaled(PACE, state.speed) || room <= 0) continue;

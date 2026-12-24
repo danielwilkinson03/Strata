@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { earthAt } from '../src/content/earth.ts';
 import {
   type Action,
   CIVS,
   createMatch,
+  deserialize,
   directionTo,
   distance,
   findPath,
@@ -15,12 +17,14 @@ import {
   NATURAL_WONDERS,
   neighbourIn,
   nextStep,
+  type Order,
   parseAction,
   parseWorld,
   RAIDERS,
   type ResourceId,
   runStep,
   seededRng,
+  serialize,
   TOWNS,
   terrainDef,
   tileYields,
@@ -29,6 +33,7 @@ import {
   wadeCost,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
+import { planRaiders, resolveCamps } from '../src/world/raiders.ts';
 import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 const TYPES = Object.keys(MAP_TYPES) as MapTypeId[];
@@ -187,6 +192,22 @@ describe('raiders', () => {
     }
   });
 
+  it('leave an escorted settler alone too, and lose their captives after a while', () => {
+    for (let seed = 0; seed < 25; seed++) {
+      const { state, unit } = arena([
+        { type: 'warrior', owner: 0, at: 1000, hp: 5, order: { do: 'fortify' } },
+        { type: 'settler', owner: 0, at: 1000, order: { do: 'wait' } },
+        { type: 'horseman', owner: RAIDERS, at: 1001 },
+        { type: 'worker', owner: RAIDERS, at: 1300 },
+      ]);
+      state.turn = 60;
+      for (let i = 0; i < 4; i++) endTurn(state, seededRng(seed * 10 + i));
+      expect(state.units[unit[1]!.id]?.owner).toBe(0);
+      for (let i = 0; i < 80; i++) resolveCamps(state, seededRng(i));
+      expect(state.units[unit[3]!.id]).toBeUndefined();
+    }
+  });
+
   it('sack a city they beat, but never keep it', () => {
     const { state, unit } = arena([{ type: 'horseman', owner: RAIDERS, at: 1001 }]);
     state.turn = 60;
@@ -201,17 +222,20 @@ describe('raiders', () => {
   });
 
   it('decide without looking at what players have ordered', () => {
-    const outcome = (order: 'fortify' | 'wait') => {
-      const s = newMatch(1, 6);
-      playTo(s, 50);
-      const far = Object.values(s.units).filter((u) => isSeat(u.owner));
-      for (const u of far) u.order = { do: UNITS[u.type].kind === 'military' ? order : 'wait' };
-      for (const p of s.players) p.confirmed = true;
-      runStep(s, { do: 'resolve' }, seededRng(1));
-      return Object.values(s.units).flatMap((u) => (u.owner === RAIDERS ? [`${u.type}${u.at}`] : []));
-    };
-    expect(outcome('wait').length).toBeGreaterThan(3);
-    expect(outcome('fortify')).toEqual(outcome('wait'));
+    const s = newMatch(0, 6);
+    let raiders = 0;
+    for (let turn = 10; turn < 130; turn += 2) {
+      playTo(s, turn, turn);
+      const plans = (order: Order | null) => {
+        const copy = deserialize(serialize(s));
+        for (const u of Object.values(copy.units)) if (isSeat(u.owner)) u.order = order;
+        planRaiders(copy, seededRng(turn));
+        return Object.values(copy.units).filter((u) => u.owner === RAIDERS);
+      };
+      raiders += plans(null).length;
+      expect(plans({ do: 'fortify' })).toEqual(plans(null));
+    }
+    expect(raiders).toBeGreaterThan(200);
   });
 });
 
@@ -254,8 +278,9 @@ describe('independent towns', () => {
     expect(state.players[0]!.gold).toBeLessThan(320);
     expect(town.ally).toBe(0);
     expect(viewFor(state, 0).you.income.science).toBeGreaterThan(science + 4);
-    expect(viewFor(state, 1).towns[0]).toMatchObject({ id: 'samarkand', ally: 0, standing: 80 });
-    act(state, 1, gift(100));
+    expect(viewFor(state, 1).towns[0]).toMatchObject({ id: 'samarkand', ally: 0 });
+    expect(town.standing[0]! - town.standing[1]!).toBeGreaterThan(15);
+    act(state, 1, gift(150));
     endTurn(state);
     expect(town.ally).toBe(1);
     expect(state.players[0]!.events.some((e) => e.type === 'town-ally' && !e.on)).toBe(true);
@@ -266,8 +291,21 @@ describe('independent towns', () => {
     act(state, 0, gift(200));
     act(state, 1, gift(200));
     endTurn(state);
-    expect(town.standing.slice(0, 2)).toEqual([100, 100]);
+    expect(town.standing[0]).toBe(town.standing[1]);
+    expect(town.standing[0]).toBeGreaterThan(90);
     expect(town.ally).toBeNull();
+  });
+
+  it('always receive a gift that was accepted, even if the giver is losing money', () => {
+    const { state, town } = withTown([0]);
+    state.players[0]!.gold = 50;
+    for (let i = 0; i < 12; i++) {
+      const id = `army${i}`;
+      state.units[id] = { id, type: 'warrior', owner: 0, at: 1300 + i, hp: 100, order: { do: 'fortify' } };
+    }
+    expect(act(state, 0, gift(50)).ok).toBe(true);
+    endTurn(state);
+    expect(town.standing[0]).toBeGreaterThan(20);
   });
 
   it('follow the same turn rules as every other action', () => {
@@ -291,7 +329,7 @@ describe('independent towns', () => {
   });
 
   it('can be taken in war, make peace once they calm down, and are unknown until met', () => {
-    const { state, town } = withTown([0]);
+    const { state } = withTown([0]);
     expect(viewFor(state, 1).towns).toEqual([]);
     expect(viewFor(state, 0).towns).toHaveLength(1);
     act(state, 0, { type: 'declare-war', seat: 101, on: true });
@@ -312,9 +350,11 @@ describe('independent towns', () => {
     endTurn(state);
     expect(state.cities.town!.owner).toBe(0);
     expect(viewFor(state, 0).towns).toEqual([]);
+    expect(state.towns).toEqual([]);
+    expect(state.players[0]!.events.some((e) => e.type === 'town-fell')).toBe(true);
+    expect(state.players[1]!.events.some((e) => e.type === 'town-fell')).toBe(false);
     for (let i = 0; i < 3; i++) endTurn(state);
     expect(state.cities.town!.owner).toBe(0);
-    expect(town.ally).toBeNull();
   });
 });
 
@@ -328,6 +368,29 @@ describe('world content', () => {
   it('never gives a town the name of a city some country founds', () => {
     const cities = new Set<string>(Object.values(CIVS).flatMap((c) => c.cities));
     for (const t of Object.values(TOWNS)) expect(cities.has(t.name)).toBe(false);
+  });
+  it('keeps the islands and wonders of the real world at every size', () => {
+    const seen = new Set<string>();
+    for (const size of SIZES) {
+      const g = MAP_SIZES[size].grid;
+      const land = (s: number, n: number, w: number, e: number) => {
+        let count = 0;
+        for (let row = 0; row < g.height; row++)
+          for (let col = 0; col < g.width; col++) {
+            const p = earthAt((col + 0.5 + (row % 2) / 2) / g.width, (row + 0.5) / g.height);
+            if (p.land && p.lat > s && p.lat < n && p.lon > w && p.lon < e) count++;
+          }
+        return count;
+      };
+      expect(land(30, 46, 129, 146), `Japan, ${size}`).toBeGreaterThan(1);
+      expect(land(-48, -34, 165, 179), `New Zealand, ${size}`).toBeGreaterThan(0);
+      expect(land(50, 60, -11, 2), `Britain and Ireland, ${size}`).toBeGreaterThan(1);
+      for (let seed = 0; seed < 10; seed++) {
+        const s = createMatch({ speed: 'blitz', seats: [], world: { type: 'earth', size } }, seededRng(seed));
+        for (const t of s.tiles) if (t.n) seen.add(t.n);
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(NATURAL_WONDERS).sort());
   });
   it('only accepts worlds that exist', () => {
     expect(parseWorld({ type: 'earth', size: 'large', x: 1 })).toEqual({ type: 'earth', size: 'large' });

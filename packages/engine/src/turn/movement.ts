@@ -171,12 +171,13 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
   const blocker = (m: Mover): 'none' | 'friend' | 'foreign' | 'enemy' => {
     const at = to(m);
     if (enemyCity(m.unit, at)) return atWar(state, m.unit.owner, cities.get(at)!.owner) ? 'enemy' : 'foreign';
+    // Checked before anything else, because beating an escort would leave its settler to be taken.
+    if (m.unit.owner === RAIDERS && unitsAt(state, at).some((o) => spared(state, o))) return 'foreign';
     let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
     for (const o of unitsAt(state, at)) {
       if (o.owner === m.unit.owner) {
         if (isMilitary(o) === isMilitary(m.unit)) result = 'friend';
       } else if (!atWar(state, o.owner, m.unit.owner)) return 'foreign';
-      else if (m.unit.owner === RAIDERS && spared(state, o)) return 'foreign';
       else if (isMilitary(o) || !isMilitary(m.unit)) return 'enemy';
     }
     return result;

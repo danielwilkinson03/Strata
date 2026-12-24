@@ -167,7 +167,7 @@ function placeWonders(g: Grid, tiles: Tile[], rng: Rng, starts: readonly number[
       at = everywhere
         .filter((i) => fits(i, def.on, 3))
         .map((i) => ({ i, miss: miss(i) }))
-        .filter((c) => c.miss < 9)
+        .filter((c) => c.miss < 10)
         .sort((a, b) => a.miss - b.miss)[0]?.i;
     } else at = shuffle(rng, everywhere).find((i) => fits(i, def.on, 7));
     if (at === undefined) continue;

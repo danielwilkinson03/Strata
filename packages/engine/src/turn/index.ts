@@ -3,7 +3,7 @@ import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { findWonders } from '../world/discovery.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
-import { resolveTowns } from '../world/towns.ts';
+import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { checkEliminated } from './capture.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy, resolveHealing } from './economy.ts';
@@ -21,6 +21,7 @@ const NEWS_TURNS = 12;
 export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
+  deliverGifts(state);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveMovement(state, rng);
