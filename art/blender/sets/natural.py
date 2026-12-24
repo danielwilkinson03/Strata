@@ -11,7 +11,15 @@ from relief import A, R, X, Y, apron, billow, blur, cells, eroded, fbm, ground, 
 GRASS = "#6f8a45"
 
 
-def finish(key, limit=5000, texture=1024):
+# Busy surfaces make big files, so these get a slightly smaller picture to stay under 700 KB.
+SMALLER = {
+    "vatnajokull": 832, "great-barrier-reef": 896, "victoria-falls": 896, "pamukkale": 896, "ha-long-bay": 896,
+    "table-mountain": 896, "everest": 896, "fuji": 960, "grand-canyon": 960,
+}
+
+
+def finish(key, limit=5000):
+    texture = SMALLER.get(key, 1024)
     save(f"natural/{key}", texture=texture, limit=limit, samples=24, info={"drape": 1})
 
 

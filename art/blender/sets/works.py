@@ -4,7 +4,7 @@ import random
 
 import materials as M
 from city_mediterranean import gable, opening
-from kit import V, ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
+from kit import ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
 
 
 def thin(o, share):

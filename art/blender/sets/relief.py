@@ -261,7 +261,7 @@ def skin(name, z, colour, rough=0.92, layers=None, steep=(0.62, 0.42), grain=1.0
     t.link(seen(_picture(name + " facing", facing(z) * 0.5 + 0.5, False)), fine.inputs["Color"])
     normal = fine.outputs[0]
     speck = t.node("ShaderNodeMapRange", i_From_Min=0.3, i_From_Max=0.7, i_To_Min=0.86, i_To_Max=1.1)
-    t.link(grainy(9), speck.inputs["Value"])
+    t.link(grainy(8, 3.0), speck.inputs["Value"])
     if layers:
         geo = t.node("ShaderNodeNewGeometry")
         up = t.node("ShaderNodeSeparateXYZ")
@@ -302,8 +302,8 @@ def skin(name, z, colour, rough=0.92, layers=None, steep=(0.62, 0.42), grain=1.0
         t.link(normal, both.inputs[4])
         t.link(lumps.outputs[0], both.inputs[5])
         normal = both.outputs[1]
-    bump = t.node("ShaderNodeBump", i_Strength=0.35 * grain, i_Distance=0.03)
-    t.link(grainy(14), bump.inputs["Height"])
+    bump = t.node("ShaderNodeBump", i_Strength=0.2 * grain, i_Distance=0.03)
+    t.link(grainy(11, 2.0), bump.inputs["Height"])
     t.link(normal, bump.inputs["Normal"])
     grey = t.node("ShaderNodeCombineColor")
     for i in range(3):
