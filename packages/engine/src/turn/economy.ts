@@ -1,8 +1,8 @@
 import { tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
-import { TECHS, techDef } from '../content/techs.ts';
+import { techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
-import { UNITS } from '../content/units.ts';
+import { UNIT_IDS, UNITS, type UnitDef } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, shuffle } from '../rng.ts';
 import {
@@ -22,7 +22,7 @@ import {
   tileYields,
   unitsAt,
 } from '../rules.ts';
-import type { City, GameState, Player } from '../types.ts';
+import type { City, GameState, Item, Player } from '../types.ts';
 
 const FREE_UNITS = 4;
 export const WEALTH_RATE = 0.25;
@@ -103,6 +103,7 @@ function grow(state: GameState, city: City, surplus: number): void {
 
 /** Adds production to the current item. Returns gold instead when the city has nothing to make. */
 function build(state: GameState, city: City, production: number, rng: Rng): number {
+  modernize(state, city);
   const item = city.making;
   if (!item || !canMake(state, city, item)) {
     city.making = null;
@@ -162,31 +163,54 @@ function goBroke(state: GameState, p: Player): void {
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 
+/** One discovery a turn at most, so the player always gets to choose what comes next. */
 function study(state: GameState, p: Player, science: number): void {
-  let left = science;
-  while (left > 0) {
-    if (!p.research || !canResearch(p.techs, p.research)) {
-      // Nobody loses science by forgetting to choose: the cheapest option is studied until they do.
-      const options = researchable(p.techs);
-      if (!options.length) return;
-      p.research = options.reduce((a, b) =>
-        researchCost(b, state.speed) < researchCost(a, state.speed) ? b : a,
-      );
-    }
-    const tech = p.research;
-    const cost = researchCost(tech, state.speed);
-    const total = (p.progress[tech] ?? 0) + left;
-    if (total < cost) {
-      p.progress[tech] = round1(total);
-      return;
-    }
-    left = total - cost;
-    const before = eraOf(p.techs);
-    p.techs.push(tech);
-    delete p.progress[tech];
-    p.research = null;
-    tell(state, p.seat, { type: 'learned', tech } as never);
-    if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: TECHS[tech].era } as never);
+  const options = researchable(p.techs);
+  if (!options.length) return;
+  if (!p.research || !canResearch(p.techs, p.research)) {
+    // Nobody loses science by forgetting to choose: the cheapest option is studied until they do.
+    p.research = options.reduce((a, b) =>
+      researchCost(b, state.speed) < researchCost(a, state.speed) ? b : a,
+    );
+  }
+  const tech = p.research;
+  const cost = researchCost(tech, state.speed);
+  const total = (p.progress[tech] ?? 0) + p.spareScience + science;
+  p.spareScience = 0;
+  if (total < cost) {
+    p.progress[tech] = round1(total);
+    return;
+  }
+  const before = eraOf(p.techs);
+  p.spareScience = round1(total - cost);
+  p.techs.push(tech);
+  delete p.progress[tech];
+  p.research = null;
+  tell(state, p.seat, { type: 'learned', tech } as never);
+  if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
+}
+
+/** Moves work on outdated units to the unit that replaced them, so nothing a city made is wasted. */
+function modernize(state: GameState, city: City): void {
+  const { techs } = state.players[city.owner]!;
+  for (const item of Object.keys(city.stock) as Item[]) {
+    const { unit } = parseItem(item);
+    if (!unit) continue;
+    const old = UNITS[unit];
+    if (!old.obsolete || !techs.includes(old.obsolete)) continue;
+    const power = (u: UnitDef) => Math.max(u.strength, u.ranged?.strength ?? 0);
+    const next = UNIT_IDS.filter((id) => {
+      const u = UNITS[id];
+      const alike = u.kind === old.kind && u.domain === old.domain && !u.ranged === !old.ranged;
+      return alike && canMake(state, city, `unit:${id}`);
+    }).sort((a, b) => power(UNITS[b]) - power(UNITS[a]))[0];
+    const saved = city.stock[item]!;
+    delete city.stock[item];
+    const to: Item | null = next ? `unit:${next}` : null;
+    if (to) city.stock[to] = round1((city.stock[to] ?? 0) + saved);
+    else state.players[city.owner]!.gold = round1(state.players[city.owner]!.gold + saved);
+    if (city.making === item) city.making = to;
+    tell(state, city.owner, { type: 'switched', city: city.name, from: item, to, at: city.at } as never);
   }
 }
 

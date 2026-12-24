@@ -25,10 +25,9 @@ android {
             def key = System.getenv('STRATA_TEST_KEYSTORE')
             if (key) {
                 storeFile file(key)
-                // Not a secret: the key file itself is what must stay private.
-                storePassword 'strata-test'
+                storePassword System.getenv('STRATA_TEST_KEYSTORE_PASSWORD')
                 keyAlias 'strata'
-                keyPassword 'strata-test'
+                keyPassword System.getenv('STRATA_TEST_KEYSTORE_PASSWORD')
             }
         }
     }

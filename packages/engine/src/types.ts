@@ -111,6 +111,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'covered' }
   | { type: 'eliminated'; seat: number }
   | { type: 'broke'; unit: UnitTypeId }
+  | { type: 'blocked'; unit: UnitTypeId; at: number }
+  | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
   | { type: 'finished' }
 );
 
@@ -126,6 +128,8 @@ export interface Player {
   techs: TechId[];
   research: TechId | null;
   progress: Partial<Record<TechId, number>>;
+  /** Science left over from the last discovery, waiting for the next choice. */
+  spareScience: number;
   met: number[];
   /** One entry per tile: 0 means never seen. */
   known: (TileMemory | 0)[];

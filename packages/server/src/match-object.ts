@@ -47,6 +47,26 @@ export interface Reply {
   update: Update | null;
 }
 
+interface Attachment {
+  uid: string;
+  /** Fingerprint of the last update sent on this connection. */
+  last?: string;
+}
+
+/** A short code that changes whenever the text does. Only for spotting changes, not for security. */
+function fingerprint(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return `${text.length}.${a >>> 0}.${b >>> 0}`;
+}
+
 /**
  * One match, alone in its own small database. Cloudflare runs it one request at a time, so two players can
  * never change the match at the same moment.
@@ -87,7 +107,7 @@ export class MatchObject extends DurableObject<Env> {
     if (!uid || !this.room.updateFor(uid)) return new Response('Not found', { status: 404 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [uid]);
-    server.serializeAttachment({ uid });
+    server.serializeAttachment({ uid } satisfies Attachment);
     this.send(server, uid);
     return new Response(null, {
       status: 101,
@@ -126,7 +146,7 @@ export class MatchObject extends DurableObject<Env> {
     this.failures = 0;
     this.bookAlarm();
     for (const ws of this.ctx.getWebSockets()) {
-      const { uid } = ws.deserializeAttachment() as { uid: string };
+      const { uid } = ws.deserializeAttachment() as Attachment;
       this.send(ws, uid);
     }
   }
@@ -142,13 +162,15 @@ export class MatchObject extends DurableObject<Env> {
     return this.lastAt;
   }
 
-  private readonly sent = new WeakMap<WebSocket, string>();
   /** Sends a player their view, but only if it changed, so silence never hints at what rivals are doing. */
   private send(ws: WebSocket, uid: string): void {
     const update = this.room.updateFor(uid);
+    if (!update) return;
     const json = JSON.stringify(update);
-    if (!update || this.sent.get(ws) === json) return;
-    this.sent.set(ws, json);
+    // Kept with the connection itself, because Cloudflare clears our memory whenever a match goes quiet.
+    const last = fingerprint(json);
+    if ((ws.deserializeAttachment() as Attachment).last === last) return;
+    ws.serializeAttachment({ uid, last } satisfies Attachment);
     try {
       ws.send(`{"at":${this.stamp()},"update":${json}}`);
     } catch {

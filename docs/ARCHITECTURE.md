@@ -25,7 +25,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
 - Bots get a `View` and return actions, like a player's app.
 - Live connections stay silent unless that player's own view changed.
-- Who has confirmed is shown, because people need to know who they are waiting for. What they planned is not.
+- Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
 
 ## Practice matches
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.

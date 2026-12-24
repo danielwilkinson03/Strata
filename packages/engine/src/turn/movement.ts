@@ -65,6 +65,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
   const cities = citiesByTile(state);
   const sight = new Map<number, Uint8Array>();
   let movers: Mover[] = [];
+  const started = new Map<Unit, number>();
 
   /** Sets when the next step finishes, or drops the mover if it cannot take one this turn. */
   const schedule = (m: Mover, first = false): boolean => {
@@ -97,6 +98,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
       continue;
     }
     const m: Mover = { unit: u, owner: u.owner, path, spent: 0, due: 0 };
+    started.set(u, u.at);
     if (schedule(m, true)) movers.push(m);
     else u.order = null;
   }
@@ -107,6 +109,13 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     const moved = settle(state, batch, rng, cities);
     movers = movers.filter((m) => isActive(state, m) && (m.due !== due || (moved.has(m) && schedule(m))));
   }
+
+  // A unit that got nowhere asks for new orders, instead of waiting behind the same obstacle forever.
+  for (const [u, at] of started)
+    if (state.units[u.id] && u.order?.do === 'move' && u.at === at) {
+      u.order = null;
+      tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
+    }
 }
 
 const isActive = (state: GameState, m: Mover): boolean =>

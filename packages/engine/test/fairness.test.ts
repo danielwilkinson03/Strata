@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
-import { applyAction, deserialize, parseAction, seededRng, serialize, viewFor } from '../src/index.ts';
+import {
+  applyAction,
+  coverSeat,
+  deserialize,
+  parseAction,
+  seededRng,
+  serialize,
+  viewFor,
+} from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
-import { act, arena, endTurn, newMatch, playTo, war } from './helpers.ts';
+import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 describe('hidden information', () => {
   it("does not change a player's view when rivals plan their turn", () => {
@@ -155,8 +163,7 @@ describe('turn rules', () => {
     expect(act(s, 0, { type: 'produce', city: 'constructor', item: null }).ok).toBe(false);
   });
 
-  it('keeps what a player already chose when a bot finishes their turn', async () => {
-    const { coverSeat } = await import('../src/index.ts');
+  it('keeps what a player already chose when a bot finishes their turn', () => {
     const s = newMatch(1);
     const settler = Object.values(s.units).find((u) => u.owner === 0 && u.type === 'settler')!;
     act(s, 0, { type: 'order', unit: settler.id, order: { do: 'wait' } });
@@ -165,6 +172,66 @@ describe('turn rules', () => {
     expect(settler.order).toEqual({ do: 'wait' });
     expect(s.players[0]).toMatchObject({ research: 'mining', confirmed: true });
     expect(s.players[0]!.events.at(-1)?.type).toBe('covered');
+  });
+});
+
+describe('nothing is wasted or stuck', () => {
+  it('leaves fortified units alone when a bot covers a turn', () => {
+    const s = newMatch(5);
+    playTo(s, 100);
+    const mine = Object.values(s.units).filter((u) => u.owner === 0);
+    for (const u of mine) u.order = { do: 'fortify' };
+    coverSeat(s, 0, seededRng(1));
+    expect(mine.length).toBeGreaterThan(3);
+    for (const u of mine) expect(u.order).toEqual({ do: 'fortify' });
+  });
+
+  it('asks for the next research after a discovery and keeps the leftover science', () => {
+    const { state } = arena([]);
+    act(state, 0, { type: 'research', tech: 'mining' });
+    state.cities.a = { ...city('a', 0, 1000), size: 3 };
+    state.players[0]!.progress = { mining: 27.9 };
+    endTurn(state);
+    const p = state.players[0]!;
+    expect(p.techs).toContain('mining');
+    expect(p.research).toBeNull();
+    const spare = p.spareScience;
+    expect(spare).toBeGreaterThan(0);
+    act(state, 0, { type: 'research', tech: 'pottery' });
+    endTurn(state);
+    expect(p.progress.pottery).toBeGreaterThan(spare);
+    expect(p.spareScience).toBe(0);
+  });
+
+  it('asks for new orders when a unit is blocked and gets nowhere', () => {
+    const { state, unit } = arena([
+      { type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: 1001 } },
+      { type: 'scout', owner: 0, at: 1001, order: { do: 'fortify' } },
+    ]);
+    endTurn(state);
+    expect(unit[0]).toMatchObject({ at: 1000, order: null });
+    expect(state.players[0]!.events.some((e) => e.type === 'blocked')).toBe(true);
+  });
+
+  it('moves work on an outdated unit to its replacement', () => {
+    const { state } = arena([]);
+    state.cities.a = { ...city('a', 0, 1000), making: 'unit:warrior', stock: { 'unit:warrior': 20 } };
+    state.players[0]!.techs.push('mining', 'bronze-working', 'iron-working');
+    endTurn(state);
+    expect(state.cities.a.making).toBe('unit:swordsman');
+    expect(state.cities.a.stock['unit:swordsman']).toBeGreaterThan(20);
+    expect(state.cities.a.stock['unit:warrior']).toBeUndefined();
+  });
+
+  it('does not favour any seat when final scores are tied', () => {
+    const wins = new Set<number>();
+    for (let seed = 0; seed < 60; seed++) {
+      const { state } = arena([]);
+      state.turn = state.turnLimit;
+      endTurn(state, seededRng(seed));
+      wins.add(state.ending!.winner);
+    }
+    expect(wins.size).toBe(5);
   });
 });
 

@@ -99,6 +99,11 @@ describe('playing online', () => {
     ).toBe(200);
     await wait();
     expect(dee).toHaveLength(1);
+    // Cloudflare clears a quiet match from memory while phones stay connected. That must not break the silence.
+    await evictDurableObject(bindings.MATCHES.getByName(id));
+    await call('eli', `/matches/${id}`);
+    await wait();
+    expect(dee).toHaveLength(1);
     await confirm('eli', id, 1);
     await confirm('dee', id, 1);
     await wait();

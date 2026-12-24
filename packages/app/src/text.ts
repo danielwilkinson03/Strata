@@ -99,6 +99,18 @@ export function newsFor(e: GameEvent, view: View): News | null {
         : { text: `${who(e.seat)} is out of the match.`, tone: 'plain' };
     case 'broke':
       return { text: `You ran out of gold, so a ${UNITS[e.unit].name} left.`, tone: 'bad' };
+    case 'blocked':
+      return {
+        text: `Your ${UNITS[e.unit].name} could not move: the way is blocked.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'switched':
+      return {
+        text: `${e.city}: ${itemName(e.from)} is outdated. ${e.to ? `Its progress moved to ${itemName(e.to)}.` : 'Its progress became gold.'}`,
+        tone: 'plain',
+        at: e.at,
+      };
     case 'finished':
       return null;
   }

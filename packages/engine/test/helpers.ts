@@ -1,6 +1,7 @@
 import {
   type Action,
   applyAction,
+  type City,
   createMatch,
   deserialize,
   type GameState,
@@ -87,3 +88,18 @@ export function playTo(state: GameState, turn: number, seed = 9): void {
     p.kind = kinds[i]!;
   });
 }
+
+export const city = (id: string, owner: number, at: number): City => ({
+  id,
+  name: id,
+  owner,
+  at,
+  size: 1,
+  hp: 100,
+  food: 0,
+  culture: 0,
+  claimed: 0,
+  making: null,
+  stock: {},
+  buildings: [],
+});

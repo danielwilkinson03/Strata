@@ -59,6 +59,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         techs: [...STARTING_TECHS],
         research: null,
         progress: {},
+        spareScience: 0,
         met: [],
         known: tiles.map(() => 0 as const),
         plan: { declare: [], peace: [] },

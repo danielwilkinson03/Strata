@@ -110,6 +110,8 @@ export class Room {
     private readonly store: Store,
     private readonly rng: Rng,
     private readonly now: () => number,
+    /** Null means nobody is ever hurried, which only practice matches use. */
+    private readonly limitMs: number | null = TURN_LIMIT_MS,
   ) {
     this.reload();
   }
@@ -202,7 +204,7 @@ export class Room {
     const meta = this.meta!;
     meta.active = false;
     const paused = meta.idleTurns >= IDLE_TURNS_BEFORE_PAUSE || !!this.game?.ending;
-    meta.deadline = paused ? null : this.now() + TURN_LIMIT_MS;
+    meta.deadline = paused || this.limitMs === null ? null : this.now() + this.limitMs;
   }
 
   /** One request from a player. `id` makes a repeated request harmless. */
@@ -225,7 +227,7 @@ export class Room {
       if (!result.ok) return result;
       meta.active = true;
       meta.idleTurns = 0;
-      if (meta.deadline === null) meta.deadline = this.now() + TURN_LIMIT_MS;
+      if (meta.deadline === null && this.limitMs !== null) meta.deadline = this.now() + this.limitMs;
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });

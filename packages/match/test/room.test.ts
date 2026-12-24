@@ -139,6 +139,18 @@ describe('turns', () => {
     expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
   });
 
+  it('never hurries a practice match', () => {
+    const clock = { now: T0 };
+    const room = new Room(new MemoryStore(), seededRng(1), () => clock.now, null);
+    room.create('practice', { uid: 'me', name: 'Me', civ: null }, 'blitz');
+    room.start('me');
+    clock.now += TURN_LIMIT_MS * 30;
+    room.advance();
+    expect(view(room, 'me')).toMatchObject({ turn: 1, you: { confirmed: false } });
+    expect(send(room, 'me', { type: 'research', tech: 'mining' }).ok).toBe(true);
+    expect(room.nextWake()).toBeNull();
+  });
+
   it('keeps recent copies of the match', () => {
     const { room, store } = setup(['ann']);
     for (let i = 0; i < 8; i++) {

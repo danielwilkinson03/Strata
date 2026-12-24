@@ -62,7 +62,11 @@ jobs:
           TEST_SIGNING_KEY: ${{ secrets.TEST_SIGNING_KEY }}
         run: |
           if [ -n "$TEST_SIGNING_KEY" ]; then
-            printf '%s' "$TEST_SIGNING_KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/test.p12"
+            # The secret holds "password:key file in base64".
+            key=$(printf '%s' "$TEST_SIGNING_KEY" | tr -d '[:space:]')
+            echo "::add-mask::${key%%:*}"
+            printf '%s' "${key#*:}" | base64 -d > "$RUNNER_TEMP/test.p12"
+            echo "STRATA_TEST_KEYSTORE_PASSWORD=${key%%:*}" >> "$GITHUB_ENV"
             echo "STRATA_TEST_KEYSTORE=$RUNNER_TEMP/test.p12" >> "$GITHUB_ENV"
           fi
       - run: ./gradlew assembleDebug --no-daemon

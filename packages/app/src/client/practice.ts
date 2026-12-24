@@ -43,7 +43,7 @@ class PhoneStore implements Store {
 
 export function practiceClient(seed: number | null): Client {
   const rng: Rng = seed === null ? secureRng() : seededRng(seed);
-  let room = new Room(new PhoneStore(), rng, () => Date.now());
+  let room = new Room(new PhoneStore(), rng, () => Date.now(), null);
   let listener: ((update: Update) => void) | null = null;
   const reply = (result: RoomResult): Reply => {
     const update = room.updateFor(ME);
@@ -58,7 +58,7 @@ export function practiceClient(seed: number | null): Client {
     },
     async create({ name, speed, civ }) {
       localStorage.removeItem(PREFIX + ID);
-      room = new Room(new PhoneStore(), rng, () => Date.now());
+      room = new Room(new PhoneStore(), rng, () => Date.now(), null);
       return reply(room.create(ID, { uid: ME, name, civ }, speed));
     },
     async join() {

@@ -1,4 +1,5 @@
 import { tell } from '../combat.ts';
+import { type Rng, shuffle } from '../rng.ts';
 import { atWar, scoreOf, warKey } from '../rules.ts';
 import type { GameState } from '../types.ts';
 
@@ -39,12 +40,15 @@ export function resolveDiplomacy(state: GameState): void {
   }
 }
 
-export function checkEnding(state: GameState): void {
+export function checkEnding(state: GameState, rng: Rng): void {
   const alive = state.players.filter((p) => p.alive);
   const scores = state.players.map((p) => scoreOf(state, p));
   if (alive.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
   else if (state.turn >= state.turnLimit) {
-    const top = alive.reduce((a, b) => (scores[b.seat]! > scores[a.seat]! ? b : a));
+    // A tied score goes to the more advanced country, and after that to chance, never to a seat.
+    const top = shuffle(rng, alive).reduce((a, b) =>
+      (scores[b.seat]! - scores[a.seat]! || b.techs.length - a.techs.length) > 0 ? b : a,
+    );
     state.ending = { reason: 'time', winner: top.seat, scores };
   }
   if (state.ending) for (const p of state.players) tell(state, p.seat, { type: 'finished' } as never);

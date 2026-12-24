@@ -88,7 +88,10 @@ export function onlineClient(server: string, token: () => Promise<string>): Clie
             const { at, update } = JSON.parse(e.data as string) as { at: number; update: Update };
             if (fresh(id, at)) on(update);
           };
-          ws.onclose = retry;
+          ws.onclose = () => {
+            // An old connection closing late must not disturb the one that replaced it.
+            if (socket === ws) retry();
+          };
         } catch {
           retry();
         }

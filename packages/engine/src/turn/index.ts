@@ -32,7 +32,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   resolveDiplomacy(state);
   syncVision(state);
-  checkEnding(state);
+  checkEnding(state, rng);
   if (state.ending) return;
 
   state.turn += 1;

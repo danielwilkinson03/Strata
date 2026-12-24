@@ -108,8 +108,8 @@ export function viewFor(state: GameState, seat: number): View {
         kind: o.kind,
         name: o.name,
         civ: o.civ,
-        // An unmet rival's fate would reveal that something happened out of sight.
-        alive: met || over ? o.alive : true,
+        // Public to everyone: names, countries and who is still in the match.
+        alive: o.alive,
         met,
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,

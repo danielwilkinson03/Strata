@@ -193,7 +193,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
 
   for (const u of mine) {
     const def = UNITS[u.type];
-    if (def.kind !== 'military' || (u.order && u.order.do !== 'fortify')) continue;
+    if (def.kind !== 'military' || (u.order && (mode === 'cover' || u.order.do !== 'fortify'))) continue;
     const home = homeOf.get(u.id);
     const inRange = def.ranged
       ? [...foes.map((f) => f.at), ...foeCities.map((c) => c.at)].filter(

@@ -35,8 +35,6 @@ export function checkEliminated(state: GameState): void {
     p.confirmed = true;
     for (const u of units) bury(state, u);
     for (const t of state.tiles) if (t.o === p.seat) delete t.o;
-    for (const other of state.players)
-      if (other.seat === p.seat || other.met.includes(p.seat))
-        tell(state, other.seat, { type: 'eliminated', seat: p.seat } as never);
+    for (const other of state.players) tell(state, other.seat, { type: 'eliminated', seat: p.seat } as never);
   }
 }

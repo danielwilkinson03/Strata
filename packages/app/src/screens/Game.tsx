@@ -579,9 +579,8 @@ function Players({
                 {p.kind === 'bot' && ' · bot'}
               </strong>
               <span>
-                {p.met
-                  ? `${CIVS[p.civ].leader} of ${CIVS[p.civ].name} · ${p.alive ? `score ${p.score}` : 'out of the match'}`
-                  : 'Not met yet'}
+                {CIVS[p.civ].name} ·{' '}
+                {!p.alive ? 'out of the match' : p.met ? `score ${p.score}` : 'not met yet'}
               </span>
               {p.met && p.alive && !view.ending && (
                 <div className="actions">
