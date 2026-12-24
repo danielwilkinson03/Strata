@@ -3,10 +3,12 @@ import type { Lobby as LobbyState, Update } from '@strata/match';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Client } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
 
 /** Keeps one match in step with the server and shows its lobby or its game. */
 export function Match({ client, id, onLeave }: { client: Client; id: string; onLeave: () => void }) {
+  useBack(onLeave);
   const [update, setUpdate] = useState<Update | null>(null);
   const [connected, setConnected] = useState(true);
   const [message, setMessage] = useState('');

@@ -13,9 +13,12 @@ export function useTitleMusic(): void {
 export function useMatchSound(view: View): void {
   const before = useRef<View | null>(null);
   useEffect(() => {
-    sound.play(cuesFor(before.current, view));
+    const cues = cuesFor(before.current, view);
     before.current = view;
+    if (cues[0] === 'order' || cues[0] === 'end-turn') sound.tap(cues[0]);
+    else sound.tell(cues);
   }, [view]);
+  useEffect(() => () => sound.hush(), []);
   const { era } = view.you;
   const atWar = !view.ending && view.players.some((p) => p.atWar && p.alive);
   useEffect(() => sound.setMusic(playlistFor(era, atWar)), [era, atWar]);

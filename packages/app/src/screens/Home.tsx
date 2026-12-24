@@ -1,10 +1,11 @@
 import { CIV_IDS, CIVS, type CivId, SPEEDS, type SpeedId } from '@strata/engine';
 import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
-import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { useTitleMusic } from '../audio/useSound.ts';
 import type { Client, Reply } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
+import { HomeHelp } from './HomeHelp.tsx';
 
 interface Props {
   practice: Client;
@@ -69,7 +70,7 @@ export function Home({ practice, online, onOpen }: Props) {
           Join with a code
         </button>
       )}
-      <SoundSettings />
+      <HomeHelp />
     </main>
   );
 }
@@ -82,6 +83,7 @@ function Setup(props: {
   onBack: () => void;
 }) {
   const { kind, client } = props;
+  useBack(props.onBack);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [speed, setSpeed] = useState<SpeedId>('standard');

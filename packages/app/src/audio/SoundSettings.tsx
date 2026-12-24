@@ -11,8 +11,7 @@ const SLIDERS: [keyof Volumes, string][] = [
 export function SoundSettings() {
   const volumes = useVolumes();
   return (
-    <fieldset className="sound">
-      <legend>Sound</legend>
+    <div className="sound">
       {SLIDERS.map(([key, name]) => {
         const percent = Math.round(volumes[key] * 100);
         return (
@@ -29,11 +28,11 @@ export function SoundSettings() {
               value={percent}
               aria-valuetext={percent ? `${percent}%` : 'Off'}
               onChange={(e) => sound.setVolumes({ [key]: Number(e.target.value) / 100 })}
-              onPointerUp={() => key === 'effects' && sound.play(['order'])}
+              onPointerUp={() => key === 'effects' && sound.tap('order')}
             />
           </label>
         );
       })}
-    </fieldset>
+    </div>
   );
 }

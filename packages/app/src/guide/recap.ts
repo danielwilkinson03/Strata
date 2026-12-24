@@ -1,0 +1,43 @@
+import type { View } from '@strata/engine';
+import { type News, newsFor } from '../text.ts';
+import { recall, remember } from '../ui/storage.ts';
+
+export interface TurnNews {
+  turn: number;
+  items: News[];
+}
+
+const WEIGHT = { bad: 0, good: 1, plain: 2 };
+
+/** What happened from turn `since` until now, newest turn first, and the most urgent first within a turn. */
+export function newsSince(view: View, since: number): TurnNews[] {
+  const turns = new Map<number, News[]>();
+  for (const e of view.you.events) {
+    const news = e.turn >= since && newsFor(e, view);
+    if (news) turns.set(e.turn, [...(turns.get(e.turn) ?? []), news]);
+  }
+  return [...turns]
+    .sort(([a], [b]) => b - a)
+    .map(([turn, items]) => ({ turn, items: items.sort((a, b) => WEIGHT[a.tone] - WEIGHT[b.tone]) }));
+}
+/** The newest era this player reached since turn `since`, if any. */
+export const newEra = (view: View, since: number): number | null =>
+  view.you.events.reduce<number | null>(
+    (era, e) => (e.type === 'era' && e.turn >= since ? e.era : era),
+    null,
+  );
+
+const KEPT = 20;
+type Visits = [id: string, turn: number][];
+
+/**
+ * Notes that this turn has been seen, and returns the turn last seen before it. A match that is new to this
+ * phone, or a practice match that replaced an older one, counts as seen up to now.
+ */
+export function visit(id: string, turn: number): number {
+  const all = recall<Visits>('visits', []);
+  const visits = Array.isArray(all) ? all : [];
+  const last = visits.find(([v]) => v === id)?.[1];
+  remember('visits', [[id, turn], ...visits.filter(([v]) => v !== id)].slice(0, KEPT));
+  return last === undefined || last > turn ? turn : last;
+}

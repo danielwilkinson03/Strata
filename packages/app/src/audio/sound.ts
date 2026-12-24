@@ -13,8 +13,9 @@ const NORMAL: Volumes = { music: 0.6, effects: 0.8 };
 const FADE = 1.6;
 /** Quiet between pieces, in seconds, so music stays welcome over a long match. */
 const REST = 12;
-/** The wait between effects that belong together. */
-const GAP = 0.9;
+/** The longest any one piece of news plays before the next takes over, and how fast it makes way. */
+const NEWS = 3.2;
+const YIELD = 0.25;
 
 const level = (value: unknown, otherwise: number): number =>
   typeof value === 'number' && value >= 0 && value <= 1 ? value : otherwise;
@@ -49,11 +50,16 @@ class Sound {
   private readonly effects = new Map<Cue, Promise<AudioBuffer | null>>();
   private playlist: Playlist | null = null;
   private track: string | null = null;
-  /** Something else on the phone, such as a call or the player's own music, took over from ours. */
+  /**
+   * Something else on the phone, such as a call or the player's own music, took over while the game was open.
+   * An app cannot tell what else is playing, so coming back to the game starts its music again. A player who
+   * would rather hear their own turns the music off.
+   */
   private interrupted = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** When the last queued effect starts, on the audio clock. */
-  private lastCue = 0;
+  /** The news being played or waiting its turn. */
+  private news: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
+  private newsNumber = 0;
 
   constructor() {
     // Browsers stay silent until the first touch. Phones may also stop sound during a call, so every touch checks.
@@ -68,7 +74,7 @@ class Sound {
       'click',
       (e) => {
         const button = e.target instanceof Element ? e.target.closest('button') : null;
-        if (button && !button.disabled) this.play(['tap']);
+        if (button && !button.disabled) this.tap('tap');
       },
       { capture: true },
     );
@@ -109,22 +115,54 @@ class Sound {
     this.timer = setTimeout(() => this.start(firstTrack(this.playlist!)), FADE * 1000);
   }
 
-  /** Plays effects one after another. */
-  play(cues: readonly Cue[]): void {
-    const { context } = this;
-    if (!context || context.state !== 'running' || !this.volumes.effects || document.hidden) return;
-    for (const cue of cues) {
-      const quick = cue === 'tap' || cue === 'order' || cue === 'end-turn';
-      const at = quick ? context.currentTime : Math.max(context.currentTime, this.lastCue + GAP);
-      if (!quick) this.lastCue = at;
-      void this.effect(cue).then((buffer) => {
-        // Drop a sound that took so long to load that its moment has passed.
-        if (!buffer || context.currentTime > at + 1.5) return;
-        const source = new AudioBufferSourceNode(context, { buffer });
-        source.connect(this.effectsGain);
-        source.start(at);
+  /** Plays one effect at once, on top of anything else. For answering a touch. */
+  tap(cue: Cue): void {
+    if (!this.canPlay()) return;
+    void this.effect(cue).then((buffer) => buffer && this.schedule(buffer, this.context!.currentTime));
+  }
+
+  /** Plays the news of a turn, one sound after another. It replaces any news still playing. */
+  tell(cues: readonly Cue[]): void {
+    if (!cues.length) return;
+    this.hush();
+    if (!this.canPlay()) return;
+    const number = this.newsNumber;
+    void Promise.all(cues.map((cue) => this.effect(cue))).then((loaded) => {
+      if (number !== this.newsNumber || !this.canPlay()) return;
+      let at = this.context!.currentTime;
+      const ready = cues.flatMap((cue, i) => (loaded[i] ? [{ cue, buffer: loaded[i] }] : []));
+      ready.forEach(({ cue, buffer }, i) => {
+        const played = this.schedule(buffer, at);
+        this.news.push(played);
+        // The bell of a new turn is only a signal, so what follows may start while it rings.
+        const signal = cue === 'new-turn';
+        at += signal ? 1 : Math.min(NEWS, buffer.duration);
+        if (!signal && i < ready.length - 1) played.gain.gain.setTargetAtTime(0, at - YIELD, YIELD / 2);
       });
+    });
+  }
+
+  /** Stops the news, for instance when the player leaves the match it is about. */
+  hush(): void {
+    this.newsNumber++;
+    const now = this.context?.currentTime ?? 0;
+    for (const { source, gain } of this.news) {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, YIELD / 3);
+      source.stop(now + YIELD);
     }
+    this.news = [];
+  }
+
+  private canPlay(): boolean {
+    return this.context?.state === 'running' && this.volumes.effects > 0 && !document.hidden;
+  }
+  private schedule(buffer: AudioBuffer, at: number) {
+    const source = new AudioBufferSourceNode(this.context!, { buffer });
+    const gain = new GainNode(this.context!);
+    source.connect(gain).connect(this.effectsGain);
+    source.start(at);
+    return { source, gain };
   }
 
   /** For automatic tests: what is playing, and how loud the result is right now. */

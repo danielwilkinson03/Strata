@@ -1,5 +1,4 @@
-import { type GameEvent, TECHS, UNITS, type UnitTypeId, type View } from '@strata/engine';
-import { GUNS } from './tracks.ts';
+import { ERAS, type GameEvent, TECHS, UNITS, type UnitTypeId, type View } from '@strata/engine';
 
 /** Every sound effect. When several belong to one new turn, the ones nearer the top are heard. */
 export const CUES = [
@@ -7,8 +6,8 @@ export const CUES = [
   'defeat',
   'triumph',
   'loss',
-  'war',
   'era',
+  'war',
   'peace',
   'founded',
   'battle-guns',
@@ -25,11 +24,14 @@ export const CUES = [
 export type Cue = (typeof CUES)[number];
 
 /** More than this at once is noise. The news panel lists everything. */
-const MOST = 3;
+const MOST = 2;
+
+/** Units from this era on fight with gunpowder. */
+const GUNPOWDER = ERAS.findIndex((e) => e.id === 'renaissance');
 
 const usesGuns = (unit: UnitTypeId | null): boolean => {
   const tech = unit && UNITS[unit].tech;
-  return !!tech && TECHS[tech].era >= GUNS;
+  return !!tech && TECHS[tech].era >= GUNPOWDER;
 };
 
 function cueFor(e: GameEvent, seat: number): Cue | null {

@@ -23,8 +23,8 @@ export interface Playlist {
 
 export const TITLE: Playlist = { lead: 'title', pieces: ['title'] };
 
-/** The first era whose armies fight mainly with guns. */
-export const GUNS = ERAS.findIndex((e) => e.id === 'industrial');
+/** The era from which war sounds modern. */
+const GUNS = ERAS.findIndex((e) => e.id === 'industrial');
 
 /** What may play in a match. At war, the war music comes first and then takes turns with the era's own. */
 export function playlistFor(era: number, atWar: boolean): Playlist {

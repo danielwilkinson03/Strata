@@ -5,7 +5,7 @@
 .sound label span {
   display: flex;
   justify-content: space-between;
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--text);
 }
 .sound b {

@@ -40,11 +40,13 @@ interface Chord {
   beats: number;
 }
 type Message = { tick: number; order: number; bytes: number[] };
+type Note = { channel: number; pitch: number; velocity: number; from: number; to: number };
 
 const accidental = (sign: string | undefined): number => (sign === 'b' ? -1 : sign === '#' ? 1 : 0);
 
 export class Piece {
   private readonly messages: Message[] = [];
+  private readonly notes: Note[] = [];
   private channels = 0;
   private readonly rng = seededRng(7);
   readonly setup: Setup;
@@ -85,8 +87,7 @@ export class Piece {
     const early = channel === DRUMS ? 0.004 : 0.012;
     const start = Math.max(0, beat + (this.rng() - 0.5) * early * 2);
     const velocity = Math.max(1, Math.min(127, Math.round(loud + (this.rng() - 0.5) * 10)));
-    this.add(start, 3, [0x90 | channel, pitch, velocity]);
-    this.add(Math.max(start + 0.03, beat + beats), 2, [0x80 | channel, pitch, 0]);
+    this.notes.push({ channel, pitch, velocity, from: start, to: Math.max(start + 0.03, beat + beats) });
   }
   /** Swells or fades a held note. 0 to 127. */
   swell(channel: number, beat: number, value: number): void {
@@ -130,7 +131,19 @@ export class Piece {
   }
 
   bytes(): Uint8Array {
-    const sorted = this.messages
+    // An instrument has one string for each pitch: striking it again ends the old note first, never the new one.
+    const sounding = new Map<number, Note>();
+    for (const note of this.notes.toSorted((a, b) => a.from - b.from)) {
+      const key = note.channel * 128 + note.pitch;
+      const old = sounding.get(key);
+      if (old) old.to = Math.min(old.to, Math.max(old.from + 0.01, note.from - 0.01));
+      sounding.set(key, note);
+    }
+    const struck = this.notes.flatMap(({ channel, pitch, velocity, from, to }): Message[] => [
+      { tick: Math.round(from * TICKS), order: 3, bytes: [0x90 | channel, pitch, velocity] },
+      { tick: Math.round(to * TICKS), order: 2, bytes: [0x80 | channel, pitch, 0] },
+    ]);
+    const sorted = [...this.messages, ...struck]
       .map((m, i) => ({ ...m, i }))
       .sort((a, b) => a.tick - b.tick || a.order - b.order || a.i - b.i);
     const track: number[] = [];
