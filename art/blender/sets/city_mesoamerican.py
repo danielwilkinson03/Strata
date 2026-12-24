@@ -9,7 +9,7 @@ Worked from these descriptions, not from any drawing or model:
 import materials as M
 from city_mediterranean import gable
 from city_parts import banner, dark, gable_wall, pane, stairs
-from kit import box, custom, lathe, loft, plate, save, tube
+from kit import box, custom, group, lathe, loft, moved, plate, save, tube
 
 STUCCO, RED, TEAL = "#ead9b5", "#a83c28", "#2f7f78"
 
@@ -93,7 +93,7 @@ def house_c():
     save("cities/mesoamerican/house-c", texture=256, limit=500, samples=48)
 
 
-def grand():
+def temple():
     """The great temple: a steep painted pyramid, one broad stair and a shrine with a roof comb."""
     stucco, red, pale = M.stone("#d8c59b", 1.8), paint(RED), paint("#f0e3c6")
     z, half = -0.3, 2.45
@@ -144,6 +144,13 @@ def grand():
     for x in (-1.75, 1.75):
         tube([(x, -2.62, -0.2), (x, -2.62, 2.45)], 0.05, M.wood("#5a3b22"), sides=5)
         banner(x, -2.69, 2.35, 1.5, 0.5)
+
+
+def grand():
+    """The temple, made to fit: its stair must stay clear of the first ring of houses."""
+    with group() as g:
+        temple()
+    moved(g.parts, (0, 0.33, -0.04), scale=0.88)
     save("cities/mesoamerican/grand", texture=512, limit=2600, samples=48)
 
 

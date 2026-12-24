@@ -11,7 +11,7 @@ import math
 import materials as M
 from city_mediterranean import gable
 from city_parts import banner, dark, gable_wall, hip, pane, parapet, stairs
-from kit import box, custom, lathe, loft, plate, save, tube
+from kit import box, custom, group, lathe, loft, moved, plate, save, tube
 
 TEAK, DEEP = "#6a3f22", "#4a2b18"
 SAND, ROSE = "#d9a468", "#bf7448"
@@ -153,7 +153,7 @@ def shikhara(at, z, half, high, tiers, mat, pale):
     lathe([(0.1, 0), (0.2, 0.16), (0.07, 0.3), (0.12, 0.36), (0, 0.66)], M.gold(), sides=8, at=(x0, y0, top + 0.4))
 
 
-def grand():
+def temple():
     """The chief temple: a pillared hall, and a curved tower over the shrine behind it."""
     sand, pale, rose = M.stone(SAND, 2.0), M.plaster("#ecd2a0"), M.stone(ROSE, 2.0)
     box((4.5, 4.9, 0.75), (0, 0, 0.075), rose, bevel=0)
@@ -199,6 +199,13 @@ def grand():
     top = base + 4.3 + 0.45
     tube([(0.3, 0.95, top - 0.4), (0.3, 0.95, top + 1.0)], 0.03, M.gold(), sides=4)
     plate([(0, 0), (0, 0.42), (1.05, 0.12)], 0.03, M.main_cloth(), at=(0.32, 0.95, top + 0.52), bevel=0)
+
+
+def grand():
+    """The temple, made to fit: its stair must stay clear of the first ring of houses."""
+    with group() as g:
+        temple()
+    moved(g.parts, (0, 0.19, -0.02), scale=0.94)
     save("cities/south-asian/grand", texture=512, limit=2600, samples=48)
 
 

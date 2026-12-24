@@ -119,7 +119,7 @@ def block_a():
     parapet(2.46, 1.62, 4.09, wall, (0, 0.15), 0.13, 0.08)
     for x, y in ((0.75, 0.35), (0.75, -0.2)):
         box((0.36, 0.3, 0.24), (x, y, 4.2), M.steel(), bevel=0)
-    pane(-0.15, -0.69, 0.32, 0.36, 0.64, dark())
+    pane(-0.15, -0.75, 0.32, 0.36, 0.64, dark())
     save("cities/modern/block-a", texture=256, limit=600, samples=48)
 
 
@@ -274,8 +274,8 @@ def future_b():
     sides = 14
     ring = lambda r, z: [(math.cos(k / sides * math.tau) * r, math.sin(k / sides * math.tau) * r, z) for k in range(sides)]
     loop = lambda a, b: [(a * sides + k, a * sides + (k + 1) % sides, b * sides + (k + 1) % sides, b * sides + k) for k in range(sides)]
-    custom(ring(1.12, 4.35) + ring(1.5, 4.3) + ring(1.5, 4.52) + ring(1.12, 4.5), loop(0, 1) + loop(1, 2) + loop(2, 3) + loop(3, 0), M.main_paint())
-    custom(ring(1.46, 4.525) + ring(1.42, 4.56) + ring(1.18, 4.545) + ring(1.14, 4.5), loop(0, 1) + loop(1, 2) + loop(2, 3), M.surface("collector", "#16263f", 0.2, 0.5, pattern="windows", scale=2, second="#5d7fa8", vary=0.1))
+    custom(ring(0.86, 4.35) + ring(1.36, 4.3) + ring(1.36, 4.52) + ring(0.86, 4.5), loop(0, 1) + loop(1, 2) + loop(2, 3) + loop(3, 0), M.main_paint())
+    custom(ring(1.32, 4.525) + ring(1.28, 4.56) + ring(0.92, 4.545) + ring(0.88, 4.5), loop(0, 1) + loop(1, 2) + loop(2, 3), M.surface("collector", "#16263f", 0.2, 0.5, pattern="windows", scale=2, second="#5d7fa8", vary=0.1))
     lathe([(1.35, -0.3), (1.35, 0.22), (1.2, 0.3), (0, 0.3)], shell, sides=12)
     save("cities/future/tower-b", texture=256, limit=600, samples=48)
 
