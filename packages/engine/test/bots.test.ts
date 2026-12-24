@@ -103,7 +103,10 @@ describe('bots in the field', () => {
   /** Two countries at war on open grassland, with the bot in seat 0 at its best. */
   const field = (units: Parameters<typeof arena>[0]) => {
     const made = arena(units);
-    made.state.bots = 'hard';
+    // The independent towns of the original map would only get in the way.
+    Object.assign(made.state, { bots: 'hard', towns: [], cities: {} });
+    syncVision(made.state);
+    for (const p of made.state.players) for (const k of p.known) if (k) delete k.city;
     return made;
   };
   const found = (s: GameState, id: string, owner: number, at: number, more = {}) => {
