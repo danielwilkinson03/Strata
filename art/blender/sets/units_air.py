@@ -196,19 +196,20 @@ def keys(t, *points):
     return points[-1][1]
 
 
-def on_ground(out, part, head, corners, carried=(), settle=1.0):
+def on_ground(out, part, head, corners, carried=(), settle=1.0, floor=FLOOR):
     """Keeps a falling part out of the ground, and by settle = 1 lays it down on it."""
     low = min((out[part] @ (V(c) - head)).z for c in corners)
-    up = FLOOR - 0.04 - low
+    up = floor - 0.04 - low
     for name in (part, *carried):
         out[name] = Matrix.Translation((0, 0, max(up, up * settle))) @ out[name]
 
 
-def flying(rig, seconds, corners, spin=(), shots=None, lunge=0.7, dive=16, wreck=None, loose=None, heavy=1.0):
+def flying(rig, seconds, corners, spin=(), shots=None, fired=None, lunge=0.7, dive=16, wreck=None, loose=None, heavy=1.0):
     """The four clips of an aircraft.
 
     corners: the outermost points of the body, which must not sink into the ground. spin: propellers. shots:
-    function from the attack's 0..1 to turns of weapons. wreck: function from 0..1 to turns of parts that break
+    function from the attack's 0..1 to turns of weapons. fired: for each weapon that flies off, when it goes and
+    the bones it carries. wreck: function from 0..1 to turns of parts that break
     off. loose: for each of those, its own outermost points and the bones it carries. heavy: how slowly it leans.
     """
     loose = loose or {}
@@ -226,12 +227,23 @@ def flying(rig, seconds, corners, spin=(), shots=None, lunge=0.7, dive=16, wreck
         body = ((0.03 * math.sin(a), 0, 0.05 * math.sin(a + 1)), (5, 3.0 * math.sin(a) / heavy, 0))
         return pose(rig, {"body": body, **props(t, 3)})
 
-    def attack(t):
+    def aim(t):
         nose = keys(t, (0, 0), (0.16, -dive * 0.35), (0.42, dive), (0.66, -dive * 0.55), (1, 0))
         roll = keys(t, (0, 0), (0.2, 16 / heavy), (0.42, 0), (0.7, -14 / heavy), (1, 0))
         ahead = keys(t, (0, 0), (0.16, 0.12), (0.48, -lunge), (1, 0))
         drop = keys(t, (0, 0), (0.16, 0.14), (0.46, -0.45 * lunge), (0.72, 0.16), (1, 0))
         return pose(rig, {"body": ((0, ahead, drop), (nose, roll, 0)), **props(t, 4), **(shots(t) if shots else {})})
+
+    def attack(t):
+        out = aim(t)
+        for part, (start, carried) in (fired or {}).items():
+            # Level and ever faster, whatever the aircraft does next. Back inside just before the clip ends.
+            if start < t < 0.95:
+                u = (t - start) / 0.3
+                then = aim(start)
+                for name in (part, *carried):
+                    out[name] = Matrix.Translation((0, -14 * u**1.4, -0.12 * u)) @ then[name]
+        return out
 
     def die(t):
         fall = min(1.0, t / 0.72)
@@ -246,14 +258,6 @@ def flying(rig, seconds, corners, spin=(), shots=None, lunge=0.7, dive=16, wreck
         return out
 
     return {"idle": (seconds, idle), "walk": (1.0, walk), "attack": (1.2, attack), "die": (1.4, die)}
-
-
-def fired(t, start, far, direction, end=0.94):
-    """Shoots something off and brings it back, out of sight, just before the clip ends."""
-    if t < start or t > end:
-        return (0, 0, 0)
-    u = min(1.0, (t - start) / 0.3)
-    return tuple(V(direction) * far * u)
 
 
 def dropped(t, start, end=0.94):
@@ -325,9 +329,9 @@ def fighter():
     moved(g.parts, scale=s)
     corners = [V(p) * s for p in ((0, -4.8, 0), (0, -2.5, -0.7), (0, 0, -0.75), (0, 4.5, 0.1), (-5.5, -0.4, 0.05), (2.3, -1.4, -0.4), (2.3, 1.2, -0.4), (1.7, 3.8, 0.4), (-1.7, 3.8, 0.4), (0, 3.9, 1.9))]
     torn = [V(p) * s for p in ((2.4, -1.4, -0.4), (2.4, 1.2, -0.4), (5.5, -0.4, 0.05), (4.4, 0.5, -0.1), (2.45, -1.9, -0.25))]
-    shots = lambda t: {f"shot{i}": (fired(t, 0.3 + 0.07 * (i // 2) + 0.03 * (i % 2), 9, (0, -1, -0.12)), (0, 0, 0)) for i in range(4)}
+    fired = {f"shot{i}": (0.3 + 0.07 * (i // 2) + 0.03 * (i % 2), ()) for i in range(4)}
     wreck = lambda t: {"wing": ((0.7 * smooth(t, 0.3, 0.9), 0.5 * smooth(t, 0.3, 0.9), 0.12 * math.sin(math.pi * smooth(t, 0.3, 0.8))), (0, -30 * smooth(t, 0.3, 0.9), 60 * smooth(t, 0.3, 1)))}
-    save("units/fighter", rig, flying(rig, 2.4, corners, ("prop",), shots=shots, wreck=wreck, loose={"wing": (torn, ())}), texture=1024, limit=8000, info={"count": 1, "hit": 0.42, "lift": 7})
+    save("units/fighter", rig, flying(rig, 2.4, corners, ("prop",), fired=fired, wreck=wreck, loose={"wing": (torn, ())}), texture=1024, limit=8000, info={"count": 1, "hit": 0.42, "lift": 7})
 
 
 # ---- Jet Fighter ----
@@ -387,15 +391,14 @@ def jet_fighter():
     torn = [V(p) * s for p in ((2.3, 0.2, 0), (2.3, 3.3, 0), (4.7, 2.2, 0), (4.7, 3.4, 0))]
     lost = [V(p) * s for p in ((4.85, 0.7, -0.1), (4.85, 3.7, -0.35))]
 
+    launch = {"R": 0.28, "L": 0.36}
+    fired = {f"rocket.{side}": (start, (f"flame.{side}",)) for side, start in launch.items()}
+
     def shots(t):
-        out = {}
-        for side, start in (("R", 0.28), ("L", 0.36)):
-            out[f"rocket.{side}"] = (fired(t, start, 14, (0, -1, -0.1)), (0, 0, 0))
-            out[f"flame.{side}"] = ((0, 0.42 if start <= t <= 0.94 else 0, 0), (0, 0, 0))
-        return out
+        return {f"flame.{side}": ((0, 0.42 if start <= t < 0.95 else 0, 0), (0, 0, 0)) for side, start in launch.items()}
 
     wreck = lambda t: {"wing": ((0.6 * smooth(t, 0.35, 0.9), 0.4 * smooth(t, 0.35, 0.9), 0.1 * math.sin(math.pi * smooth(t, 0.35, 0.8))), (0, -25 * smooth(t, 0.35, 0.9), 50 * smooth(t, 0.35, 1))), "rocket.L": ((0.5 * smooth(t, 0.35, 0.9), 0, 0), (0, 0, -40 * smooth(t, 0.35, 1)))}
-    save("units/jet-fighter", rig, flying(rig, 2.4, corners, shots=shots, wreck=wreck, dive=18, loose={"wing": (torn, ()), "rocket.L": (lost, ("flame.L",))}), texture=1024, limit=8000, info={"count": 1, "hit": 0.42, "lift": 7})
+    save("units/jet-fighter", rig, flying(rig, 2.4, corners, shots=shots, fired=fired, wreck=wreck, dive=18, loose={"wing": (torn, ()), "rocket.L": (lost, ("flame.L",))}), texture=1024, limit=8000, info={"count": 1, "hit": 0.42, "lift": 7})
 
 
 # ---- Drone Fighter ----
@@ -437,7 +440,7 @@ def drone_fighter():
         both([end, tip], M.trim_paint(), "body", "wing")
         for k in (-1, 1):
             own = "wing" if k > 0 else "body"
-            badge((k * 2.55, 1.0, 0.14), 0.42, own, (k * 0.02, 0.05, 1))
+            badge((k * 2.55, 1.0, 0.18), 0.42, own, (k * 0.02, 0.05, 1))
             seam([(k * 1.75, 1.72, 0.15), (k * 3.5, 1.85, 0.13)], own, 0.03)
             fin = [((k * 0.62, 2.7, 0.25), 1.75, 0.2), ((k * 1.75, 3.6, 1.55), 0.95, 0.1)]
             wing([fin[0], between(*fin, 0.72)], M.main_paint(), "body", (0.75, 0, -k * 0.66), 1)
@@ -452,12 +455,11 @@ def drone_fighter():
 
     def shots(t):
         # Out of the bay first, then away.
-        x, y, z = fired(t, 0.3, 14, (0, -1, -0.1))
-        out = -0.2 * smooth(t, 0.12, 0.28) if t <= 0.94 else 0
-        return {"rocket": ((x, y, z + out), (0, 0, 0)), "flame": ((0, 0.4 if 0.3 <= t <= 0.94 else 0, 0), (0, 0, 0))}
+        out = -0.2 * smooth(t, 0.12, 0.28) if t < 0.95 else 0
+        return {"rocket": ((0, 0, out), (0, 0, 0)), "flame": ((0, 0.4 if 0.3 <= t < 0.95 else 0, 0), (0, 0, 0))}
 
     wreck = lambda t: {"wing": ((0.4 * smooth(t, 0.35, 0.9), 0.3 * smooth(t, 0.35, 0.9), 0.08 * math.sin(math.pi * smooth(t, 0.35, 0.8))), (0, -25 * smooth(t, 0.35, 0.9), 50 * smooth(t, 0.35, 1)))}
-    save("units/drone-fighter", rig, flying(rig, 2.2, corners, shots=shots, wreck=wreck, dive=14, loose={"wing": (torn, ())}), texture=1024, limit=5000, info={"count": 2, "space": 2.75, "hit": 0.42, "lift": 7})
+    save("units/drone-fighter", rig, flying(rig, 2.2, corners, shots=shots, fired={"rocket": (0.3, ("flame",))}, wreck=wreck, dive=14, loose={"wing": (torn, ())}), texture=1024, limit=5000, info={"count": 2, "space": 2.75, "hit": 0.42, "lift": 7})
 
 
 # ---- Bomber ----
@@ -645,6 +647,10 @@ def atomic_bomb():
                 wheel((k * 0.86, y, 0.3), 0.3, 0.22, name, metal)
     moved(g.parts, scale=s)
 
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 15)]
+    edge = [V((x * w, y, mid + z * w)) * s for x, z in ring for y, w in ((-0.98, 0.76), (-0.3, 0.82), (0.32, 0.79))]
+    edge += [V((x * 0.745, y, mid + z * 0.745)) * s for x in (-1, 1) for z in (-1, 1) for y in (1.07, 1.93)]
+
     def idle(t):
         return pose(rig, {"bomb": ((0, 0, 0.012 * math.sin(2 * math.pi * t)), (0, 0.6 * math.sin(2 * math.pi * t), 0))})
 
@@ -664,11 +670,13 @@ def atomic_bomb():
         go = smooth(t, 0.22, 0.8)
         down = min(1.0, max(0.0, (t - 0.25) / 0.33)) ** 2
         side, fall = 1.75 * go, (mid - r) * s * down
-        return pose(rig, {
+        out = pose(rig, {
             "body": ((-0.15 * go, 0, 0.12 * tip), (0, 15 * tip - 9 * go, 0)),
             "bomb": ((side, -0.1 * go, -fall + 0.06), (4 * go, math.degrees(side / (r * s)), 14 * go)),
             "front": ((0.1 * go, 0, 0), (0, -12 * go, 8 * go)),
         })
+        on_ground(out, "bomb", rig["bomb"][1], edge, (), smooth(t, 0.55, 0.7), 0)
+        return out
 
     save("units/atomic-bomb", rig, {"idle": (2.4, idle), "walk": (1.0, walk), "attack": (1.2, attack), "die": (1.4, die)}, texture=1024, limit=8000, info={"count": 1, "hit": 0.45})
 
@@ -764,6 +772,9 @@ def nuclear_missile():
     moved(g.parts, scale=s)
     burn = 8.3 * s
 
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 15)]
+    edge = [V((x * r, y, high + z * r)) * s for x, z in ring for y, r in ((9.0, 1.22), (0.6, 1.22), (-7.4, 1.05))]
+
     def idle(t):
         a = 2 * math.pi * t
         return pose(rig, {"body": ((0, 0, 0.006 * math.sin(3 * a)), (0.12 * math.sin(a), 0.25 * math.sin(2 * a), 0))})
@@ -796,11 +807,13 @@ def nuclear_missile():
         down = min(1.0, max(0.0, (t - 0.28) / 0.35)) ** 2
         side = 1.45 * go
         loose = {f"axle{i}": ((k * go, 0, 0), (0, turn * go, 0)) for i, k, turn in ((0, -0.12, 10), (5, 0.1, -9))}
-        return pose(rig, {
+        out = pose(rig, {
             "body": ((-0.1 * go, 0, jolt - 0.02 * go), (0, lean - 4 * go, -4 * go)),
             "missile": ((side, -0.2 * go, -(high - 1.3) * s * down + 0.06), (3 * go, 150 * go, 10 * go)),
             **loose,
         })
+        on_ground(out, "missile", rig["missile"][1], edge, ("flame",), smooth(t, 0.6, 0.75), 0)
+        return out
 
     save("units/nuclear-missile", rig, {"idle": (2.0, idle), "walk": (1.0, walk), "attack": (1.3, attack), "die": (1.4, die)}, texture=1024, limit=8000, info={"count": 1, "hit": 0.42})
 
