@@ -8,6 +8,7 @@ import { type Vow, vowBetween, warDeed } from '../standing.ts';
 import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
 import { isSeat } from '../world/owners.ts';
+import { resolveCoalitions } from './coalitions.ts';
 import { sendProposals } from './deals.ts';
 import { announce, breakVow, recordDeed, resolveStanding, spendReasons } from './standing.ts';
 
@@ -20,6 +21,8 @@ export const newPlan = (): Plan => ({
   leave: [],
   words: {},
   embargo: {},
+  join: {},
+  laws: {},
   pledged: 0,
   vote: null,
   names: {},
@@ -43,7 +46,7 @@ export function makePeace(state: GameState, a: number, b: number): void {
 }
 
 /** War ends every treaty, promise, trade and offer between two countries. */
-function goToWar(state: GameState, a: number, b: number): void {
+export function goToWar(state: GameState, a: number, b: number): void {
   // An alliance can bring in a country nobody had met, and only those who have met can make peace.
   for (const [me, them] of [
     [a, b],
@@ -79,6 +82,7 @@ export function resolveDiplomacy(state: GameState): void {
       }
     }
   declareWars(state);
+  resolveCoalitions(state);
   endPacts(state);
   resolveStanding(state);
   sendProposals(state);

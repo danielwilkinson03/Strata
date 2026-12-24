@@ -8,12 +8,14 @@ import {
   canMake,
   createMatch,
   cultureNeeded,
+  deserialize,
   type GameState,
   type Item,
   type Order,
   perksOf,
   plainBuilding,
   previewFight,
+  SAVE_VERSION,
   seededRng,
   TECH_IDS,
   tradePartners,
@@ -26,7 +28,7 @@ import {
 import { tileYields } from '../src/rules.ts';
 import { captureCity, cedeCity } from '../src/turn/capture.ts';
 import { cityReport, upkeep } from '../src/turn/economy.ts';
-import { perkChoices, resolveUpgrades } from '../src/turn/service.ts';
+import { perkChoices, resolvePromotions, resolveUpgrades } from '../src/turn/service.ts';
 import { syncVision } from '../src/vision.ts';
 import { landSoldiers } from '../src/world/raiders.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
@@ -168,20 +170,49 @@ describe('making them', () => {
 });
 
 describe('a match that began before countries had strengths', () => {
-  it('carries work and payment over to the country’s own version', () => {
+  /** The match as it is after the update, from a save of this version or of an older one. */
+  const load = (state: GameState, version = SAVE_VERSION) =>
+    deserialize(JSON.stringify({ ...state, version }));
+  const old = () => {
     const { state, ann, a } = realm('rome');
-    ann.techs.push('currency', 'mining', 'iron-working');
+    ann.techs.push('currency', 'mining', 'iron-working', 'masonry');
     state.tiles[1000]!.r = 'iron';
-    Object.assign(a, { making: 'unit:swordsman', stock: { 'unit:swordsman': 30, 'building:market': 12 } });
-    endTurn(state);
-    expect(a.making).toBe('unit:legionary');
-    expect(a.stock['unit:legionary']).toBeGreaterThan(30);
-    expect(a.stock['building:forum']).toBe(12);
-    expect(Object.keys(a.stock)).toHaveLength(2);
+    return { state, ann, a };
+  };
 
+  it('carries work, lists and payment over to the country’s own version', () => {
+    const { state, a } = old();
+    Object.assign(a, {
+      making: 'unit:swordsman',
+      queue: ['building:market', 'building:walls'],
+      stock: { 'unit:swordsman': 30, 'building:market': 12 },
+    });
+    expect(load(state).cities.a).toMatchObject({
+      making: 'unit:legionary',
+      queue: ['building:forum', 'building:walls'],
+      stock: { 'unit:legionary': 30, 'building:forum': 12 },
+    });
+  });
+  it.each([SAVE_VERSION, SAVE_VERSION - 1])('finishes what was paid for, saved in version %i', (version) => {
+    const { state, a } = old();
     Object.assign(a, { making: 'building:market', paid: 100 });
-    endTurn(state);
-    expect(a.buildings).toEqual(['forum']);
+    const after = load(state, version);
+    expect(after.cities.a).toMatchObject({ making: 'building:forum', paid: 100 });
+    endTurn(after);
+    expect(after.cities.a!.buildings).toEqual(['forum']);
+  });
+  it('gives gold back for paid work that the rules no longer allow', () => {
+    const { state, ann, a } = old();
+    Object.assign(a, { making: 'building:university', paid: 100 });
+    const after = load(state, SAVE_VERSION - 1);
+    expect(after.cities.a!.making).toBeNull();
+    expect(after.cities.a!.paid).toBeUndefined();
+    expect(after.players[0]!.gold).toBe(ann.gold + 100);
+  });
+  it('still carries out an upgrade that was ordered', () => {
+    const { state, unit } = realm('japan', [{ type: 'horseman', owner: 0, at: 1000 }]);
+    unit[0]!.order = { do: 'upgrade', into: 'knight' };
+    expect(load(state).units.u0!.order).toEqual({ do: 'upgrade', into: 'samurai' });
   });
   it('keeps what was already built, and does not offer it twice', () => {
     const { state, ann, a } = realm('rome');
@@ -302,13 +333,25 @@ describe('abilities', () => {
     const u = unit[0]!;
     u.xp = 10;
     u.perks = ['assault'];
-    // As a match from before countries had units of their own would have saved it.
-    u.order = { do: 'upgrade', into: 'knight' };
+    u.order = { do: 'upgrade', into: 'samurai' };
     resolveUpgrades(state);
     expect(u.type).toBe('samurai');
     expect(u.perks).toEqual([]);
     expect(perkChoices(u).length).toBeGreaterThan(0);
     expect(perksOf({ type: 'samurai', perks: ['assault'] })).toEqual(['assault']);
+  });
+
+  it('leave a promotion chosen before an upgrade alone', () => {
+    const { state, ann, unit } = realm('japan', [{ type: 'samurai', owner: 0, at: 1000 }]);
+    ann.gold = 9999;
+    ann.techs = [...TECH_IDS].filter((t) => !UNITS.cavalry.obsolete || t !== UNITS.cavalry.obsolete);
+    const u = unit[0]!;
+    // Shock builds on Assault, which a Samurai knows by nature and Cavalry does not.
+    Object.assign(u, { xp: 10, pick: 'shock', order: { do: 'upgrade', into: 'cavalry' } });
+    resolveUpgrades(state);
+    resolvePromotions(state);
+    expect(u.type).toBe('cavalry');
+    expect(u.perks).toEqual(['shock']);
   });
 
   it('count from the very first turn', () => {
@@ -347,13 +390,9 @@ describe('abilities', () => {
     const { state, ann, a } = realm('rome');
     ann.techs = [...TECH_IDS];
     a.buildings = [];
-    // As a match from before countries had buildings of their own would have saved it.
-    Object.assign(a, { making: 'building:walls', queue: ['building:market', 'unit:swordsman'] });
-    endTurn(state);
-    expect(a.queue).toEqual(expect.arrayContaining(['building:forum']));
-    expect(a.queue).not.toContain('building:market');
     // What needs a Market can follow a Forum.
     Object.assign(a, { making: 'building:forum', queue: [] });
+    syncVision(state);
     const after = BUILDING_IDS.filter((b) => BUILDINGS[b].needs === 'market' && !BUILDINGS[b].civ);
     expect(after.length).toBeGreaterThan(0);
     const { later } = viewFor(state, 0).cities.find((c) => c.own)!.own!;

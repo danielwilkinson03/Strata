@@ -64,6 +64,7 @@ describe('hidden information', () => {
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
         // And what they are about to say and do in public.
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
+        Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
         // An offer this player made is theirs to see, so it stays.
         const made = p.proposals[0];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };

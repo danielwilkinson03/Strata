@@ -5,10 +5,11 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -156,6 +157,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   },
   // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
   11: (old) => old,
+  // The World Council's votes on rules, and coalitions. A match past its middle joins in from the next vote.
+  12: (old) => ({
+    ...old,
+    laws: { agenda: null, active: [], last: null },
+    coalitions: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, join: {}, laws: {} },
+    })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */
@@ -178,11 +189,18 @@ export function deserialize(json: string): GameState {
     saved = { ...step(saved), version: saved.version + 1 };
   }
   const state = saved as unknown as GameState;
+  adoptOwn(state);
   if (upgraded) dropImpossible(state);
   return state;
 }
 
-/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. Gold paid for it comes back. */
 function dropImpossible(state: GameState): void {
-  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
+  for (const c of Object.values(state.cities)) {
+    if (!c.making || canMake(state, c, c.making)) continue;
+    c.making = null;
+    const p = state.players[c.owner];
+    if (p && c.paid) p.gold += c.paid;
+    delete c.paid;
+  }
 }

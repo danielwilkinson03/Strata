@@ -359,7 +359,8 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
   /** The newer unit that takes the place of an outdated one. */
   const newer = (item: Item): Item | undefined => {
     const { unit } = parseItem(item);
-    const next = unit && upgradesOf(unit).findLast((u) => ready.has(`unit:${u}`));
+    const next =
+      unit && upgradesOf(unit, view.players[view.seat]!.civ).findLast((u) => ready.has(`unit:${u}`));
     return next ? `unit:${next}` : undefined;
   };
   return (
@@ -418,6 +419,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   empire: 'Running many cities',
   war: 'Tired of war',
   society: 'Government, policies, beliefs',
+  laws: 'Rules of the World Council',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',

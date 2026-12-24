@@ -2,7 +2,7 @@
 import { tell } from '../combat.ts';
 import { levelOf, PERK_IDS, PERKS, type PerkId } from '../content/perks.ts';
 import { roadOf } from '../content/roads.ts';
-import { UNITS, type UnitTypeId, unitFor, upgradesOf } from '../content/units.ts';
+import { UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
 import { atWar, isMilitary, MAX_HP, scaled } from '../rules.ts';
 import { type Supply, supplyOf } from '../supply.ts';
 import type { GameState, Player, Unit, View, ViewUnit } from '../types.ts';
@@ -24,7 +24,11 @@ export function perkChoices(u: Career): PerkId[] {
 export function resolvePromotions(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (!u.pick) continue;
-    if (perkChoices(u).includes(u.pick)) {
+    // What it builds on was checked when it was chosen. A unit upgraded since may no longer know that by nature.
+    const { roles } = PERKS[u.pick];
+    const { role, knows } = UNITS[u.type];
+    const known = u.perks.includes(u.pick) || knows?.includes(u.pick);
+    if (levelOf(u.xp) > u.perks.length && roles.includes(role) && !known) {
       u.perks.push(u.pick);
       u.hp = Math.min(MAX_HP, u.hp + 20);
     }
@@ -100,12 +104,10 @@ export function upgradeOffer(
 export function resolveUpgrades(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (u.order?.do !== 'upgrade') continue;
-    const { into } = u.order;
+    const to = u.order.into;
     u.order = null;
     const p = state.players[u.owner];
     if (!p) continue;
-    // An order from before countries had units of their own names the ordinary one.
-    const to = unitFor(p.civ, into);
     const facts = {
       civ: p.civ,
       techs: p.techs,
