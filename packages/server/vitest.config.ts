@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 /** A throwaway key. The tests answer in Google's place, so nothing is ever sent. */
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const FIREBASE_SERVICE_ACCOUNT = JSON.stringify({
+  project_id: 'test',
   client_email: 'game@dev.invalid',
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
 });
@@ -18,7 +19,6 @@ export default defineConfig({
         bindings: {
           DEV_AUTH: '1',
           OWNER_EMAIL: 'owner@dev.invalid',
-          FIREBASE_PROJECT_ID: 'test',
           FIREBASE_SERVICE_ACCOUNT,
         },
       },

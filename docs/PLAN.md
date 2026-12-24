@@ -73,7 +73,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 10 | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
-| 13 | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
+| 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
 | 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
 
 ## Wave 3: finishing

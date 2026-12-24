@@ -12,6 +12,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | Risk | Rule |
 |---|---|
 | A match is lost or damaged | Save each action completely or not at all. Keep automatic backups away from the live server, and test restoring one before the first release. |
+| A backup is read by a stranger or used to undo a turn | Encrypt it before it leaves the server. Never put one in this repo, its workflow logs or its artifacts. A restore may only replace a match that is gone or cannot be opened. |
 | An altered app sends illegal moves | The server checks every action: who sent it, whether it is for the current turn, whether that player has already confirmed and whether the rules allow it. |
 | A player sees hidden information | The server removes it before sending. This also covers other players' actions and orders in the current turn, notifications, error messages and logs a player can see. |
 | A player replays a turn for a better result | The server records each result as it happens. Closing, reinstalling or going offline never rolls it back. |

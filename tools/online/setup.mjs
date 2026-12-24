@@ -8,8 +8,9 @@
  * GitHub withholds base64 text that looks like part of a secret) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
  * nothing, and the release goes ahead without online play.
  */
-import { createSign, randomBytes } from 'node:crypto';
+import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
+import { serverAddress } from './cloudflare.mjs';
 
 const PACKAGE = 'io.github.danielwilkinson03.strata';
 /** Fingerprint of the shared test signing key. It can be read from the app itself, so it is not a secret. */
@@ -20,32 +21,6 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Something only Daniel can do. */
 class Needed extends Error {}
-
-async function cloudflare(path, body) {
-  const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
-    method: body ? 'PUT' : 'GET',
-    headers: { Authorization: `Bearer ${CLOUDFLARE_API_TOKEN.trim()}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  return response.json();
-}
-
-async function serverAddress() {
-  const accounts = await cloudflare('/accounts');
-  if (!accounts.success || accounts.result.length !== 1)
-    throw new Error(`Cloudflare did not list one account (${accounts.errors?.map((e) => e.code)})`);
-  const account = accounts.result[0].id;
-  let found = await cloudflare(`/accounts/${account}/workers/subdomain`);
-  if (!found.result?.subdomain) {
-    // Code 10007 means the account has no address yet. Anything else must not lead to choosing a new one.
-    if (!found.errors?.some((e) => e.code === 10007)) throw new Error('Cloudflare did not give the address');
-    const subdomain = `strata-${randomBytes(4).toString('hex')}`;
-    found = await cloudflare(`/accounts/${account}/workers/subdomain`, { subdomain });
-    if (!found.success)
-      throw new Error(`Cloudflare refused the address (${found.errors?.map((e) => e.code)})`);
-  }
-  return { server: `https://strata.${found.result.subdomain}.workers.dev` };
-}
 
 async function googleToken(key) {
   const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -129,7 +104,10 @@ try {
   if (!CLOUDFLARE_API_TOKEN || !FIREBASE_SERVICE_ACCOUNT)
     throw new Needed('Add the CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT secrets.');
   // Both are always tried, so that one run reports everything that is missing.
-  const results = await Promise.allSettled([serverAddress(), googleSettings()]);
+  const results = await Promise.allSettled([
+    serverAddress().then((server) => ({ server })),
+    googleSettings(),
+  ]);
   for (const r of results) if (r.status === 'rejected') throw r.reason;
   // The owner has to be known before anyone can play, and Google only signs in apps built with the shared key.
   if (OTHERS_SET !== 'true') throw new Needed('Add the OWNER_EMAIL and TEST_SIGNING_KEY secrets.');

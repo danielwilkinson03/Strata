@@ -1,10 +1,27 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type CivId, type SpeedId, secureRng, type World } from '@strata/engine';
-import { Room, type RoomResult, SNAPSHOTS_KEPT, type Store, type Summary, type Update } from '@strata/match';
-import type { Env } from './env.ts';
+import { type CivId, NewerSave, type SpeedId, secureRng, type World } from '@strata/engine';
+import {
+  Room,
+  type RoomResult,
+  type SavedMatch,
+  SNAPSHOTS_KEPT,
+  type Store,
+  type Summary,
+  type Update,
+} from '@strata/match';
+import { backups, type Env, missed } from './env.ts';
 import { newsKey } from './reminders.ts';
 
+export type SavedAction = { seat: number; id: string; turn: number; at: number; action: string };
+export interface MatchBackup extends SavedMatch {
+  kind: 'match';
+  /** This turn's actions, so that one an app sends again after a restore is still only applied once. */
+  actions: SavedAction[];
+}
+
 class SqlStore implements Store {
+  /** Whether anything was saved since the backups were last told. */
+  changed = false;
   /**
    * Looking at a match that does not exist must not create an empty database for it, or anyone guessing codes
    * would fill the server. So nothing is set up until the first save.
@@ -14,6 +31,11 @@ class SqlStore implements Store {
     this.ready =
       storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved'").toArray()
         .length > 0;
+    if (this.ready) this.setUpIndex();
+  }
+  /** Without it, every backup would read every action ever made. Matches from before it get it when opened. */
+  private setUpIndex(): void {
+    this.storage.sql.exec('CREATE INDEX IF NOT EXISTS actions_by_turn ON actions (turn)');
   }
   private setUp(): void {
     if (this.ready) return;
@@ -25,6 +47,7 @@ class SqlStore implements Store {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS snapshots (turn INTEGER PRIMARY KEY, state TEXT NOT NULL);
     `);
+    this.setUpIndex();
     this.ready = true;
   }
   atomically<T>(work: () => T): T {
@@ -39,6 +62,11 @@ class SqlStore implements Store {
     return row?.value ?? null;
   }
   write(key: string, value: string): void {
+    this.note(key, value);
+    this.changed = true;
+  }
+  /** For things that are not part of the match, and so need no new backup. */
+  note(key: string, value: string): void {
     this.storage.sql.exec('INSERT OR REPLACE INTO saved VALUES (?, ?)', key, value);
   }
   hasAction(seat: number, id: string): boolean {
@@ -52,6 +80,19 @@ class SqlStore implements Store {
   addSnapshot(turn: number, state: string): void {
     this.storage.sql.exec('INSERT OR REPLACE INTO snapshots VALUES (?, ?)', turn, state);
     this.storage.sql.exec('DELETE FROM snapshots WHERE turn <= ?', turn - SNAPSHOTS_KEPT);
+  }
+  actionsOf(turn: number): SavedAction[] {
+    if (!this.ready) return [];
+    return this.storage.sql.exec<SavedAction>('SELECT * FROM actions WHERE turn = ?', turn).toArray();
+  }
+  /** Moves a damaged match out of the way without throwing it away. */
+  setAside(): void {
+    if (!this.ready) return;
+    this.storage.sql.exec(`
+      INSERT OR REPLACE INTO saved SELECT 'damaged-' || key, value FROM saved WHERE key IN ('meta', 'state');
+      DELETE FROM saved WHERE key IN ('meta', 'state');
+      DELETE FROM actions;
+    `);
   }
 }
 
@@ -85,13 +126,26 @@ function fingerprint(text: string): string {
   return `${text.length}.${a >>> 0}.${b >>> 0}`;
 }
 
+const openRoom = (store: Store) => new Room(store, secureRng(), () => Date.now());
+
+/** Puts a backup into an empty store and opens it. */
+function putBack(store: SqlStore, saved: MatchBackup): Room {
+  const room = openRoom(store);
+  room.restore(saved);
+  for (const a of saved.actions) store.addAction(a.seat, a.id, a.turn, a.at, a.action);
+  return room;
+}
+
+/** Undoes a rehearsal. */
+class Rehearsed extends Error {}
+
 /**
  * One match, alone in its own small database. Cloudflare runs it one request at a time, so two players can
  * never change the match at the same moment.
  */
 export class MatchObject extends DurableObject<Env> {
-  private readonly room: Room;
   private readonly store: SqlStore;
+  private opened: Room | null = null;
   private lastAt = 0;
   private failures = 0;
   /** After a turn failed to finish, the earliest moment to try again. */
@@ -102,7 +156,12 @@ export class MatchObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new SqlStore(ctx.storage);
-    this.room = new Room(this.store, secureRng(), () => Date.now());
+  }
+
+  /** Opened on first use rather than at the start, so that a damaged match can still be reached to repair it. */
+  private get room(): Room {
+    this.opened ??= openRoom(this.store);
+    return this.opened;
   }
 
   async create(
@@ -140,6 +199,67 @@ export class MatchObject extends DurableObject<Env> {
     return this.room.summaryFor(uid);
   }
 
+  /** The whole match for the backups, secrets included. Never reachable from an app. */
+  async backup(): Promise<MatchBackup | 'damaged' | null> {
+    // Opened afresh from the database, so that a damaged save fails here instead of becoming the newest backup.
+    let saved: SavedMatch | null;
+    try {
+      saved = openRoom(this.store).backup();
+    } catch (error) {
+      console.error('This match cannot be opened', error);
+      return 'damaged';
+    }
+    return saved && { kind: 'match', ...saved, actions: this.store.actionsOf(saved.turn) };
+  }
+
+  /**
+   * Puts this match back from a backup if it is gone or too damaged to open. A match that still works is left
+   * alone, whatever the backup says, because results are final. So is one that only needs a newer server.
+   */
+  async restore(saved: MatchBackup): Promise<'restored' | 'kept' | 'newer' | 'unusable'> {
+    try {
+      if (this.room.exists) return 'kept';
+    } catch (error) {
+      if (error instanceof NewerSave) return 'newer';
+      console.error('This match is damaged and will be replaced by its backup', error);
+    }
+    try {
+      this.opened = this.store.atomically(() => {
+        this.store.setAside();
+        return putBack(this.store, saved);
+      });
+    } catch (error) {
+      if (error instanceof NewerSave) return 'newer';
+      console.error('This backup could not be put back', error);
+      return 'unusable';
+    }
+    this.bookAlarm();
+    this.settle();
+    this.tellBackups();
+    return 'restored';
+  }
+
+  /** Proves that a backup would work, by restoring it here and then undoing that. Only for an empty match. */
+  async rehearse(saved: MatchBackup): Promise<boolean> {
+    let works = false;
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const store = new SqlStore(this.ctx.storage);
+        putBack(store, saved);
+        // Read it again from the database, as after a restart.
+        const again = openRoom(store).backup();
+        works = again?.id === saved.id && again.turn === saved.turn;
+        throw new Rehearsed();
+      });
+    } catch (error) {
+      if (!(error instanceof Rehearsed)) {
+        console.error('A backup could not be restored', error);
+        return false;
+      }
+    }
+    return works;
+  }
+
   /** Opens a live connection. The outer server has already checked who `uid` is. */
   override async fetch(request: Request): Promise<Response> {
     const uid = request.headers.get('X-Strata-User');
@@ -158,6 +278,7 @@ export class MatchObject extends DurableObject<Env> {
   /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
   override async alarm(): Promise<void> {
     this.settle();
+    this.tellBackups();
     await this.tellPlayers();
   }
   // Live connections only carry news to players. Anything they send is ignored.
@@ -172,7 +293,16 @@ export class MatchObject extends DurableObject<Env> {
     // Booked before moving on, so that if the server stops here the alarm finishes the turn by itself.
     this.bookAlarm();
     this.settle();
+    this.tellBackups();
     return { result, at: this.stamp(), update: this.room.updateFor(uid) };
+  }
+
+  /** Nobody waits for this. If it does not get through, the regular sweep for missed changes finds the match. */
+  private tellBackups(): void {
+    if (!this.store.changed) return;
+    this.store.changed = false;
+    const { id } = this.room.backup()!;
+    this.ctx.waitUntil(backups(this.env).changed(id).catch(missed));
   }
 
   private settle(): void {
@@ -230,7 +360,7 @@ export class MatchObject extends DurableObject<Env> {
         for (const { uid, about } of news)
           try {
             await this.env.USERS.getByName(uid).hear(this.room.summaryFor(uid)!.id);
-            this.store.write('told', JSON.stringify({ ...this.told(), [uid]: about }));
+            this.store.note('told', JSON.stringify({ ...this.told(), [uid]: about }));
           } catch (error) {
             failed = true;
             console.error('A player could not be told, will retry', error);
