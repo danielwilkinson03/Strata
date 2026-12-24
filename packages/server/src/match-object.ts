@@ -202,7 +202,13 @@ export class MatchObject extends DurableObject<Env> {
     return this.run(uid, () => this.room.join({ uid, name, civ }));
   }
   async start(uid: string): Promise<Reply> {
-    return this.run(uid, () => this.room.start(uid));
+    const waiting = !this.room.people();
+    const reply = this.run(uid, () => this.room.start(uid));
+    // Phones that were open in the lobby have not heard from the chat yet.
+    if (waiting && this.room.people())
+      for (const ws of this.ctx.getWebSockets())
+        this.sendAllChat(ws, (ws.deserializeAttachment() as Attachment).uid);
+    return reply;
   }
   async leave(uid: string): Promise<Reply> {
     return this.run(uid, () => this.room.leave(uid));
@@ -331,10 +337,7 @@ export class MatchObject extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [uid]);
     server.serializeAttachment({ uid } satisfies Attachment);
     this.send(server, uid);
-    const people = this.room.people();
-    const seat = this.room.members().indexOf(uid);
-    if (people)
-      this.sendChat(server, this.stamp(), this.log.all(seat, people.length, this.room.newsOf(seat)));
+    this.sendAllChat(server, uid);
     return new Response(null, {
       status: 101,
       webSocket: client,
@@ -452,6 +455,12 @@ export class MatchObject extends DurableObject<Env> {
     this.bookAlarm();
   }
 
+  private sendAllChat(ws: WebSocket, uid: string): void {
+    const people = this.room.people();
+    const seat = this.room.members().indexOf(uid);
+    if (people?.[seat])
+      this.sendChat(ws, this.stamp(), this.log.all(seat, people.length, this.room.newsOf(seat)));
+  }
   private sendChat(ws: WebSocket, at: number, chat: ChatNews): void {
     try {
       ws.send(JSON.stringify({ at, chat }));

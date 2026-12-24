@@ -92,6 +92,25 @@ describe('chat', () => {
     expect(JSON.stringify(saved)).not.toContain('attack');
   });
 
+  it('reaches phones that were already open in the lobby', async () => {
+    for (const name of ['uma', 'vic']) await bindings.PEOPLE.getByName('everyone').admit(`dev:${name}`, name);
+    const { id } = (await call('uma', '/matches', { name: 'uma', speed: 'blitz' })).update;
+    await call('vic', `/matches/${id}/join`, { name: 'vic' });
+    const response = await exports.default.fetch(
+      new Request(`http://localhost/api/matches/${id}/live`, {
+        headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'strata, dev.vic' },
+      }),
+    );
+    const got: ChatNews[] = [];
+    response.webSocket!.addEventListener('message', (e) => {
+      const { chat } = JSON.parse(e.data as string) as { chat?: ChatNews };
+      if (chat) got.push(chat);
+    });
+    response.webSocket!.accept();
+    await call('uma', `/matches/${id}/start`, {});
+    await vi.waitFor(() => expect(got).toMatchObject([{ all: true, messages: [] }]), PATIENCE);
+  });
+
   it('works after confirming and changes nothing about the turn', async () => {
     const id = await newMatch('dee', 'eli');
     await call('dee', `/matches/${id}/act`, { id: 'confirm-dee', turn: 1, action: { type: 'confirm' } });

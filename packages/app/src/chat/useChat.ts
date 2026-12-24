@@ -22,18 +22,19 @@ export function useChat(client: Client, match: string, onProblem: (error: Client
   problem.current = onProblem;
 
   const hear = useCallback(
-    (news: ChatNews, at: number) => setState((old) => merge(old, news, at, seat.current)),
+    (news: ChatNews, at: number, asked = false) =>
+      setState((old) => merge(old, news, at, seat.current, asked)),
     [],
   );
   const ask = useCallback(
     async (request: ChatRequest): Promise<ChatNews | null> => {
       const reply = await client.chat!(match, request);
       if (!reply.ok) {
-        // Nobody asked for this one, so its failure is nobody's business. It is sent again later.
+        // Nobody asked for this one, so its failure is nobody's business. It is sent again with the next connection.
         if (request.do !== 'seen') problem.current(reply.error);
         return null;
       }
-      hear(reply.chat, reply.at);
+      hear(reply.chat, reply.at, request.do === 'earlier');
       return reply.chat;
     },
     [client, match, hear],

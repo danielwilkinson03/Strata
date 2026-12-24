@@ -143,6 +143,9 @@ export function topicOf(e: GameEvent, seat: number): string | null {
     case 'took-city':
     case 'lost-city':
       return `${e.turn}.city.${e.at}`;
+    case 'ally-war':
+      // The same war as the attacker hears of.
+      return `${e.turn}.war.${both(e.seat)}`;
     case 'war':
     case 'peace':
     case 'deal':

@@ -31,6 +31,13 @@ describe('messages on the phone', () => {
     const full = Array.from({ length: 40 }, (_, i) => m(i + 1, 1, 0));
     expect(merge(s, { all: true, messages: full }, 40, 0).more).toEqual([1]);
   });
+  it('leaves out a changed message from before a gap, until the player asks for it', () => {
+    const page = Array.from({ length: 40 }, (_, i) => m(i + 61, 1));
+    const s = merge(NO_CHAT, { all: true, messages: page }, 200, 0);
+    const reacted = { messages: [m(20, 1, EVERYONE, { marks: { 2: '👍' } })] };
+    expect(merge(s, reacted, 210, 0).messages).toHaveLength(40);
+    expect(merge(s, reacted, 210, 0, true).messages).toHaveLength(41);
+  });
   it('hides muted players and does not count them', () => {
     const s = merge(NO_CHAT, { all: true, messages: [m(1, 1), m(2, 2), m(3, 1, 0)], muted: [1] }, 5, 0);
     expect(conversation(s, 0, EVERYONE).map((x) => x.from)).toEqual([2]);

@@ -18,7 +18,11 @@ function topicFor(e: GameEvent, view: View): string | null {
       ? e.from
       : e.type === 'lost-city'
         ? e.to
-        : e.type === 'war' || e.type === 'peace' || e.type === 'deal' || e.type === 'pact'
+        : e.type === 'war' ||
+            e.type === 'ally-war' ||
+            e.type === 'peace' ||
+            e.type === 'deal' ||
+            e.type === 'pact'
           ? e.seat
           : null;
   const others = view.players.filter(

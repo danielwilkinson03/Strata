@@ -40,7 +40,8 @@ export function readChoices(saved: unknown): SavedChoices {
   return {
     on: on ?? DEFAULT_CHOICES.on,
     hours: hours ?? old,
-    chat: chat ?? DEFAULT_CHOICES.chat,
+    // Whoever had switched notifications off before there were messages wants none about them either.
+    chat: chat ?? on ?? DEFAULT_CHOICES.chat,
     chosen: chosen ?? {},
   };
 }

@@ -35,6 +35,9 @@ describe('news to react to', () => {
     expect(topic(3, { type: 'war', seat: 1, byMe: true })).toBe(
       topic(1, { type: 'war', seat: 3, byMe: false }),
     );
+    expect(topic(0, { type: 'ally-war', ally: 2, seat: 1 })).toBe(
+      topic(1, { type: 'war', seat: 0, byMe: false }),
+    );
     expect(topic(0, { type: 'took-city', city: 'Rome', from: 1, at: 7 })).toBe(
       topic(1, { type: 'lost-city', city: 'Rome', to: 0, at: 7 }),
     );

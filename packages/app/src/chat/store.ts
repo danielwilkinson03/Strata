@@ -3,8 +3,8 @@ import type { ChatMessage, ChatNews, Mark } from '@strata/match';
 import { CHAT_PAGE, conversationOf, unread } from '@strata/match';
 
 export interface ChatState {
-  /** Whether the server has sent everything once. */
-  loaded: boolean;
+  /** How often the server has sent everything, which it does for each new connection. */
+  rounds: number;
   /** Oldest first. */
   messages: readonly ChatMessage[];
   /** Who reacted to which news, by topic and then by seat. */
@@ -17,7 +17,7 @@ export interface ChatState {
   stamps: ReadonlyMap<string, number>;
 }
 export const NO_CHAT: ChatState = {
-  loaded: false,
+  rounds: 0,
   messages: [],
   cheers: {},
   muted: [],
@@ -26,8 +26,8 @@ export const NO_CHAT: ChatState = {
   stamps: new Map(),
 };
 
-/** Adds what the server sent at `at` to the player in `seat`. */
-export function merge(old: ChatState, news: ChatNews, at: number, seat: number): ChatState {
+/** Adds what the server sent at `at` to the player in `seat`. `asked` is set for older messages they asked for. */
+export function merge(old: ChatState, news: ChatNews, at: number, seat: number, asked = false): ChatState {
   const stamps = new Map(old.stamps);
   const fresh = (key: string): boolean => {
     if (at < (stamps.get(key) ?? 0)) return false;
@@ -39,7 +39,14 @@ export function merge(old: ChatState, news: ChatNews, at: number, seat: number):
   const messages = new Map(
     old.messages.filter((m) => !news.all || late(`m ${m.id}`)).map((m) => [m.id, m] as const),
   );
-  for (const m of news.messages ?? []) if (fresh(`m ${m.id}`)) messages.set(m.id, m);
+  // A reaction to a message from before those on this phone. Adding it would hide the gap in between.
+  const tooOld = (m: ChatMessage): boolean => {
+    const where = conversationOf(m, seat);
+    if (news.all || asked || !old.more.includes(where)) return false;
+    const oldest = old.messages.find((o) => conversationOf(o, seat) === where);
+    return !!oldest && m.at < oldest.at;
+  };
+  for (const m of news.messages ?? []) if (!tooOld(m) && fresh(`m ${m.id}`)) messages.set(m.id, m);
 
   const sizes = new Map<number, number>();
   if (news.all)
@@ -58,7 +65,7 @@ export function merge(old: ChatState, news: ChatNews, at: number, seat: number):
     cheers[topic] = mark ? { ...rest, [by]: mark } : rest;
   }
   return {
-    loaded: old.loaded || !!news.all,
+    rounds: old.rounds + (news.all ? 1 : 0),
     messages: [...messages.values()].sort((a, b) => a.at - b.at),
     cheers,
     muted: news.muted && fresh('muted') ? news.muted : old.muted,

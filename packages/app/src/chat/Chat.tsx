@@ -1,5 +1,5 @@
 import { CIVS, type View } from '@strata/engine';
-import { type ChatMessage, EVERYONE, LONGEST_MESSAGE, MARKS, type Mark } from '@strata/match';
+import { type ChatMessage, conversationOf, EVERYONE, LONGEST_MESSAGE, MARKS, type Mark } from '@strata/match';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Place } from '../screens/game/shared.ts';
 import { plural } from '../text.ts';
@@ -135,12 +135,16 @@ export function ChatSheet({
   const [picked, setPicked] = useState<number | null>(first ?? null);
   // Opens on what is new. Decided once, so that a later message does not switch the conversation.
   useEffect(() => {
-    if (picked !== null || !chat.loaded) return;
+    if (picked !== null || !chat.rounds) return;
     setPicked([EVERYONE, ...friends.map((f) => f.seat)].find((w) => waiting.has(w)) ?? EVERYONE);
   });
   const which = picked ?? EVERYONE;
+  const onShow = useRef(which);
+  onShow.current = which;
   const friend = friends.find((f) => f.seat === which);
   const messages = conversation(chat, seat, which);
+  /** Also counts what a muted player wrote, or a page of theirs would be the end of the road. */
+  const oldest = chat.messages.find((m) => conversationOf(m, seat) === which);
   const muted = !!friend && chat.muted.includes(friend.seat);
 
   const [chosen, setChosen] = useState<string | null>(null);
@@ -165,7 +169,7 @@ export function ChatSheet({
     // Kept if it failed, or if the player typed on meanwhile.
     if (!sent || chat.drafts.get(which) !== draft) return;
     chat.drafts.delete(which);
-    setText('');
+    if (onShow.current === which) setText('');
   };
 
   // The newest message stays in view, unless the player has scrolled up to read.
@@ -207,9 +211,10 @@ export function ChatSheet({
   const newest = messages.findLast((m) => m.from !== seat);
   const read = onScreen && !place.covered && picked !== null && waiting.has(which) ? newest?.id : undefined;
   const { send } = chat;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tried again whenever a lost connection returns
   useEffect(() => {
     if (read) void send({ do: 'seen', message: read });
-  }, [read, send]);
+  }, [read, send, chat.rounds]);
 
   const label = (name: string, where: number) => {
     const n = waiting.get(where);
@@ -342,14 +347,13 @@ export function ChatSheet({
           {plural(quiet.length, 'their tab', 'their tabs').replace(/^\d+ /, '')}.
         </p>
       )}
-      {chat.more.includes(which) && messages[0] && (
+      {chat.more.includes(which) && oldest && (
         <button
           type="button"
           className="big quiet"
           onClick={() => {
-            const { id } = messages[0]!;
-            top.current = id;
-            void chat.earlier(which, id);
+            top.current = messages[0]?.id ?? null;
+            void chat.earlier(which, oldest.id);
           }}
         >
           Earlier messages
