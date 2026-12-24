@@ -587,9 +587,12 @@ export class MapView {
       const to = tilePoint(g, f.at);
       const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
       const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
-      // Aircraft fire from their own model.
-      const flies = !!type && domainOf(type) === 'air';
-      const kind = flies
+      // Aircraft and rocket launchers show the shot leaving as part of their own model.
+      const own =
+        !!type &&
+        (domainOf(type) === 'air' ||
+          (/^(rocket-artillery|missile-launcher)$/.test(type) && hasModel(`units/${type}`)));
+      const kind = own
         ? 'own'
         : /archer|crossbow/.test(type)
           ? 'arrow'

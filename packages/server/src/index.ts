@@ -5,6 +5,7 @@ import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
 import type { Reply } from './match-object.ts';
+import { readAlertChange } from './reminders.ts';
 
 export { BackupObject } from './backup-object.ts';
 export { MatchObject } from './match-object.ts';
@@ -47,24 +48,27 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
 async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname, searchParams } = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (pathname === '/api/health') return json({ ok: true, rules: env.RULES_VERSION ?? null });
+  if (pathname === '/api/health')
+    return json({ ok: true, rules: env.RULES_VERSION ?? null, release: env.RELEASE ?? null });
   const chore = /^\/api\/backups\/(status|check|restore)$/.exec(pathname)?.[1];
   if (chore) return manageBackups(request, env, chore);
 
   const route =
-    /^\/api\/(?:(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
+    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
-  // An app with other rules could show nonsense or crash, so it is told to update before anything else.
-  if (env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION) return fail('update-needed', 426);
+  // An app with other rules could show nonsense or crash, so it is told to update before anything else. It can
+  // still sign its phone out of notifications.
+  if (!route[1] && env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION)
+    return fail('update-needed', 426);
   const account = await whoIs(request, env);
   if (!account) return fail('sign-in-needed', 401);
   const { uid } = account;
   const owner = isOwner(account, env);
   const people = env.PEOPLE.getByName('everyone');
   const standing = owner ? 'friend' : await people.standing(uid);
-  const [, peoplePath, person, id, verb] = route;
+  const [, alertsPath, peoplePath, person, id, verb] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
   /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
@@ -72,7 +76,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
   };
 
-  const listing = request.method === 'GET' && !id;
+  const listing = request.method === 'GET' && !id && !alertsPath;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
     if (listing) return json({ me: { member: false, owner: false }, matches: [] });
@@ -80,6 +84,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail('not-invited', 403);
   }
   const user = env.USERS.getByName(uid);
+  if (alertsPath) {
+    if (request.method === 'GET') return json({ alerts: await user.alerts() });
+    const change = request.method === 'POST' ? readAlertChange(await readBody(request)) : null;
+    if (!change) return fail('bad-request', 400);
+    if (change.phone) {
+      // Whoever used this phone before must not have their notifications shown to this player.
+      const before = await people.claimPhone(change.phone, uid);
+      if (before) await env.USERS.getByName(before).changeAlerts({ forget: change.phone });
+    }
+    return json({ alerts: await user.changeAlerts(change) });
+  }
 
   if (request.method === 'GET') {
     if (!id) {
