@@ -152,15 +152,31 @@ const settled = () => new Promise((done) => setTimeout(done, 20));
 
 describe('backups', () => {
   it('copies each change out within a minute, encrypted, with nothing readable in it', async () => {
-    const id = await newMatch('ann', 'ben');
-    await confirm('ann', id, 1);
-    await confirm('ben', id, 1);
+    const id = await newMatch('annabelle1815', 'benedict1791');
+    await confirm('annabelle1815', id, 1);
+    await confirm('benedict1791', id, 1);
     await settled();
     await later();
     expect(await automation('status')).toMatchObject({ state: 'ok', problems: [], matches: 1, waiting: 0 });
     expect(google.copies).toHaveLength(2);
-    const filed = JSON.stringify([...google.docs]);
-    for (const secret of [id, 'ann', 'dev:', 'rome', 'blitz', '"turn"']) expect(filed).not.toContain(secret);
+    // What is readable: everything but the sealed data itself, which is random and can hold any short word.
+    const sealed: string[] = [];
+    const readable = JSON.stringify([...google.docs], (key, value) => {
+      if (key !== 'bytesValue') return value;
+      sealed.push(value);
+      return '';
+    });
+    expect(sealed).toHaveLength(2);
+    const secrets = [id, 'annabelle1815', 'benedict1791'];
+    for (const secret of [...secrets, 'dev:', 'rome', 'blitz', '"turn"'])
+      expect(readable).not.toContain(secret);
+    // These are too long to turn up by chance. Packing would also hide them, so prove that it is locked as well.
+    for (const data of sealed) {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      for (const secret of secrets) expect(atob(data)).not.toContain(secret);
+      const unpacked = new Blob([bytes.slice(13)]).stream().pipeThrough(new DecompressionStream('gzip'));
+      await expect(new Response(unpacked).text()).rejects.toThrow();
+    }
     // Nothing new, so nothing more is sent.
     const { commits } = google;
     await later(7 * 3_600_000);
