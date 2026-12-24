@@ -9,7 +9,7 @@ import {
   secureRng,
   VICTORY_IDS,
 } from '@strata/engine';
-import { cleanName, isCiv, isSpeed, parseChat } from '@strata/match';
+import { cleanName, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
@@ -68,7 +68,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (chore) return manageBackups(request, env, chore);
 
   const route =
-    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live))?)?)$/.exec(
+    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday))$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
@@ -82,7 +82,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const owner = isOwner(account, env);
   const people = env.PEOPLE.getByName('everyone');
   const standing = owner ? 'friend' : await people.standing(uid);
-  const [, alertsPath, peoplePath, person, id, verb] = route;
+  const [, alertsPath, peoplePath, person, id, verb, holidayPath] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
   /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
@@ -90,10 +90,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
   };
 
-  const listing = request.method === 'GET' && !id && !alertsPath;
+  const listing = request.method === 'GET' && !id && !alertsPath && !holidayPath;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
-    if (listing) return json({ me: { member: false, owner: false }, matches: [] });
+    if (listing) return json({ me: { member: false, owner: false, holiday: null }, matches: [] });
     if (standing === 'removed' || request.method !== 'POST' || verb !== 'join')
       return fail('not-invited', 403);
   }
@@ -110,11 +110,23 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ alerts: await user.changeAlerts(change) });
   }
 
+  if (holidayPath) {
+    const body = request.method === 'POST' ? await readBody(request) : null;
+    const holiday = parseHoliday(body?.holiday, Date.now());
+    if (holiday === undefined) return fail('bad-request', 400);
+    await user.setHoliday(holiday);
+    await shareHoliday(env, uid, await user.matches(100_000));
+    return json({ holiday: await user.holiday() });
+  }
+
   if (request.method === 'GET') {
     if (!id) {
       const ids = await user.matches();
       const found = await Promise.all(ids.map((m) => env.MATCHES.getByName(m).summary(uid)));
-      return json({ me: { member: true, owner }, matches: found.filter((m) => m !== null) });
+      return json({
+        me: { member: true, owner, holiday: await user.holiday() },
+        matches: found.filter((m) => m !== null),
+      });
     }
     const match = env.MATCHES.getByName(id);
     if (!verb) return answer(await match.look(uid));
@@ -151,6 +163,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       // Coming back to a running match keeps the name already on the friends list.
       if (standing !== 'friend' || reply.update?.kind === 'lobby') await people.admit(uid, name);
       await user.addMatch(matchId);
+      if (await user.holiday()) await shareHoliday(env, uid, [matchId]);
       await dropIfRemoved(match);
     }
     return answer(reply);
@@ -163,6 +176,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (result.ok && !update) await user.removeMatch(id);
     return result.ok ? json({ ok: true }) : fail(result.error, STATUS[result.error] ?? 409);
   }
+  if (verb === 'night') return answer(await match.setNight(uid, { id: body.id, change: body.change }));
   if (verb === 'act')
     return answer(await match.act(uid, { id: body.id, turn: body.turn, action: body.action }));
   if (verb === 'chat') {
@@ -174,6 +188,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
       : fail(reply.error, STATUS[reply.error] ?? 409);
   }
   return fail('not-found', 404);
+}
+
+/**
+ * Tells matches about a player's days away. If those change meanwhile, it goes round again, so that every match
+ * ends up with the newest. If this is cut short, the app asks again.
+ */
+async function shareHoliday(env: Env, uid: string, matches: string[]): Promise<void> {
+  const user = env.USERS.getByName(uid);
+  for (;;) {
+    const holiday = await user.holiday();
+    await Promise.all(matches.map((m) => env.MATCHES.getByName(m).setHoliday(uid, holiday)));
+    if (sameHoliday(await user.holiday(), holiday)) return;
+  }
 }
 
 /** Only ever called for the owner. */

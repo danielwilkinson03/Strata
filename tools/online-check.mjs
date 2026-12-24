@@ -111,8 +111,29 @@ try {
   const turnOn = ann.getByRole('button', { name: 'Turn on notifications' });
   await turnOn.tap();
   await turnOn.waitFor({ state: 'detached' });
+  // They agree on a match night before they begin.
+  await ann.getByRole('button', { name: '10 minutes', exact: true }).tap();
+  await ann.getByRole('button', { name: 'Suggest a match night' }).tap();
+  await ben.getByText('Ann would like a match night: 10 minutes a turn').waitFor();
+  await ben.getByRole('button', { name: 'Join in' }).scrollIntoViewIfNeeded();
+  await ben.screenshot({ path: path('shots/19-night-lobby.png') });
+  await ben.getByRole('button', { name: 'Join in' }).tap();
+  await ann.getByText('It begins with the match').waitFor();
   await ann.getByRole('button', { name: 'Start match' }).tap();
   await Promise.all([turnIs(ann, 1), turnIs(ben, 1)]);
+
+  await Promise.all([ann, ben].map((p) => p.locator('.when .countdown', { hasText: /^9:\d\d$/ }).waitFor()));
+  const nightSheet = async (page) => {
+    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('button', { name: /^Match night/ }).tap();
+  };
+  await nightSheet(ann);
+  await ann.getByRole('button', { name: 'End match night' }).tap();
+  await ann.waitForTimeout(400);
+  await ann.screenshot({ path: path('shots/19-night-on.png') });
+  await ann.getByRole('button', { name: 'End it' }).tap();
+  await ben.getByText('The match night is over').waitFor();
+  await ann.getByRole('button', { name: 'Close', exact: true }).tap();
 
   await endTurn(ann);
   await ann.getByText('Waiting for Ben').waitFor();
@@ -125,6 +146,18 @@ try {
   await ann.getByRole('button', { name: 'Close', exact: true }).tap();
   await endTurn(ben);
   await Promise.all([turnIs(ann, 2), turnIs(ben, 2)]);
+  // With the night over, a turn has 12 hours again. Then Ben suggests another, and Ann turns it down.
+  await ann.getByText('12 h left').waitFor();
+  await nightSheet(ben);
+  await ben.getByRole('button', { name: 'Suggest a match night' }).tap();
+  await ben.getByText('Waiting for Ann to agree').waitFor();
+  await ann.getByText('Ben would like a match night: 5 minutes a turn').waitFor();
+  await ann.waitForTimeout(400);
+  await ann.screenshot({ path: path('shots/19-night-offer.png') });
+  await ann.getByRole('button', { name: 'Not now' }).tap();
+  await ben.getByRole('button', { name: 'Suggest a match night' }).waitFor();
+  await ben.screenshot({ path: path('shots/19-night-choice.png') });
+  await ben.getByRole('button', { name: 'Close', exact: true }).tap();
 
   // Ann and Ben write to each other.
   const openChat = (page) => page.getByRole('button', { name: /^Messages/ }).tap();
@@ -258,6 +291,40 @@ try {
   await ben.getByRole('button', { name: /Ann, Ben/ }).tap();
   await turnIs(ben, 4);
 
+  // Ben sets days away from today. Ann sees until when, and no longer waits. Then he comes back early.
+  await closeMatch(ben);
+  await ben.getByRole('button', { name: /^Days away/ }).tap();
+  const inDays = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => `${v}`.padStart(2, '0')).join('-');
+  };
+  await ben.getByLabel('Last day').fill(inDays(-1));
+  await ben.getByText('The last day has to be today or later').waitFor();
+  if (await ben.getByRole('button', { name: 'Save' }).isEnabled())
+    throw new Error('Days in the past can be saved');
+  await ben.getByLabel('Last day').fill(inDays(5));
+  await ben.screenshot({ path: path('shots/20-days-away.png') });
+  await ben.getByRole('button', { name: 'Save' }).tap();
+  await ben.getByRole('button', { name: /A bot is playing for you until the end of/ }).waitFor();
+  await ben.screenshot({ path: path('shots/20-days-away-list.png') });
+  await ann.getByRole('button', { name: 'More', exact: true }).tap();
+  await ann.getByText('A bot is playing for Ben until the end of').waitFor();
+  await ann.waitForTimeout(400);
+  await ann.screenshot({ path: path('shots/20-friend-away.png') });
+  await ann.getByRole('button', { name: 'Close', exact: true }).tap();
+  await endTurn(ann);
+  await turnIs(ann, 5);
+  await ben.getByRole('button', { name: /Ann, Ben/ }).tap();
+  await ben.getByText('You have days away').waitFor();
+  await ben.waitForTimeout(400);
+  await ben.screenshot({ path: path('shots/20-days-away-match.png') });
+  await ben.getByRole('button', { name: /^I’m back/ }).tap();
+  await ben.getByText('You have days away').waitFor({ state: 'detached' });
+  await endTurn(ann);
+  await Promise.all([turnIs(ann, 6), turnIs(ben, 6)]);
+  await ann.getByRole('button', { name: /Waiting for Ben/ }).waitFor({ state: 'detached' });
+
   // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
   await closeMatch(ann);
   // Every answer after the first is slow. One that arrives late must not cancel what Ann is doing.
@@ -276,7 +343,7 @@ try {
   await ann.getByRole('button', { name: 'Let back in' }).waitFor();
   await ben.getByText('You need a match code from a friend').waitFor();
   console.log(
-    'Two phones created, joined and played an online match, including messages, a lost connection, leaving, coming back and being removed.',
+    'Two phones created, joined and played an online match, including a match night, messages, a lost connection, days away, leaving, coming back and being removed.',
   );
 } catch (error) {
   const pages = browser?.contexts().flatMap((c) => c.pages()) ?? [];

@@ -13,6 +13,8 @@ Five countries start in an early era and grow through history into the future ov
 - Actions that affect only a player's own country can take effect at once, and are then final. <!-- verify -->
 - Once all players have confirmed, the match moves to the next turn.
 - Each player has 12 hours to confirm a turn, counted from when the turn starts, at every match speed. After that a bot finishes and confirms the turn for them, and they take over again from the next turn.
+- Match nights are the one exception. Players who sit down together can agree on a few minutes a turn, 5 unless they choose otherwise. Every real player taking part has to agree, and any of them can end it, after which the next turn has 12 hours again.
+- Players can mark days on which they are away. A bot then plays for them in all their matches, so nobody waits, and they take over again from the first turn after those days. They can come back early.
 - A confirmed turn cannot be reopened.
 - Players may take several turns spread through a day, or sit down together and play turns back-to-back. Both must work well, so the next turn should start promptly after the last player confirms.
 
