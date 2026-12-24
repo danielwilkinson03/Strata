@@ -17,6 +17,7 @@ export * from './content/perks.ts';
 export * from './content/policies.ts';
 export * from './content/specialists.ts';
 export * from './content/speeds.ts';
+export * from './content/strengths.ts';
 export * from './content/techs.ts';
 export * from './content/terrain.ts';
 export * from './content/towns.ts';

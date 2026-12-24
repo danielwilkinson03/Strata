@@ -32,11 +32,11 @@ export function Lobby(props: {
         <Countries
           chosen={me.civ}
           taken={lobby.seats.flatMap((s, i) => (s.civ && i !== lobby.you ? [s.civ] : []))}
-          onChoose={(civ) => {
-            props.onChange(me.name, civ);
-            setChoosing(false);
-          }}
+          onChoose={(civ) => props.onChange(me.name, civ)}
         />
+        <button type="button" className="big" onClick={() => setChoosing(false)}>
+          Done
+        </button>
       </main>
     );
   return (

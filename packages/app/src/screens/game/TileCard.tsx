@@ -1,4 +1,5 @@
 import {
+  ABILITIES,
   FEATURES,
   IMPROVEMENTS,
   isFloodplain,
@@ -57,7 +58,7 @@ export function TileCard(props: {
         }
       />
       <p className="numbers">
-        <Yields of={tileYields(tile, view.you.techs)} />
+        <Yields of={tileYields(tile, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land)} />
       </p>
       {tile.r && (
         <p>

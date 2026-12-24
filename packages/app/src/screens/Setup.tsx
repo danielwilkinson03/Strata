@@ -14,11 +14,12 @@ import {
   type VictoryId,
   type World,
 } from '@strata/engine';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import { Strengths } from './Strengths.tsx';
 import { WorldPicker } from './WorldPicker.tsx';
 
 const NAME = 'strata.name';
@@ -172,18 +173,25 @@ export function Countries(props: {
           <strong>Surprise me</strong>
         </button>
         {CIV_IDS.map((c) => (
-          <button
-            type="button"
-            key={c}
-            className="civ"
-            aria-pressed={chosen === c}
-            disabled={taken.includes(c)}
-            onClick={() => onChoose(c)}
-          >
-            <i style={{ background: CIVS[c].colours[0], borderColor: CIVS[c].colours[1] }} />
-            <strong>{CIVS[c].name}</strong>
-            <span>{taken.includes(c) ? 'Taken' : CIVS[c].leader}</span>
-          </button>
+          <Fragment key={c}>
+            <button
+              type="button"
+              className="civ"
+              aria-pressed={chosen === c}
+              disabled={taken.includes(c)}
+              onClick={() => onChoose(c)}
+            >
+              <i style={{ background: CIVS[c].colours[0], borderColor: CIVS[c].colours[1] }} />
+              <strong>{CIVS[c].name}</strong>
+              <span>{taken.includes(c) ? 'Taken' : CIVS[c].leader}</span>
+            </button>
+            {chosen === c && (
+              <div className="chosen">
+                <h3>What makes {CIVS[c].name} special</h3>
+                <Strengths civ={c} />
+              </div>
+            )}
+          </Fragment>
         ))}
       </div>
     </fieldset>

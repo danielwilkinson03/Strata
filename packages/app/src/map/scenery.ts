@@ -216,7 +216,7 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 0.85);
     return place;
   });
-  const walls = !!c.own?.buildings.some((x) => /wall|castle/.test(x));
+  const walls = !!c.own?.buildings.some((x) => /wall|castle|ostrog/.test(x));
   if (walls && era < 5) put('cities/walls', 0, 0, 0);
   const count = Math.min(spots.length, 5 + Math.round(c.size * 1.9));
   spots.slice(0, count).forEach((s, i) => {

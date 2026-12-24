@@ -34,6 +34,8 @@ describe('hidden information', () => {
   it('does not change a view when anything out of sight changes', () => {
     const s = newMatch(5);
     playTo(s, 60);
+    // A partner who loses what they were sending can no longer send it, and that is no secret.
+    s.flows = [];
     const before = JSON.stringify(viewFor(s, 0));
     const view = viewFor(s, 0);
     const shown = new Set(view.units.map((u) => u.id));

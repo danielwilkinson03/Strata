@@ -68,7 +68,7 @@ export interface Empire {
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
-  const society = player ? effectsOf(player.society, state.turn) : sumEffects([]);
+  const society = player ? effectsOf(player, state.turn) : sumEffects([]);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -124,7 +124,7 @@ export function happinessOf(city: City, empire: Empire): Happiness {
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
 export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number {
   const player = state.players[city.owner];
-  let sum = residentDefence(city.people) + (player ? defenceOf(player.society, state.turn) : 0);
+  let sum = residentDefence(city.people) + (player ? defenceOf(player, state.turn) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
   for (const c of Object.values(state.cities))
@@ -201,7 +201,7 @@ export const tradeRange = (techs: readonly TechId[]): number =>
 export const routeLimit = (
   techs: readonly TechId[],
   cities: readonly Pick<City, 'buildings' | 'wonders'>[],
-  /** From government, policies and beliefs. */
+  /** From the country's ability, government, policies and beliefs. */
   extra: number,
 ): number =>
   extra +
@@ -217,10 +217,19 @@ export const routeLimit = (
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 
 /** What a route brings to the city it starts from. Foreign routes pay in gold and ideas, home ones in goods. */
-export function routeYields(foreign: boolean, endSize: number, era: number): Partial<Yields> {
+export function routeYields(
+  foreign: boolean,
+  endSize: number,
+  era: number,
+  /** What the country adds to its foreign routes. */
+  abroad: Partial<Yields> = {},
+): Partial<Yields> {
   const scale = 1 + era * 0.15;
   return foreign
-    ? { gold: tenth((3 + endSize * 0.3) * scale), science: tenth((1 + endSize * 0.15) * scale) }
+    ? addYields(addYields(noYields(), abroad), {
+        gold: tenth((3 + endSize * 0.3) * scale),
+        science: tenth((1 + endSize * 0.15) * scale),
+      })
     : { food: tenth((1 + endSize * 0.12) * scale), production: tenth((1 + endSize * 0.12) * scale) };
 }
 /** Gold the other country earns from each route that ends in its city. */
@@ -228,10 +237,11 @@ export const HOST_GOLD = 2;
 
 /** Every city this one could trade with, from what the player knows. */
 export function tradePartners(
-  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat'>,
+  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'turn'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
+  const { abroad } = effectsOf({ civ: view.players[view.seat]!.civ, society: view.you.society }, view.turn);
   return view.cities
     .filter(
       (c) =>
@@ -242,7 +252,7 @@ export function tradePartners(
     )
     .map((city) => {
       const foreign = city.owner !== view.seat;
-      return { city, foreign, yields: routeYields(foreign, city.size, view.you.era) };
+      return { city, foreign, yields: routeYields(foreign, city.size, view.you.era, abroad) };
     });
 }
 export const inRange = (grid: Grid, a: number, b: number, range: number): boolean =>

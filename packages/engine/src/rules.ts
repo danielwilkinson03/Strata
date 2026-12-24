@@ -1,6 +1,7 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
-import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { BUILDING_IDS, BUILDINGS, hasBuilding, isBuildingOf } from './content/buildings.ts';
+import { type LandBonus, onLand } from './content/effects.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { TECH_IDS, type TechId, techCost, techDef } from './content/techs.ts';
@@ -16,7 +17,7 @@ import {
   terrainDef,
   type Yields,
 } from './content/terrain.ts';
-import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
+import { isUnitOf, UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
@@ -101,19 +102,20 @@ export function replacementFor(
   type: UnitTypeId,
   supply = supplyOf(state, city.owner),
 ): UnitTypeId | null {
-  const { techs } = state.players[city.owner]!;
-  const ready = upgradesOf(type).filter(
+  const { techs, civ } = state.players[city.owner]!;
+  const ready = upgradesOf(type, civ).filter(
     (id) => has(techs, UNITS[id].tech) && canSupply(state, city, id, supply),
   );
   return ready.at(-1) ?? null;
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
-  const techs = state.players[city.owner]!.techs;
+  const { techs, civ } = state.players[city.owner]!;
   const { unit, building, wonder, project } = parseItem(item);
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
   if (unit) {
     const def = UNITS[unit];
+    if (!isUnitOf(civ, unit)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
     if (def.domain === 'sea' && !coastal()) return false;
@@ -123,8 +125,8 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   }
   if (building) {
     const def = BUILDINGS[building];
-    if (city.buildings.includes(building) || !has(techs, def.tech)) return false;
-    if (def.needs && !(city.buildings as string[]).includes(def.needs)) return false;
+    if (!isBuildingOf(civ, building) || hasBuilding(city.buildings, building)) return false;
+    if (!has(techs, def.tech) || (def.needs && !hasBuilding(city.buildings, def.needs))) return false;
     return !def.coastal || coastal();
   }
   if (wonder) {
@@ -147,7 +149,12 @@ export function makeable(state: GameState, city: City, supply = supplyOf(state, 
 export const isFloodplain = (tile: Tile | ViewTile): boolean => tile.t === 'desert' && !!tile.rv && !tile.h;
 
 /** Yields of one tile for a player with these technologies. */
-export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
+export function tileYields(
+  tile: Tile | ViewTile,
+  techs: readonly TechId[],
+  /** What the country that works it adds. */
+  bonus: readonly LandBonus[] = [],
+): Yields {
   // Nobody can work land covered in fallout.
   if (tile.x) return noYields();
   if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
@@ -163,6 +170,7 @@ export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yie
     if (tile.i === 'farm' && tile.rv && techs.includes('irrigation')) addYields(out, { food: 1 });
     if (def.later && techs.includes(def.later.tech)) addYields(out, def.later.yields);
   }
+  for (const b of bonus) if (onLand(tile, b.on)) addYields(out, b.yields);
   return out;
 }
 
@@ -292,9 +300,9 @@ export function stepsThisTurn(costs: readonly number[], moves: number): number {
 export const foodNeeded = (size: number, speed: SpeedId): number =>
   scaled(14 + 7 * (size - 1) + (size - 1) ** 1.6, speed);
 
-/** Culture a city needs to claim its next tile, after claiming this many. */
-export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
-  scaled(12 + 9 * claimed ** 1.25, speed);
+/** Culture a city needs to claim its next tile, after claiming this many. `off` is a percentage taken off. */
+export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
+  scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
 export const cityMaxHp = (state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number =>
   100 + 3 * cityDefence(state, city);

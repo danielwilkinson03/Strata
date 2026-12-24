@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
 import { itemName, orderText, plural, signed } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
+import { Strengths } from '../Strengths.tsx';
 import type { Place } from './shared.ts';
 
 const PARTS: Record<keyof ScoreParts, string> = {
@@ -36,7 +37,7 @@ export function Country({
   go,
   ...place
 }: Place & { view: View; go: (s: Selection, at: number) => void }) {
-  const [tab, setTab] = useState<'cities' | 'units' | 'score'>('cities');
+  const [tab, setTab] = useState<'cities' | 'units' | 'strengths' | 'score'>('cities');
   const { you } = view;
   const cities = view.cities.filter((c) => c.own);
   const units = view.units
@@ -61,6 +62,7 @@ export function Country({
             tabs={[
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
+              ['strengths', 'Strengths'],
               ['score', `Score ${view.players[view.seat]!.score ?? 0}`],
             ]}
           />
@@ -99,6 +101,9 @@ export function Country({
         ) : (
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
+      {tab === 'strengths' && (
+        <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+      )}
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />

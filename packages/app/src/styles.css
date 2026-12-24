@@ -197,6 +197,31 @@ input {
   border-radius: 50%;
   border: 3px solid;
 }
+/* Opens under the row of the chosen country, and the next country fills the gap beside it. */
+.civs {
+  grid-auto-flow: dense;
+}
+.chosen {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+.chosen h3 {
+  margin: 6px 0 0;
+}
+.strengths .row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.strengths .row > div {
+  flex: 1;
+  min-width: 0;
+}
+.strengths p {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: var(--soft);
+}
 .code {
   font-size: 1.875rem;
   letter-spacing: 0.06em;

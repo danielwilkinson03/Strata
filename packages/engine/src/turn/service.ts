@@ -11,10 +11,11 @@ type Career = Pick<Unit, 'type' | 'xp' | 'perks'>;
 /** Promotions this unit may choose from now. Empty when it has none to choose. */
 export function perkChoices(u: Career): PerkId[] {
   if (levelOf(u.xp) <= u.perks.length) return [];
-  const { role } = UNITS[u.type];
+  const { role, knows = [] } = UNITS[u.type];
+  const has = (id: PerkId) => u.perks.includes(id) || knows.includes(id);
   return PERK_IDS.filter((id) => {
     const { roles, needs } = PERKS[id];
-    return !u.perks.includes(id) && roles.includes(role) && (!needs || u.perks.includes(needs));
+    return !has(id) && roles.includes(role) && (!needs || has(needs));
   });
 }
 
@@ -33,12 +34,12 @@ export function resolvePromotions(state: GameState): void {
 export const upgradeCost = (from: UnitTypeId, to: UnitTypeId, speed: GameState['speed']): number =>
   scaled(15 + Math.max(0, UNITS[to].cost - UNITS[from].cost) * 0.6, speed);
 
-type Needs = { techs: Player['techs']; supply: Supply; onOwnLand: boolean };
+type Needs = { civ: Player['civ']; techs: Player['techs']; supply: Supply; onOwnLand: boolean };
 
 /** Everything this unit could become today. It must be on its own country's land or in port. */
 export function upgradesFor(facts: Needs, type: UnitTypeId): UnitTypeId[] {
   if (!facts.onOwnLand) return [];
-  return upgradesOf(type).filter((id) => {
+  return upgradesOf(type, facts.civ).filter((id) => {
     const { tech, resource } = UNITS[id];
     if (tech && !facts.techs.includes(tech)) return false;
     // A unit already using the resource only passes its share on.
@@ -83,6 +84,7 @@ export function upgradeOffer(
   const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
   const to = upgradesFor(
     {
+      civ: view.players[view.seat]!.civ,
       techs: view.you.techs,
       supply: supplyLeft(others, view.you.supply),
       onOwnLand: view.tiles[u.at]?.o === view.seat,
@@ -102,6 +104,7 @@ export function resolveUpgrades(state: GameState): void {
     const p = state.players[u.owner];
     if (!p) continue;
     const facts = {
+      civ: p.civ,
       techs: p.techs,
       supply: supplyOf(state, u.owner),
       onOwnLand: state.tiles[u.at]!.o === u.owner,

@@ -69,6 +69,7 @@ export function RivalUnitCard(props: {
   onClose: () => void;
 }) {
   const { view, unit } = props;
+  const skills = [...(UNITS[unit.type].knows ?? []), ...unit.perks];
   return (
     <section className="card">
       <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />
@@ -77,7 +78,7 @@ export function RivalUnitCard(props: {
         {hostile(view, unit.owner) ? 'at war with you' : 'at peace with you'}
       </p>
       <Numbers unit={unit} />
-      {unit.perks.length > 0 && <p>{unit.perks.map((p) => PERKS[p].name).join(', ')}</p>}
+      {skills.length > 0 && <p>{skills.map((p) => PERKS[p].name).join(', ')}</p>}
     </section>
   );
 }

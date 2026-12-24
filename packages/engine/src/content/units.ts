@@ -1,3 +1,6 @@
+import type { CivId } from './civs.ts';
+import { wiki } from './effects.ts';
+import type { PerkId } from './perks.ts';
 import type { TechId } from './techs.ts';
 import type { ResourceId } from './terrain.ts';
 
@@ -58,6 +61,16 @@ export interface UnitDef {
   nuke?: { range: number; blast: number };
   /** Chance to shoot down a nuclear weapon aimed within `guardsAir` range. */
   stopsNukes?: number;
+  /** Promotions it has from the start, on top of those it earns. */
+  knows?: readonly PerkId[];
+  /** Costs no upkeep. */
+  unpaid?: true;
+  /** Made by this country alone, instead of the unit it replaces. */
+  civ?: CivId;
+  replaces?: string;
+  /** The history behind it. States only what `sources` say. */
+  story?: string;
+  sources?: readonly string[];
 }
 
 const CIVIL = { kind: 'civilian', role: 'civilian', domain: 'land', strength: 0 } as const;
@@ -686,15 +699,354 @@ const DEFS = {
     resource: 'uranium',
     nuke: { range: 20, blast: 2 },
   },
+
+  // One for each country. Everyone else has the unit it replaces.
+  'light-chariot': {
+    ...LAND,
+    name: 'Light Chariot',
+    role: 'mounted',
+    cost: 55,
+    moves: 4,
+    strength: 26,
+    tech: 'wheel',
+    resource: 'horses',
+    upgrade: 'horseman',
+    civ: 'egypt',
+    replaces: 'chariot',
+    story:
+      'Egyptian chariots were built of flexible wood and leather. Each carried a driver and a warrior, armed with bow and spear. Chariots are thought to have come to Egypt with the Hyksos.',
+    sources: wiki('Chariotry_in_ancient_Egypt'),
+  },
+  legionary: {
+    ...LAND,
+    name: 'Legionary',
+    role: 'melee',
+    cost: 80,
+    moves: 2,
+    strength: 40,
+    tech: 'iron-working',
+    resource: 'iron',
+    upgrade: 'musketeer',
+    civ: 'rome',
+    replaces: 'swordsman',
+    story:
+      'Legionaries were citizen soldiers who came to enlist for 25 years. Recruits were taught discipline above all, and drilled twice a day while they trained.',
+    sources: wiki('Legionary'),
+  },
+  'mandekalu-cavalry': {
+    ...LAND,
+    name: 'Mandekalu Cavalry',
+    role: 'mounted',
+    cost: 140,
+    moves: 4,
+    strength: 52,
+    tech: 'stirrups',
+    resource: 'horses',
+    upgrade: 'cavalry',
+    civ: 'mali',
+    replaces: 'knight',
+    story:
+      'Mali kept a standing cavalry of about 10,000 by the reign of Mansa Musa. Horses were costly, so lords or the ruler supplied them. The riders fought with lances, sabres and long swords.',
+    sources: wiki('Military_history_of_the_Mali_Empire'),
+  },
+  samurai: {
+    ...LAND,
+    name: 'Samurai',
+    role: 'mounted',
+    cost: 140,
+    moves: 4,
+    strength: 47,
+    tech: 'stirrups',
+    resource: 'horses',
+    upgrade: 'cavalry',
+    knows: ['assault'],
+    civ: 'japan',
+    replaces: 'knight',
+    story:
+      'Samurai were Japan’s class of professional warriors, who served its lords. High-ranking samurai once fought mainly on horseback, with bows.',
+    sources: wiki('Samurai'),
+  },
+  chasqui: {
+    ...LAND,
+    name: 'Chasqui',
+    role: 'recon',
+    cost: 25,
+    moves: 5,
+    sight: 3,
+    strength: 8,
+    obsolete: 'flight',
+    crossesBorders: true,
+    civ: 'inca',
+    replaces: 'scout',
+    story:
+      'Chasquis were the messengers of the Inca Empire. They ran in relays between stations about 2.5 km apart, and could pass a message up to 300 km in a day.',
+    sources: wiki('Chasqui'),
+  },
+  longbowman: {
+    ...LAND,
+    name: 'Longbowman',
+    role: 'ranged',
+    cost: 125,
+    moves: 2,
+    strength: 27,
+    ranged: { strength: 42, range: 3 },
+    tech: 'guilds',
+    upgrade: 'gatling-gun',
+    civ: 'england',
+    replaces: 'crossbowman',
+    story:
+      'The English longbow was about 1.8 m long. Thousands of longbowmen helped England to defeat the armoured knights of France at Agincourt in 1415.',
+    sources: wiki('English_longbow'),
+  },
+  immortal: {
+    ...LAND,
+    name: 'Immortal',
+    role: 'spear',
+    cost: 55,
+    moves: 2,
+    strength: 28,
+    tech: 'bronze-working',
+    against: VS_HORSE,
+    upgrade: 'pikeman',
+    knows: ['resilience'],
+    civ: 'persia',
+    replaces: 'spearman',
+    story:
+      'The Immortals were both the imperial guard and a part of Persia’s standing army. There were always exactly 10,000, because anyone killed, wounded or sick was replaced at once.',
+    sources: wiki('Immortals_(Achaemenid_Empire)'),
+  },
+  'war-elephant': {
+    ...LAND,
+    name: 'War Elephant',
+    role: 'mounted',
+    cost: 85,
+    moves: 3,
+    strength: 40,
+    tech: 'horse-riding',
+    upgrade: 'knight',
+    civ: 'maurya',
+    replaces: 'horseman',
+    story:
+      'Chandragupta Maurya is said to have commanded about 9,000 war elephants. A board of the Mauryan war office looked after them, and a superintendent oversaw their training.',
+    sources: wiki('War_elephant'),
+  },
+  hoplite: {
+    ...LAND,
+    name: 'Hoplite',
+    role: 'spear',
+    cost: 55,
+    moves: 2,
+    strength: 28,
+    tech: 'bronze-working',
+    against: VS_HORSE,
+    upgrade: 'pikeman',
+    knows: ['stalwart'],
+    civ: 'greece',
+    replaces: 'spearman',
+    story:
+      'Hoplites were free citizens, mostly farmers and craftsmen, who brought their own equipment. Each carried a large round shield, the aspis, and fought as part of a tight formation.',
+    sources: wiki('Hoplite'),
+  },
+  'fire-lancer': {
+    ...LAND,
+    name: 'Fire Lancer',
+    role: 'spear',
+    cost: 115,
+    moves: 2,
+    strength: 43,
+    tech: 'steelmaking',
+    against: VS_HORSE,
+    upgrade: 'musketeer',
+    knows: ['assault'],
+    civ: 'china',
+    replaces: 'pikeman',
+    story:
+      'A fire lance was a spear with a tube of gunpowder that threw flames at the enemy. Song soldiers used it at the siege of De’an in 1132. It is the ancestor of modern firearms.',
+    sources: wiki('Fire_lance'),
+  },
+  'shotel-warrior': {
+    ...LAND,
+    name: 'Shotel Warrior',
+    role: 'melee',
+    cost: 80,
+    moves: 2,
+    strength: 37,
+    tech: 'iron-working',
+    resource: 'iron',
+    upgrade: 'musketeer',
+    knows: ['assault'],
+    civ: 'ethiopia',
+    replaces: 'swordsman',
+    story:
+      'The shotel is a sword curved almost into a half circle, so it could reach around an opponent’s shield. Its wielders were among the elite forces of Emperor Amda Seyon.',
+    sources: wiki('Shotel'),
+  },
+  janissary: {
+    ...LAND,
+    name: 'Janissary',
+    role: 'melee',
+    cost: 190,
+    moves: 2,
+    strength: 60,
+    tech: 'gunpowder',
+    upgrade: 'rifleman',
+    civ: 'ottomans',
+    replaces: 'musketeer',
+    story:
+      'The Janissaries were one of the first modern standing armies and among the first infantry to carry mainly firearms. They were taken from their families as boys, and later paid a regular salary.',
+    sources: wiki('Janissary'),
+  },
+  'guard-musketeer': {
+    ...LAND,
+    name: 'Musketeer of the Guard',
+    role: 'melee',
+    cost: 190,
+    moves: 3,
+    strength: 60,
+    tech: 'gunpowder',
+    resource: 'saltpetre',
+    upgrade: 'rifleman',
+    civ: 'france',
+    replaces: 'musketeer',
+    story:
+      'The Musketeers of the Guard belonged to the French royal household. Founded in 1622, when Louis XIII gave a company of light cavalry muskets, they fought both on foot and on horseback.',
+    sources: wiki('Musketeers_of_the_Guard'),
+  },
+  'ballista-elephant': {
+    ...LAND,
+    name: 'Ballista Elephant',
+    role: 'siege',
+    cost: 95,
+    moves: 3,
+    strength: 21,
+    ranged: { strength: 31, range: 2 },
+    tech: 'engineering',
+    against: VS_CITY,
+    upgrade: 'trebuchet',
+    civ: 'khmer',
+    replaces: 'catapult',
+    story:
+      'Carvings at the Bayon temple show elephants carrying large crossbows, loaded by soldiers in Cham dress. They appear only in parades, so nobody knows how often they saw battle.',
+    sources: wiki('Ballista_elephant'),
+  },
+  'atlatl-thrower': {
+    ...LAND,
+    name: 'Atlatl Thrower',
+    role: 'ranged',
+    cost: 50,
+    moves: 2,
+    strength: 16,
+    ranged: { strength: 26, range: 2 },
+    tech: 'archery',
+    upgrade: 'crossbowman',
+    civ: 'maya',
+    replaces: 'archer',
+    story:
+      'An atlatl works as a lever that makes the arm longer, so a dart flies faster and hits harder. The Maya had it alongside spears, though much of their fighting was at close range.',
+    sources: wiki('Spear-thrower', 'Maya_warfare'),
+  },
+  'jaguar-warrior': {
+    ...LAND,
+    name: 'Jaguar Warrior',
+    role: 'melee',
+    cost: 80,
+    moves: 2,
+    strength: 37,
+    tech: 'iron-working',
+    upgrade: 'musketeer',
+    civ: 'aztec',
+    replaces: 'swordsman',
+    story:
+      'To become a jaguar warrior, an Aztec soldier had to capture four enemies. The reward was a jaguar suit and helmet. Their wooden swords were lined with blades of obsidian.',
+    sources: wiki('Jaguar_warrior'),
+  },
+  hwacha: {
+    ...LAND,
+    name: 'Hwacha',
+    role: 'siege',
+    cost: 135,
+    moves: 2,
+    strength: 22,
+    ranged: { strength: 42, range: 2 },
+    tech: 'castles',
+    against: VS_CITY,
+    upgrade: 'cannon',
+    civ: 'korea',
+    replaces: 'trebuchet',
+    story:
+      'The hwacha, first made in 1409, could fire up to 200 rocket arrows. At Haengju, 3,400 Koreans with 40 hwachas drove back 30,000 Japanese soldiers.',
+    sources: wiki('Hwacha'),
+  },
+  cossack: {
+    ...LAND,
+    name: 'Cossack',
+    role: 'mounted',
+    cost: 280,
+    moves: 5,
+    strength: 72,
+    tech: 'rifling',
+    resource: 'horses',
+    upgrade: 'tank',
+    knows: ['resilience'],
+    civ: 'russia',
+    replaces: 'cavalry',
+    story:
+      'Cossacks were prized for scouting and ambushes. In 1812 they were the Russian soldiers the French feared most, and attacked supply lines deep behind the front.',
+    sources: wiki('Cossacks'),
+  },
+  'fatherland-volunteer': {
+    ...LAND,
+    name: 'Fatherland Volunteer',
+    role: 'melee',
+    cost: 290,
+    moves: 3,
+    strength: 74,
+    tech: 'rifling',
+    upgrade: 'infantry',
+    unpaid: true,
+    civ: 'brazil',
+    replaces: 'rifleman',
+    story:
+      'Brazil created the Fatherland Volunteers by decree in January 1865, to fight in the Paraguayan War. Pedro II presented himself at the army’s camp as the first volunteer.',
+    sources: wiki('Fatherland_Volunteers'),
+  },
+  minuteman: {
+    ...LAND,
+    name: 'Minuteman',
+    role: 'melee',
+    cost: 190,
+    moves: 3,
+    strength: 57,
+    tech: 'gunpowder',
+    upgrade: 'rifleman',
+    civ: 'america',
+    replaces: 'musketeer',
+    story:
+      'Minutemen were members of New England’s militia who were ready at a minute’s notice. They fought at Lexington and Concord on 19 April 1775.',
+    sources: wiki('Minutemen'),
+  },
 } as const satisfies Record<string, UnitDef>;
 
 export type UnitTypeId = keyof typeof DEFS;
-export const UNITS: Record<UnitTypeId, Omit<UnitDef, 'upgrade'> & { upgrade?: UnitTypeId }> = DEFS;
+type Def = Omit<UnitDef, 'upgrade' | 'replaces'> & { upgrade?: UnitTypeId; replaces?: UnitTypeId };
+export const UNITS: Record<UnitTypeId, Def> = DEFS;
 export const UNIT_IDS = Object.keys(DEFS) as UnitTypeId[];
 
-/** Everything a unit could still become, nearest first. */
-export function upgradesOf(type: UnitTypeId): UnitTypeId[] {
+/** The unit each country makes in place of another, as `civ:unit`. */
+const OWN = new Map<string, UnitTypeId>(
+  UNIT_IDS.flatMap((id) => (UNITS[id].civ ? [[`${UNITS[id].civ}:${UNITS[id].replaces}`, id] as const] : [])),
+);
+/** What this country makes when others make `id`. Raiders and towns have no country. */
+export const unitFor = (civ: CivId | undefined, id: UnitTypeId): UnitTypeId => OWN.get(`${civ}:${id}`) ?? id;
+/** Whether this country could ever make it. */
+export const isUnitOf = (civ: CivId | undefined, id: UnitTypeId): boolean =>
+  (!UNITS[id].civ || UNITS[id].civ === civ) && unitFor(civ, id) === id;
+
+/** Everything a unit could still become in this country's service, nearest first. */
+export function upgradesOf(type: UnitTypeId, civ?: CivId): UnitTypeId[] {
   const out: UnitTypeId[] = [];
-  for (let next = UNITS[type].upgrade; next; next = UNITS[next].upgrade) out.push(next);
+  // One made before its country had a unit of its own can still join it.
+  if (unitFor(civ, type) !== type) out.push(unitFor(civ, type));
+  for (let next = UNITS[type].upgrade; next; next = UNITS[next].upgrade) out.push(unitFor(civ, next));
   return out;
 }

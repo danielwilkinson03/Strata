@@ -7,7 +7,9 @@ export const METRE = 2.5;
 
 /** The model for a unit, or for the closest kind of unit that has one. */
 export function unitModel(type: string): string | null {
-  for (const id of [type, ...standInFor(type)]) if (hasModel(`units/${id}`)) return `units/${id}`;
+  // A country's own unit looks like the one it replaces until it has a model.
+  const plain = (UNITS[type as keyof typeof UNITS] as UnitDef | undefined)?.replaces ?? type;
+  for (const id of [type, plain, ...standInFor(type)]) if (hasModel(`units/${id}`)) return `units/${id}`;
   return null;
 }
 

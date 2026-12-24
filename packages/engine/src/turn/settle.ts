@@ -1,5 +1,6 @@
 import { bury, tell } from '../combat.ts';
 import { CIVS } from '../content/civs.ts';
+import { ABILITIES } from '../content/strengths.ts';
 import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance } from '../hex.ts';
@@ -28,20 +29,21 @@ export function resolveFounding(state: GameState, rng: Rng): void {
     const names = CIVS[p.civ].cities;
     const name = names.find((n) => !used.has(n)) ?? nextName(names[0]!, used);
     const id = randomId(rng);
+    const { founding } = ABILITIES[p.civ];
     const first = !Object.values(state.cities).some((c) => c.owner === p.seat);
     state.cities[id] = {
       id,
       name,
       owner: p.seat,
       at: u.at,
-      size: 1,
+      size: 1 + (founding?.citizens ?? 0),
       hp: 100,
       food: 0,
       culture: 0,
       claimed: 0,
       making: null,
       stock: {},
-      buildings: [],
+      buildings: founding?.building ? [founding.building] : [],
       wonders: [],
       people: [],
       specialists: {},

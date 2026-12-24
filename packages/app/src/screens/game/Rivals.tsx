@@ -111,6 +111,14 @@ function Countries({
                 {p.atWar && p.alive && <Icon name="strength" size={14} />}
                 {standing}
               </em>
+              <button
+                type="button"
+                className="icon"
+                aria-label={`About ${civ.name}`}
+                onClick={() => open({ at: 'entry', id: `civ:${p.civ}` })}
+              >
+                <Icon name="info" />
+              </button>
             </header>
             {p.score !== undefined && (
               <div className="score">

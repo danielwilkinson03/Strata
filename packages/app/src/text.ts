@@ -14,6 +14,7 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  PERKS,
   POLICIES,
   PROJECTS,
   parseItem,
@@ -418,6 +419,7 @@ export function strengthText(type: UnitTypeId): string {
         ...(u.guardsAir ? ['fights aircraft'] : []),
         ...(u.hidden ? ['hard to spot'] : []),
       ];
+  for (const p of u.knows ?? []) parts.push(PERKS[p].name.toLowerCase());
   if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
   return parts.join(', ');
 }

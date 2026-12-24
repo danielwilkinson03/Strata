@@ -1,7 +1,27 @@
+import type { Tile } from '../types.ts';
 import type { SpecialistId } from './specialists.ts';
 import { addYields, noYields, YIELD_KEYS, type YieldKey, type Yields } from './terrain.ts';
 
-/** What a government, policy or belief does for the whole country. */
+/** Kinds of land that a country can be good at using. */
+export type LandKind = 'hills' | 'tundra' | 'woods' | 'river-farms';
+export interface LandBonus {
+  on: LandKind;
+  yields: Partial<Yields>;
+}
+export const onLand = (tile: Pick<Tile, 't' | 'h' | 'f' | 'i' | 'rv'>, kind: LandKind): boolean => {
+  switch (kind) {
+    case 'hills':
+      return !!tile.h;
+    case 'tundra':
+      return tile.t === 'tundra';
+    case 'woods':
+      return tile.f === 'forest' || tile.f === 'rainforest';
+    case 'river-farms':
+      return tile.i === 'farm' && !!tile.rv;
+  }
+};
+
+/** What a government, policy, belief or a country's own ability does for the whole country. */
 export interface Effects {
   /** Made by every city. */
   everywhere?: Partial<Yields>;
@@ -25,6 +45,14 @@ export interface Effects {
   people?: number;
   /** Culture added by each treasure on display. */
   treasures?: number;
+  /** Added by each citizen who works this kind of land. */
+  land?: readonly LandBonus[];
+  /** Experience of every new military unit. */
+  training?: number;
+  /** Percentage taken off the culture a city needs to claim land. */
+  borders?: number;
+  /** Added to each trade route that ends in another country. */
+  abroad?: Partial<Yields>;
 }
 
 /** Every effect a country has at once, added together. */
@@ -41,9 +69,23 @@ export interface Totals {
   making: Record<'unit' | 'building' | 'wonder', number>;
   people: number;
   treasures: number;
+  land: LandBonus[];
+  training: number;
+  borders: number;
+  abroad: Yields;
 }
 
-const COUNTS = ['happiness', 'defence', 'growth', 'routes', 'freeUnits', 'people', 'treasures'] as const;
+const COUNTS = [
+  'happiness',
+  'defence',
+  'growth',
+  'routes',
+  'freeUnits',
+  'people',
+  'treasures',
+  'training',
+  'borders',
+] as const;
 const JOBS: readonly SpecialistId[] = ['scholar', 'merchant', 'engineer', 'artist'];
 
 export function sumEffects(all: readonly Effects[]): Totals {
@@ -60,10 +102,16 @@ export function sumEffects(all: readonly Effects[]): Totals {
     making: { unit: 0, building: 0, wonder: 0 },
     people: 0,
     treasures: 0,
+    land: [],
+    training: 0,
+    borders: 0,
+    abroad: noYields(),
   };
   for (const e of all) {
     addYields(out.everywhere, e.everywhere);
     addYields(out.capital, e.capital);
+    addYields(out.abroad, e.abroad);
+    if (e.land) out.land.push(...e.land);
     for (const k of YIELD_KEYS) out.everywherePercent[k] += e.everywherePercent?.[k] ?? 0;
     for (const k of COUNTS) out[k] += e[k] ?? 0;
     for (const k of JOBS) addYields(out.jobs[k], e.jobs?.[k]);

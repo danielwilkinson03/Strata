@@ -4,6 +4,7 @@
  * written by hand.
  */
 import {
+  ABILITIES,
   AGES,
   ALLY,
   BELIEFS,
@@ -46,6 +47,7 @@ import {
   POLICIES,
   PROJECT_IDS,
   PROJECTS,
+  plainBuilding,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -77,7 +79,17 @@ import {
 } from '@strata/engine';
 import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
-import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
+import {
+  abilityText,
+  buildingEffects,
+  effectText,
+  ownBuilding,
+  ownUnit,
+  projectText,
+  settleText,
+  unitEdge,
+  wonderEffects,
+} from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
@@ -435,6 +447,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'strengths',
+    'Country strengths',
+    [
+      'Every country has one ability, one unit and one building that no other country has, all from its real history. You can read about them when you choose a country, and later under Country, then Strengths.',
+      'Its own unit and building take the place of ordinary ones. They cost the same and come at the same time, but are better. Your cities offer them by themselves.',
+      'If a city changes hands, a building of its old country’s own becomes the ordinary one.',
+    ],
+  ],
+  [
     'speeds',
     'Match speeds',
     [
@@ -552,10 +573,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Uses', d.population && `${d.population} citizen`],
         ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
         ['Borders', d.crossesBorders && 'May cross them in peacetime'],
+        ['Only for', d.civ && CIVS[d.civ].name],
+        ['Better at', d.civ && unitEdge(id)],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
         ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
+        ['Instead of', d.replaces ? [`unit:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(UNITS)
+            .filter(([, o]) => o.replaces === id)
+            .map(([o]) => `unit:${o}` as const),
+        ],
         ['Outdated by', tech(d.obsolete)],
       ]),
       sources: sources(d),
@@ -573,13 +603,21 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
         ['Where', d.coastal && 'Cities beside water'],
+        ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',
           listOf(BUILDINGS)
-            .filter(([, o]) => o.needs === id)
+            .filter(([o, b]) => b.needs === plainBuilding(id) && o !== id)
+            .map(([o]) => `building:${o}` as const),
+        ],
+        ['Instead of', d.replaces ? [`building:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(BUILDINGS)
+            .filter(([, o]) => o.replaces === id)
             .map(([o]) => `building:${o}` as const),
         ],
       ]),
@@ -841,14 +879,20 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       id: `civ:${id}`,
       name: d.name,
       brief: `Led by ${d.leader}`,
-      body: story(d),
+      body: [...story(d), ...story(ABILITIES[id])],
       facts: [
         ['Leader', d.leader],
+        [ABILITIES[id].name, abilityText(id)],
         ['As a bot', MANNERS[LEADERS[id]].name],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
       ],
-      sources: d.sources,
+      links: [
+        ['Its own unit', [`unit:${ownUnit(id)}`]],
+        ['Its own building', [`building:${ownBuilding(id)}`]],
+        ['How it works', ['guide:strengths']],
+      ],
+      sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
     });
 
   ERAS.forEach((d, i) => {

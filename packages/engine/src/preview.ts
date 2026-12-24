@@ -2,6 +2,7 @@
  * What a fight would probably look like, worked out only from what the player is shown. Whether a rival is
  * dug in is secret, so the ranges allow for it.
  */
+import { prowessOf } from './combat.ts';
 import { ERAS } from './content/eras.ts';
 import { techDef } from './content/techs.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
@@ -51,10 +52,13 @@ export function visibleTarget(
 const sceneOf = (view: View, u: ViewUnit) => {
   const { resource } = UNITS[u.type];
   const s = u.owner === view.seat && resource ? view.you.supply[resource] : undefined;
+  const tile = view.tiles[u.at] ?? { t: 'grassland' as const };
   return {
-    tile: view.tiles[u.at] ?? { t: 'grassland' as const },
+    tile,
     era: view.you.era,
     short: !!s && s.used > s.have,
+    prowess: prowessOf(view.players, u.owner),
+    home: 'o' in tile && tile.o === u.owner,
   };
 };
 

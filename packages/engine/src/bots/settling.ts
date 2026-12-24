@@ -1,4 +1,5 @@
 /** Where to found cities, how settlers get there safely, and what workers build. */
+import { ABILITIES } from '../content/strengths.ts';
 import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
@@ -27,7 +28,7 @@ export function findSites(m: Mind): Map<number, number> {
   const owned = new Set(tiles.flatMap((t) => (t?.o === view.seat && t.r ? [t.r] : [])));
   const worth = tiles.map((t) => {
     if (!t || (t.o !== undefined && t.o !== view.seat)) return 0;
-    const y = tileYields(t, view.you.techs);
+    const y = tileYields(t, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land);
     const r = t.r && resourceDef(t.r);
     const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : owned.has(t.r!) ? 1.5 : 4;
     return y.food * 1.2 + y.production * 1.6 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;

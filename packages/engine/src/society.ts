@@ -4,11 +4,13 @@
  */
 import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import type { CivId } from './content/civs.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
+import { ABILITIES } from './content/strengths.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
@@ -88,12 +90,16 @@ export const policyOptions = (techs: readonly TechId[], learned: readonly Policy
 export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
   held.length >= MOST_BELIEFS ? [] : BELIEF_IDS.filter((id) => !held.includes(id));
 
+/** What decides how a country is run. */
+export interface Run {
+  civ: CivId;
+  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>;
+}
+
 /** Everything at work in a country on this turn. */
-export function effectsOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
-  turn: number,
-): Totals {
+export function effectsOf({ society: s, civ }: Run, turn: number): Totals {
   const all: Effects[] = [
+    ABILITIES[civ].effects,
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
   ];
@@ -102,11 +108,9 @@ export function effectsOf(
 }
 
 /** The part of `effectsOf` that every look at a city needs. */
-export function defenceOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
-  turn: number,
-): number {
-  let sum = turn >= s.settled ? (GOVERNMENTS[s.government].effects.defence ?? 0) : 0;
+export function defenceOf({ society: s, civ }: Run, turn: number): number {
+  let sum = ABILITIES[civ].effects.defence ?? 0;
+  if (turn >= s.settled) sum += GOVERNMENTS[s.government].effects.defence ?? 0;
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   return sum;
