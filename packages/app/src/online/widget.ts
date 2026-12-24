@@ -70,6 +70,17 @@ export class PhoneWidget {
   status = async (): Promise<WidgetStatus | null> => (this.phone ? this.phone.status() : null);
   add = async (): Promise<void> => this.phone?.add();
 
+  /** Calls back whenever the player returns to the app, until the returned function is called. */
+  onReturn(look: () => void): () => void {
+    document.addEventListener('visibilitychange', look);
+    // The phone's question about adding a widget covers the app without hiding it, which a page does not notice.
+    const listener = Capacitor.isNativePlatform() ? App.addListener('resume', look) : null;
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      void listener?.then((l) => l.remove());
+    };
+  }
+
   listen(onTap: (match: string) => void): void {
     if (!Capacitor.isNativePlatform()) return;
     void App.addListener('appUrlOpen', ({ url }) => {

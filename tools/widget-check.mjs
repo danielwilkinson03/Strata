@@ -55,7 +55,8 @@ function screen() {
     };
   });
 }
-const see = (what, text, seconds) => until(what, () => screen().find((n) => text.test(n.text)), seconds);
+/** The last one with these words, because a button comes after the title above it. */
+const see = (what, text, seconds) => until(what, () => screen().findLast((n) => text.test(n.text)), seconds);
 async function tap(what, text) {
   const { x, y } = await see(what, text);
   adb('shell', 'input', 'tap', String(x), String(y));
@@ -133,6 +134,7 @@ try {
   await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   await page.getByRole('button', { name: 'Add the widget' }).click();
   await tap('the phone asks whether to add it', /^add (to home screen|automatically)$/i);
+  shot('2-asked');
   await page.getByRole('button', { name: 'Add the widget' }).waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Back' }).click();
   home();
@@ -142,12 +144,12 @@ try {
   const first = await until('the time left', clock);
   if (!/^(11:5\d|12:00):\d\d$/.test(first)) throw new Error(`The clock shows ${first}`);
   await until('the clock runs', () => clock() !== first);
-  shot('2-your-move');
+  shot('3-your-move');
 
   await confirm('ann', 1);
   push();
   await see('it says who is still playing', /^Waiting for Ben$/);
-  shot('3-waiting');
+  shot('4-waiting');
 
   adb('shell', 'am', 'kill', PKG);
   await confirm('ben', 1);
@@ -162,7 +164,7 @@ try {
   await until('the clock changes for a match night', () => /^0?[01]:\d\d$/.test(clock() ?? ''));
   await see('when time runs out, it finds the next turn by itself', /^Turn 3 · Ben$/, 420);
 
-  shot('4-next-turn');
+  shot('5-next-turn');
 
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
   const again = await (await device.webView({ pkg: PKG })).page();
@@ -172,7 +174,7 @@ try {
   await tap('tapping the match', /^Turn \d+ · Ben$/);
   await again.getByText(/^Turn \d+\//).waitFor();
   console.log('ok   opens it in the app');
-  shot('5-opened');
+  shot('6-opened');
 
   await again.goto('https://localhost/?as=ann');
   await again.getByRole('button', { name: /^Play with friends/ }).click();
@@ -180,7 +182,7 @@ try {
   await again.getByRole('button', { name: 'Sign in with Google' }).waitFor();
   home();
   await see('signing out empties it', /^Open Strata and sign in/);
-  shot('6-signed-out');
+  shot('7-signed-out');
 } catch (error) {
   failed = true;
   console.error(error);

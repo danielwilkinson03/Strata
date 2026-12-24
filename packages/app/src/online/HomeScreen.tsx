@@ -10,12 +10,7 @@ export function HomeScreen({ widget }: { widget: PhoneWidget }) {
     // The player may come back from putting it on their home screen.
     const look = () => void widget.status().then(setNow, () => {});
     look();
-    window.addEventListener('focus', look);
-    document.addEventListener('visibilitychange', look);
-    return () => {
-      window.removeEventListener('focus', look);
-      document.removeEventListener('visibilitychange', look);
-    };
+    return widget.onReturn(look);
   }, [widget]);
   if (!now || now.placed) return null;
   return (
