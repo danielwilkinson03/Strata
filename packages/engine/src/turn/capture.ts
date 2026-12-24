@@ -1,8 +1,13 @@
 import { bury, tell } from '../combat.ts';
+import { UNITS } from '../content/units.ts';
+import { disc, distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
-import { cityMaxHp, isMilitary, unitsAt } from '../rules.ts';
+import { cityMaxHp, enterCost, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
-import { seizeTreasures } from './society.ts';
+import { isSeat } from '../world/owners.ts';
+import { hasAirRoom } from './air.ts';
+import { arrangeTreasures, seizeTreasures } from './society.ts';
+import { recordDeed } from './standing.ts';
 
 /** Hands a fallen city to the unit that is moving in. */
 export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): void {
@@ -26,8 +31,67 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
       t.o = by.owner;
       delete t.w;
     }
+  if (isSeat(from) && isSeat(by.owner)) recordDeed(state, by.owner, from, 'took-city');
   tell(state, by.owner, { type: 'took-city', city: city.name, from, at: city.at } as never);
   tell(state, from, { type: 'lost-city', city: city.name, to: by.owner, at: city.at } as never);
+}
+
+/**
+ * Hands a city over in a peace deal. Its people, buildings and wonders stay. Its treasures and soldiers leave
+ * with their country.
+ */
+export function cedeCity(state: GameState, city: City, to: number): void {
+  const from = city.owner;
+  city.owner = to;
+  Object.assign(city, { making: null, stock: {}, specialists: {}, trade: null, route: null });
+  delete city.paid;
+  for (const t of state.tiles)
+    if (t.c === city.id) {
+      t.o = to;
+      delete t.w;
+    }
+  city.hp = Math.min(city.hp, cityMaxHp(state, city));
+  for (const held of Object.values(state.treasures)) if (held.city === city.id) held.city = null;
+  arrangeTreasures(state, from);
+  arrangeTreasures(state, to);
+  // Aircraft last, because the carrier they came with may still be near.
+  const guests = unitsAt(state, city.at).filter((u) => u.owner === from);
+  for (const u of guests.sort((a, b) => Number(isAircraft(a)) - Number(isAircraft(b)))) moveOut(state, u);
+  // The old owner knows, even if nobody of theirs is near enough to see it.
+  for (const p of state.players) {
+    const known = p.known[city.at];
+    if (known && known.city && (p.seat === from || p.seat === to)) known.city.owner = to;
+  }
+  for (const seat of [from, to])
+    tell(state, seat, { type: 'ceded', city: city.name, from, to, at: city.at } as never);
+}
+
+/** How far soldiers march to leave a city that was handed over. */
+const MARCH = 8;
+/** Sends a unit to the nearest place it can stand. One with nowhere to go is disbanded. */
+function moveOut(state: GameState, u: Unit): void {
+  u.order = null;
+  const cities = new Map(Object.values(state.cities).map((c) => [c.at, c]));
+  const { techs } = state.players[u.owner]!;
+  if (isAircraft(u)) {
+    const bases = [
+      ...[...cities.values()].filter((c) => c.owner === u.owner),
+      ...Object.values(state.units).filter((o) => o.owner === u.owner && UNITS[o.type].carries),
+    ].filter((b) => hasAirRoom(state, u.owner, b.at, u.type));
+    const near = (b: { at: number }) => distance(state.grid, b.at, u.at);
+    if (bases.length) u.at = bases.reduce((a, b) => (near(b) < near(a) ? b : a)).at;
+    else bury(state, u);
+    return;
+  }
+  const at = disc(state.grid, u.at, MARCH).find((i) => {
+    const tile = state.tiles[i]!;
+    const owner = cities.get(i)?.owner;
+    if (owner !== undefined && owner !== u.owner) return false;
+    if (enterCost(tile, { def: UNITS[u.type], techs }, owner === u.owner) === null) return false;
+    return unitsAt(state, i).every((o) => o.owner === u.owner && slotOf(o) !== slotOf(u));
+  });
+  if (at === undefined) bury(state, u);
+  else u.at = at;
 }
 
 /** A country with no cities and nobody left to found one is out of the match. */

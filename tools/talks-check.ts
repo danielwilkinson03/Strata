@@ -1,6 +1,7 @@
 /**
  * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
- * between countries by tapping: answering a deal, offering one, ending a treaty, sending a spy, voting in the
+ * between countries by tapping: answering a deal, taking a city for peace, condemning a rival, an embargo,
+ * offering one, ending a treaty, sending a spy, voting in the
  * World Council and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
  */
 import { mkdirSync } from 'node:fs';
@@ -77,6 +78,30 @@ function stage(): GameState {
     votes: s.players.map((p) => ({ seat: p.seat, to: p.seat === 4 ? null : rival.seat, count: 2 })),
   };
   s.treasures['lewis-chessmen'] = { owner: 0, city: null };
+  // A war to end with terms, and a past to look back on.
+  const enemy = s.players[4]!;
+  s.wars['0-4'] = s.turn - 12;
+  s.deeds = [
+    { by: enemy.seat, to: 0, what: 'surprise-war', turn: s.turn - 12 },
+    { by: enemy.seat, to: trader.seat, what: 'broke-deal', turn: s.turn - 9 },
+    { by: rival.seat, to: 0, what: 'spy-caught', turn: s.turn - 6 },
+    { by: 0, to: ally.seat, what: 'kept-promise', turn: s.turn - 5 },
+  ];
+  s.statements = [{ by: ally.seat, on: enemy.seat, say: 'condemn', since: s.turn - 4, until: s.turn + 9 }];
+  s.embargoes = [{ by: ally.seat, on: enemy.seat, since: s.turn - 4 }];
+  s.vows = [{ by: trader.seat, to: 0, what: 'no-war', since: s.turn - 3, until: s.turn + 13 }];
+  const theirs = Object.values(s.cities).filter((c) => c.owner === enemy.seat && !c.capital);
+  if (!theirs.length) throw new Error('The scene needs cities to bargain with');
+  for (const c of theirs) {
+    const known = me.known[c.at];
+    if (known) known.city = { id: c.id, name: c.name, owner: c.owner, size: c.size, hp: 100, maxHp: 100 };
+  }
+  enemy.gold = 500;
+  me.proposals[enemy.seat] = {
+    give: { ...noTerms(), cities: [theirs[0]!.id], vows: ['no-war'] },
+    take: { ...noTerms(), gold: 40 },
+    pacts: ['peace'],
+  };
   return s;
 }
 
@@ -173,6 +198,31 @@ try {
   await shot('54-offered');
   await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
 
+  const enemy = before.players[4]!;
+  const card = (name: string) => page.locator('.sheet .rival').filter({ hasText: name }).first();
+  await card(enemy.name).locator('.trust').tap();
+  await page.getByText('What people remember').waitFor();
+  await shot('54b-reputation');
+  await button('Condemn').tap();
+  await until('condemning', (you) => you.plan.words[4] === 'condemn');
+  await button('Stop all trade').tap();
+  await until('planning an embargo', (you) => you.plan.embargo[4] === true);
+  await scroll(1);
+  await shot('54c-condemned');
+  await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
+  await card(enemy.name).getByRole('button', { name: 'See their deal' }).tap();
+  await shot('54d-peace-terms');
+  await button('Accept').tap();
+  await until('accepting peace terms', (you) => you.plan.accept[4] === 40);
+  await scroll(0.7);
+  await shot('54e-cities-and-promises');
+  await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
+  await card(before.players[3]!.name).getByRole('button', { name: 'Declare war' }).tap();
+  await page.getByText('You have a good reason').waitFor();
+  await shot('54f-reason-for-war');
+  await button('Cancel declaration').tap();
+  await scroll(0);
+
   await tab(/^Towns/);
   await shot('55-towns');
   await tab(/^Spies/);
@@ -204,6 +254,11 @@ try {
   const after = await view();
   if (!after.players[2].pacts.some((p: { kind: string }) => p.kind === 'research'))
     throw new Error('The deal was not carried out');
+  const won = before.players[4]!.proposal!.give.cities[0];
+  if (!after.cities.find((c: { id: string; own?: object }) => c.id === won)?.own)
+    throw new Error('The city did not change hands');
+  if (after.players[4].atWar) throw new Error('The war did not end');
+  if (!after.players[0].embargoes.includes(4)) throw new Error('The embargo never started');
   if (!after.you.spies[0].city) throw new Error('The spy never left');
   await shot('61-news');
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();

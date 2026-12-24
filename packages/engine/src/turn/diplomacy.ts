@@ -1,12 +1,15 @@
 import { tell } from '../combat.ts';
+import type { DeedId } from '../content/deeds.ts';
 import type { PactId } from '../content/pacts.ts';
 import { type Bond, noticeTurns, pactBetween, partnersOf, truceTurns } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, scoreOf, warKey } from '../rules.ts';
+import { type Vow, vowBetween, warDeed } from '../standing.ts';
 import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
 import { isSeat } from '../world/owners.ts';
 import { sendProposals } from './deals.ts';
+import { announce, breakVow, recordDeed, resolveStanding } from './standing.ts';
 
 export const newPlan = (): Plan => ({
   declare: [],
@@ -15,6 +18,8 @@ export const newPlan = (): Plan => ({
   deals: {},
   accept: {},
   leave: [],
+  words: {},
+  embargo: {},
   pledged: 0,
   vote: null,
 });
@@ -36,7 +41,7 @@ export function makePeace(state: GameState, a: number, b: number): void {
   tell(state, b, { type: 'peace', seat: a } as never);
 }
 
-/** War ends every treaty, trade and offer between two countries. */
+/** War ends every treaty, promise, trade and offer between two countries. */
 function goToWar(state: GameState, a: number, b: number): void {
   // An alliance can bring in a country nobody had met, and only those who have met can make peace.
   for (const [me, them] of [
@@ -49,7 +54,9 @@ function goToWar(state: GameState, a: number, b: number): void {
   }
   state.wars[warKey(a, b)] = state.turn;
   state.pacts = state.pacts.filter((p) => !(p.pair.includes(a) && p.pair.includes(b)));
-  state.flows = state.flows.filter((f) => ![f.from, f.to].every((s) => s === a || s === b));
+  const between = (x: { from: number; to: number }) => [x.from, x.to].every((s) => s === a || s === b);
+  state.flows = state.flows.filter((f) => !between(f));
+  state.vows = state.vows.filter((v) => !between({ from: v.by, to: v.to }));
 }
 
 /**
@@ -72,6 +79,7 @@ export function resolveDiplomacy(state: GameState): void {
     }
   declareWars(state);
   endPacts(state);
+  resolveStanding(state);
   sendProposals(state);
   for (const p of players) {
     const offered = players.reduce((sum, o) => sum + (o.proposals[p.seat]?.give.gold ?? 0), 0);
@@ -84,6 +92,15 @@ export function resolveDiplomacy(state: GameState): void {
     p.plan = { ...newPlan(), pledged };
     for (const seat of Object.keys(p.offers).map(Number)) if (p.offers[seat]! < turn) delete p.offers[seat];
   }
+}
+
+/** What the world will say about a declaration of war. */
+function remember(state: GameState, by: number, on: number, how: DeedId, vow: Vow | undefined): void {
+  // Each reason is good for one war.
+  if (how === 'just-war') for (const d of state.deeds) if (d.by === on && d.to === by) d.used = true;
+  if (vow) breakVow(state, vow);
+  recordDeed(state, by, on, how);
+  announce(state, by, on, { type: 'attacked', by, on, how });
 }
 
 /** Every declaration counts at once, and so does the help of allies, whoever declared first. */
@@ -100,8 +117,16 @@ function declareWars(state: GameState): void {
           !pactBetween(state, p.seat, seat, 'truce') &&
           !pactBetween(state, p.seat, seat, 'alliance'),
       )
-      .map((seat) => ({ by: p.seat, on: seat, allies: partnersOf(state, seat, 'alliance') })),
+      .map((seat) => ({
+        by: p.seat,
+        on: seat,
+        allies: partnersOf(state, seat, 'alliance'),
+        // Judged before any of these wars begin, so that one declaration cannot excuse another.
+        how: warDeed(state, p.seat, seat),
+        vow: vowBetween(state, p.seat, seat, 'no-war'),
+      })),
   );
+  for (const { by, on, how, vow } of declared) remember(state, by, on, how, vow);
   for (const { by, on } of declared) {
     const fresh = !atWar(state, by, on);
     if (fresh) goToWar(state, by, on);
@@ -113,6 +138,9 @@ function declareWars(state: GameState): void {
       if (!players[ally]!.alive || atWar(state, by, ally)) continue;
       // An ally of both sides stays out of it, and so does one who has just made peace with the attacker.
       if ((['alliance', 'truce'] as const).some((kind) => pactBetween(state, by, ally, kind))) continue;
+      // Attacking a friend of theirs is no way around a promise to leave them alone.
+      const vow = vowBetween(state, by, ally, 'no-war');
+      if (vow) breakVow(state, vow);
       goToWar(state, by, ally);
       tell(state, ally, { type: 'ally-war', ally: on, seat: by } as never);
       tell(state, by, { type: 'war', seat: ally, byMe: false } as never);

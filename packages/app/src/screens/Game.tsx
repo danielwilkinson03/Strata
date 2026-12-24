@@ -21,6 +21,7 @@ import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
+import { Standing } from './game/Standing.tsx';
 import {
   needsOrders,
   type Panel,
@@ -337,6 +338,8 @@ export function Game({ match, act, onLeave }: Props) {
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+      case 'standing':
+        return <Standing key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'society':
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':

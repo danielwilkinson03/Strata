@@ -134,6 +134,20 @@ export const TIPS: readonly Tip[] = [
     done: (m) => rivals(m).some((p) => p.pacts?.some((x) => x.kind !== 'truce')),
   },
   {
+    id: 'peace-terms',
+    text: 'Wars can end in a bargain. Open Rivals and tap Treaties and trade to offer or ask for gold, cities or promises along with peace.',
+    hint: 'rivals',
+    when: (m) => rivals(m).some((p) => p.atWar && p.met) && m.view.you.events.some((e) => e.type === 'fight'),
+    done: (m) => Object.values(m.view.you.plan.deals).some((d) => d.pacts.includes('peace')),
+  },
+  {
+    id: 'reputation',
+    text: 'Countries remember what others do. Open Rivals and tap a country’s trust to see why, and to praise, condemn or stop trading with them.',
+    hint: 'rivals',
+    when: (m) => rivals(m).some((p) => p.met && !!p.deeds?.some((d) => d.points !== 0)),
+    done: (m) => Object.keys(m.view.you.plan.words).length > 0,
+  },
+  {
     id: 'spy',
     text: 'You have a spy. Open Rivals, then Spies, to send them to a rival city or to guard one of yours.',
     hint: 'rivals',

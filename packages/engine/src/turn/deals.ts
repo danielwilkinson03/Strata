@@ -3,6 +3,7 @@
 import { tell } from '../combat.ts';
 import { PACTS, type PactId } from '../content/pacts.ts';
 import type { ResourceId } from '../content/terrain.ts';
+import { parseVow } from '../content/vows.ts';
 import {
   allied,
   type Deal,
@@ -11,19 +12,23 @@ import {
   type Flow,
   isEmptyDeal,
   knowsPact,
+  MOST_CEDED,
   pactBetween,
   partnersOf,
   type Terms,
 } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar } from '../rules.ts';
+import { tradeOpen, vowBetween } from '../standing.ts';
 import { goodsOf, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
-import { isBond, startPact } from './diplomacy.ts';
+import { cedeCity } from './capture.ts';
+import { isBond, makePeace, startPact } from './diplomacy.ts';
 import { cityReport, upkeep, WEALTH_RATE } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
+import { canPromise, makeVow, recordDeed, settleScores } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -32,7 +37,23 @@ function canDeliver(state: GameState, seat: number, t: Terms): boolean {
   const have = t.resources.length ? goodsOf(state, seat) : {};
   return (
     t.resources.every((r) => (have[r] ?? 0) > 0) &&
-    t.treasures.every((id) => state.treasures[id]?.owner === seat)
+    t.treasures.every((id) => state.treasures[id]?.owner === seat) &&
+    canCede(state, seat, t.cities)
+  );
+}
+
+/** A country keeps its capital, its last city, and the one that guides its Mars expedition. */
+function canCede(state: GameState, seat: number, cities: readonly string[]): boolean {
+  if (!cities.length) return true;
+  const guide = state.players[seat]!.ship?.city;
+  const owned = Object.values(state.cities).filter((c) => c.owner === seat).length;
+  return (
+    cities.length <= MOST_CEDED &&
+    cities.length < owned &&
+    cities.every((id) => {
+      const c = state.cities[id];
+      return c?.owner === seat && !c.capital && id !== guide;
+    })
   );
 }
 
@@ -41,12 +62,21 @@ function canSign(state: GameState, seat: number, other: number, pacts: readonly 
   const { techs } = state.players[seat]!;
   return pacts.every((id) => {
     if (id === 'peace') return true;
+    if (id === 'alliance' && !tradeOpen(state, seat, other)) return false;
     const now = pactBetween(state, seat, other, id);
     // One that is about to end may be renewed.
     if (now) return now.until !== undefined;
     const { most } = PACTS[id];
     return knowsPact(techs, id) && (!most || partnersOf(state, seat, id).length < most);
   });
+}
+
+/** Whether the terms make sense between these two at all. Both sides know everything this asks about. */
+function fits(state: GameState, a: number, b: number, deal: Deal): boolean {
+  const { give, take } = deal;
+  if (atWar(state, a, b) !== deal.pacts.includes('peace')) return false;
+  if ((give.cities.length || take.cities.length) && !deal.pacts.includes('peace')) return false;
+  return tradeOpen(state, a, b) || !(give.resources.length || take.resources.length);
 }
 
 /** Resources a player can see on another country's land. Asking for anything else would be a guess. */
@@ -77,13 +107,26 @@ function earnings(state: GameState, seat: number): number {
 export function checkProposal(state: GameState, seat: number, to: number, deal: Deal): ActionError | null {
   const p = state.players[seat]!;
   if (!p.met.includes(to) || !state.players[to]?.alive || isEmptyDeal(deal)) return 'not-allowed';
-  if (atWar(state, seat, to) !== deal.pacts.includes('peace')) return 'not-allowed';
+  if (!fits(state, seat, to, deal)) return 'not-allowed';
   // What another country keeps in its museums and stores is its own business, so nobody can ask for it.
   if (deal.take.treasures.length) return 'not-allowed';
   if (!canSign(state, seat, to, deal.pacts) || !canDeliver(state, seat, deal.give)) return 'not-allowed';
   if (deal.take.resources.length) {
     const seen = knownGoods(state, seat, to);
     if (deal.take.resources.some((r) => !seen.has(r))) return 'not-allowed';
+  }
+  if (!deal.give.vows.every((v) => canPromise(state, seat, to, v))) return 'not-allowed';
+  for (const v of deal.take.vows) {
+    // Whether they could keep it is for them to say. Anyone may ask about a country they have met.
+    const { on } = parseVow(v);
+    if (vowBetween(state, to, seat, v)) return 'not-allowed';
+    if (on === undefined) continue;
+    if (on === seat || on === to || !p.met.includes(on) || !state.players[on]!.alive) return 'not-allowed';
+  }
+  // Cities are judged by what the player last saw of them.
+  for (const id of deal.take.cities) {
+    const seen = p.known.find((k) => k && k.city?.id === id);
+    if (!seen || !seen.city || seen.city.owner !== to || seen.city.capital) return 'not-allowed';
   }
   // Nobody can promise more by the turn than the country earns, counting offers that are still open.
   const promised = [p.plan.deals, ...state.players.map((o) => ({ 0: o.proposals[seat] }))]
@@ -98,21 +141,31 @@ export function checkAccept(state: GameState, seat: number, from: number): Actio
   const p = state.players[seat]!;
   const deal = p.proposals[from];
   if (!deal) return 'not-allowed';
+  if (!fits(state, from, seat, deal)) return 'not-allowed';
   if (!canSign(state, seat, from, deal.pacts) || !canDeliver(state, seat, deal.take)) return 'not-allowed';
+  if (!deal.take.vows.every((v) => canPromise(state, seat, from, v))) return 'not-allowed';
   if (deal.take.income && deal.take.income > earnings(state, seat)) return 'too-poor';
   const free = freeGold(p, ownUnits(state, seat), state.speed) + (p.plan.accept[from] ?? 0);
   return deal.take.gold > free ? 'too-poor' : null;
 }
 
+/** A deal both sides agreed to. */
+export interface Agreed {
+  from: number;
+  to: number;
+  deal: Deal;
+}
+
 /**
  * Pays what running deals ask, then settles the offers made last turn. This happens first when a turn ends,
- * so upkeep or a raid can never swallow gold that was already promised. Returns the pairs that make peace,
- * which happens once the fighting ordered for this turn is over.
+ * so upkeep or a raid can never swallow gold that was already promised. Returns the deals that end a war. The
+ * fighting has already been ordered, so those are carried out by `finishPeace` once it is over. Until then
+ * their gold is held back from both sides.
  */
-export function resolveDeals(state: GameState, rng: Rng): [number, number][] {
+export function resolveDeals(state: GameState, rng: Rng): Agreed[] {
   payFlows(state);
-  const peace: [number, number][] = [];
-  const agreed: { from: number; to: number; deal: Deal }[] = [];
+  const held: Agreed[] = [];
+  const agreed: Agreed[] = [];
   for (const p of state.players) {
     for (const from of Object.keys(p.proposals).map(Number)) {
       if (p.plan.accept[from] !== undefined && p.alive && state.players[from]!.alive)
@@ -122,39 +175,82 @@ export function resolveDeals(state: GameState, rng: Rng): [number, number][] {
     p.proposals = {};
   }
   // Two deals may need the same gold or goods, so chance decides which goes first.
-  for (const { from, to, deal } of shuffle(rng, agreed)) {
-    const done = carryOut(state, from, to, deal);
-    if (done && deal.pacts.includes('peace')) peace.push([from, to]);
-    tell(state, from, { type: done ? 'deal' : 'deal-failed', seat: to } as never);
-    tell(state, to, { type: done ? 'deal' : 'deal-failed', seat: from } as never);
+  for (const a of shuffle(rng, agreed)) {
+    const [giver, taker] = [state.players[a.from]!, state.players[a.to]!];
+    // Nobody can take payment and attack in the same breath.
+    const attack = giver.plan.declare.includes(a.to) || taker.plan.declare.includes(a.from);
+    const poor = giver.gold < a.deal.give.gold || taker.gold < a.deal.take.gold;
+    if (attack || poor || !ready(state, a)) {
+      report(state, a, 'deal-failed');
+      continue;
+    }
+    pay(state, a, -1);
+    if (a.deal.pacts.includes('peace')) held.push(a);
+    else carryOut(state, a);
   }
-  return peace;
+  return held;
 }
 
-/** Does all of a deal or none of it. */
-function carryOut(state: GameState, from: number, to: number, deal: Deal): boolean {
-  const [a, b] = [state.players[from]!, state.players[to]!];
-  // Nobody can take payment and attack in the same breath.
-  if (a.plan.declare.includes(to) || b.plan.declare.includes(from)) return false;
-  if (a.gold < deal.give.gold || b.gold < deal.take.gold) return false;
-  if (!canDeliver(state, from, deal.give) || !canDeliver(state, to, deal.take)) return false;
-  if (!canSign(state, from, to, deal.pacts) || !canSign(state, to, from, deal.pacts)) return false;
-  if (atWar(state, from, to) !== deal.pacts.includes('peace')) return false;
+/** Ends wars as agreed, or gives the gold back if the fighting took away what was promised. */
+export function finishPeace(state: GameState, held: readonly Agreed[]): void {
+  for (const a of held) {
+    if (state.players[a.from]!.alive && state.players[a.to]!.alive && ready(state, a)) {
+      makePeace(state, a.from, a.to);
+      settleScores(state, a.from, a.to);
+      carryOut(state, a);
+      continue;
+    }
+    pay(state, a, 1);
+    report(state, a, 'deal-failed');
+  }
+}
+
+const report = (state: GameState, { from, to }: Agreed, type: 'deal' | 'deal-failed'): void => {
+  tell(state, from, { type, seat: to } as never);
+  tell(state, to, { type, seat: from } as never);
+};
+
+/** Takes the gold both sides promised (-1), or gives it back (1). */
+function pay(state: GameState, { from, to, deal }: Agreed, sign: 1 | -1): void {
+  for (const [seat, terms] of [
+    [from, deal.give],
+    [to, deal.take],
+  ] as const) {
+    const p = state.players[seat]!;
+    p.gold = round1(p.gold + sign * terms.gold);
+  }
+}
+
+/** Whether both sides can still do everything but pay. */
+const ready = (state: GameState, { from, to, deal }: Agreed): boolean =>
+  fits(state, from, to, deal) &&
+  canDeliver(state, from, deal.give) &&
+  canDeliver(state, to, deal.take) &&
+  canSign(state, from, to, deal.pacts) &&
+  canSign(state, to, from, deal.pacts) &&
+  deal.give.vows.every((v) => canPromise(state, from, to, v)) &&
+  deal.take.vows.every((v) => canPromise(state, to, from, v));
+
+/** Does everything a deal says. The gold has already left whoever pays it. */
+function carryOut(state: GameState, a: Agreed): void {
+  const { from, to, deal } = a;
   const until = state.turn + dealTurns(state.speed);
   for (const [giver, taker, terms] of [
-    [a, b, deal.give],
-    [b, a, deal.take],
+    [from, to, deal.give],
+    [to, from, deal.take],
   ] as const) {
-    giver.gold = round1(giver.gold - terms.gold);
-    taker.gold = round1(taker.gold + terms.gold);
-    const flow = { from: giver.seat, to: taker.seat, since: state.turn, until };
+    const p = state.players[taker]!;
+    p.gold = round1(p.gold + terms.gold);
+    const flow = { from: giver, to: taker, since: state.turn, until };
     if (terms.income) state.flows.push({ ...flow, gold: terms.income });
     for (const resource of terms.resources) state.flows.push({ ...flow, resource });
     for (const id of terms.treasures) {
-      state.treasures[id] = { owner: taker.seat, city: null };
-      tell(state, taker.seat, { type: 'treasure', treasure: id } as never);
+      state.treasures[id] = { owner: taker, city: null };
+      tell(state, taker, { type: 'treasure', treasure: id } as never);
     }
-    if (terms.treasures.length) arrangeTreasures(state, taker.seat);
+    if (terms.treasures.length) arrangeTreasures(state, taker);
+    for (const id of terms.cities) cedeCity(state, state.cities[id]!, taker);
+    for (const v of terms.vows) makeVow(state, giver, taker, v);
   }
   for (const id of deal.pacts)
     if (isBond(id)) {
@@ -163,7 +259,7 @@ function carryOut(state: GameState, from: number, to: number, deal: Deal): boole
       tell(state, to, { type: 'pact', pact: id, seat: from } as never);
       if (id === 'alliance') recallSpies(state, from, to);
     }
-  return true;
+  report(state, a, 'deal');
 }
 
 /** Allies do not spy on each other. */
@@ -183,6 +279,9 @@ function recallSpies(state: GameState, a: number, b: number): void {
 /** Whoever cannot pay or deliver in full breaks everything that was agreed in the same deal. */
 function payFlows(state: GameState): void {
   const { players } = state;
+  for (const f of state.flows)
+    if (f.until < state.turn && players[f.from]!.alive && players[f.to]!.alive)
+      recordDeed(state, f.from, f.to, 'kept-deal');
   state.flows = state.flows.filter(
     (f) => f.until >= state.turn && players[f.from]!.alive && players[f.to]!.alive,
   );
@@ -205,6 +304,7 @@ function payFlows(state: GameState): void {
     if (!keep(f)) {
       if (broken.has(key(f))) continue;
       broken.add(key(f));
+      recordDeed(state, f.from, f.to, 'broke-deal');
       tell(state, f.from, { type: 'deal-broken', seat: f.to, byMe: true } as never);
       tell(state, f.to, { type: 'deal-broken', seat: f.from, byMe: false } as never);
       continue;

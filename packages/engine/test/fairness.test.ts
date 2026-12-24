@@ -15,6 +15,9 @@ import {
 import { resolveTurn } from '../src/turn/index.ts';
 import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
+/** What a view says about a country's reputation. */
+const STANDING = ['trust', 'deeds', 'statements', 'embargoes', 'vows', 'reasons', 'warAs'];
+
 describe('hidden information', () => {
   it("does not change a player's view when rivals plan their turn", () => {
     const s = newMatch(5);
@@ -56,6 +59,8 @@ describe('hidden information', () => {
         // What rivals offer each other or this player, how they vote, and where their spies are.
         const deal = { give: { ...noTerms(), gold: 5 }, take: noTerms(), pacts: [] };
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
+        // And what they are about to say and do in public.
+        Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
         const spy = {
@@ -120,7 +125,11 @@ describe('hidden information', () => {
     for (const p of v.players)
       expect(
         Object.keys(p)
-          .filter((k) => !['score', 'government', 'race', 'allies', 'wars', 'pacts', 'flows'].includes(k))
+          .filter(
+            (k) =>
+              !STANDING.includes(k) &&
+              !['score', 'government', 'race', 'allies', 'wars', 'pacts', 'flows'].includes(k),
+          )
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
   });

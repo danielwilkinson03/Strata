@@ -8,8 +8,8 @@ import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { checkEliminated } from './capture.ts';
-import { resolveDeals } from './deals.ts';
-import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
+import { finishPeace, resolveDeals } from './deals.ts';
+import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
@@ -20,7 +20,7 @@ import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
-import { endWarRoutes, resolveTrade } from './trade.ts';
+import { endClosedRoutes, resolveTrade } from './trade.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
@@ -75,9 +75,9 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   resolveTowns(state, rng);
   const elected = resolveCouncil(state);
-  for (const [a, b] of peace) makePeace(state, a, b);
+  finishPeace(state, peace);
   resolveDiplomacy(state);
-  endWarRoutes(state);
+  endClosedRoutes(state);
   syncVision(state);
   findWonders(state);
   watchShips(state);

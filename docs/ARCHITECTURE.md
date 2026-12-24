@@ -18,6 +18,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 4. `resolveTurn` in `engine/src/turn/index.ts` lists what happens, in order. To add a system, add a file and call it there.
    How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
    How a country is run (government, policies, beliefs, great people, treasures) is in `engine/src/society.ts` in the same way, and `engine/src/turn/society.ts` changes it as the turn ends.
+   Trust, reasons for war, promises, embargoes and public statements are in `engine/src/standing.ts`, and `turn/standing.ts` changes them as the turn ends.
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
@@ -34,6 +35,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - Offers, votes, spy orders and notices to end a treaty are plans, so the other side learns of them only when the turn ends. A deal is carried out whole or not at all, before anything else that turn can spend the gold.
+- A deal that ends a war waits until that turn's fighting is over. Its gold is held back from the start of the turn and returned if the deal falls through.
+- What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
 - Live connections stay silent unless that player's own view changed.

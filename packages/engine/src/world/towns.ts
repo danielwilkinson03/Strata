@@ -11,6 +11,7 @@ import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
+import { townFade, trustOf } from '../standing.ts';
 import { freeGold } from '../turn/service.ts';
 import type { Action, ActionError, City, GameState, Town, ViewTown } from '../types.ts';
 import { calendarEra, FIRST_TOWN, techsOf, townOf } from './owners.ts';
@@ -147,10 +148,12 @@ export function resolveTowns(state: GameState, rng: Rng): void {
     for (const seat of t.met) tell(state, seat, { type: 'town-fell', town: t.id } as never);
     return false;
   });
+  // Towns are patient with a country that keeps its word.
+  const fade = state.players.map((p) => townFade(trustOf(state, p.seat)));
   for (const t of state.towns) {
     const city = state.cities[t.city]!;
     // It fades faster the more there is, so nobody can buy a lead that lasts for the rest of the match.
-    t.standing = t.standing.map((s) => Math.max(0, round1(s - (1 + s * 0.02) / pace)));
+    t.standing = t.standing.map((s, seat) => Math.max(0, round1(s - ((1 + s * 0.02) * fade[seat]!) / pace)));
     for (const p of state.players) {
       if (!p.alive) {
         t.standing[p.seat] = 0;

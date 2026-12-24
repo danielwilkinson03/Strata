@@ -21,6 +21,7 @@ export type Panel =
   | { at: 'country' }
   | { at: 'rivals'; tab?: RivalsTab }
   | { at: 'talk'; seat: number }
+  | { at: 'standing'; seat: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'news'; since: number; away?: boolean }

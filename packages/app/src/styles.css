@@ -1308,3 +1308,11 @@ summary {
 .rival .row {
   background: var(--raised);
 }
+.rival .row.trust {
+  margin-top: 10px;
+}
+.score + .note,
+.list > .row + .note,
+.actions + p {
+  margin-top: 8px;
+}
