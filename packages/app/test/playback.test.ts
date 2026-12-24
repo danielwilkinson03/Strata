@@ -63,6 +63,51 @@ describe('playing back a turn', () => {
     });
   });
 
+  it('never shows one player what another saw on the same phone', () => {
+    const rng = seededRng(4);
+    const state = createMatch({ speed: 'blitz', seats: [] }, rng);
+    const ann = momentOf(viewFor(state, 0));
+    while (state.turn === 1) runStep(state, nextStep(state)!, rng);
+    expect(follows(ann, viewFor(state, 0))).toBe(true);
+    expect(follows(ann, viewFor(state, 1))).toBe(false);
+  });
+
+  it('only shows a rival falling when the news says so', () => {
+    let fell = 0;
+    watch(99, 5, (a, b) => {
+      const news = b.you.events.flatMap((e) => (e.type === 'fight' && e.turn === a.turn ? [e] : []));
+      const owner = new Map(a.units.map((u) => [u.id, u.owner]));
+      for (const s of scenesBetween(momentOf(a), b))
+        for (const g of s.gone)
+          if (g.died && owner.get(g.id) !== b.seat) {
+            fell++;
+            expect(news.some((e) => e.won)).toBe(true);
+          }
+    });
+    expect(fell).toBeGreaterThan(0);
+  });
+
+  it('launches a nuclear weapon before the blast, and shows no blast when it was stopped', () => {
+    const state = createMatch({ speed: 'blitz', seats: [] }, seededRng(4));
+    const view = viewFor(state, 0);
+    const [first] = view.units;
+    const before = momentOf(view);
+    before.units = [{ ...first!, id: 'bomb', type: 'atomic-bomb' as never }];
+    const after = (stopped: boolean): View => ({
+      ...view,
+      turn: 2,
+      units: [],
+      you: { ...view.you, events: [{ turn: 1, type: 'nuke', by: 0, at: 900, stopped } as never] },
+    });
+    const hit = scenesBetween(before, after(false));
+    expect(hit.flatMap((s) => s.launched)).toEqual(['bomb']);
+    expect(hit.flatMap((s) => s.gone)).toEqual([]);
+    expect(hit.findIndex((s) => s.launched.length)).toBeLessThanOrEqual(
+      hit.findIndex((s) => s.blasts.length),
+    );
+    expect(scenesBetween(before, after(true)).flatMap((s) => s.blasts)).toEqual([]);
+  });
+
   it('keeps nothing about the inside of a city', () => {
     watch(12, 3, (a) => {
       for (const c of momentOf(a).cities) expect(c).not.toHaveProperty('own');
