@@ -71,7 +71,10 @@ const meta = {
   id: 'practice',
   status: 'playing',
   speed: 'quick',
-  seats: [{ uid: 'me', name: 'Ann', civ: scene.players[0]!.civ }],
+  seats: [
+    { uid: 'me', name: 'Ann', civ: scene.players[0]!.civ },
+    { uid: 'ben', name: 'Ben', civ: scene.players[1]!.civ },
+  ],
   deadline: null,
   active: true,
   idleTurns: 0,
