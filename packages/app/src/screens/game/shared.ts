@@ -29,6 +29,10 @@ export type Panel =
   | { at: 'places' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
+  /** Bargaining with the raiders of one camp, by its tile. */
+  | { at: 'camp'; tile: number }
+  /** Soldiers for rent, for one city. */
+  | { at: 'hire'; city: string }
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }

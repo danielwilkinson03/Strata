@@ -317,7 +317,7 @@ try {
   await close();
   await button('Rivals').tap();
   await shot('10-rivals');
-  await page.getByRole('tab', { name: 'Towns' }).tap();
+  await page.getByRole('tab', { name: 'Others' }).tap();
   await shot('11-towns');
   await page.getByRole('tab', { name: 'Winning' }).tap();
   await shot('12-winning');

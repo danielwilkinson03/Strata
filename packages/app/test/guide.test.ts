@@ -262,6 +262,21 @@ describe('small things', () => {
       { type: 'favourite', by: 0, of: 1, on: true },
       { type: 'council', leader: null, again: false },
       { type: 'council', leader: 1, again: true },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9 },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9, seat },
+      { type: 'raid-refused', at: 5, gone: true },
+      { type: 'raid-refused', at: 5, gone: false },
+      { type: 'raid-over', at: 5, why: 'time' },
+      { type: 'raid-over', at: 5, why: 'gone' },
+      { type: 'raid-over', at: 5, why: 'time', seat },
+      { type: 'raid-over', at: 5, why: 'early', seat },
+      { type: 'raid-over', at: 5, why: 'gone', seat },
+      { type: 'camp-cleared', gold: 9, at: 5, by: seat },
+      { type: 'plundered', to: 'Ostia', gold: 9, ...place },
+      { type: 'pillaged', what: 'farm', at: 5, sea: true },
+      { type: 'hired', unit: 'archer', until: 9, ...place },
+      { type: 'hire-failed', unit: 'archer', city: 'Rome', gold: 9 },
+      { type: 'hire-over', unit: 'archer', at: 5 },
     ] as const;
     const view = viewFor(newMatch(), 0);
     for (const e of events) {

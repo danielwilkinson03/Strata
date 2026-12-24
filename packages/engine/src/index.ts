@@ -40,7 +40,7 @@ export * from './standing.ts';
 export * from './strength.ts';
 export * from './supply.ts';
 export { CITY_AIR_SPACE, rebaseRange } from './turn/air.ts';
-export { HIRE_TECH, hireTurns, MOST_HIRED } from './turn/hire.ts';
+export { HIRE_TECH, hireCost, hireTurns, MOST_HIRED } from './turn/hire.ts';
 export { freeGold, perkChoices, upgradeCost, upgradeOffer } from './turn/service.ts';
 export * from './types.ts';
 export * from './victory.ts';

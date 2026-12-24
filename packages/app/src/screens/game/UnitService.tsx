@@ -2,6 +2,8 @@
 import {
   type Action,
   enemiesOf,
+  hireCost,
+  hireTurns,
   LEVELS,
   levelOf,
   PERKS,
@@ -15,6 +17,7 @@ import {
 } from '@strata/engine';
 import { useState } from 'react';
 import { plural, range } from '../../text.ts';
+import { spareGold } from './Camps.tsx';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
 interface Props {
@@ -63,6 +66,32 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
   );
 }
 
+/** How long a hired soldier stays, and what it costs to keep it. */
+function Contract({ view, unit, until, locked, send }: Props & { until: number }) {
+  const paid = view.you.plan.stay[unit.id];
+  const cost = hireCost(unit.type, view.speed);
+  const turns = plural(hireTurns(view.speed), 'more turn');
+  return (
+    <>
+      <p>
+        Hired until turn {until}
+        {paid !== undefined && `, and paid for ${turns}`}
+      </p>
+      {!view.ending && (
+        <div className="actions">
+          <button
+            type="button"
+            disabled={locked || (paid === undefined && spareGold(view) < cost)}
+            onClick={() => send({ type: 'keep-hired', unit: unit.id, on: paid === undefined })}
+          >
+            {paid === undefined ? `Keep for ${turns} for ${cost} gold` : `Cancel payment of ${paid}`}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function UnitService({ view, unit, locked, send }: Props) {
   const [choosing, setChoosing] = useState(false);
   const def = UNITS[unit.type];
@@ -88,6 +117,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
           Short of {resourceDef(def.resource).name.toLowerCase()}: fights at three quarters strength.
         </p>
       )}
+      {unit.until !== undefined && <Contract {...{ view, unit, locked, send }} until={unit.until} />}
       <FightPreview view={view} unit={unit} />
       {unit.pick ? (
         <div className="actions">

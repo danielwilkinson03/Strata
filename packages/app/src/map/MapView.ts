@@ -821,7 +821,7 @@ export class MapView {
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
       const foes = new Set(
         [...view.units, ...view.cities]
-          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
           .map((x) => x.at),
       );
       for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);

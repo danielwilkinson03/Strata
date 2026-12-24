@@ -5,6 +5,7 @@ import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
+import { Camps } from './Camps.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
 import { type Place, type RivalsTab, type Send, votesNow } from './shared.ts';
@@ -32,7 +33,7 @@ export function Rivals({
           onPick={setTab}
           tabs={[
             ['countries', 'Countries'],
-            ['towns', 'Towns'],
+            ['towns', 'Others'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
             ['winning', votesNow(view) ? 'Vote' : 'Winning'],
           ]}
@@ -40,12 +41,16 @@ export function Rivals({
       }
     >
       {tab === 'countries' && <Countries {...{ view, locked, send }} open={place.open} />}
-      {tab === 'towns' &&
-        (view.towns.length ? (
-          <Towns view={view} locked={locked} send={send} explain={about} />
-        ) : (
-          <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
-        ))}
+      {tab === 'towns' && (
+        <>
+          {view.towns.length ? (
+            <Towns view={view} locked={locked} send={send} explain={about} />
+          ) : (
+            <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
+          )}
+          <Camps {...{ view, locked, send }} />
+        </>
+      )}
       {tab === 'spies' && <Spies {...{ view, locked, send, about }} />}
       {tab === 'winning' && <Winning {...{ view, locked, send, about }} />}
     </Sheet>

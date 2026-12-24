@@ -9,6 +9,7 @@ import {
   BELIEFS,
   BUILDINGS,
   BUY_RATE,
+  bargainTurns,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
@@ -28,6 +29,7 @@ import {
   GUARD_ODDS,
   HILL_YIELDS,
   HOST_GOLD,
+  hireTurns,
   IMPROVEMENTS,
   isSeat,
   isTown,
@@ -39,6 +41,7 @@ import {
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_GOOD,
+  MOST_HIRED,
   merchantRate,
   missionTurns,
   NATURAL_WONDERS,
@@ -71,6 +74,7 @@ import {
   TERRAIN,
   TOWN_WAR_TURNS,
   TOWNS,
+  TRADE_REACH,
   TREASURES,
   TURN_LIMIT_MS,
   techDef,
@@ -84,6 +88,7 @@ import {
   WONDERS,
   type WonderDef,
   warningTurns,
+  wiki,
   wordTurns,
   type Yields,
 } from '@strata/engine';
@@ -170,7 +175,7 @@ const DEAL_TURNS = dealTurns('standard');
 const NOTICE = noticeTurns('standard');
 const TRUCE_TURNS = truceTurns('standard');
 const FLIGHT = flightTurns('standard');
-const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
+const GUIDE: readonly [id: string, name: string, body: readonly string[], sources?: readonly string[]][] = [
   [
     'start',
     'Your first turns',
@@ -444,7 +449,34 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Raiders camp in land that nobody owns. They wreck farms and mines, capture workers, and rob cities that cannot defend themselves, but they never keep a city.',
       'Move a soldier onto a camp to clear it and take its gold. Towns nearby will thank you too. New camps appear only where no country can see.',
+      `You can also pay a camp: select it on the map, or open Rivals, then Others. For a price it leaves you alone for ${bargainTurns('standard')} turns at standard speed, and you may not attack it either. Other camps make no such promise.`,
+      'For a higher price a camp goes after a rival you know, if it can reach one of their cities. It gathers more people and leaves everyone else alone. A treaty or a promise not to attack rules this out, and so does being paid by that rival to stay away. If a camp turns you down, you keep your gold.',
+      'Nobody hears who paid. But if the rival takes the camp, they find out. You then lose trust with everyone who knows you both, and they have a good reason for war.',
+      'In 991, after losing the Battle of Maldon, the English paid Viking raiders 10,000 pounds of silver to go away. It was the first payment of what became known as the Danegeld.',
     ],
+    wiki('Danegeld'),
+  ],
+  [
+    'pirates',
+    'Pirates',
+    [
+      `Raider camps beside open sea send out pirate ships. A ship that lies within ${TRADE_REACH} tiles of a city robs a trade route that starts or ends there, every turn it stays.`,
+      'If there is no trade to rob, pirates wreck a farm or mine on the shore. They also attack ships and land units at sea that are weaker than they are.',
+      'They first have to lie in wait for a turn, so you have time to act. Sink them with your own ships, put a soldier on a farm to guard it, or pay their camp. They keep two tiles away from cities with walls, and never attack a city.',
+      'Roman writers tell how pirates caught the young Julius Caesar on his way to Rhodes, and let him go only for a ransom.',
+    ],
+    wiki('Julius_Caesar'),
+  ],
+  [
+    'hired-soldiers',
+    'Hired soldiers',
+    [
+      `Once you know Currency, any of your cities can hire soldiers for gold. Select the city and tap Hire soldiers. They arrive as the turn ends and serve for ${hireTurns('standard')} turns at standard speed. You can pay again to keep them.`,
+      `They cost no upkeep and bring their own horses, iron and fuel, but they cannot be upgraded. You can have at most ${MOST_HIRED} at a time.`,
+      'Which soldiers are for hire follows the calendar, not your own technology. A rich country that spends its time on peaceful things can still defend itself.',
+      'In 401 BC Cyrus the Younger hired about ten thousand Greek soldiers to take the Persian throne from his brother. They won their part of the battle at Cunaxa, but Cyrus was killed. The Greeks then had to fight their way home.',
+    ],
+    wiki('Ten_Thousand'),
   ],
   [
     'towns',
@@ -569,7 +601,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
 
-  for (const [id, name, body] of GUIDE) add({ id: `guide:${id}`, name, brief: body[0]!, body });
+  for (const [id, name, body, sources = []] of GUIDE)
+    add({ id: `guide:${id}`, name, brief: body[0]!, body, sources });
 
   for (const [id, d] of listOf(TECHS))
     add({

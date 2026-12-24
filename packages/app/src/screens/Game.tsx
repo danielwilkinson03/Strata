@@ -17,9 +17,11 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { CampSheet } from './game/Camps.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
+import { HireSheet } from './game/Hire.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
@@ -371,6 +373,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             }}
           />
         );
+      case 'camp':
+        return <CampSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
+      case 'hire': {
+        const c = view.cities.find((o) => o.id === panel.city);
+        return c?.own ? <HireSheet key={key} {...rest} {...{ view, locked, send }} city={c} /> : null;
+      }
       case 'news':
         return (
           <NewsSheet
@@ -564,11 +572,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         {mine && !view.ending && (
           <UnitCard key={mine.id} {...{ view, locked, send, explain }} unit={mine} onClose={deselect} />
         )}
-        {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} onClose={deselect} />}
+        {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} open={only} onClose={deselect} />}
         {city && (
           <CityCard
             {...{ view, city, locked, send, explain }}
             onOpen={(tab) => only({ at: 'production', city: city.id, tab })}
+            onHire={() => only({ at: 'hire', city: city.id })}
             onClose={deselect}
           />
         )}
