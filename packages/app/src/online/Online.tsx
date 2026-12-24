@@ -1,4 +1,4 @@
-import type { Summary } from '@strata/match';
+import type { Holiday, Summary } from '@strata/match';
 import { useCallback, useEffect, useState } from 'react';
 import type { ClientError, OnlineClient } from '../client/client.ts';
 import { replays } from '../map/playback.ts';
@@ -7,6 +7,8 @@ import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { IN_BROWSER } from '../web/browser.ts';
 import type { PhoneAlerts } from './alerts.ts';
+import { untilText } from './days.ts';
+import { HolidayPage, holidayText } from './Holiday.tsx';
 import { DOWNLOAD } from './invite.ts';
 import { Notifications, OfferNotifications } from './Notifications.tsx';
 import { People } from './People.tsx';
@@ -15,7 +17,7 @@ import type { Session } from './session.ts';
 type State =
   | { is: 'loading' | 'signed-out' }
   | { is: 'refused'; error: ClientError }
-  | { is: 'ready'; member: boolean; owner: boolean; matches: Summary[] };
+  | { is: 'ready'; member: boolean; owner: boolean; holiday: Holiday | null; matches: Summary[] };
 
 const REFRESH_MS = 60_000;
 const failedSignIn = (error: unknown) => `Signing in did not work. ${(error as Error)?.message ?? ''}`;
@@ -31,7 +33,7 @@ export function Online(props: {
   const { session, client, alerts, onOpen, onBack } = props;
   useBack(onBack);
   const [state, setState] = useState<State>({ is: 'loading' });
-  const [page, setPage] = useState<'create' | 'join' | 'people' | 'notifications' | null>(null);
+  const [page, setPage] = useState<'create' | 'join' | 'people' | 'notifications' | 'holiday' | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -88,7 +90,19 @@ export function Online(props: {
 
   if (page === 'people') return <People client={client} onBack={() => setPage(null)} />;
   if (page === 'notifications') return <Notifications alerts={alerts} onBack={() => setPage(null)} />;
-  if (page)
+  if (page === 'holiday' && state.is === 'ready')
+    return (
+      <HolidayPage
+        client={client}
+        holiday={state.holiday}
+        onChange={(holiday) => {
+          setState((old) => (old.is === 'ready' ? { ...old, holiday } : old));
+          void refresh();
+        }}
+        onBack={() => setPage(null)}
+      />
+    );
+  if (page === 'create' || page === 'join')
     return (
       <Setup kind={page} client={client} suggested={name} onDone={onOpen} onBack={() => setPage(null)} />
     );
@@ -151,6 +165,12 @@ export function Online(props: {
               Notifications
             </button>
           )}
+          {state.member && (
+            <button type="button" className="big quiet" onClick={() => setPage('holiday')}>
+              Days away
+              <small>{holidayText(state.holiday)}</small>
+            </button>
+          )}
           {state.owner && (
             <button type="button" className="big quiet" onClick={() => setPage('people')}>
               Friends list
@@ -193,8 +213,9 @@ function timeLeft(deadline: number): string {
 function describe(m: Summary): string {
   if (m.status === 'lobby') return 'Waiting to start';
   if (m.status === 'finished') return 'Finished';
-  const turn = `Turn ${m.turn} of ${m.turnLimit}`;
+  const turn = `Turn ${m.turn} of ${m.turnLimit}${m.night ? ', match night' : ''}`;
   if (m.away) return `${turn}. A bot is playing for you. Tap to come back.`;
+  if (m.holidayUntil !== null) return `${turn}. A bot is playing for you ${untilText(m.holidayUntil)}.`;
   if (!m.yourMove) return `${turn}. Waiting for others.`;
   return `${turn}. Your move${m.deadline ? `, ${timeLeft(m.deadline)}` : ''}.`;
 }

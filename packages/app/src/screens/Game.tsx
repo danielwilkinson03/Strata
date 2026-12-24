@@ -9,6 +9,7 @@ import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
+import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
@@ -16,12 +17,13 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
-import { EndCheck, Fallen, More } from './game/Small.tsx';
+import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
 import {
   aimNeeds,
@@ -31,7 +33,6 @@ import {
   rivalNeeds,
   societyNeeds,
   studyTime,
-  timeLeft,
 } from './game/shared.ts';
 import { Talk } from './game/Talk.tsx';
 import { TileCard } from './game/TileCard.tsx';
@@ -43,25 +44,20 @@ interface Props {
   match: MatchUpdate;
   act: (turn: number, action: Action) => Promise<boolean>;
   onLeave: () => void;
+  /** Missing in practice matches, where nobody is ever hurried. */
+  onNight?: SetNight | undefined;
   /** Null in a practice match. */
   chat: Chat | null;
   openChat?: number | undefined;
 }
 
-/** The time now, refreshed often enough for a countdown in minutes. */
-function useClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-export function Game({ match, act, onLeave, openChat, ...props }: Props) {
+export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props) {
   const { view } = match;
   const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
+  const here = match.here.includes(view.seat);
+  /** Alone against bots there is nobody to hurry. */
+  const nights = !!onNight && here && !view.ending && match.here.length > 1;
   useMatchSound(view);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
@@ -72,7 +68,6 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
   const [panels, setPanels] = useState<Panel[]>([]);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
-  const left = timeLeft(match.deadline, useClock());
   const book = useMemo(() => buildBook(view.speed), [view.speed]);
   const locked = you.confirmed || !!view.ending || busy;
 
@@ -375,7 +370,9 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
       case 'society':
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
-        return <More key={key} {...rest} {...{ view, left, onLeave }} />;
+        return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
+      case 'night':
+        return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
       case 'news':
         return (
           <NewsSheet
@@ -439,7 +436,12 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
             <strong>{yearText(view.year)}</strong>
             <span>
               Turn {view.turn}/{view.turnLimit}
-              {left && !view.ending && ` · ${left} left`}
+              {match.deadline !== null && !view.ending && (
+                <>
+                  {' · '}
+                  <Countdown deadline={match.deadline} /> left
+                </>
+              )}
             </span>
           </div>
           <Amount
@@ -487,6 +489,11 @@ export function Game({ match, act, onLeave, openChat, ...props }: Props) {
           {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
         </div>
 
+        {nights && match.night?.asked.includes(view.seat) && (
+          <section className="news offer" role="status">
+            <NightOffer night={match.night} names={view.players.map((p) => p.name)} onNight={onNight} />
+          </section>
+        )}
         {mapless && (
           <p className="speed">
             This phone could not start the 3D map. You can still play your turn. Reopening the app may help.
