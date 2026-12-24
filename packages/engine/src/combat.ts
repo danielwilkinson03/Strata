@@ -1,9 +1,10 @@
-import { BUILDINGS } from './content/buildings.ts';
+import { cityDefence } from './cities.ts';
 import { terrainDef } from './content/terrain.ts';
 import { UNITS } from './content/units.ts';
 import type { Rng } from './rng.ts';
 import { atWar, eraOf, isMilitary, MAX_HP, unitsAt } from './rules.ts';
 import type { City, GameEvent, GameState, Unit } from './types.ts';
+import { isSeat, techsOf } from './world/owners.ts';
 
 const BASE_DAMAGE = 30;
 const FORTIFIED = 1.25;
@@ -21,7 +22,7 @@ export function unitStrength(state: GameState, u: Unit, defending: boolean): num
   const def = UNITS[u.type];
   const tile = state.tiles[u.at]!;
   const atSea = def.domain === 'land' && terrainDef(tile.t).water;
-  let s = (atSea ? 6 + 4 * eraOf(state.players[u.owner]!.techs) : def.strength) * health(u.hp);
+  let s = (atSea ? 6 + 4 * eraOf(techsOf(state, u.owner)) : def.strength) * health(u.hp);
   if (defending && !atSea) {
     if (tile.h || tile.f) s *= COVER;
     if (u.order?.do === 'fortify') s *= FORTIFIED;
@@ -36,8 +37,7 @@ export function cityStrength(state: GameState, c: City): number {
       .filter(isMilitary)
       .map((u) => unitStrength(state, u, false)),
   );
-  const walls = c.buildings.reduce((sum, b) => sum + (BUILDINGS[b].defence ?? 0), 0);
-  return 12 + 6 * eraOf(state.players[c.owner]!.techs) + c.size + walls + garrison * 0.5;
+  return 12 + 6 * eraOf(techsOf(state, c.owner)) + c.size + cityDefence(state, c) + garrison * 0.5;
 }
 
 /** The enemy a seat would hit on this tile: a city first, then its best defender. */
@@ -50,8 +50,9 @@ export function targetAt(state: GameState, seat: number, at: number): { city?: C
   return { unit: enemies[0]! };
 }
 
+/** Adds to a player's news. Raiders and towns read no news. */
 export function tell(state: GameState, seat: number, event: Omit<GameEvent, 'turn'>): void {
-  state.players[seat]!.events.push({ ...event, turn: state.turn } as GameEvent);
+  if (isSeat(seat)) state.players[seat]!.events.push({ ...event, turn: state.turn } as GameEvent);
 }
 
 /** Removes a unit that has run out of health. */

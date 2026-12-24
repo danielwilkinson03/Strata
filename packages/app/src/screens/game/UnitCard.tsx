@@ -1,9 +1,10 @@
 import {
   type Action,
-  CIVS,
   canImprove,
+  hostile,
   IMPROVEMENTS,
   type ImprovementId,
+  ownerLook,
   terrainDef,
   UNITS,
   type View,
@@ -63,12 +64,12 @@ export function RivalUnitCard(props: {
   onClose: () => void;
 }) {
   const { view, unit } = props;
-  const owner = view.players[unit.owner]!;
   return (
     <section className="card">
       <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />
       <p>
-        {owner.name} · {CIVS[owner.civ].name} · {owner.atWar ? 'at war with you' : 'at peace with you'}
+        {ownerLook(view, unit.owner).name} ·{' '}
+        {hostile(view, unit.owner) ? 'at war with you' : 'at peace with you'}
       </p>
       <Numbers unit={unit} />
     </section>

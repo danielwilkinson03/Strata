@@ -1,18 +1,14 @@
 /** Builds the world: a globe that wraps east to west, with polar ice, climate bands and five fair starts. */
-import {
-  type FeatureId,
-  RESOURCES,
-  type ResourceDef,
-  type ResourceId,
-  type TerrainId,
-  terrainDef,
-} from './content/terrain.ts';
-import { disc, distance, type Grid, neighbours, rowOf } from './hex.ts';
-import { type Rng, randomInt, shuffle } from './rng.ts';
+import { type EarthPoint, earthAt } from './content/earth.ts';
+import { MAP_SIZES, MAP_TYPES, type MapTypeId, type World } from './content/maps.ts';
+import { NATURAL_WONDER_IDS, NATURAL_WONDERS } from './content/natural.ts';
+import { type FeatureId, type TerrainId, terrainDef } from './content/terrain.ts';
+import { colOf, disc, distance, type Grid, neighbours, rowOf } from './hex.ts';
+import { type Rng, shuffle } from './rng.ts';
 import { tileYields } from './rules.ts';
 import type { Tile } from './types.ts';
-
-export const DEFAULT_GRID: Grid = { width: 56, height: 36 };
+import { addResources } from './world/resources.ts';
+import { carveRivers } from './world/rivers.ts';
 
 function smoothNoise(g: Grid, rng: Rng, cell: number): Float64Array {
   const cols = Math.max(2, Math.round(g.width / cell));
@@ -45,28 +41,76 @@ function fractal(g: Grid, rng: Rng, cell: number): Float64Array {
 const cut = (values: Float64Array, share: number): number =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length * share)]!;
 
-function terrainMap(g: Grid, rng: Rng): Tile[] {
-  const height = fractal(g, rng, 9);
+/** Where a tile's centre is, as shares of the map's width and height. */
+const placeOf = (g: Grid, i: number) => ({
+  x: ((colOf(g, i) + (rowOf(g, i) % 2) / 2 + 0.5) / g.width) % 1,
+  y: (rowOf(g, i) + 0.5) / g.height,
+});
+
+/** Lifts or sinks parts of the map to give each type of world its shape. */
+function shapeOf(g: Grid, type: MapTypeId, rng: Rng): (i: number) => number {
+  const turn = rng();
+  /** How far a tile is from a point on the middle row, where 1 is about a third of the map away. */
+  const from = (x: number, i: number) => {
+    const p = placeOf(g, i);
+    const dx = Math.abs(((p.x - x + 1.5) % 1) - 0.5);
+    return Math.hypot(dx * 3, (p.y - 0.5) * 1.9);
+  };
+  switch (type) {
+    case 'continents':
+      return (i) => 0.09 * Math.cos((placeOf(g, i).x + turn) * 4 * Math.PI);
+    case 'pangaea':
+      return (i) => 0.35 * (1 - from(turn, i));
+    case 'inland-sea':
+      return (i) => -0.5 * Math.max(0, 0.95 - from(turn, i));
+    default:
+      return () => 0;
+  }
+}
+
+function terrainMap(g: Grid, type: MapTypeId, rng: Rng): { tiles: Tile[]; height: Float64Array } {
+  const def = MAP_TYPES[type];
+  const height = fractal(g, rng, def.cell);
+  const shape = shapeOf(g, type, rng);
+  const real: EarthPoint[] | null =
+    type === 'earth'
+      ? Array.from(height, (_, i) => {
+          const { x, y } = placeOf(g, i);
+          return earthAt(x, y);
+        })
+      : null;
   for (let i = 0; i < height.length; i++) {
+    height[i]! += real ? (real[i]!.land ? 1 : -1) : shape(i);
     const edge = Math.min(rowOf(g, i), g.height - 1 - rowOf(g, i));
-    if (edge < 3) height[i]! -= (3 - edge) * 0.12;
+    if (!real && edge < 3) height[i]! -= (3 - edge) * 0.12;
   }
   const wet = fractal(g, rng, 7);
   const rough = fractal(g, rng, 4);
-  const sea = cut(height, 0.56);
+  const sea = real ? 0 : cut(height, def.sea);
   const hilly = cut(rough, 0.66);
   const peaks = cut(rough, 0.93);
+  const [low, high] = [cut(rough, 0.35), cut(rough, 0.76)];
   const dry = cut(wet, 0.2);
   const damp = cut(wet, 0.45);
   const lush = cut(wet, 0.66);
   const tiles: Tile[] = [];
   for (let i = 0; i < height.length; i++) {
-    const latitude = Math.abs(rowOf(g, i) / (g.height - 1) - 0.5) * 2 + (rng() - 0.5) * 0.08;
+    const here = real?.[i];
+    const pole = here ? Math.abs(here.lat) / 80 : Math.abs(rowOf(g, i) / (g.height - 1) - 0.5) * 2;
+    const latitude = pole + (rng() - 0.5) * 0.08;
+    if (here) {
+      if (here.dry) wet[i] = Number.NEGATIVE_INFINITY;
+      else if (here.wet) wet[i] = Number.POSITIVE_INFINITY;
+      else wet[i] = Math.max(wet[i]!, dry);
+    }
+    /** Real mountain ranges are where they should be. Elsewhere Earth is flatter than an invented world. */
+    const mountain = here ? here.toRange < 3.5 && rough[i]! > low : rough[i]! > peaks;
+    const hill = here ? here.toRange < 7 || rough[i]! > high : rough[i]! > hilly;
     if (height[i]! < sea) {
       tiles.push({ t: 'ocean' });
       continue;
     }
-    if (rough[i]! > peaks) {
+    if (mountain) {
       tiles.push({ t: 'mountain' });
       continue;
     }
@@ -76,7 +120,7 @@ function terrainMap(g: Grid, rng: Rng): Tile[] {
     else if (wet[i]! < dry && latitude < 0.62) t = 'desert';
     else t = wet[i]! < damp ? 'plains' : 'grassland';
     const tile: Tile = { t };
-    if (rough[i]! > hilly) tile.h = 1;
+    if (hill) tile.h = 1;
     let f: FeatureId | undefined;
     if (t === 'desert') f = !tile.h && rng() < 0.05 ? 'oasis' : undefined;
     else if (t !== 'snow' && wet[i]! > lush) {
@@ -90,24 +134,47 @@ function terrainMap(g: Grid, rng: Rng): Tile[] {
   tiles.forEach((tile, i) => {
     if (tile.t === 'ocean' && neighbours(g, i).some((n) => !terrainDef(tiles[n]!.t).water)) tile.t = 'coast';
   });
-  return tiles;
+  return { tiles, height };
 }
 
-function addResources(g: Grid, tiles: Tile[], rng: Rng): void {
-  const ids = Object.keys(RESOURCES) as ResourceId[];
-  const fits = (id: ResourceId, t: Tile) => {
-    const def: ResourceDef = RESOURCES[id];
-    return def.on.includes(t.t) && t.f === def.feature && (def.hills === undefined || def.hills === !!t.h);
+/** Places natural wonders away from every start: in their true places on Earth, and anywhere fitting elsewhere. */
+function placeWonders(g: Grid, tiles: Tile[], rng: Rng, starts: readonly number[], world: World): void {
+  const placed: number[] = [];
+  const fits = (i: number, on: 'land' | 'coast', apart: number): boolean => {
+    const t = tiles[i]!;
+    const row = rowOf(g, i);
+    return (
+      (on === 'coast' ? t.t === 'coast' : !terrainDef(t.t).water) &&
+      row > 1 &&
+      row < g.height - 2 &&
+      starts.every((s) => distance(g, s, i) >= 4) &&
+      placed.every((p) => distance(g, p, i) >= apart)
+    );
   };
-  for (const i of shuffle(
-    rng,
-    tiles.map((_, n) => n),
-  )) {
-    const tile = tiles[i]!;
-    if (tile.t === 'ocean' || rng() > 0.17) continue;
-    if (neighbours(g, i).some((n) => tiles[n]!.r)) continue;
-    const options = ids.filter((id) => fits(id, tile));
-    if (options.length) tile.r = options[randomInt(rng, options.length)]!;
+  const everywhere = tiles.map((_, i) => i);
+  for (const id of shuffle(rng, NATURAL_WONDER_IDS)) {
+    if (placed.length >= MAP_SIZES[world.size].wonders) return;
+    const def = NATURAL_WONDERS[id];
+    let at: number | undefined;
+    if (world.type === 'earth') {
+      const [lat, lon] = def.where;
+      const miss = (i: number) => {
+        const { x, y } = placeOf(g, i);
+        const p = earthAt(x, y);
+        const dLon = Math.abs(p.lon - lon);
+        return Math.hypot(p.lat - lat, Math.min(dLon, 360 - dLon));
+      };
+      at = everywhere
+        .filter((i) => fits(i, def.on, 3))
+        .map((i) => ({ i, miss: miss(i) }))
+        .filter((c) => c.miss < 10)
+        .sort((a, b) => a.miss - b.miss)[0]?.i;
+    } else at = shuffle(rng, everywhere).find((i) => fits(i, def.on, 7));
+    if (at === undefined) continue;
+    placed.push(at);
+    const { rv } = tiles[at]!;
+    // Nobody can stand on a land wonder, so it takes the place of a mountain.
+    tiles[at] = { t: def.on === 'coast' ? 'coast' : 'mountain', n: id, ...(rv ? { rv } : {}) };
   }
 }
 
@@ -144,11 +211,15 @@ function startValue(g: Grid, tiles: Tile[], i: number): number {
   return value;
 }
 
+/** 1 when every start is equally good, and lower the further the worst is behind the best. */
+const evenness = (values: readonly number[]): number => Math.min(...values) / Math.max(...values);
+
 function pickStarts(
   g: Grid,
   tiles: Tile[],
   rng: Rng,
   count: number,
+  homeland: number,
 ): { starts: number[]; fair: number } | null {
   const mass = landMasses(g, tiles);
   const sizes = new Map<number, number>();
@@ -158,7 +229,7 @@ function pickStarts(
     const ok =
       START_TERRAIN.includes(t.t) &&
       !t.f &&
-      (sizes.get(mass[i]!) ?? 0) >= 70 &&
+      (sizes.get(mass[i]!) ?? 0) >= homeland &&
       row > 3 &&
       row < g.height - 4;
     return ok ? [{ i, value: startValue(g, tiles, i) }] : [];
@@ -180,20 +251,27 @@ function pickStarts(
     }
     const gap = Math.min(...chosen.flatMap((a, x) => chosen.slice(x + 1).map((b) => distance(g, a.i, b.i))));
     const values = chosen.map((c) => c.value);
-    const fair = Math.min(gap, 14) / 14 + Math.min(...values) / Math.max(...values);
+    const fair = Math.min(gap, 14) / 14 + evenness(values);
     if (gap >= 9 && (!best || fair > best.fair)) best = { starts: chosen.map((c) => c.i), fair };
   }
   return best;
 }
 
 /** Tries several worlds and keeps the one whose starting places are the most even. */
-export function generateMap(g: Grid, rng: Rng, players: number): { tiles: Tile[]; starts: number[] } {
+export function generateMap(world: World, rng: Rng, players: number): { tiles: Tile[]; starts: number[] } {
+  const g = MAP_SIZES[world.size].grid;
   let best: { tiles: Tile[]; starts: number[]; fair: number } | null = null;
   for (let attempt = 0; attempt < 40; attempt++) {
-    const tiles = terrainMap(g, rng);
-    addResources(g, tiles, rng);
-    const found = pickStarts(g, tiles, rng, players);
-    if (found && (!best || found.fair > best.fair)) best = { tiles, ...found };
+    const { tiles, height } = terrainMap(g, world.type, rng);
+    carveRivers(g, tiles, height, rng);
+    const found = pickStarts(g, tiles, rng, players, MAP_TYPES[world.type].homeland);
+    if (found) {
+      const { starts } = found;
+      placeWonders(g, tiles, rng, starts, world);
+      addResources(g, tiles, rng, starts);
+      const fair = found.fair + 2 * evenness(starts.map((s) => startValue(g, tiles, s)));
+      if (!best || fair > best.fair) best = { tiles, starts, fair };
+    }
     if (best && attempt >= 5) break;
   }
   if (!best) throw new Error('Could not build a map with enough room for every player');

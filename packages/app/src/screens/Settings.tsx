@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { saveTips } from '../guide/tips.ts';
 import { changeSettings, type Settings, useSettings } from '../settings.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -17,7 +18,11 @@ export function SettingsSheet(props: {
 }) {
   const now = useSettings();
   const [again, setAgain] = useState(false);
-  const toggle = (key: 'contrast' | 'calm' | 'tips' | 'askEnd', name: string, about: string) => (
+  const toggle = (
+    key: 'contrast' | 'calm' | 'light' | 'speed' | 'tips' | 'askEnd',
+    name: string,
+    about: string,
+  ) => (
     <button
       type="button"
       role="switch"
@@ -55,7 +60,12 @@ export function SettingsSheet(props: {
         ))}
       </fieldset>
       {toggle('contrast', 'Stronger contrast', 'Brighter text and clearer outlines')}
-      {toggle('calm', 'Less movement', 'Panels appear without sliding or pulsing')}
+      {toggle('calm', 'Less movement', 'Panels and the map stay still, and turns are not played back')}
+      <h4>Map</h4>
+      {toggle('light', 'Lighter graphics', 'A simpler map that saves battery')}
+      {toggle('speed', 'Show map speed', 'Frames a second while the map moves. 50 or more is smooth')}
+      <h4>Sound</h4>
+      <SoundSettings />
       <h4>Playing</h4>
       {toggle('askEnd', 'Check before ending early', 'Asks first if something still needs a decision')}
       {toggle('tips', 'Tips', 'Short explanations the first time something comes up')}
