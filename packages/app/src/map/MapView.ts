@@ -51,6 +51,8 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
+/** The longest a playback waits for models to load. */
+const MOMENT_MS = 2500;
 const INK = '#101a23';
 const GOLD = '#ffe28a';
 const SUN = new Vector3(-0.66, 0.62, 0.3).normalize();
@@ -132,7 +134,14 @@ export class MapView {
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
-  private playing: { parts: Part[]; at: number; guided: boolean; since: number } | null = null;
+  private playing: {
+    parts: Part[];
+    at: number;
+    guided: boolean;
+    since: number;
+    /** How long it has waited for models, or null once it has begun. */
+    held: number | null;
+  } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
   private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
   private pendingCentre: number | null = null;
@@ -360,10 +369,15 @@ export class MapView {
       at: 0,
       guided,
       since: performance.now(),
+      held: 0,
     };
     this.items.clear();
     this.setActors();
-    this.playing.parts[0]?.start?.();
+    for (const f of acts.flatMap((s) => s.fights)) {
+      const a = f.attacker && this.actors.get(f.attacker.id);
+      const name = a && this.modelOf(a);
+      if (name) this.library.get(name);
+    }
   }
 
   /** Stops any playback and shows things as they are now. */
@@ -609,8 +623,7 @@ export class MapView {
     const part: Part = {
       ms: 1700,
       start: () => {
-        // The shot leaves when the figures let go of it, which their model says. Both are only sure to be
-        // here once this part begins.
+        // The shot leaves when the figures let go of it, which their model says.
         fights.forEach((f, i) => {
           const actor = f.attacker && this.actors.get(f.attacker.id);
           const name = actor && this.modelOf(actor);
@@ -924,6 +937,13 @@ export class MapView {
     if (!part) {
       this.finish();
       return;
+    }
+    if (p.held !== null) {
+      // The figures set the timing of a fight, so give them a moment to load.
+      p.held += ms;
+      if (!this.library.ready && p.held < MOMENT_MS) return;
+      p.held = null;
+      part.start?.();
     }
     p.at += ms;
     part.during?.(Math.min(1, p.at / part.ms));
