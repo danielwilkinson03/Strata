@@ -41,6 +41,22 @@ const SIZES = Object.keys(MAP_SIZES) as MapSizeId[];
 const settlers = (s: GameState) => Object.values(s.units).filter((u) => u.type === 'settler');
 
 describe.each(TYPES)('the %s map', (type) => {
+  it('puts nobody much closer to a rival than the others are', () => {
+    let even = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = createMatch(
+        { speed: 'blitz', seats: [], world: { type, size: 'standard' } },
+        seededRng(seed),
+      );
+      const starts = settlers(s).map((u) => u.at);
+      const near = starts.map((a) =>
+        Math.min(...starts.filter((b) => b !== a).map((b) => distance(s.grid, a, b))),
+      );
+      even += Math.min(...near) / Math.max(...near) / 4;
+    }
+    expect(even).toBeGreaterThan(0.8);
+  });
+
   it.each(SIZES)('gives five fair, separate starts at %s size', (size) => {
     for (let seed = 1; seed <= 4; seed++) {
       const s = createMatch({ speed: 'standard', seats: [], world: { type, size } }, seededRng(seed));
