@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { CUES, type Cue } from './cues.ts';
-import { firstTrack, fits, nextTrack, type Playlist } from './tracks.ts';
+import { firstTrack, fits, nextTrack, type Playlist, WONDER_PIECE } from './tracks.ts';
 
 export interface Volumes {
   /** 0 to 1. */
@@ -142,6 +142,62 @@ class Sound {
     });
   }
 
+  private film: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private filmNumber = 0;
+  /** Whether the match's own music is held silent for a film. */
+  private filming = false;
+  private filmPiece: Promise<AudioBuffer | null> | undefined;
+  /** Loads the music of the films, so that it can start at the same moment as the picture. */
+  readyFilm(): void {
+    if (this.context) this.filmPiece ??= this.recording('music', WONDER_PIECE);
+  }
+  /**
+   * Plays the music of a film from some seconds in, and the match's own music waits. It keeps time with the picture,
+   * which a piece that is still loading would not, so then it joins in where the picture is by that time.
+   */
+  playFilm(from: number): void {
+    this.endFilm();
+    if (this.context?.state !== 'running' || !this.volumes.music) return;
+    const number = this.filmNumber;
+    const { context } = this;
+    const start = context.currentTime;
+    this.filming = true;
+    this.fade(0);
+    this.readyFilm();
+    void this.filmPiece!.then((buffer) => {
+      // The next film tries again.
+      if (!buffer) this.filmPiece = undefined;
+      if (number !== this.filmNumber) return;
+      const at = from + context.currentTime - start;
+      if (!buffer || at >= buffer.duration) {
+        this.endFilm();
+        return;
+      }
+      const source = new AudioBufferSourceNode(context, { buffer });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setTargetAtTime(1, context.currentTime, 0.04);
+      source.connect(gain).connect(this.musicGain);
+      source.start(0, at);
+      source.onended = () => {
+        if (number === this.filmNumber) this.endFilm();
+      };
+      this.film = { source, gain };
+    });
+  }
+  /** Goes back to the match's own music. */
+  endFilm(): void {
+    this.filmNumber++;
+    if (!this.filming || !this.context) return;
+    this.filming = false;
+    this.fade(1);
+    if (!this.film) return;
+    const now = this.context.currentTime;
+    this.film.source.onended = null;
+    this.film.gain.gain.setTargetAtTime(0, now, FADE / 5);
+    this.film.source.stop(now + FADE);
+    this.film = null;
+  }
+
   /** Stops the news, for instance when the player leaves the match it is about. */
   hush(): void {
     this.newsNumber++;
@@ -241,7 +297,7 @@ class Sound {
     this.track = track;
     this.interrupted = false;
     this.player.src = url('music', track);
-    this.fade(1);
+    this.fade(this.filming ? 0 : 1);
     this.begin();
   }
   private begin(): void {
@@ -262,13 +318,16 @@ class Sound {
   private effect(cue: Cue): Promise<AudioBuffer | null> {
     let loading = this.effects.get(cue);
     if (!loading) {
-      loading = fetch(url('effects', cue))
-        .then((r) => r.arrayBuffer())
-        .then((data) => this.context!.decodeAudioData(data))
-        .catch(() => null);
+      loading = this.recording('effects', cue);
       this.effects.set(cue, loading);
     }
     return loading;
+  }
+  private recording(folder: string, name: string): Promise<AudioBuffer | null> {
+    return fetch(url(folder, name))
+      .then((r) => r.arrayBuffer())
+      .then((data) => this.context!.decodeAudioData(data))
+      .catch(() => null);
   }
 }
 
