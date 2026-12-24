@@ -32,7 +32,7 @@ import {
   type WonderId,
   type Yields as YieldSet,
 } from '@strata/engine';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { type EntryId, ownerEntry } from '../guide/book.ts';
 import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
 import { itemName, plural, signed } from '../text.ts';
@@ -169,6 +169,7 @@ export function CitySheet({
   first,
   locked,
   send,
+  canFilm,
   ...place
 }: Place & {
   view: View;
@@ -176,6 +177,7 @@ export function CitySheet({
   first: CityTab;
   locked: boolean;
   send: Send;
+  canFilm: (wonder: WonderId) => boolean;
 }) {
   const [tab, setTab] = useState(first);
   const { own } = city;
@@ -200,7 +202,15 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
-      {tab === 'about' && <About {...{ view, city, own }} />}
+      {tab === 'about' && (
+        <About
+          view={view}
+          city={city}
+          own={own}
+          canFilm={canFilm}
+          film={(id) => place.open({ at: 'wonder', ids: [id] })}
+        />
+      )}
     </Sheet>
   );
 }
@@ -567,7 +577,19 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
   );
 }
 
-function About({ view, city, own }: { view: View; city: ViewCity; own: Own }) {
+function About({
+  view,
+  city,
+  own,
+  canFilm,
+  film,
+}: {
+  view: View;
+  city: ViewCity;
+  own: Own;
+  canFilm: (id: WonderId) => boolean;
+  film: (id: WonderId) => void;
+}) {
   return (
     <>
       <p className="note">
@@ -575,7 +597,14 @@ function About({ view, city, own }: { view: View; city: ViewCity; own: Own }) {
         {city.capital && ' · your capital'}
       </p>
       {city.wonders?.map((id) => (
-        <Landmark key={id} id={id} />
+        <Fragment key={id}>
+          <Landmark id={id} />
+          {canFilm(id) && (
+            <button type="button" className="quietlink" onClick={() => film(id)}>
+              Watch {WONDERS[id].name} rise again
+            </button>
+          )}
+        </Fragment>
       ))}
       <div className="meters">
         <span>Borders</span>

@@ -15,7 +15,7 @@ interface Puff {
   colour: string;
   glow: boolean;
 }
-export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer';
+export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer' | 'chips';
 
 const PARTS: Record<
   Burst,
@@ -34,6 +34,7 @@ const PARTS: Record<
     { count: 10, colours: ['255,190,90', '255,120,40'], size: 1.7, speed: 4, up: 4, life: 0.5, glow: true },
     { count: 14, colours: ['70,66,64', '110,104,98'], size: 1.8, speed: 4, up: 4.5, life: 1.5 },
   ],
+  chips: [{ count: 6, colours: ['214,196,164', '184,166,134'], size: 0.45, speed: 1.6, up: 0.7, life: 1.1 }],
   cheer: [
     {
       count: 26,
