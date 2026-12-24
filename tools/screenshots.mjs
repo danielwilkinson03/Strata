@@ -161,17 +161,18 @@ try {
       const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
-      // Later on, a Scout or a Worker is sent to work alone, and raiders may have taken the first ones.
-      const worker = rows.filter({ hasText: 'Worker' }).first();
-      const alone = now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       // The one that takes the fewest turns, because rivals race for the same wonders.
       const offered = page.locator('.sheet [data-kind=wonder]');
       const waits = (await offered.allTextContents()).map((t) =>
         t.includes('ready') ? 0 : Number(/(\d+) turns?/.exec(t)?.[1] ?? 999),
       );
       const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
+      // One Scout or Worker has to be left at the end, to show how a unit works alone.
+      const worker = rows.filter({ hasText: 'Worker' }).first();
+      const alone =
+        turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       const pick =
-        next === 'Choose production' && turn > 60 && !alone && (await worker.count())
+        next === 'Choose production' && alone && (await worker.count())
           ? worker
           : next === 'Choose production' &&
               !waiting &&

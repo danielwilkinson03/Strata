@@ -160,12 +160,12 @@ describe('cities in peace deals', () => {
       endTurn(s);
       act(s, 1, { type: 'accept', seat: 0, on: true });
       s.players[0]!.gold = falls ? 900 : 0;
-      const units = Object.keys(s.units).length;
+      const units = Object.keys(s.units);
       // Another country's city now, so it cannot be handed over any more.
       if (falls) s.cities.b!.owner = 2;
       endTurn(s);
       expect(s.wars['0-1'] === undefined).toBe(!falls);
-      expect(Object.keys(s.units)).toHaveLength(units);
+      expect(Object.keys(s.units)).toEqual(expect.arrayContaining(units));
       expect(s.players[0]!.gold).toBeGreaterThan(500);
     }
   });

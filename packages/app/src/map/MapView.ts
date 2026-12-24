@@ -29,6 +29,7 @@ import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
 import { type Copy, copyOf, hasModel, Library } from './models.ts';
 import { coloursOf } from './owners.ts';
+import { type PlaceLabel, placeLabels } from './places.ts';
 import {
   type Scene as Act,
   type Fight,
@@ -52,6 +53,9 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
+/** Zoomed out further than this, names of rivers and mountains would only be in the way. */
+const PLACE_ZOOM = 0.42;
+const PLACE_COLOURS = { river: '#c3e6ff', range: '#f3ead7', desert: '#ffe0a6', wonder: '#ffe28a' } as const;
 /** The longest a playback waits for models to load. */
 const MOMENT_MS = 2500;
 const INK = '#101a23';
@@ -129,6 +133,7 @@ export class MapView {
   private readonly camera = new Camera(() => this.wake());
   private readonly watcher: ResizeObserver;
   private view: View | null = null;
+  private placeNames: (PlaceLabel & { long?: number })[] = [];
   private selection: Selection = {};
   private ready = false;
   private destroyed = false;
@@ -281,6 +286,7 @@ export class MapView {
 
   show(view: View, selection: Selection): void {
     const last = this.view;
+    if (this.view !== view) this.placeNames = placeLabels(view);
     this.view = view;
     this.selection = selection;
     this.camera.setGrid(view.grid);
@@ -1225,6 +1231,7 @@ export class MapView {
         stamp(this.icons.resource(t.r), s.x, s.y, near * 0.92);
       }
       pen.globalAlpha = 1;
+      this.paintPlaceNames(cities, near);
       for (const r of this.routes) this.paintRoute(r);
     }
 
@@ -1304,6 +1311,41 @@ export class MapView {
       pen.fillText(k.text, s.x, s.y);
       pen.globalAlpha = 1;
     }
+  }
+
+  /** Names of rivers, ranges, deserts and wonders. One that would cover a city's name or another is left out. */
+  private paintPlaceNames(cities: readonly { at: number; name: string }[], near: number): void {
+    const { pen, camera } = this;
+    const { grid } = this.view!;
+    if (camera.zoom < PLACE_ZOOM) return;
+    const taken: { x: number; y: number; w: number }[] = [];
+    const lift = (x: number, y: number, rise: number) =>
+      camera.toScreen(x, y, Math.max(0, this.land.heightAt(x, y)) + rise);
+    for (const c of cities) {
+      const p = tilePoint(grid, c.at);
+      const s = lift(p.x, p.y - 2, 11);
+      taken.push({ x: s.x, y: s.y, w: c.name.length * 4.5 + 24 });
+    }
+    pen.save();
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.lineJoin = 'round';
+    const size = Math.round(14.5 * Math.min(1, near));
+    pen.font = `italic 600 ${size}px Georgia, 'Noto Serif', serif`;
+    for (const l of this.placeNames) {
+      const s = lift(l.x, l.y, 2);
+      l.long ??= pen.measureText(l.text).width / size;
+      const wide = (l.long * size) / 2;
+      if (s.x < -wide || s.x > camera.width + wide || s.y < 0 || s.y > camera.height) continue;
+      if (taken.some((t) => Math.abs(t.x - s.x) < t.w + wide + 6 && Math.abs(t.y - s.y) < 20)) continue;
+      taken.push({ x: s.x, y: s.y, w: wide });
+      pen.lineWidth = 3.5;
+      pen.strokeStyle = 'rgba(16,26,35,0.72)';
+      pen.strokeText(l.text, s.x, s.y);
+      pen.fillStyle = PLACE_COLOURS[l.kind];
+      pen.fillText(l.text, s.x, s.y);
+    }
+    pen.restore();
   }
 
   private paintRoute(r: { points: Point[]; chosen: boolean; attack: boolean }): void {

@@ -128,7 +128,18 @@ describe('hidden information', () => {
           .filter(
             (k) =>
               !STANDING.includes(k) &&
-              !['score', 'government', 'race', 'allies', 'wars', 'pacts', 'flows'].includes(k),
+              ![
+                'score',
+                'government',
+                'race',
+                'allies',
+                'wars',
+                'pacts',
+                'flows',
+                'proposal',
+                'offered',
+                'sent',
+              ].includes(k),
           )
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);

@@ -20,6 +20,8 @@ import { type GameState, SEATS } from './types.ts';
 import { viewFor } from './view.ts';
 import { syncVision } from './vision.ts';
 import { placeSites } from './world/digs.ts';
+import { placeFinds } from './world/finds.ts';
+import { layPlaces } from './world/places.ts';
 import { pitchFirstCamps } from './world/raiders.ts';
 import { placeTowns } from './world/towns.ts';
 
@@ -97,6 +99,8 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     people: {},
     treasures: {},
     sites: [],
+    places: null,
+    finds: [],
     wars: {},
     wins: [...(setup.wins ?? VICTORY_IDS)],
     pacts: [],
@@ -121,6 +125,8 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
   });
   placeTowns(state, rng);
   placeSites(state, rng);
+  placeFinds(state, starts, rng);
+  state.places = layPlaces(state, rng);
   syncVision(state);
   pitchFirstCamps(state, rng);
   return state;

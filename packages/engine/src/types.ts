@@ -7,6 +7,7 @@ import type { DeedId } from './content/deeds.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { World } from './content/maps.ts';
 import type { MissionId } from './content/missions.ts';
+import type { NamedKind, PlaceKind } from './content/names.ts';
 import type { NaturalWonderId } from './content/natural.ts';
 import type { PactId } from './content/pacts.ts';
 import type { PersonId, PersonKind } from './content/people.ts';
@@ -66,6 +67,8 @@ export interface TileMemory {
   camp?: 1;
   /** Something is buried here, and it takes this country so many more turns to dig up. */
   s?: number;
+  /** An abandoned settlement stood here */
+  e?: 1;
 }
 /** What anyone who sees a city can tell about it. */
 export interface CityGlimpse {
@@ -161,6 +164,30 @@ export interface Site {
   treasure: TreasureId;
 }
 
+/** An abandoned settlement, and what it holds for whoever gets there first. Nobody is told in advance. */
+export interface Find {
+  at: number;
+  gives: 'science' | 'gold' | 'map';
+}
+
+/** A river, mountain range, desert or natural wonder with a name of its own. */
+export interface NamedPlace {
+  /** Chosen at random, so that it says nothing about how many others there are. */
+  id: string;
+  kind: PlaceKind;
+  tiles: number[];
+  /** Empty until someone finds it, unless the place is real. */
+  name: string;
+  /** A real place, which keeps its own name whoever finds it. */
+  real?: true;
+  /** The turn it was first found on, null while nobody has, or 0 if that was before anyone kept count. */
+  found: number | null;
+  /** The seat that found it first, if that is known. */
+  by: number | null;
+  /** Its finder has chosen the name for good. */
+  chosen?: true;
+}
+
 /** What an independent town makes of each country. Its city, land and garrison are kept like any other. */
 export interface Town {
   id: TownId;
@@ -221,7 +248,12 @@ export type GameEvent = { turn: number } & (
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
   | { type: 'trade-ended'; city: string; to: string; at: number }
   | { type: 'finished' }
-  | { type: 'wonder'; wonder: NaturalWonderId; science: number; at: number }
+  /** `first` is set for the country that found it before anyone else. */
+  | { type: 'wonder'; wonder: NaturalWonderId; science: number; at: number; first?: true }
+  /** This country was the first to find a place with a name. */
+  | { type: 'place'; place: string; kind: NamedKind; name: string; real?: true; at: number }
+  /** An abandoned settlement was searched: science or gold gained, or tiles put on the map. */
+  | { type: 'find'; gives: Find['gives']; amount: number; at: number }
   | { type: 'camp-cleared'; gold: number; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId; at: number }
@@ -307,6 +339,8 @@ export interface Plan {
   pledged: number;
   /** Who should lead the World Council, on a turn when it votes. */
   vote: number | null;
+  /** New names for places this country found first, by place. */
+  names: Record<string, string>;
 }
 
 export interface Player {
@@ -388,6 +422,10 @@ export interface GameState {
   treasures: Partial<Record<TreasureId, { owner: number; city: string | null }>>;
   /** Null in a match begun before artifacts existed, until its next turn ends. */
   sites: Site[] | null;
+  /** Null in a match begun before places had names, until its next turn ends. */
+  places: NamedPlace[] | null;
+  /** Abandoned settlements nobody has searched yet. A match begun without them stays without. */
+  finds: Find[];
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   /** Ways to win early, chosen with the match. */
@@ -441,6 +479,8 @@ export type Action =
   | { type: 'belief'; belief: BeliefId }
   | { type: 'person'; person: PersonId; use: PersonUse | null }
   | { type: 'display'; treasure: TreasureId; city: string | null }
+  /** Name a place this country found first, or null to leave its name as it is. */
+  | { type: 'name'; place: string; name: string | null }
   | { type: 'confirm' };
 
 export type ActionError =
@@ -473,6 +513,8 @@ export interface ViewTile {
   o?: number;
   x?: number;
   camp?: 1;
+  /** An abandoned settlement, which rewards the first to get here. */
+  find?: 1;
   /** Own tiles only: the city that works it, and work in progress. */
   c?: string;
   w?: { i: ImprovementId; left: number };
@@ -613,6 +655,21 @@ export interface ViewTown {
   /** The first turn on which it would accept peace. */
   peaceFrom?: number;
 }
+/** A place with a name, as far as this player has explored it. */
+export interface ViewPlace {
+  id: string;
+  kind: PlaceKind;
+  tiles: number[];
+  /** Left out when it was named by a country this player has not met. */
+  name?: string;
+  real?: true;
+  /** Who found it first, if that is this player or a country they have met. */
+  by?: number;
+  /** The turn of that, or 0 if it was before anyone kept count. Left out with a finder not met yet. */
+  found?: number;
+  /** Names this player may still choose from. Only for whoever found it, until they have chosen. */
+  options?: string[];
+}
 export interface View {
   seat: number;
   turn: number;
@@ -627,6 +684,7 @@ export interface View {
   cities: ViewCity[];
   players: ViewPlayer[];
   towns: ViewTown[];
+  places: ViewPlace[];
   you: {
     confirmed: boolean;
     gold: number;

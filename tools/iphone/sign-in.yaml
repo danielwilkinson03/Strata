@@ -17,6 +17,6 @@ appId: io.github.danielwilkinson03.strata
 - takeScreenshot: iphone-4-sign-in
 - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: ".*(Email or phone|Sign in).*"
+    visible: ".*Email or phone.*"
     timeout: 180000
 - takeScreenshot: iphone-5-google

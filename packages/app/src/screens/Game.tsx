@@ -21,6 +21,7 @@ import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
+import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
@@ -355,6 +356,21 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'places':
+        return <Places key={key} {...rest} view={view} />;
+      case 'place':
+        return (
+          <PlaceSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            id={panel.id}
+            go={(at) => {
+              close();
+              map.current?.centreOn(at);
+            }}
+          />
+        );
       case 'news':
         return (
           <NewsSheet
@@ -506,7 +522,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
                   <button
                     type="button"
                     disabled={n.at === undefined}
-                    onClick={() => map.current?.centreOn(n.at!)}
+                    onClick={() =>
+                      n.place ? only({ at: 'place', id: n.place }) : map.current?.centreOn(n.at!)
+                    }
                   >
                     {n.text}
                   </button>
@@ -554,7 +572,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             onClose={deselect}
           />
         )}
-        {spot !== null && !unit && !city && <TileCard {...{ view, explain }} at={spot} onClose={deselect} />}
+        {spot !== null && !unit && !city && (
+          <TileCard {...{ view, explain }} at={spot} open={only} onClose={deselect} />
+        )}
         {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd) && (
           <div className="end">
             {previous && previous !== unit?.id && (unit || city) && !locked && (
