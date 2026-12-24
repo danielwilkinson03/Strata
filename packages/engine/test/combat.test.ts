@@ -165,6 +165,22 @@ describe('upgrades', () => {
   });
 });
 
+describe('upgrades that need a resource', () => {
+  it('are refused once the resource is promised to another', () => {
+    const { state } = arena([
+      { type: 'cavalry', owner: 0, at: 1000 },
+      { type: 'cavalry', owner: 0, at: 1002 },
+      { type: 'tank', owner: 0, at: 1004 },
+      { type: 'tank', owner: 0, at: 1006 },
+    ]);
+    Object.assign(state.players[0]!, { gold: 9999 }).techs.push('combustion');
+    own(state, 0, 1100, { r: 'oil', i: 'mine' });
+    for (const t of [1000, 1002]) own(state, 0, t);
+    expect(act(state, 0, order('u0', { do: 'upgrade' })).ok).toBe(true);
+    expect(act(state, 0, order('u1', { do: 'upgrade' }))).toEqual({ ok: false, error: 'not-allowed' });
+  });
+});
+
 describe('sieges', () => {
   const siege = (attackers: number, buildings: 'walls'[] = []) => {
     const around = [999, 1001, 944, 1056];
@@ -361,6 +377,19 @@ describe('aircraft', () => {
     expect(state.units.u2).toBeUndefined();
     expect(state.units.u0).toBeUndefined();
   });
+  it('stay aboard when the carrier sails through a port, and are lost if it is dismissed', () => {
+    const { state, unit } = sky([{ type: 'carrier', owner: 0, at: 1009 }]);
+    for (const t of [1009, 1011]) state.tiles[t]!.t = 'coast';
+    for (const t of [953, 954, 955, 1065, 1066, 1067]) state.tiles[t]!.t = 'mountain';
+    unit[0]!.at = 1009;
+    syncVision(state);
+    expect(act(state, 0, order('u2', { do: 'move', to: 1011 })).ok).toBe(true);
+    endTurn(state);
+    expect([unit[0]!.at, unit[2]!.at]).toEqual([1011, 1011]);
+    act(state, 0, order('u2', { do: 'disband' }));
+    endTurn(state);
+    expect(state.units.u0).toBeUndefined();
+  });
   it('are lost when their city falls', () => {
     const { state, unit } = sky();
     state.cities.a!.hp = 0;
@@ -446,6 +475,18 @@ describe('nuclear weapons', () => {
 });
 
 describe('fight preview', () => {
+  it('says a lone worker will be captured, and it is', () => {
+    const { state, unit } = arena([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'worker', owner: 1, at: 1001 },
+    ]);
+    war(state, 0, 1);
+    act(state, 0, order('u0', { do: 'move', to: 1001 }));
+    const v = viewFor(state, 0);
+    expect(previewFight(v, v.units.find((u) => u.id === 'u0')!, 1001)).toMatchObject({ captures: true });
+    endTurn(state);
+    expect(unit[1]).toMatchObject({ owner: 0, hp: 100 });
+  });
   it('matches what then happens, for every kind of attack', () => {
     const cases: [UnitTypeId, UnitTypeId, 'move' | 'shoot', object][] = [
       ['swordsman', 'spearman', 'move', {}],

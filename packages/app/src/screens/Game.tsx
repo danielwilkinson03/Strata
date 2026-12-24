@@ -446,6 +446,9 @@ function UnitCard(props: {
         {def.kind === 'military' && ` · ${strengthText(unit.type)}`}
       </p>
       <p className="status">{orderText(unit.order)}</p>
+      {tile.x && (
+        <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
+      )}
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
         {unit.order ? (

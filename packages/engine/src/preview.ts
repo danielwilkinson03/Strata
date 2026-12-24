@@ -14,6 +14,8 @@ export interface Preview {
   taken: [number, number];
   /** The target cannot survive this, or this unit may not. */
   wins: boolean;
+  /** Settlers and workers are captured unharmed by whoever walks in. */
+  captures: boolean;
   risky: boolean;
 }
 
@@ -52,6 +54,8 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const def = UNITS[u.type];
   if (!target || def.kind === 'civilian' || def.nuke) return null;
   const shooting = !!def.ranged && u.order?.do !== 'move';
+  if (target.unit && UNITS[target.unit.type].kind === 'civilian' && !shooting)
+    return { target, dealt: [0, 0], taken: [0, 0], wins: true, captures: true, risky: false };
   const scene = sceneOf(view, u);
   const role = target.unit && UNITS[target.unit.type].role;
   const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city');
@@ -71,7 +75,7 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, power, 0), damageAt(strong, power, 1)];
   if (def.domain === 'air') taken[1] = airRisk(view, u, at, enemies ?? enemiesOf(view));
   const hp = target.city?.hp ?? target.unit!.hp;
-  return { target, dealt, taken, wins: dealt[0] >= hp, risky: taken[1] >= u.hp };
+  return { target, dealt, taken, wins: dealt[0] >= hp, captures: false, risky: taken[1] >= u.hp };
 }
 
 /** The most damage visible anti-air crews and fighters in reach could do. Patrols are secret. */

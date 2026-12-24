@@ -35,6 +35,8 @@ interface Mover {
   /** Who gave the order. A unit captured on the way stops at once. */
   owner: number;
   path: number[];
+  /** Aircraft aboard a carrier when it set out from the sea. They stay with it all the way. */
+  crew: Unit[];
   spent: number;
   /** When the next step finishes, from 0 to 1000. */
   due: number;
@@ -113,6 +115,8 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     return true;
   };
 
+  const aboard = (u: Unit): Unit[] =>
+    UNITS[u.type].carries && !cities.has(u.at) ? unitsAt(state, u.at).filter(isAircraft) : [];
   for (const u of Object.values(state.units)) {
     if (u.order?.do !== 'move' || isAircraft(u)) continue;
     if (!sight.has(u.owner)) sight.set(u.owner, visibleTo(state, u.owner));
@@ -121,7 +125,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
       u.order = null;
       continue;
     }
-    const m: Mover = { unit: u, owner: u.owner, path, spent: 0, due: 0 };
+    const m: Mover = { unit: u, owner: u.owner, path, crew: aboard(u), spent: 0, due: 0 };
     started.set(u, u.at);
     if (schedule(m, true)) movers.push(m);
     else u.order = null;
@@ -155,13 +159,10 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     waiting.delete(m);
     if (!keepOrder) m.unit.order = null;
   };
-  /** Aircraft on a carrier at sea travel with it. Those parked in a city stay there. */
-  const aboard = (u: Unit): Unit[] =>
-    UNITS[u.type].carries && !cities.has(u.at) ? unitsAt(state, u.at).filter(isAircraft) : [];
-  const step = (m: Mover, planes = aboard(m.unit)): void => {
+  const step = (m: Mover): void => {
     const u = m.unit;
     u.at = m.path.shift()!;
-    for (const p of planes) p.at = u.at;
+    for (const p of m.crew) p.at = u.at;
     waiting.delete(m);
     moved.add(m);
     for (const other of unitsAt(state, u.at))
@@ -200,9 +201,8 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     if (other.unit.owner === m.unit.owner) {
       if (slotOf(other.unit) !== slotOf(m.unit)) continue;
       if (blockedByOthers(state, m, other) || blockedByOthers(state, other, m)) continue;
-      const planes = aboard(other.unit);
       step(m);
-      step(other, planes);
+      step(other);
     } else if (atWar(state, m.unit.owner, other.unit.owner) && isMilitary(m.unit) && isMilitary(other.unit)) {
       duel(state, m.unit, other.unit, to(m), rng);
       for (const x of [m, other]) if (!live(x) || (live(m) && live(other))) stop(x, false);

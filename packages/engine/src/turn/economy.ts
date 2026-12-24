@@ -1,4 +1,4 @@
-import { tell } from '../combat.ts';
+import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import { techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
@@ -168,7 +168,7 @@ function goBroke(state: GameState, p: Player): void {
   const army = Object.values(state.units).filter((u) => u.owner === p.seat && isMilitary(u));
   if (army.length <= FREE_UNITS) return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
-  delete state.units[weakest.id];
+  bury(state, weakest);
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 

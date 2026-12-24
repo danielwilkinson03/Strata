@@ -416,6 +416,15 @@ export class Art {
     this.get(`unit:${t}:${main}`, () => unit(t, main, accent));
   city = (size: number, main: string) =>
     this.get(`city:${Math.min(4, Math.floor(size / 3))}:${main}`, () => city(size, main));
+  fallout = () =>
+    this.get('fallout', () => {
+      const g = new Graphics().poly(corners(HEX - 1)).fill({ color: 0x9be04b, alpha: 0.35 });
+      for (const a of [-90, 30, 150]) {
+        const [from, to] = [((a - 30) * Math.PI) / 180, ((a + 30) * Math.PI) / 180];
+        g.moveTo(0, 0).arc(0, 0, 17, from, to).closePath().fill(0x1b2530);
+      }
+      return g.circle(0, 0, 5).fill(0x9be04b).circle(0, 0, 3).fill(0x1b2530);
+    });
   shadow = () =>
     this.get('shadow', () => new Graphics().poly(corners(HEX + 0.7)).fill({ color: 0x0b141c, alpha: 0.5 }));
 }

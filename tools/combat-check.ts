@@ -100,13 +100,13 @@ try {
   };
   const tapTile = async (tile: number) => {
     // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
-    const at = await page.evaluate((t: number) => (window as any).strataTest.screenOf(t), tile);
+    const at = await page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), tile);
     await page.touchscreen.tap(at.x, at.y);
     await page.waitForTimeout(250);
   };
   const button = (name: string | RegExp) => page.getByRole('button', { name }).first();
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
-  const view = () => page.evaluate(() => (window as any).strataTest.view());
+  const view = () => page.evaluate(() => (globalThis as any).strataTest.view());
   // biome-ignore lint/suspicious/noExplicitAny: read from the page
   const unit = async (id: string) => (await view()).units.find((u: any) => u.id === id);
   /** Taps a tile until the unit's card is open, since taps step through everything standing there. */
@@ -127,7 +127,7 @@ try {
   await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
   await page.goto(`${url}?test&seed=5`);
   await button(/^Continue practice/).tap();
-  await page.waitForFunction(() => 'strataTest' in window);
+  await page.waitForFunction('strataTest' in window);
   await page.waitForTimeout(700);
   const close = page.getByRole('button', { name: 'Close news' });
   if (await close.isVisible()) await close.tap();

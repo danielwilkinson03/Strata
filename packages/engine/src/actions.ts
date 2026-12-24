@@ -14,7 +14,7 @@ import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { planPath } from './turn/movement.ts';
-import { canPillage, perkChoices, upgradeCost, upgradeFor } from './turn/service.ts';
+import { afterUpgrades, canPillage, perkChoices, upgradeCost, upgradeFor } from './turn/service.ts';
 import type { Action, ActionError, ActionResult, GameState, Item, Order, Unit } from './types.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 
@@ -203,17 +203,13 @@ function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null
     case 'pillage':
       return canPillage(state, u) ? null : 'not-allowed';
     case 'upgrade': {
-      const supply = supplyOf(state, u.owner);
+      // Gold and resources already promised to other upgrades this turn are spoken for.
+      const others = Object.values(state.units).filter((o) => o.owner === u.owner && o !== u);
+      const have = { supply: supplyOf(state, u.owner), gold: p.gold };
+      const { supply, gold } = afterUpgrades(others, p.techs, have, state.speed);
       const to = upgradeFor({ techs: p.techs, supply, onOwnLand: tile.o === u.owner }, u.type);
       if (!to) return 'not-allowed';
-      // Gold already promised to other upgrades this turn is spoken for.
-      const promised = Object.values(state.units)
-        .filter((o) => o.owner === u.owner && o !== u && o.order?.do === 'upgrade')
-        .reduce((sum, o) => {
-          const other = upgradeFor({ techs: p.techs, supply, onOwnLand: true }, o.type);
-          return sum + (other ? upgradeCost(o.type, other, state.speed) : 0);
-        }, 0);
-      return p.gold - promised >= upgradeCost(u.type, to, state.speed) ? null : 'too-expensive';
+      return gold >= upgradeCost(u.type, to, state.speed) ? null : 'too-expensive';
     }
     case 'wait':
     case 'disband':

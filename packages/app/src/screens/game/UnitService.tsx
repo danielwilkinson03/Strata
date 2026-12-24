@@ -37,6 +37,12 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
   if (!p) return null;
   const { target } = p;
   const name = target.unit ? UNITS[target.unit.type].name : target.city!.name;
+  if (p.captures)
+    return (
+      <p className="preview" data-tone="good">
+        Captures the {name}, unharmed.
+      </p>
+    );
   const hp = target.unit?.hp ?? target.city!.hp;
   return (
     <p className="preview" data-tone={p.risky ? 'bad' : p.wins ? 'good' : 'plain'}>
@@ -136,11 +142,7 @@ export function ServiceOrders({
         </button>
       )}
       {offer && (
-        <button
-          type="button"
-          disabled={locked || view.you.gold < offer.cost}
-          onClick={() => order({ do: 'upgrade' })}
-        >
+        <button type="button" disabled={locked || !offer.affordable} onClick={() => order({ do: 'upgrade' })}>
           Upgrade to {UNITS[offer.to].name} ({offer.cost} gold)
         </button>
       )}

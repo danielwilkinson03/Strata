@@ -179,6 +179,7 @@ export class MapView {
         badge.x -= 17;
         badge.y += 14;
       }
+      if (t.x) this.put(land, i, this.sprite(this.art.fallout()));
       if (!t.v) this.put(land, i, this.sprite(this.art.shadow()));
       if (t.o !== undefined) this.drawBorder(view, i, t.o);
     });

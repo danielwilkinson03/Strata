@@ -50,13 +50,40 @@ export function upgradeFor(
   return ready.at(-1) ?? null;
 }
 
+/** What is left once the upgrades already ordered this turn have taken their gold and resources. */
+export function afterUpgrades(
+  units: readonly Pick<Unit | ViewUnit, 'type' | 'order'>[],
+  techs: Player['techs'],
+  have: { supply: Supply; gold: number },
+  speed: GameState['speed'],
+): { supply: Supply; gold: number } {
+  const supply = structuredClone(have.supply);
+  let { gold } = have;
+  for (const u of units) {
+    if (u.order?.do !== 'upgrade') continue;
+    const to = upgradeFor({ techs, supply, onOwnLand: true }, u.type);
+    if (!to) continue;
+    gold -= upgradeCost(u.type, to, speed);
+    const { resource } = UNITS[to];
+    if (resource && resource !== UNITS[u.type].resource) supply[resource]!.used += 1;
+  }
+  return { supply, gold };
+}
+
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */
-export function upgradeOffer(view: View, u: ViewUnit): { to: UnitTypeId; cost: number } | null {
+export function upgradeOffer(
+  view: View,
+  u: ViewUnit,
+): { to: UnitTypeId; cost: number; affordable: boolean } | null {
+  const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
+  const left = afterUpgrades(others, view.you.techs, view.you, view.speed);
   const to = upgradeFor(
-    { techs: view.you.techs, supply: view.you.supply, onOwnLand: view.tiles[u.at]?.o === view.seat },
+    { techs: view.you.techs, supply: left.supply, onOwnLand: view.tiles[u.at]?.o === view.seat },
     u.type,
   );
-  return to && { to, cost: upgradeCost(u.type, to, view.speed) };
+  if (!to) return null;
+  const cost = upgradeCost(u.type, to, view.speed);
+  return { to, cost, affordable: left.gold >= cost };
 }
 
 export function resolveUpgrades(state: GameState): void {
