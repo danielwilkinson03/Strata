@@ -9,7 +9,7 @@ Worked from these real ways of building:
 import math
 
 import materials as M
-from city_parts import DARK, arch, banner, block, decal, door, framed, recess, rect, sheet
+from city_shapes import DARK, arch, banner, block, decal, door, framed, recess, rect, sheet
 from kit import box, custom, lathe, save, tube
 
 SAND, CLAY, PALE = "#dcb67f", "#c58f5a", "#ecd9b4"

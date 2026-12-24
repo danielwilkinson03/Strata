@@ -9,7 +9,7 @@ import math
 
 import materials as M
 from city_mediterranean import gable
-from city_parts import arch, banner, beam, block, decal, door, framed, glass, pitched, rect
+from city_shapes import arch, banner, beam, block, decal, door, framed, glass, pitched, rect
 from kit import box, lathe, save, tube
 
 CREAM = "#ece0c4"

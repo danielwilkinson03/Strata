@@ -9,7 +9,7 @@ Worked from these real ways of building:
 import math
 
 import materials as M
-from city_parts import banner, beam, block, decal, door, framed, pitched, rect, ribbed, swept
+from city_shapes import banner, beam, block, decal, door, framed, pitched, rect, ribbed, swept
 from kit import ball, blob, box, lathe, save, tube
 
 SLATE, BROWN, TEAL = "#7f8b94", "#8a6a55", "#34857c"
