@@ -14,7 +14,6 @@ import materials as M
 import numpy as np
 from kit import V, box, custom, lathe, loft, moved, plate, save, sharpen, tube
 from mathutils import Matrix
-from slim import slim
 
 DEEP = 4.0
 SIDES = (-1, 1)
@@ -449,9 +448,6 @@ def finish(name, rig, idle, walk, attack, die=sinking, hit=0.31, seconds=(3.0, 1
     }
     face_outwards()
     save(f"units/{name}", rig, known, texture=1024, limit=limit, info={"count": 1, "hit": hit})
-    path = os.path.join(kit.OUT, f"units/{name}.glb")
-    slim(path)
-    print(f"{name}: {os.path.getsize(path) // 1024} KB after slimming")
 
 
 def show(key):
