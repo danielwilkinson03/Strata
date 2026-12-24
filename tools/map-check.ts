@@ -62,6 +62,10 @@ function stage(): GameState {
 }
 
 const scene = stage();
+const capital = Object.values(scene.cities).find((c) => c.owner === 0 && c.capital)!;
+const foe = disc(scene.grid, capital.at, 3).find((i) =>
+  Object.values(scene.units).some((u) => u.owner === 2 && u.at === i),
+)!;
 const meta = {
   version: 1,
   id: 'practice',
@@ -131,6 +135,24 @@ try {
   await shot('72-ally-mark');
   await button('Map views and marks').waitFor();
   await button('Deselect').tap();
+  // A mark where an enemy stands is shown with that enemy.
+  await page.evaluate((at: number) => {
+    // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+    const { send } = (globalThis as any).strataTest;
+    return send({ type: 'pin', at, pin: { kind: 'danger', note: 'Watch this one closely', to: [] } });
+  }, foe);
+  const spot = await page.evaluate(
+    // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+    (at: number) => (globalThis as any).strataTest.screenOf(at),
+    foe,
+  );
+  await page.touchscreen.tap(spot.x, spot.y);
+  await page.locator('.card', { hasText: 'Danger: Watch this one closely' }).waitFor();
+  await shot('72-mark-on-unit');
+  await button('Change your mark').tap();
+  await button('Remove').tap();
+  await page.locator('.sheet').waitFor({ state: 'detached' });
+  await button('Deselect').tap();
   for (const [n, name] of ['Resources', 'City places', 'Danger', 'Trade'].entries()) {
     await openMap();
     await page.locator('.sheet .row', { hasText: name }).first().tap();
@@ -147,7 +169,9 @@ try {
   await shot('77-placing');
   await page.touchscreen.tap(140, 520);
   await button('City here').tap();
-  await page.getByRole('textbox').fill('Harbour here later');
+  await page
+    .getByRole('textbox')
+    .fill('Harbour here once WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW ships exist, maybe');
   await page.getByRole('switch', { name: 'Show to Ben' }).tap();
   await shot('78-new-mark');
   await button('Save mark').tap();

@@ -59,7 +59,8 @@ function resources(view: View): Drawn {
     const { kind, improvement } = resourceDef(t.r);
     tiles.set(at, kind);
     if (t.o !== view.seat) return;
-    const used = t.i !== undefined && t.i === improvement;
+    // Some, such as pearls and fish, need no improvement.
+    const used = !improvement || t.i === improvement;
     if (used || (kind === 'strategic' && cities.has(at))) labels.push({ at, text: '✓' });
   });
   return { tiles, labels };

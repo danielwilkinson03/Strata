@@ -56,6 +56,17 @@ describe('marks on the map', () => {
     expect(viewFor(state, 0).pins).toHaveLength(1);
   });
 
+  it('does not bring old marks back when an alliance is renewed', () => {
+    const { state } = arena([]);
+    ally(state, 0, 1);
+    act(state, 0, mark(500, 'Secret by now', [1]));
+    state.pacts = [];
+    endTurn(state);
+    ally(state, 0, 1);
+    expect(viewFor(state, 1).pins).toEqual([]);
+    expect(viewFor(state, 0).pins).toMatchObject([{ note: 'Secret by now', to: [] }]);
+  });
+
   it('refuses to show a mark to anyone who is not an ally', () => {
     const { state } = arena([]);
     ally(state, 1, 2);

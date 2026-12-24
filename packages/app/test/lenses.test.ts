@@ -58,9 +58,11 @@ describe('map views', () => {
     Object.assign(view.tiles[START]!, { r: 'iron', o: 0 });
     Object.assign(view.tiles[START + 1]!, { r: 'iron', o: 0, i: 'mine' });
     Object.assign(view.tiles[START + 2]!, { r: 'iron', o: 1, i: 'mine' });
+    Object.assign(view.tiles[START + 3]!, { t: 'coast', r: 'pearls', o: 0 });
     const lens = lensOf(view, 'resources');
-    expect([...lens.tiles.keys()]).toEqual([START, START + 1, START + 2]);
-    expect(lens.labels.map((l) => l.at)).toEqual([START + 1]);
+    expect([...lens.tiles.keys()]).toEqual([START, START + 1, START + 2, START + 3]);
+    // Pearls need no improvement.
+    expect(lens.labels.map((l) => l.at)).toEqual([START + 1, START + 3]);
   });
 
   it('offers no city place where a city could not be founded', () => {
@@ -86,6 +88,19 @@ describe('map views', () => {
     expect([...one.tiles.keys()].every((at) => distance(view.grid, at, START) <= 2)).toBe(true);
     view.units.push(unit('warrior', 1, START + 2));
     expect(lensOf(view, 'danger').tiles.get(START + 1)).toBe('peril');
+  });
+
+  it('lets an enemy cross the ocean they are seen on, whatever the player knows', () => {
+    const view = plain();
+    view.tiles.forEach((t, i) => {
+      if (distance(view.grid, i, START) < 6) t!.t = 'ocean';
+    });
+    view.players[1]!.atWar = true;
+    expect(view.you.techs).not.toContain('navigation');
+    for (const type of ['galley', 'warrior'] as const) {
+      view.units = [unit(type, 1, START)];
+      expect(lensOf(view, 'danger').tiles.has(START + 2), type).toBe(true);
+    }
   });
 
   it('shows running trade routes, and the best new one while there is room for it', () => {

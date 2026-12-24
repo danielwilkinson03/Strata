@@ -56,6 +56,12 @@ export function setPin(
   return null;
 }
 
+/** An alliance that ended takes its marks back for good, so that a later one does not bring up old notes. */
+export function withdrawPins(state: GameState): void {
+  for (const p of state.players)
+    for (const x of p.pins) x.to = x.to.filter((s) => state.players[s]?.alive && allied(state, p.seat, s));
+}
+
 /** A player's own marks, and those that countries now allied with them meant for them. */
 export function pinsFor(state: GameState, seat: number): ViewPin[] {
   return state.players.flatMap((o): ViewPin[] => {

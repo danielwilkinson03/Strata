@@ -22,7 +22,13 @@ import type { Panel } from './shared.ts';
 import { CardHead } from './UnitCard.tsx';
 
 /** The marks on a tile, and a way to add one. */
-function Pins({ view, pins, at, locked, open }: Omit<Parameters<typeof TileCard>[0], 'explain' | 'onClose'>) {
+export function Pins({
+  view,
+  pins,
+  at,
+  locked,
+  open,
+}: Omit<Parameters<typeof TileCard>[0], 'explain' | 'onClose'>) {
   const here = pins.filter((p) => p.at === at);
   const mine = here.some((p) => p.by === view.seat);
   return (

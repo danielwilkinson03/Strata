@@ -31,7 +31,7 @@ import { SocietySheet } from './game/Society.tsx';
 import { Standing } from './game/Standing.tsx';
 import { needsOrders, type Panel, type Place, rivalNeeds, societyNeeds, studyTime } from './game/shared.ts';
 import { Talk } from './game/Talk.tsx';
-import { TileCard } from './game/TileCard.tsx';
+import { Pins, TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
 import { SettingsSheet } from './Settings.tsx';
@@ -80,6 +80,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const unit = view.units.find((u) => u.id === selection.unit);
   const city = view.cities.find((c) => c.id === selection.city);
   const mine = unit?.owner === view.seat ? unit : undefined;
+  /** Where a selected unit or city stands. The card of an empty tile shows its marks itself. */
+  const pinned = (unit ?? city)?.at;
 
   /** The unit that was selected before tapping a friendly tile, so it can still be sent there. */
   const [previous, setPrevious] = useState<string | null>(null);
@@ -615,6 +617,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
               Got it
             </button>
           </aside>
+        )}
+        {pinned !== undefined && pins.some((p) => p.at === pinned) && (
+          <section className="card">
+            <Pins {...{ view, pins, locked }} at={pinned} open={only} />
+          </section>
         )}
         {mine && !view.ending && (
           <UnitCard key={mine.id} {...{ view, locked, send, explain }} unit={mine} onClose={deselect} />
