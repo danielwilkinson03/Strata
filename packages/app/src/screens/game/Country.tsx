@@ -1,4 +1,4 @@
-import { CIVS, type ScoreParts, UNITS, type View } from '@strata/engine';
+import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
 import { itemName, orderText, plural, signed } from '../../text.ts';
@@ -10,6 +10,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   cities: 'Cities',
   citizens: 'Citizens',
   buildings: 'Buildings',
+  wonders: 'Wonders',
   land: 'Land',
 };
 
@@ -74,7 +75,8 @@ export function Country({
                 {c.name}
               </strong>
               <span>
-                Size {c.size} · {c.hp < c.maxHp && `${c.hp}/${c.maxHp} health · `}
+                Size {c.size} · {MOODS[c.own!.happiness.mood].name.toLowerCase()} ·{' '}
+                {c.hp < c.maxHp && `${c.hp}/${c.maxHp} health · `}
                 {c.own!.making ? `making ${itemName(c.own!.making)}` : 'making nothing'}
               </span>
             </button>

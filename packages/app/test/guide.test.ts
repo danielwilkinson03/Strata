@@ -17,6 +17,7 @@ import {
   techDef,
   UNITS,
   viewFor,
+  WONDERS,
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
@@ -45,10 +46,11 @@ describe('the encyclopedia', () => {
       tech: TECHS,
       unit: UNITS,
       building: BUILDINGS,
+      wonder: WONDERS,
       improvement: IMPROVEMENTS,
       resource: RESOURCES,
       civ: CIVS,
-      wonder: NATURAL_WONDERS,
+      natural: NATURAL_WONDERS,
       town: TOWNS,
     };
     for (const [kind, table] of Object.entries(tables))

@@ -48,7 +48,7 @@ export function TileCard(props: {
           tile.camp
             ? 'guide:raiders'
             : tile.n
-              ? `wonder:${tile.n}`
+              ? `natural:${tile.n}`
               : tile.r
                 ? `resource:${tile.r}`
                 : tile.f

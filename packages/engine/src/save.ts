@@ -5,9 +5,10 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -28,6 +29,20 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       wonders: [],
     })),
   }),
+  // Wonders, specialists and trade routes.
+  3: (old) => {
+    const cities = old.cities as Record<string, object>;
+    return {
+      ...old,
+      wonders: {},
+      cities: Object.fromEntries(
+        Object.entries(cities).map(([id, c]) => [
+          id,
+          { ...c, wonders: [], specialists: {}, trade: null, route: null },
+        ]),
+      ),
+    };
+  },
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */
@@ -43,10 +58,18 @@ export function deserialize(json: string): GameState {
   let saved = JSON.parse(json) as Saved;
   if (!Number.isInteger(saved?.version)) throw new Error('This is not a saved match');
   if (saved.version > SAVE_VERSION) throw new NewerSave(saved.version);
+  const upgraded = saved.version < SAVE_VERSION;
   while (saved.version < SAVE_VERSION) {
     const step = MIGRATIONS[saved.version];
     if (!step) throw new Error(`No way to upgrade a match from version ${saved.version}`);
     saved = { ...step(saved), version: saved.version + 1 };
   }
-  return saved as unknown as GameState;
+  const state = saved as unknown as GameState;
+  if (upgraded) dropImpossible(state);
+  return state;
+}
+
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+function dropImpossible(state: GameState): void {
+  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
 }

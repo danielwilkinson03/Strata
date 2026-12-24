@@ -1,0 +1,445 @@
+import {
+  BUILDINGS,
+  CIVS,
+  type Happiness,
+  HOST_GOLD,
+  type Item,
+  isSeat,
+  itemCost,
+  type Jobs,
+  MOODS,
+  ownerLook,
+  SETTINGS,
+  SPECIALIST_IDS,
+  SPECIALISTS,
+  specialistYields,
+  tradePartners,
+  tradeRange,
+  type View,
+  type ViewCity,
+  WONDER_IDS,
+  WONDERS,
+  type WonderDef,
+  type WonderId,
+  type Yields as YieldSet,
+} from '@strata/engine';
+import { useState } from 'react';
+import { type EntryId, ownerEntry } from '../guide/book.ts';
+import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
+import { itemName, plural, signed } from '../text.ts';
+import { Icon } from '../ui/Icon.tsx';
+import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
+import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
+import { CardHead } from './game/UnitCard.tsx';
+
+type Own = NonNullable<ViewCity['own']>;
+
+/** The strip at the bottom of the map when a city is selected. */
+export function CityCard(props: {
+  view: View;
+  city: ViewCity;
+  locked: boolean;
+  send: Send;
+  onOpen: (tab: CityTab) => void;
+  explain: (id: EntryId) => void;
+  onClose: () => void;
+}) {
+  const { view, city, locked, send, onOpen } = props;
+  const { own } = city;
+  if (!own)
+    return (
+      <section className="card">
+        <CardHead {...props} title={city.name} about={ownerEntry(view, city.owner)} />
+        <p>
+          {isSeat(city.owner) ? ownerLook(view, city.owner).name : 'Independent town'} · size {city.size} ·{' '}
+          {city.hp}/{city.maxHp} health
+        </p>
+        {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
+      </section>
+    );
+  const cost = own.making && itemCost(own.making, view.speed);
+  const done = own.making ? (own.stock[own.making] ?? 0) : 0;
+  const { mood, total } = own.happiness;
+  return (
+    <section className="card">
+      <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:cities" />
+      <p className="numbers">
+        <Amount icon="food" label="spare food" value={signed(own.surplus)} />
+        <Yields of={{ ...own.yields, food: 0 }} />
+      </p>
+      <div className="meters">
+        <span>Growth</span>
+        <Progress
+          share={own.food / own.foodNeeded}
+          note={
+            own.surplus > 0
+              ? turnsLeft(own.foodNeeded, own.food, own.surplus)
+              : own.surplus < 0
+                ? 'shrinking'
+                : 'steady'
+          }
+        />
+        <span>{own.making ? itemName(own.making) : 'Nothing'}</span>
+        {own.making && cost ? (
+          <Progress
+            share={own.paid ? 1 : done / cost}
+            note={own.paid ? 'paid for, ready next turn' : turnsLeft(cost, done, own.yields.production)}
+          />
+        ) : (
+          <span className="note">Spare production becomes gold</span>
+        )}
+      </div>
+      <div className="actions">
+        <button type="button" className="gold" disabled={locked} onClick={() => onOpen('build')}>
+          {own.making ? 'Change' : 'Choose production'}
+        </button>
+        {own.paid > 0 ? (
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => send({ type: 'buy', city: city.id, on: false })}
+          >
+            Undo: {own.paid} gold back
+          </button>
+        ) : (
+          own.price !== null && (
+            <button
+              type="button"
+              disabled={locked || own.price > view.you.gold}
+              onClick={() => send({ type: 'buy', city: city.id, on: true })}
+            >
+              Buy for {own.price} gold
+            </button>
+          )
+        )}
+        <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
+          {MOODS[mood].name} {signed(total)}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const TABS: readonly (readonly [CityTab, string])[] = [
+  ['build', 'Build'],
+  ['people', 'People'],
+  ['trade', 'Trade'],
+  ['about', 'Overview'],
+];
+
+/** Everything about running one city. */
+export function CitySheet({
+  view,
+  city,
+  first,
+  locked,
+  send,
+  ...place
+}: Place & {
+  view: View;
+  city: ViewCity & { own: Own };
+  first: CityTab;
+  locked: boolean;
+  send: Send;
+}) {
+  const [tab, setTab] = useState(first);
+  const { own } = city;
+  const shared = { view, city, own, locked, send };
+  return (
+    <Sheet
+      {...place}
+      title={city.name}
+      tall
+      top={<Tabs label={city.name} now={tab} onPick={setTab} tabs={TABS} />}
+    >
+      {tab === 'build' && (
+        <Build
+          {...{ view, own, locked }}
+          about={(id) => place.open({ at: 'entry', id })}
+          pick={(item) => {
+            void send({ type: 'produce', city: city.id, item });
+            (place.onBack ?? place.onClose)();
+          }}
+        />
+      )}
+      {tab === 'people' && <People {...shared} />}
+      {tab === 'trade' && <Trade {...shared} />}
+      {tab === 'about' && <About city={city} own={own} />}
+    </Sheet>
+  );
+}
+
+/** Marks finishing a wonder, with its true story. */
+export const WonderSheet = ({ ids, ...place }: Place & { ids: readonly WonderId[] }) => (
+  <Sheet {...place} title="You finished a world wonder">
+    {ids.map((id) => (
+      <Landmark key={id} id={id} />
+    ))}
+  </Sheet>
+);
+
+const KINDS = [
+  ['building', 'Buildings'],
+  ['wonder', 'World wonders'],
+  ['unit', 'Units'],
+] as const;
+
+function Build(props: {
+  view: View;
+  own: Own;
+  locked: boolean;
+  pick: (i: Item) => void;
+  about: (id: EntryId) => void;
+}) {
+  const { view, own, locked, pick, about } = props;
+  const built = new Map(view.wonders.map((w) => [w.id, w]));
+  const offered = new Set(own.options.map((o) => o.item));
+  const elsewhere = WONDER_IDS.filter(
+    (id) => view.you.techs.includes(WONDERS[id].tech) && !offered.has(`wonder:${id}`),
+  );
+  return (
+    <>
+      {KINDS.map(([kind, title]) => {
+        const rows = own.options.filter((o) => o.item.startsWith(`${kind}:`));
+        if (!rows.length) return null;
+        return (
+          <div key={kind}>
+            <h4>{title}</h4>
+            {kind === 'wonder' && (
+              <p className="note">
+                Only one country can finish each wonder. If you miss it, you get half back as gold.
+              </p>
+            )}
+            {rows.map(({ item, cost }) => (
+              <div key={item} className="pick">
+                <button
+                  type="button"
+                  className="row"
+                  data-kind={kind}
+                  aria-pressed={own.making === item}
+                  disabled={locked}
+                  onClick={() => pick(item)}
+                >
+                  <strong>{itemName(item)}</strong>
+                  <span>{turnsLeft(cost, own.stock[item] ?? 0, own.yields.production)}</span>
+                  <em>{itemBlurb(item)}</em>
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`About ${itemName(item)}`}
+                  onClick={() => about(item)}
+                >
+                  <Icon name="info" />
+                </button>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {elsewhere.length > 0 && (
+        <details>
+          <summary>Wonders you cannot build here</summary>
+          {elsewhere.map((id) => {
+            const w: WonderDef = WONDERS[id];
+            const done = built.get(id);
+            return (
+              <div key={id} className="row">
+                <strong>{w.name}</strong>
+                <span>
+                  {done
+                    ? `Built by ${done.seat === undefined ? 'a country you have not met' : done.seat === view.seat ? 'you' : view.players[done.seat]!.name} on turn ${done.turn}`
+                    : `Needs ${w.near ? SETTINGS[w.near].text : ''} within 2 tiles of the city`}
+                </span>
+              </div>
+            );
+          })}
+        </details>
+      )}
+    </>
+  );
+}
+
+const PARTS: Record<keyof Happiness['parts'], string> = {
+  base: 'A place to call home',
+  luxuries: 'Luxuries on your land',
+  buildings: 'Buildings',
+  wonders: 'Wonders',
+  people: 'Crowding',
+  empire: 'Running many cities',
+  war: 'Tired of war',
+};
+const EFFECT: Record<Happiness['mood'], string> = {
+  joyful: 'The city works 10% better and grows 20% faster.',
+  content: 'The city works as normal.',
+  unhappy: 'The city works 15% worse and grows at half speed.',
+  unrest: 'The city works 35% worse and does not grow.',
+};
+
+function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
+  const { view, city, own, send } = props;
+  // Each request holds every job in the city, so the next one waits for the answer to this one.
+  const [busy, setBusy] = useState(false);
+  const locked = props.locked || busy;
+  const working = SPECIALIST_IDS.reduce((n, k) => n + (own.specialists[k] ?? 0), 0);
+  const asked = SPECIALIST_IDS.reduce((n, k) => n + (own.chosen[k] ?? 0), 0);
+  const set = async (jobs: Jobs) => {
+    setBusy(true);
+    await send({ type: 'specialists', city: city.id, jobs });
+    setBusy(false);
+  };
+  const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
+  return (
+    <>
+      <h4>
+        Happiness: {MOODS[own.happiness.mood].name} ({signed(own.happiness.total)})
+      </h4>
+      <p className="note">{EFFECT[own.happiness.mood]}</p>
+      <dl className="parts">
+        {(Object.keys(PARTS) as (keyof Happiness['parts'])[])
+          .filter((k) => own.happiness.parts[k])
+          .map((k) => (
+            <div key={k}>
+              <dt>{PARTS[k]}</dt>
+              <dd>{signed(own.happiness.parts[k])}</dd>
+            </div>
+          ))}
+        <div>
+          <dt>Total</dt>
+          <dd>{signed(own.happiness.total)}</dd>
+        </div>
+      </dl>
+      <h4>Citizens: {city.size}</h4>
+      <p className="note">
+        {city.size - working - own.idle} on the land, {working} in jobs
+        {own.idle > 0 && `, ${own.idle} with nothing to do`}. When the land is full, people fill open jobs by
+        themselves.
+      </p>
+      {open.length === 0 && (
+        <p className="note">A library or a market gives your citizens their first jobs.</p>
+      )}
+      {open.map((k) => {
+        const n = own.chosen[k] ?? 0;
+        const now = own.specialists[k] ?? 0;
+        return (
+          <div key={k} className="row stepper">
+            <div>
+              <strong>{SPECIALISTS[k].plural}</strong>
+              <span>{bonus(specialistYields(k, view.you.era)).join(', ')} each</span>
+              <em>
+                {now} of {own.slots[k]} jobs filled
+              </em>
+            </div>
+            <button
+              type="button"
+              aria-label={`Fewer ${SPECIALISTS[k].plural.toLowerCase()}`}
+              disabled={locked || n === 0}
+              onClick={() => set({ ...own.chosen, [k]: n - 1 })}
+            >
+              −
+            </button>
+            <output>{n}</output>
+            <button
+              type="button"
+              aria-label={`More ${SPECIALISTS[k].plural.toLowerCase()}`}
+              disabled={locked || n >= own.slots[k]! || asked >= city.size}
+              onClick={() => set({ ...own.chosen, [k]: n + 1 })}
+            >
+              +
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
+  const { view, city, own, locked, send } = props;
+  const { used, limit } = view.you.routes;
+  const total = (y: Partial<YieldSet>) => Object.values(y).reduce((a, b) => a + b, 0);
+  const partners = tradePartners(view, city).sort((a, b) => total(b.yields) - total(a.yields));
+  const full = used >= limit && own.trade === null;
+  return (
+    <>
+      <h4>
+        Trade routes in use: {used} of {limit}
+      </h4>
+      <p className="note">
+        {limit === 0
+          ? 'Learn Currency to open your first trade route.'
+          : full
+            ? 'All your routes are in use. End one in another city, or build a harbour or caravanserai.'
+            : 'Each city can send one route. Foreign trade brings gold and science. Trade at home brings food and production.'}
+      </p>
+      {own.incoming > 0 && (
+        <p className="note">
+          {plural(own.incoming, 'foreign route')} ending here: +{own.incoming * HOST_GOLD} gold.
+        </p>
+      )}
+      {partners.length === 0 && (
+        <p className="note">No known city at peace with you is within {tradeRange(view.you.techs)} tiles.</p>
+      )}
+      {partners.map(({ city: to, foreign, yields }) => {
+        const chosen = own.trade === to.id;
+        return (
+          <button
+            type="button"
+            key={to.id}
+            className="row"
+            aria-pressed={chosen}
+            disabled={locked || full}
+            onClick={() => send({ type: 'trade', city: city.id, to: chosen ? null : to.id })}
+          >
+            <strong>{to.name}</strong>
+            <span>{foreign ? CIVS[view.players[to.owner]!.civ].name : 'Your own city'}</span>
+            <em>
+              {bonus(yields).join(', ')}
+              {chosen && (own.route === to.id ? ' · trading, tap to end' : ' · starts when the turn ends')}
+              {!chosen && own.route === to.id && ' · ends when the turn ends'}
+            </em>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function About({ city, own }: { city: ViewCity; own: Own }) {
+  return (
+    <>
+      <p className="note">
+        {city.hp}/{city.maxHp} health
+        {city.capital && ' · your capital'}
+      </p>
+      {city.wonders?.map((id) => (
+        <Landmark key={id} id={id} />
+      ))}
+      <div className="meters">
+        <span>Borders</span>
+        <Progress
+          share={own.culture / own.cultureNeeded}
+          note={turnsLeft(own.cultureNeeded, own.culture, own.yields.culture)}
+        />
+      </div>
+      <h4>Buildings: {own.buildings.length}</h4>
+      {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}
+      {own.buildings.map((b) => (
+        <div key={b} className="row">
+          <strong>{BUILDINGS[b].name}</strong>
+          <em>{itemBlurb(`building:${b}`)}</em>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** A wonder with its true story. */
+const Landmark = ({ id }: { id: WonderId }) => (
+  <article className="row landmark">
+    <strong>{WONDERS[id].name}</strong>
+    <span>{WONDERS[id].place}</span>
+    <p>{WONDERS[id].story}</p>
+    <em>{wonderEffects(id)}</em>
+  </article>
+);
