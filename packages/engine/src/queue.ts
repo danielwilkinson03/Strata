@@ -1,6 +1,6 @@
 /** What a city makes after its current item, chosen beforehand by its owner. */
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
-import { UNITS } from './content/units.ts';
+import { UNITS, upgradesOf } from './content/units.ts';
 import { canMake, parseItem, replacementFor } from './rules.ts';
 import type { City, GameState, Item } from './types.ts';
 
@@ -36,18 +36,25 @@ export function fitsList(state: GameState, city: City, items: readonly Item[]): 
   });
 }
 
-/** The same item in today's terms, or nothing if this city will never make it any more. */
-function current(state: GameState, city: City, item: Item): Item[] {
+/** Whether a city could still make this one day. Outdated units count while something newer can take their place. */
+function hasFuture(state: GameState, city: City, item: Item): boolean {
   const { unit, building, wonder, project } = parseItem(item);
+  const { techs, projects } = state.players[city.owner]!;
   if (unit) {
     const { obsolete } = UNITS[unit];
-    const next = replacementFor(state, city, unit);
-    if (next) return [`unit:${next}`];
-    return obsolete && state.players[city.owner]!.techs.includes(obsolete) ? [] : [item];
+    return !(obsolete && techs.includes(obsolete)) || upgradesOf(unit).length > 0;
   }
-  if (building) return city.buildings.includes(building) ? [] : [item];
-  if (wonder) return state.wonders[wonder] ? [] : [item];
-  return project && !state.players[city.owner]!.projects.includes(project) ? [item] : [];
+  if (building) return !city.buildings.includes(building);
+  if (wonder) return !state.wonders[wonder];
+  return !!project && !projects.includes(project);
+}
+
+/** What the city would really make for this item now: the newest kind of a unit, or nothing if it has to wait. */
+function ready(state: GameState, city: City, item: Item): Item | null {
+  const { unit } = parseItem(item);
+  const newer = unit && replacementFor(state, city, unit);
+  const now: Item = newer ? `unit:${newer}` : item;
+  return canMake(state, city, now) ? now : null;
 }
 
 /**
@@ -56,8 +63,16 @@ function current(state: GameState, city: City, item: Item): Item[] {
  */
 export function followList(state: GameState, city: City): void {
   if (!city.queue.length) return;
-  city.queue = city.queue.flatMap((item) => current(state, city, item));
+  city.queue = city.queue.filter((item) => hasFuture(state, city, item));
   if (city.making) return;
-  const at = city.queue.findIndex((item) => canMake(state, city, item));
-  if (at >= 0) city.making = city.queue.splice(at, 1)[0]!;
+  const at = city.queue.findIndex((item) => ready(state, city, item));
+  if (at < 0) return;
+  city.making = ready(state, city, city.queue[at]!);
+  city.queue.splice(at, 1);
+}
+
+/** Stops work that is not possible right now. It goes back to the top of the list, if the city has one. */
+export function setAside(city: City): void {
+  if (city.making && city.queue.length) city.queue.unshift(city.making);
+  city.making = null;
 }

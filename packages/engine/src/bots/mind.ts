@@ -129,7 +129,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     talking: new Set(),
     claimed,
     occupied,
-    perilous: perils(view, enemies),
+    perilous: perils(view, enemies, mode === 'auto'),
     convoys: [],
     escorted: new Set(),
     spokenFor: new Set(),
@@ -147,6 +147,10 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     },
     free: (u) => !busy.has(u.id) && (mode === 'auto' ? !!u.auto : mode === 'play' || !u.order),
     closed(u, i, avoid) {
+      // Bots move whoever is in the way. Here the player's other units stay where they are.
+      const parked = (o: ViewUnit) =>
+        o.at === i && o !== u && o.order?.do !== 'move' && !m.free(o) && slotOf(o) === slotOf(u);
+      if (mode === 'auto' && mine.some(parked)) return true;
       const c = cityAt.get(i);
       const o = tiles[i]?.o;
       if (occupied.has(i) || avoid?.has(i) || (c && c.owner !== me)) return true;
@@ -223,7 +227,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
 /** Turns for which a place where someone was attacked is avoided. */
 const GRUDGE = 10;
 
-function perils(view: View, enemies: Enemies): Set<number> {
+function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
   const out = new Set<number>();
   const near = (at: number, steps: number) => {
     for (const i of disc(view.grid, at, steps)) out.add(i);
@@ -233,6 +237,7 @@ function perils(view: View, enemies: Enemies): Set<number> {
       near(u.at, Math.max(2, rangeOf(u)));
   view.tiles.forEach((t, i) => {
     if (t?.camp) near(i, 3);
+    if (fallout && t?.x) out.add(i);
   });
   for (const e of view.you.events)
     if (

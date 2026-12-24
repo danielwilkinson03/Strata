@@ -5,6 +5,7 @@
 import { UNITS } from '../content/units.ts';
 import { neighbours } from '../hex.ts';
 import { autoTask, enterCost } from '../rules.ts';
+import { movesOf } from '../strength.ts';
 import type { View, ViewUnit } from '../types.ts';
 import { createMind, type Mind } from './mind.ts';
 import { commandWorkers, flee } from './settling.ts';
@@ -32,19 +33,23 @@ function commandExplorers(m: Mind): string[] {
       m.dig(u);
       continue;
     }
-    const safe = frontier(m, u, m.perilous);
-    if (safe !== null && m.sneak(u, safe)) {
-      m.claimed.add(safe);
-      continue;
-    }
-    if (!danger) {
-      done.push(u.id);
-      continue;
-    }
-    const other = frontier(m, u);
-    if (!flee(m, u) && !(other !== null && m.go(u, other))) m.dig(u);
+    if (explore(m, u, m.perilous)) continue;
+    if (!danger) done.push(u.id);
+    else if (!flee(m, u) && !explore(m, u)) m.dig(u);
   }
   return done;
+}
+
+/** Sends it towards unexplored ground, as far as this turn allows. Returns whether there was any to go to. */
+function explore(m: Mind, u: ViewUnit, avoid?: ReadonlySet<number>): boolean {
+  const to = frontier(m, u, avoid);
+  const path = to === null ? null : m.reach(u, to, avoid);
+  if (to === null || !path?.length) return false;
+  // The server picks its own way to wherever a unit is sent, so it is sent only as far as it gets.
+  const leg = path.slice(0, movesOf(u));
+  m.order(u, { do: 'move', to: leg.findLast((i) => m.canStand(u, i)) ?? leg[0]! });
+  m.claimed.add(to);
+  return true;
 }
 
 /** The fewest steps from here to a place that touches unexplored ground, however far away it is. */

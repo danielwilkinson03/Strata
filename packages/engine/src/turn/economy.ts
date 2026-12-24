@@ -20,7 +20,7 @@ import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { disc, distance, neighbours } from '../hex.ts';
-import { followList } from '../queue.ts';
+import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import {
   CITY_RADIUS,
@@ -238,7 +238,7 @@ function build(
   delete city.paid;
   // A city that shrank this turn may be too small for the Settler it paid for. Then the gold comes back.
   if (paid && making && !canMake(state, city, making)) {
-    city.making = null;
+    setAside(city);
     return paid + production * WEALTH_RATE;
   }
   if (paid && making) city.stock[making] = itemCost(making, state.speed);
@@ -248,7 +248,7 @@ function build(
     const unit = item && parseItem(item).unit;
     if (unit && UNITS[unit].resource)
       tell(state, city.owner, { type: 'no-supply', city: city.name, item, at: city.at } as never);
-    city.making = null;
+    setAside(city);
     return production * WEALTH_RATE;
   }
   const cost = itemCost(item, state.speed);

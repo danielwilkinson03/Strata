@@ -12,6 +12,7 @@ import {
   ownerLook,
   PEOPLE,
   paceOf,
+  parseItem,
   SETTINGS,
   SPECIALIST_IDS,
   SPECIALISTS,
@@ -19,6 +20,7 @@ import {
   TREASURES,
   tradePartners,
   tradeRange,
+  upgradesOf,
   type View,
   type ViewCity,
   WONDER_IDS,
@@ -354,6 +356,12 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
   const { view, own, locked, list } = props;
   const { queue, making } = own;
   const ready = new Set(own.options.map((o) => o.item));
+  /** The newer unit that takes the place of an outdated one. */
+  const newer = (item: Item): Item | undefined => {
+    const { unit } = parseItem(item);
+    const next = unit && upgradesOf(unit).findLast((u) => ready.has(`unit:${u}`));
+    return next ? `unit:${next}` : undefined;
+  };
   return (
     <div>
       <h4>Lined up</h4>
@@ -370,7 +378,9 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
                     own.stock[item] ?? 0,
                     paceOf(own.yields.production, item, view.you.making),
                   )
-                : 'waits until it is possible'}
+                : newer(item)
+                  ? `made as a ${itemName(newer(item)!)}`
+                  : 'waits until it is possible'}
             </span>
             {n > 0 && (
               <button

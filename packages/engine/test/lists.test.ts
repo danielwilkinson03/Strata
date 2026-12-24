@@ -9,14 +9,17 @@ import {
   type GameState,
   type Item,
   LIST_LIMIT,
+  neighbours,
   parseAction,
   pathTo,
+  RAIDERS,
   researchCost,
   seededRng,
   serialize,
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
+import { syncVision } from '../src/vision.ts';
 import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 const AT = 1000;
@@ -91,6 +94,33 @@ describe('what a city makes next', () => {
     s.cities.a!.size = 4;
     finish(s, 'unit:worker');
     expect(s.cities.a).toMatchObject({ making: 'unit:settler', queue: [] });
+  });
+
+  it('puts work it has to stop back on the list', () => {
+    const s = town(2);
+    queue(s, 'unit:settler', 'unit:worker');
+    s.cities.a!.size = 1;
+    next(s);
+    expect(s.cities.a).toMatchObject({ making: 'unit:worker', queue: ['unit:settler'] });
+  });
+
+  it('makes a newer unit when its turn comes, as far as the iron goes', () => {
+    const s = town();
+    queue(s, 'unit:warrior', 'unit:warrior', 'unit:warrior', 'unit:warrior', 'unit:warrior');
+    s.players[0]!.techs.push('mining', 'bronze-working', 'iron-working');
+    Object.assign(s.tiles[AT + 1]!, { o: 0, c: 'a', r: 'iron', i: 'mine' });
+    const made: (Item | null)[] = [];
+    for (let n = 0; n < 5; n++) {
+      s.cities.a!.stock = { 'unit:warrior': 9999, 'unit:swordsman': 9999 };
+      next(s);
+      made.push(s.cities.a!.making);
+    }
+    expect(made.slice(0, 2)).toEqual(['unit:swordsman', 'unit:swordsman']);
+    const own = Object.values(s.units).filter((u) => u.owner === 0 && u.type !== 'settler');
+    expect(own.map((u) => u.type).sort()).toEqual([
+      ...['swordsman', 'swordsman', 'swordsman'],
+      ...['warrior', 'warrior'],
+    ]);
   });
 
   it('takes something off the list once it is being made', () => {
@@ -190,6 +220,30 @@ describe('units that work alone', () => {
     expect(serialize(state)).toBe(before);
   });
 
+  it('asks for help when the only way is blocked by a unit of your own', () => {
+    const { state, unit } = arena([
+      { type: 'scout', owner: 0, at: AT },
+      { type: 'warrior', owner: 0, at: AT + 1, order: { do: 'fortify' } },
+    ]);
+    for (const n of neighbours(state.grid, AT)) if (n !== AT + 1) state.tiles[n]!.t = 'mountain';
+    next(state);
+    expect(act(state, 0, { type: 'automate', unit: unit[0]!.id, on: true })).toEqual({
+      ok: false,
+      error: 'all-explored',
+    });
+  });
+
+  it('leaves land covered in fallout before it rests', () => {
+    const { state, unit } = arena([{ type: 'scout', owner: 0, at: AT, hp: 40 }]);
+    state.tiles[AT]!.x = 20;
+    syncVision(state);
+    act(state, 0, { type: 'automate', unit: unit[0]!.id, on: true });
+    for (let n = 0; n < 4; n++) next(state);
+    expect(state.units[unit[0]!.id]).toBeDefined();
+    expect(state.tiles[unit[0]!.at]!.x).toBeUndefined();
+    expect(unit[0]!.hp).toBeGreaterThan(30);
+  });
+
   it('lets Workers improve the land, each on its own tile', () => {
     const { state, unit } = arena([
       { type: 'worker', owner: 0, at: AT },
@@ -202,12 +256,14 @@ describe('units that work alone', () => {
     for (const u of unit) expect(act(state, 0, { type: 'automate', unit: u.id, on: true }).ok).toBe(true);
     const at = new Set<number>();
     for (let n = 0; n < 60; n++) {
+      // No raiders, who would wreck farms and carry Workers off.
+      state.camps = [];
+      for (const u of Object.values(state.units)) if (u.owner === RAIDERS) delete state.units[u.id];
       next(state);
       const busy = unit.filter((u) => u.order?.do === 'improve').map((u) => u.at);
       expect(new Set(busy).size).toBe(busy.length);
       for (const i of busy) at.add(i);
     }
-    // Raiders may wreck a farm again, but every tile had its turn.
     expect([...at]).toEqual(expect.arrayContaining(land.filter((i) => i !== AT)));
     // With nothing left to do they stay ready, without asking.
     for (const u of unit) expect(u.auto && u.order).toBeTruthy();
