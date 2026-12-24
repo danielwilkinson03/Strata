@@ -180,6 +180,9 @@ try {
   await shot('22-settings-largest');
   await close();
   await shot('23-game-largest');
+  // Even with the biggest text, nothing at the top may cover anything else.
+  const [bar, pill] = await Promise.all(['.top', '.research'].map((s) => page.locator(s).boundingBox()));
+  if (bar.y + bar.height > pill.y) throw new Error('The research button covers the top bar');
   await button('Country').tap();
   await shot('24-country-largest');
   await close();

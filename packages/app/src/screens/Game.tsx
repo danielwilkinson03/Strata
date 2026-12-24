@@ -1,4 +1,4 @@
-import { type Action, researchCost, TECHS, UNITS } from '@strata/engine';
+import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildBook, type EntryId } from '../guide/book.ts';
@@ -147,8 +147,10 @@ export function Game({ match, act, onLeave }: Props) {
     const era = newEra(view, since);
     const opening: Panel[] = [];
     if (view.ending) opening.push({ at: 'ending' });
-    else if (!view.players[view.seat]!.alive) opening.push({ at: 'fallen' });
-    else {
+    else if (!view.players[view.seat]!.alive) {
+      const fell = (e: GameEvent) => e.type === 'eliminated' && e.seat === view.seat && e.turn >= since;
+      if (first || view.you.events.some(fell)) opening.push({ at: 'fallen' });
+    } else {
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       if (era !== null) opening.push({ at: 'era', era });
@@ -285,75 +287,92 @@ export function Game({ match, act, onLeave }: Props) {
         <style>{`[data-hint="${tip.hint}"]{outline:3px solid var(--gold);outline-offset:2px;animation:hint 1.4s infinite}`}</style>
       )}
       <div className="map" ref={host} />
-      <header className="top">
-        <div className="when">
-          <strong>{yearText(view.year)}</strong>
-          <span>
-            Turn {view.turn}/{view.turnLimit}
-            {left && !view.ending && ` · ${left} left`}
-          </span>
-        </div>
-        <Amount
-          icon="gold"
-          label="gold, and the change each turn"
-          value={
+      <div className="over">
+        <header className="top">
+          <div className="when">
+            <strong>{yearText(view.year)}</strong>
+            <span>
+              Turn {view.turn}/{view.turnLimit}
+              {left && !view.ending && ` · ${left} left`}
+            </span>
+          </div>
+          <Amount
+            icon="gold"
+            label="gold, and the change each turn"
+            value={
+              <>
+                {Math.floor(you.gold)}
+                <small data-bad={you.income.gold < 0 || undefined}>
+                  {signed(Math.round(you.income.gold))}
+                </small>
+              </>
+            }
+          />
+          <Amount icon="science" label="science a turn" value={signed(Math.round(you.income.science))} />
+          <Amount icon="culture" label="culture a turn" value={signed(Math.round(you.income.culture))} />
+        </header>
+        <button
+          type="button"
+          className="research"
+          data-hint="research"
+          onClick={() => only({ at: 'research' })}
+        >
+          {you.research ? (
             <>
-              {Math.floor(you.gold)}
-              <small data-bad={you.income.gold < 0 || undefined}>{signed(Math.round(you.income.gold))}</small>
+              <span>{TECHS[you.research].name}</span>
+              <Progress
+                share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
+                note={studyTime(
+                  view,
+                  researchCost(you.research, view.speed),
+                  you.progress[you.research] ?? 0,
+                )}
+              />
             </>
-          }
-        />
-        <Amount icon="science" label="science a turn" value={signed(Math.round(you.income.science))} />
-        <Amount icon="culture" label="culture a turn" value={signed(Math.round(you.income.culture))} />
-      </header>
-      <button
-        type="button"
-        className="research"
-        data-hint="research"
-        onClick={() => only({ at: 'research' })}
-      >
-        {you.research ? (
-          <>
-            <span>{TECHS[you.research].name}</span>
-            <Progress
-              share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
-              note={studyTime(view, researchCost(you.research, view.speed), you.progress[you.research] ?? 0)}
-            />
-          </>
-        ) : (
-          <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
-        )}
-      </button>
-
-      {showNews && (
-        <section className="news">
-          <header>
-            <h3>Since last turn</h3>
-            <button type="button" className="icon" aria-label="Close news" onClick={() => setRead(view.turn)}>
-              ×
-            </button>
-          </header>
-          <ul>
-            {news.slice(0, 3).map((n, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: news never reorders within a turn
-              <li key={i} data-tone={n.tone}>
-                <button
-                  type="button"
-                  disabled={n.at === undefined}
-                  onClick={() => map.current?.centreOn(n.at!)}
-                >
-                  {n.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {news.length > 3 && (
-            <button type="button" className="more" onClick={() => only({ at: 'news', since: view.turn - 1 })}>
-              {news.length - 3} more
-            </button>
+          ) : (
+            <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
           )}
-        </section>
-      )}
+        </button>
+
+        {showNews && (
+          <section className="news">
+            <header>
+              <h3>Since last turn</h3>
+              <button
+                type="button"
+                className="icon"
+                aria-label="Close news"
+                onClick={() => setRead(view.turn)}
+              >
+                ×
+              </button>
+            </header>
+            <ul>
+              {news.slice(0, 3).map((n, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: news never reorders within a turn
+                <li key={i} data-tone={n.tone}>
+                  <button
+                    type="button"
+                    disabled={n.at === undefined}
+                    onClick={() => map.current?.centreOn(n.at!)}
+                  >
+                    {n.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {news.length > 3 && (
+              <button
+                type="button"
+                className="more"
+                onClick={() => only({ at: 'news', since: view.turn - 1 })}
+              >
+                {news.length - 3} more
+              </button>
+            )}
+          </section>
+        )}
+      </div>
 
       <footer className="bottom">
         {tip && (

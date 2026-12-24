@@ -99,11 +99,13 @@ export function Country({
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />
-          <p className="note empty">
-            {`After turn ${view.turnLimit}, the highest score wins. There ${
-              view.turnLimit - view.turn + 1 === 1 ? 'is' : 'are'
-            } ${plural(view.turnLimit - view.turn + 1, 'turn')} to go, counting this one.`}
-          </p>
+          {!view.ending && (
+            <p className="note empty">
+              {`After turn ${view.turnLimit}, the highest score wins. There ${
+                view.turnLimit - view.turn + 1 === 1 ? 'is' : 'are'
+              } ${plural(view.turnLimit - view.turn + 1, 'turn')} to go, counting this one.`}
+            </p>
+          )}
         </>
       )}
     </Sheet>

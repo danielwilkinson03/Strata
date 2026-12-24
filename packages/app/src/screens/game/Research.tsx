@@ -192,7 +192,9 @@ export function studyPanel(
       ),
     };
   const path = pathTo(tech, view.you.techs);
-  const step = firstStep(tech, view.you.techs, view.speed);
+  const { research } = view.you;
+  // Anything already being studied for this goal is as good a start as any.
+  const step = research && path.includes(research) ? research : firstStep(tech, view.you.techs, view.speed);
   const total = path.reduce((sum, t) => sum + left(t), 0);
   // Only one technology can be finished in a turn, however much science there is.
   const time =

@@ -42,7 +42,7 @@ export function Sheet({ title, onClose, onBack, covered = false, tall, top, foot
   };
   return (
     <div className="sheet" data-covered={covered || undefined} inert={covered}>
-      <div className="backdrop" onPointerUp={onClose} />
+      <button type="button" className="backdrop" tabIndex={-1} aria-hidden="true" onClick={onClose} />
       <section
         ref={box}
         role="dialog"
