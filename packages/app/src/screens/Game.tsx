@@ -6,7 +6,7 @@ import { newEra, newsSince, visit } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
-import { useSettings } from '../settings.ts';
+import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -104,20 +104,50 @@ export function Game({ match, act, onLeave }: Props) {
     setSpot(here.length || tile === spot ? null : tile);
   };
 
+  const top = useRef<HTMLButtonElement>(null);
+  const bottom = useRef<HTMLElement>(null);
+  const speed = useRef<HTMLParagraphElement>(null);
+  const testing = useMemo(() => new URLSearchParams(location.search).has('test'), []);
   useEffect(() => {
-    const m = new MapView(host.current!, (tile) => tap.current(tile), match.id);
+    const m = new MapView(
+      host.current!,
+      (tile) => tap.current(tile),
+      match.id,
+      testing ? 'test' : prefs.light ? 'light' : 'best',
+    );
+    m.motion = !settings().calm && !testing;
+    m.onSpeed = (text) => {
+      if (speed.current) speed.current.textContent = text;
+    };
     map.current = m;
     // A fresh map has not been pointed at anything yet.
     seenTurn.current = 0;
-    if (new URLSearchParams(location.search).has('test'))
+    if (testing)
       Object.assign(window, {
         strataTest: { screenOf: (t: number) => m.screenOf(t), view: () => latest.current },
       });
-    return () => m.destroy();
-  }, [match.id]);
+    // The map is told how much the panels hide, so that it centres on the part in view.
+    const watcher = new ResizeObserver(() => {
+      const above = top.current;
+      m.setInset(above ? above.offsetTop + above.offsetHeight : 0, bottom.current?.offsetHeight ?? 0);
+    });
+    watcher.observe(top.current!);
+    watcher.observe(bottom.current!);
+    return () => {
+      watcher.disconnect();
+      m.destroy();
+    };
+  }, [match.id, prefs.light, testing]);
+  useEffect(() => {
+    if (map.current) map.current.motion = !prefs.calm && !testing;
+  }, [prefs.calm, testing]);
   const latest = useRef(view);
   latest.current = view;
-  useEffect(() => map.current?.show(view, selection), [view, selection]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be shown the match again
+  useEffect(
+    () => map.current?.show(view, spot === null ? selection : { ...selection, tile: spot }),
+    [view, selection, spot, prefs.light],
+  );
 
   const focus = useCallback((s: Selection, at: number) => {
     setSelection(s);
@@ -313,6 +343,7 @@ export function Game({ match, act, onLeave }: Props) {
         </header>
         <button
           type="button"
+          ref={top}
           className="research"
           data-hint="research"
           onClick={() => only({ at: 'research' })}
@@ -334,6 +365,11 @@ export function Game({ match, act, onLeave }: Props) {
           )}
         </button>
 
+        {prefs.speed && (
+          <p className="speed" ref={speed}>
+            Move the map to measure
+          </p>
+        )}
         {showNews && (
           <section className="news">
             <header>
@@ -361,20 +397,27 @@ export function Game({ match, act, onLeave }: Props) {
                 </li>
               ))}
             </ul>
-            {news.length > 3 && (
-              <button
-                type="button"
-                className="more"
-                onClick={() => only({ at: 'news', since: view.turn - 1 })}
-              >
-                {news.length - 3} more
-              </button>
-            )}
+            <footer>
+              {news.length > 3 && (
+                <button
+                  type="button"
+                  className="more"
+                  onClick={() => only({ at: 'news', since: view.turn - 1 })}
+                >
+                  {news.length - 3} more
+                </button>
+              )}
+              {map.current?.canReplay && (
+                <button type="button" className="more" onClick={() => map.current?.replay()}>
+                  Watch again
+                </button>
+              )}
+            </footer>
           </section>
         )}
       </div>
 
-      <footer className="bottom">
+      <footer className="bottom" ref={bottom}>
         {tip && (
           <aside className="tip" aria-live="polite">
             <p>{typeof tip.text === 'string' ? tip.text : tip.text(moment)}</p>

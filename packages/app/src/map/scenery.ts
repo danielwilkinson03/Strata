@@ -112,7 +112,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const extra = extras.get(i);
   if (extra) put(extra);
   if (city) return out;
-  if (t.f && t.f !== 'marsh' && t.f !== 'oasis') {
+  if (t.f && t.f !== 'marsh' && t.f !== 'oasis' && !t.x) {
     const cold = t.t === 'tundra' || t.t === 'snow';
     const kind =
       t.f === 'rainforest'

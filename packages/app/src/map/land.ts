@@ -62,6 +62,7 @@ const WOODED = 4;
 const MARSH = 8;
 const FLAT = 16;
 const FARMED = 32;
+const FALLOUT = 64;
 
 const OWNERS = 32;
 const NOISE = 256;
@@ -302,7 +303,7 @@ void main() {
   vec2 q = wander(p);
   vec2 c0 = nearest(q);
   float base = dot(q - c0, q - c0);
-  float all = 0.0, known = 0.0, seen = 0.0;
+  float all = 0.0, known = 0.0, seen = 0.0, fallout = 0.0;
   for (int i = 0; i < 7; i++) {
     vec2 c = c0 + around(i);
     ivec4 t = tileAt(c);
@@ -312,8 +313,9 @@ void main() {
     if (t.x == 0) continue;
     known += w;
     if (has(t, ${VISIBLE})) seen += w;
+    if (has(t, ${FALLOUT})) fallout += w;
   }
-  outSight = vec4(seen / max(known, 1e-4), known / all, 0.0, 1.0);
+  outSight = vec4(seen / max(known, 1e-4), known / all, fallout / max(known, 1e-4), 1.0);
 }`;
 
 /** Loads the stacked squares made by art/blender/sets/ground.py into one layered picture. */
@@ -399,6 +401,9 @@ float band = sin((height + (mid.r - 0.5) * 1.2) * 5.0) * 0.5 + 0.5;
 landColour = mix(landColour, landColour * mix(vec3(0.74, 0.70, 0.68), vec3(1.12, 1.05, 0.96), band), w[5] * 0.75);
 // Wet ground beside water.
 landColour *= mix(0.62, 1.0, smoothstep(0.02, 0.34, height));
+// Fallout scorches the ground and leaves a sickly dust.
+float ruined = smoothstep(0.25, 0.7, texture2D(uSight, worldUv(spot)).b + (mid.r - 0.5) * 0.3);
+landColour = mix(landColour, mix(vec3(0.045, 0.04, 0.035), vec3(0.30, 0.32, 0.10), smoothstep(0.45, 0.8, mid.b)), ruined * 0.82);
 // Hollows are darker than crests.
 float hollow = (hl + hr + hu + hd) * 0.25 - height;
 landColour *= clamp(1.0 - hollow * 1.5, 0.6, 1.18);
@@ -491,6 +496,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+interface Part {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const PARTS_ACROSS = 14;
+const PARTS_DOWN = 10;
+
 export interface Quality {
   /** Dots across each world unit in the pictures of the world. */
   detail: number;
@@ -529,12 +543,15 @@ export class Land {
     soilA: WebGLRenderTarget;
     soilB: WebGLRenderTarget;
     sight: WebGLRenderTarget;
+    small: WebGLRenderTarget;
   }[] = [];
   private readonly painter = new Mesh(new PlaneGeometry(2, 2));
   private readonly easel = new Scene();
   private readonly lens = new OrthographicCamera();
   private readonly materials: ShaderMaterial[];
-  private lastShape = '';
+  private readonly copier: ShaderMaterial;
+  private lastShape: Uint8Array | null = null;
+  private lastSight: Uint8Array | null = null;
   private heights: { data: Float32Array; width: number; height: number } | null = null;
 
   constructor(
@@ -558,6 +575,14 @@ export class Land {
       picture(soilFragment, { uPart: { value: 1 } }),
       picture(sightFragment),
     ];
+    this.copier = new ShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: flatVertex,
+      fragmentShader: `precision highp float; in vec2 vUv; uniform sampler2D uFrom; out vec4 o;
+        void main() { o = vec4(clamp(texture(uFrom, vUv).r / 20.0, 0.0, 1.0)); }`,
+      depthTest: false,
+      uniforms: { uFrom: { value: null } },
+    });
     this.painter.frustumCulled = false;
     this.easel.add(this.painter);
 
@@ -686,9 +711,11 @@ export class Land {
       return n + 1;
     };
     const cities = new Set(view.cities.map((c) => c.at));
-    let shape = '';
+    // What each tile looks like, to tell which parts of the world have to be painted again.
+    const shape = new Uint8Array(view.tiles.length * 3);
+    const sight = new Uint8Array(view.tiles.length);
     view.tiles.forEach((t, i) => {
-      const extra = t as (ViewTile & { rv?: number; n?: string }) | null;
+      const extra = t as (ViewTile & { rv?: number; n?: string; x?: number }) | null;
       let flags = 0;
       let kind = 0;
       if (t) {
@@ -698,24 +725,34 @@ export class Land {
         if (t.f === 'marsh') flags |= MARSH;
         else if (t.f && t.f !== 'oasis') flags |= WOODED;
         if (t.i === 'farm') flags |= FARMED;
+        if (extra?.x) flags |= FALLOUT;
         if (cities.has(i) || extra?.n) flags |= FLAT;
         // A natural wonder is a model of its own, so the ground under it stays low.
         if (extra?.n && kind === 8) kind = 3;
       }
       data.set([kind, t?.o === undefined ? 0 : slot(t.o), flags, extra?.rv ?? 0], i * 4);
-      shape += String.fromCharCode(kind * 64 + (flags >> 1), extra?.rv ?? 0);
+      shape.set([kind, flags & ~(VISIBLE | FALLOUT), extra?.rv ?? 0], i * 3);
+      sight[i] = (kind ? 1 : 0) | (flags & VISIBLE ? 2 : 0) | (flags & FALLOUT ? 4 : 0);
     });
     this.tiles!.needsUpdate = true;
     const to = this.targets[0]!;
-    // What is in sight changes often and is quick to paint. The shape of the land changes only by exploring.
-    if (shape !== this.lastShape) {
-      this.lastShape = shape;
-      this.run(0, to.shape);
-      this.run(1, to.soilA);
-      this.run(2, to.soilB);
-      this.measure(to.shape);
+    const [heights, soilA, soilB, seen] = this.materials as [
+      ShaderMaterial,
+      ShaderMaterial,
+      ShaderMaterial,
+      ShaderMaterial,
+    ];
+    const moved = this.changed(this.lastShape, shape, 3);
+    if (moved.length) {
+      this.run(heights, to.shape, moved);
+      this.run(soilA, to.soilA, moved);
+      this.run(soilB, to.soilB, moved);
+      this.measure(moved);
     }
-    this.run(3, to.sight);
+    const looked = this.changed(this.lastSight, sight, 1);
+    if (looked.length) this.run(seen, to.sight, looked);
+    this.lastShape = shape;
+    this.lastSight = sight;
   }
 
   /** Lights up tiles: where a unit can go, whom it can attack, and what is chosen. */
@@ -763,6 +800,7 @@ export class Land {
       soilA: make(0.6, false),
       soilB: make(0.6, false),
       sight: make(0.4, false),
+      small: new WebGLRenderTarget(Math.round(w / 2), Math.round(h / 2), { depthBuffer: false }),
     };
     this.targets[0] = t;
     u.uShape.value = t.shape.texture;
@@ -770,43 +808,80 @@ export class Land {
     u.uSoilB.value = t.soilB.texture;
     u.uSight.value = t.sight.texture;
     u.uDot.value.set(w / t.shape.width, h / t.shape.height);
-    this.lastShape = '';
+    this.lastShape = this.lastSight = null;
   }
 
-  private run(which: number, to: WebGLRenderTarget): void {
-    this.painter.material = this.materials[which]!;
+  /** Paints one picture of the world, or only some parts of it. Parts are in shares of the whole. */
+  private run(material: ShaderMaterial, to: WebGLRenderTarget, parts: readonly Part[]): void {
+    this.painter.material = material;
     const before = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(to);
-    this.renderer.render(this.easel, this.lens);
+    to.scissorTest = true;
+    for (const p of parts) {
+      const [x, y] = [Math.floor(p.x * to.width), Math.floor(p.y * to.height)];
+      to.scissor.set(x, y, Math.ceil((p.x + p.w) * to.width) - x, Math.ceil((p.y + p.h) * to.height) - y);
+      this.renderer.setRenderTarget(to);
+      this.renderer.render(this.easel, this.lens);
+    }
     this.renderer.setRenderTarget(before);
   }
 
+  /**
+   * Which parts of the world to paint again, given what each tile was and is. Exploring changes a few tiles
+   * a turn, so this saves most of the work.
+   */
+  private changed(was: Uint8Array | null, is: Uint8Array, size: number): Part[] {
+    if (!was || was.length !== is.length) return [{ x: 0, y: 0, w: 1, h: 1 }];
+    const { x: width, y: height } = this.shared.uGrid.value;
+    const dirty = new Set<number>();
+    for (let i = 0; i < is.length; i += size) {
+      let same = true;
+      for (let k = 0; k < size; k++) same &&= was[i + k] === is[i + k];
+      if (same) continue;
+      const tile = i / size;
+      const [col, row] = [tile % width, Math.floor(tile / width)];
+      // A tile reaches two tiles beyond itself, because edges are blended and bent.
+      for (const [dx, dy] of [
+        [-2.5, -3],
+        [3, -3],
+        [-2.5, 3],
+        [3, 3],
+        [0, 0],
+      ] as const) {
+        const px = Math.floor((((col + dx) / width + 1) % 1) * PARTS_ACROSS);
+        const py = Math.floor(Math.max(0, Math.min(0.999, (row + 1 + dy) / (height + 1))) * PARTS_DOWN);
+        dirty.add(py * PARTS_ACROSS + px);
+      }
+    }
+    if (dirty.size > PARTS_ACROSS * PARTS_DOWN * 0.6) return [{ x: 0, y: 0, w: 1, h: 1 }];
+    const parts: Part[] = [];
+    const [w, h] = [1 / PARTS_ACROSS, 1 / PARTS_DOWN];
+    for (const d of [...dirty].sort((a, b) => a - b)) {
+      const last = parts.at(-1);
+      const part = { x: (d % PARTS_ACROSS) * w, y: Math.floor(d / PARTS_ACROSS) * h, w, h };
+      if (last && last.y === part.y && Math.abs(last.x + last.w - part.x) < 1e-6) last.w += w;
+      else parts.push(part);
+    }
+    return parts;
+  }
+
   /** Reads back a small copy of the heights, for placing labels and working out taps. */
-  private measure(shape: WebGLRenderTarget): void {
-    const w = Math.round(this.shared.uWorld.value.x / 2);
-    const h = Math.round(this.shared.uWorld.value.y / 2);
-    const small = new WebGLRenderTarget(w, h, { depthBuffer: false });
-    const copy = new ShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: flatVertex,
-      fragmentShader: `precision highp float; in vec2 vUv; uniform sampler2D uFrom; out vec4 o;
-        void main() { o = vec4(clamp(texture(uFrom, vUv).r / 20.0, 0.0, 1.0)); }`,
-      depthTest: false,
-      uniforms: { uFrom: { value: shape.texture } },
-    });
-    const old = this.materials[0]!;
-    this.materials[0] = copy;
-    this.run(0, small);
-    this.materials[0] = old;
-    const bytes = new Uint8Array(w * h * 4);
-    this.renderer.readRenderTargetPixels(small, 0, 0, w, h, bytes);
-    this.heights = {
-      data: Float32Array.from({ length: w * h }, (_, i) => (bytes[i * 4]! / 255) * 20),
-      width: w,
-      height: h,
-    };
-    small.dispose();
-    copy.dispose();
+  private measure(parts: readonly Part[]): void {
+    const small = this.targets[0]!.small;
+    const { width, height } = small;
+    this.copier.uniforms.uFrom!.value = this.targets[0]!.shape.texture;
+    this.run(this.copier, small, parts);
+    if (this.heights?.width !== width || this.heights.height !== height)
+      this.heights = { data: new Float32Array(width * height), width, height };
+    for (const p of parts) {
+      const [x, y] = [Math.floor(p.x * width), Math.floor(p.y * height)];
+      const w = Math.min(width, Math.ceil((p.x + p.w) * width)) - x;
+      const h = Math.min(height, Math.ceil((p.y + p.h) * height)) - y;
+      const bytes = new Uint8Array(w * h * 4);
+      this.renderer.readRenderTargetPixels(small, x, y, w, h, bytes);
+      for (let row = 0; row < h; row++)
+        for (let col = 0; col < w; col++)
+          this.heights.data[(y + row) * width + x + col] = (bytes[(row * w + col) * 4]! / 255) * 20;
+    }
   }
 
   heightAt(x: number, y: number): number {
@@ -835,7 +910,7 @@ export class Land {
 
   /** After the phone has thrown away graphics memory, everything is painted again. */
   forget(): void {
-    this.lastShape = '';
+    this.lastShape = this.lastSight = null;
   }
   private dropTargets(): void {
     for (const t of this.targets) for (const x of Object.values(t)) x.dispose();
@@ -847,7 +922,7 @@ export class Land {
     this.marks?.dispose();
     for (const t of [this.shared.uNoise, this.shared.uGroundColour, this.shared.uGroundShape])
       t.value?.dispose();
-    for (const m of this.materials) m.dispose();
+    for (const m of [...this.materials, this.copier]) m.dispose();
     for (const m of [this.ground, this.water, this.painter]) {
       m.geometry.dispose();
       (m.material as ShaderMaterial).dispose();
