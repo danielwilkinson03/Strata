@@ -22,6 +22,7 @@ import {
   deedTurns,
   ERAS,
   FEATURES,
+  FIERY_WONDERS,
   FRIEND,
   featureDef,
   flightTurns,
@@ -776,7 +777,9 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [
         ['Gives', yieldText(d.yields)],
         ['Entering', d.on === 'coast' ? 'Ships can cross it' : 'Nobody can enter'],
+        ...(FIERY_WONDERS.includes(id) ? [['Beware', 'It can erupt'] as const] : []),
       ],
+      links: FIERY_WONDERS.includes(id) ? [['What it can do', ['disaster:eruption', 'guide:disasters']]] : [],
       sources: [d.source],
     });
   for (const [id, d] of listOf(VOLCANOES))

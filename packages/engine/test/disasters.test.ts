@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { takeShelter } from '../src/bots/disasters.ts';
 import { planTurn } from '../src/bots/index.ts';
+import { createMind } from '../src/bots/mind.ts';
 import {
   type Coming,
   createMatch,
@@ -21,9 +23,9 @@ import {
   VOLCANOES,
   viewFor,
 } from '../src/index.ts';
-import { brewDisasters, strikeDisasters } from '../src/turn/disasters.ts';
+import { brewDisasters, easeDroughts, strikeDisasters } from '../src/turn/disasters.ts';
 import { syncVision } from '../src/vision.ts';
-import { act, arena, city, endTurn, newMatch, playTo } from './helpers.ts';
+import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 /** The middle of the map, far from everyone's settlers. */
 const HERE = 56 * 18 + 28;
@@ -105,9 +107,32 @@ describe('disasters', () => {
     expect(tileYields(state.tiles[i]!, []).food).toBe(1);
     syncVision(state);
     expect(viewFor(state, 0).tiles[i]!.dr).toBe(turns);
-    for (let n = 0; n < turns; n++) strikeDisasters(state, seededRng(1));
+    for (let n = 0; n < turns; n++) easeDroughts(state);
     expect(state.tiles[i]!.dr).toBeUndefined();
     expect(tileYields(state.tiles[i]!, []).food).toBe(2);
+  });
+
+  it('spoil every harvest that the drought was said to last for', () => {
+    const [dry, wet] = [1, 0].map((dr) => {
+      const { state } = arena([]);
+      const home = settle(state, HERE);
+      if (dr) for (const i of neighbours(state.grid, HERE)) state.tiles[i]!.dr = dr;
+      endTurn(state);
+      expect(state.tiles[neighbours(state.grid, HERE)[0]!]!.dr).toBeUndefined();
+      return home.food;
+    });
+    expect(dry).toBeLessThan(wet!);
+  });
+
+  it('do not undo the work on something else', () => {
+    const { state } = arena([]);
+    settle(state, HERE);
+    const i = neighbours(state.grid, HERE)[0]!;
+    Object.assign(state.tiles[i]!, { i: 'farm', w: { i: 'mine', left: 1 } });
+    threaten(state, 'eruption', [i]);
+    strikeDisasters(state, () => 0);
+    expect(state.tiles[i]!.i).toBeUndefined();
+    expect(state.tiles[i]!.w).toEqual({ i: 'mine', left: 1 });
   });
 
   it('are held off by Levees and Aqueducts', () => {
@@ -285,5 +310,20 @@ describe('what players learn of disasters', () => {
     expect(order).toMatchObject({ order: { do: 'move' } });
     const to = (order as { order: { to: number } }).order.to;
     expect(eye).not.toContain(to);
+  });
+
+  it('does not make bots give up a siege', () => {
+    const { state } = arena([{ type: 'swordsman', owner: 0, at: HERE }]);
+    war(state, 0, 1);
+    threaten(state, 'eruption', [...disc(state.grid, HERE, 1)].slice(0, 3));
+    const stays = () => {
+      syncVision(state);
+      const m = createMind(viewFor(state, 0), seededRng(1), 'play');
+      takeShelter(m);
+      return m.free(m.army[0]!);
+    };
+    expect(stays()).toBe(false);
+    state.cities.foe = { ...city('foe', 1, HERE + 2), size: 3 };
+    expect(stays()).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import {
   FEATURES,
   IMPROVEMENTS,
   isFloodplain,
+  isVolcano,
   NATURAL_WONDERS,
   ownerLook,
   RESOURCES,
@@ -97,7 +98,9 @@ export function TileCard(props: {
           {plural(tile.x, 'more turn')}.
         </p>
       )}
-      {tile.vo && <p>A volcano. Its ash can wreck the land around it, and leaves richer soil.</p>}
+      {view.disasters && isVolcano(tile) && (
+        <p>A volcano. Its ash can wreck the land around it, and leaves richer soil.</p>
+      )}
       {!!tile.dr && (
         <p data-tone="bad">Drought: the land gives a third less food for {plural(tile.dr, 'more turn')}.</p>
       )}

@@ -142,6 +142,7 @@ export function threatText(kind: DisasterKind): string {
         ? ['improvements may be wrecked']
         : []),
     ...(kind === 'drought' ? ['fields give a third less food for a while'] : []),
+    ...(city?.hp ? [`a city loses up to ${city.hp} health`] : []),
     ...(city?.food ? ['a city loses half its stored food'] : []),
     ...(city?.citizens ? ['a larger city loses a citizen'] : []),
   ];

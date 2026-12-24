@@ -129,15 +129,19 @@ interface Toll {
   cities: string[];
 }
 
-/** Lets this turn's disasters happen. Call after all movement, so that leaving in time helps. */
-export function strikeDisasters(state: GameState, rng: Rng): void {
-  const d = state.disasters;
-  if (!d) return;
+/** Brings the end of every drought a turn closer. Call after the harvest, so a tile that shows 1 still had one bad one. */
+export function easeDroughts(state: GameState): void {
   for (const t of state.tiles)
     if (t.dr) {
       t.dr -= 1;
       if (!t.dr) delete t.dr;
     }
+}
+
+/** Lets this turn's disasters happen. Call after all movement, so that leaving in time helps. */
+export function strikeDisasters(state: GameState, rng: Rng): void {
+  const d = state.disasters;
+  if (!d) return;
   const due = d.coming.filter((c) => c.strikes <= state.turn);
   if (!due.length) return;
   d.coming = d.coming.filter((c) => c.strikes > state.turn);
@@ -182,8 +186,8 @@ export function strikeDisasters(state: GameState, rng: Rng): void {
         continue;
       }
       if (tile.i && rng() < def.wreck) {
-        // What is left standing saves half the work of putting it right.
-        tile.w = { i: tile.i, left: Math.ceil(scaled(IMPROVEMENTS[tile.i].turns, state.speed) / 2) };
+        // What is left standing saves half the work of putting it right, unless something else is being built.
+        tile.w ??= { i: tile.i, left: Math.ceil(scaled(IMPROVEMENTS[tile.i].turns, state.speed) / 2) };
         delete tile.i;
         toll(tile.o).land += 1;
       }

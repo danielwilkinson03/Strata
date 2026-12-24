@@ -13,7 +13,7 @@ import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
-import { brewDisasters, strikeDisasters } from './disasters.ts';
+import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
@@ -72,6 +72,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   usePeople(state);
   resolveSpies(state, rng);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
+  easeDroughts(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
