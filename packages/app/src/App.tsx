@@ -41,7 +41,7 @@ export function App() {
 
 function Places({ practice, online }: ReturnType<typeof connect>) {
   const [place, setPlace] = useState<'home' | 'online'>(online?.session.returned ? 'online' : 'home');
-  const [open, setOpen] = useState<{ client: Client; id: string } | null>(null);
+  const [open, setOpen] = useState<{ client: Client; id: string; chat?: number | undefined } | null>(null);
   useTitleMusic(open === null);
 
   const [arrived, setArrived] = useState<Arrived | null>(null);
@@ -49,10 +49,10 @@ function Places({ practice, online }: ReturnType<typeof connect>) {
 
   useEffect(() => {
     if (!online) return;
-    online.alerts.listen((match) => {
+    online.alerts.listen((match, chat) => {
       setPlace('online');
       setArrived(null);
-      if (match) setOpen({ client: online.client, id: match });
+      if (match) setOpen({ client: online.client, id: match, chat: chat ? Date.now() : undefined });
     }, setArrived);
     const sync = async () => {
       if (document.visibilityState === 'visible' && (await online.session.signedIn()))
@@ -91,7 +91,7 @@ function Places({ practice, online }: ReturnType<typeof connect>) {
         setArrived(null);
         if (!arrived.match || !online) return;
         setPlace('online');
-        setOpen({ client: online.client, id: arrived.match });
+        setOpen({ client: online.client, id: arrived.match, chat: arrived.chat ? Date.now() : undefined });
       }}
     >
       <strong>{arrived.title}</strong>
@@ -105,6 +105,7 @@ function Places({ practice, online }: ReturnType<typeof connect>) {
           key={open.id}
           client={open.client}
           id={open.id}
+          openChat={open.chat}
           onLeave={() => setOpen(null)}
           lobbyNote={openId && online && <OfferNotifications alerts={online.alerts} />}
         />

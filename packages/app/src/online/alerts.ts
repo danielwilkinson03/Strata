@@ -16,6 +16,8 @@ import type { FromHelper } from '../web/browser.ts';
 export type Permission = 'granted' | 'denied' | 'ask' | 'install';
 export interface Arrived {
   match: string;
+  /** It is about messages in that match. */
+  chat?: boolean;
   title: string;
 }
 
@@ -30,11 +32,15 @@ interface Phone {
   clear(match: string): Promise<void>;
   clearAll(): Promise<void>;
   /** `onTap`: the player tapped a notification. `onArrive`: one came while the app was open. */
-  listen(onTap: (match: string) => void, onArrive: (note: Arrived) => void): void;
+  listen(onTap: (match: string, chat: boolean) => void, onArrive: (note: Arrived) => void): void;
 }
 
 /** The server names this kind too, in push.ts. Players can adjust it in their phone's settings. */
 const CHANNEL = 'turns';
+const CHAT_CHANNEL = 'messages';
+const isChat = (data: unknown): boolean => (data as { about?: unknown } | null)?.about === 'chat';
+/** The names under which a match's notifications are shown: one for turns and one for messages. */
+const tagsOf = (match: string): string[] => [match, `chat-${match}`];
 const REGISTER_MS = 20_000;
 
 /** Signing up must end one way or the other, because signing out waits for it. */
@@ -61,7 +67,7 @@ const real: Phone = {
   permission: async () => plain((await FirebaseMessaging.checkPermissions()).receive),
   request: async () => plain((await FirebaseMessaging.requestPermissions()).receive),
   async register() {
-    if (Capacitor.getPlatform() === 'android')
+    if (Capacitor.getPlatform() === 'android') {
       await FirebaseMessaging.createChannel({
         id: CHANNEL,
         name: 'Your turn',
@@ -69,6 +75,14 @@ const real: Phone = {
         importance: Importance.High,
         vibration: true,
       });
+      await FirebaseMessaging.createChannel({
+        id: CHAT_CHANNEL,
+        name: 'Messages',
+        description: 'When a friend writes to you in a match',
+        importance: Importance.Default,
+        vibration: true,
+      });
+    }
     let done: (address: string) => void = () => {};
     const address = new Promise<string>((resolve) => {
       done = resolve;
@@ -83,16 +97,22 @@ const real: Phone = {
   unregister: () => FirebaseMessaging.unregister(),
   async clear(match) {
     const { notifications } = await FirebaseMessaging.getDeliveredNotifications();
-    const mine = notifications.filter((n) => n.tag === match || matchOf(n.data) === match);
+    const mine = notifications.filter(
+      (n) => tagsOf(match).includes(n.tag ?? '') || matchOf(n.data) === match,
+    );
     if (mine.length > 0) await FirebaseMessaging.removeDeliveredNotifications({ notifications: mine });
   },
   clearAll: () => FirebaseMessaging.removeAllDeliveredNotifications(),
   listen(onTap, onArrive) {
     void FirebaseMessaging.addListener('notificationActionPerformed', (e: NotificationActionPerformedEvent) =>
-      onTap(matchOf(e.notification.data)),
+      onTap(matchOf(e.notification.data), isChat(e.notification.data)),
     );
     void FirebaseMessaging.addListener('notificationReceived', ({ notification }) =>
-      onArrive({ match: matchOf(notification.data), title: notification.title ?? '' }),
+      onArrive({
+        match: matchOf(notification.data),
+        chat: isChat(notification.data),
+        title: notification.title ?? '',
+      }),
     );
   },
 };
@@ -108,8 +128,8 @@ const browser: Phone = {
   register: () => inTime(import('../web/firebase.ts').then((google) => google.pushAddress())),
   unregister: async () => (await import('../web/firebase.ts')).dropPushAddress(),
   async clear(match) {
-    const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications({ tag: match });
-    for (const note of shown ?? []) note.close();
+    const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications();
+    for (const note of shown ?? []) if (tagsOf(match).includes(note.tag)) note.close();
   },
   async clearAll() {
     const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications();
@@ -117,14 +137,16 @@ const browser: Phone = {
   },
   listen(onTap, onArrive) {
     navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<FromHelper>) => {
-      if (e.data?.strata === 'tapped') onTap(matchOf(e.data));
-      if (e.data?.strata === 'arrived') onArrive({ match: matchOf(e.data), title: e.data.title });
+      if (e.data?.strata === 'tapped') onTap(matchOf(e.data), isChat(e.data));
+      if (e.data?.strata === 'arrived')
+        onArrive({ match: matchOf(e.data), chat: isChat(e.data), title: e.data.title });
     });
     // A tap while the game was closed opens it with the match in its address.
-    const match = /^[a-z0-9]{12}$/.exec(new URLSearchParams(location.search).get('match') ?? '')?.[0];
+    const query = new URLSearchParams(location.search);
+    const match = /^[a-z0-9]{12}$/.exec(query.get('match') ?? '')?.[0];
     if (!match) return;
     history.replaceState(null, '', location.pathname);
-    onTap(match);
+    onTap(match, isChat({ about: query.get('about') }));
   },
 };
 
@@ -145,7 +167,7 @@ function pretend(name: string): Phone {
     listen(onTap, onArrive) {
       window.addEventListener('strata-note', (e) => {
         const { tapped, ...note } = (e as CustomEvent<Arrived & { tapped: boolean }>).detail;
-        if (tapped) onTap(note.match);
+        if (tapped) onTap(note.match, !!note.chat);
         else onArrive(note);
       });
     },

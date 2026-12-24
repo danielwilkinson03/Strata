@@ -9,7 +9,7 @@ import {
   secureRng,
   VICTORY_IDS,
 } from '@strata/engine';
-import { cleanName, isCiv, isSpeed, parseHoliday, sameHoliday } from '@strata/match';
+import { cleanName, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
@@ -35,7 +35,12 @@ const CORS = {
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: CORS });
 const fail = (error: string, status: number): Response => json({ error }, status);
 
-const STATUS: Record<string, number> = { 'not-found': 404, 'not-a-member': 404, 'bad-request': 400 };
+const STATUS: Record<string, number> = {
+  'not-found': 404,
+  'not-a-member': 404,
+  'bad-request': 400,
+  'too-fast': 429,
+};
 const answer = (r: Reply): Response =>
   r.result.ok
     ? json({ at: r.at, update: r.update })
@@ -63,7 +68,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (chore) return manageBackups(request, env, chore);
 
   const route =
-    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live|night))?)?|(holiday))$/.exec(
+    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday))$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
@@ -174,6 +179,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (verb === 'night') return answer(await match.setNight(uid, { id: body.id, change: body.change }));
   if (verb === 'act')
     return answer(await match.act(uid, { id: body.id, turn: body.turn, action: body.action }));
+  if (verb === 'chat') {
+    const request = parseChat(body);
+    if (!request) return fail('bad-request', 400);
+    const reply = await match.chat(uid, request);
+    return reply.ok
+      ? json({ at: reply.at, chat: reply.chat })
+      : fail(reply.error, STATUS[reply.error] ?? 409);
+  }
   return fail('not-found', 404);
 }
 

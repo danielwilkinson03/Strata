@@ -22,6 +22,8 @@ export interface Choices {
   on: boolean;
   /** Hours into a turn at which to remind someone who has not confirmed. Empty means no reminders. */
   hours: number[];
+  /** Whether to say that a friend wrote something. */
+  chat: boolean;
 }
 /** What is kept about them. */
 export interface SavedChoices extends Choices {
@@ -29,21 +31,27 @@ export interface SavedChoices extends Choices {
   chosen: Record<number, number>;
 }
 /** Daniel chose these hours, at any time of day. */
-export const DEFAULT_CHOICES: Choices = { on: true, hours: [1, 3, 6, 9, 11] };
+export const DEFAULT_CHOICES: Choices = { on: true, hours: [1, 3, 6, 9, 11], chat: true };
 
 /** Reads saved choices. The first version had three named paces instead of hours, and quiet hours. */
 export function readChoices(saved: unknown): SavedChoices {
-  const { on, hours, chosen, pace } = (saved ?? {}) as Partial<SavedChoices> & { pace?: string };
+  const { on, hours, chat, chosen, pace } = (saved ?? {}) as Partial<SavedChoices> & { pace?: string };
   const old = pace === 'hourly' ? ALL_HOURS : pace === 'last' ? [LAST_HOUR] : DEFAULT_CHOICES.hours;
-  return { on: on ?? DEFAULT_CHOICES.on, hours: hours ?? old, chosen: chosen ?? {} };
+  return {
+    on: on ?? DEFAULT_CHOICES.on,
+    hours: hours ?? old,
+    // Whoever had switched notifications off before there were messages wants none about them either.
+    chat: chat ?? on ?? DEFAULT_CHOICES.chat,
+    chosen: chosen ?? {},
+  };
 }
 
 export function changeChoices(old: SavedChoices, change: Partial<Choices>, now: number): SavedChoices {
-  const { on, hours } = { ...old, ...change };
+  const { on, hours, chat } = { ...old, ...change };
   const chosen = Object.fromEntries(
     hours.map((h) => [h, old.hours.includes(h) ? (old.chosen[h] ?? 0) : now]),
   );
-  return { on, hours, chosen };
+  return { on, hours, chat, chosen };
 }
 
 export interface AlertChange extends Partial<Choices> {
@@ -63,11 +71,15 @@ const isHours = (v: unknown): v is number[] =>
 export function readAlertChange(body: Record<string, unknown> | null): AlertChange | null {
   // Older apps offer these two, which are gone. Refusing them shows a message instead of seeming to work.
   if (!body || 'pace' in body || 'quiet' in body) return null;
-  const { on, hours, phone, forget, test } = body;
+  const { on, hours, chat, phone, forget, test } = body;
   const change: AlertChange = {};
   if (on !== undefined) {
     if (typeof on !== 'boolean') return null;
     change.on = on;
+  }
+  if (chat !== undefined) {
+    if (typeof chat !== 'boolean') return null;
+    change.chat = chat;
   }
   if (hours !== undefined) {
     if (!isHours(hours)) return null;
@@ -108,6 +120,8 @@ export interface Note {
   match: string;
   /** How long it is still worth delivering, in milliseconds. */
   lasts: number;
+  /** Set when it is about messages, so that it does not take the place of a reminder. */
+  chat?: true;
 }
 /** What a player has already heard about one match. */
 export interface Heard {
@@ -159,8 +173,7 @@ function timeLeft(ms: number): string {
 
 /** Notifications show on locked phones, so they only say what everyone in the match knows. */
 function write(s: Summary, first: boolean, now: number): Note {
-  const others = s.players.filter((_, i) => i !== s.seat);
-  const names = new Intl.ListFormat('en-GB').format(others);
+  const names = new Intl.ListFormat('en-GB').format(s.players.filter((_, i) => i !== s.seat));
   const match = names ? `Your match with ${names}` : 'Your match against the bots';
   const note = { match: s.id, lasts: MAX_WAIT };
   if (s.status === 'finished')
@@ -177,4 +190,32 @@ function write(s: Summary, first: boolean, now: number): Note {
       ? `${s.night === null ? 'You have' : 'Match night: you have'} ${time} to play. ${match}.`
       : `${match} is waiting for you. When time runs out, a bot finishes your turn.`,
   };
+}
+
+/** Someone who is already reading along does not need a notification, so it waits this long first. */
+export const CHAT_WAIT = 15_000;
+/** While messages stay unread, a lively conversation sends no more than one notification in this time. */
+const CHAT_GAP = 30 * MINUTE;
+
+/**
+ * Works out whether to tell a player about messages in a match. `last` is when they last were, or 0. The text never
+ * says who wrote, or whether it was private: the phone may lie on a table between friends.
+ */
+export function planChat(
+  match: string,
+  waiting: { unread: boolean; readAt: number; players: string[] },
+  last: number,
+  now: number,
+): { note: Note | null; last: number; next: number | null } {
+  if (!waiting.unread) return { note: null, last, next: null };
+  if (waiting.readAt <= last && now - last < CHAT_GAP) return { note: null, last, next: last + CHAT_GAP };
+  const names = new Intl.ListFormat('en-GB').format(waiting.players);
+  const note: Note = {
+    title: 'New message',
+    body: `There is something new to read in your match with ${names}.`,
+    match,
+    lasts: DAY,
+    chat: true,
+  };
+  return { note, last: now, next: null };
 }

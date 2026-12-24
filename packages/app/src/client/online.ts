@@ -1,4 +1,4 @@
-import type { Update } from '@strata/match';
+import type { ChatNews, Update } from '@strata/match';
 import type { Answer, ClientError, OnlineClient, Reply } from './client.ts';
 
 const RETRIES = 4;
@@ -85,7 +85,8 @@ export function onlineClient(server: string, rules: string, token: () => Promise
     join: (id, options) => send(`/matches/${id}/join`, options),
     start: (id) => send(`/matches/${id}/start`, {}),
     act: (id, turn, action) => send(`/matches/${id}/act`, { id: crypto.randomUUID(), turn, action }),
-    watch(id, on, onConnection, onRefused) {
+    chat: (id, request) => get(`/matches/${id}/chat`, request),
+    watch(id, on, onConnection, onRefused, onChat) {
       let socket: WebSocket | null = null;
       let stopped = false;
       let wait = 500;
@@ -112,8 +113,13 @@ export function onlineClient(server: string, rules: string, token: () => Promise
             onConnection(true);
           };
           ws.onmessage = (e) => {
-            const { at, update } = JSON.parse(e.data as string) as { at: number; update: Update };
-            if (fresh(id, at)) on(update);
+            const { at, update, chat } = JSON.parse(e.data as string) as {
+              at: number;
+              update?: Update;
+              chat?: ChatNews;
+            };
+            if (chat && !stopped) onChat?.(chat, at);
+            if (update && fresh(id, at)) on(update);
           };
           ws.onclose = () => {
             // An old connection closing late must not disturb the one that replaced it.

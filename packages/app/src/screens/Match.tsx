@@ -1,6 +1,7 @@
 import type { Action } from '@strata/engine';
 import type { NightChange, Update } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useChat } from '../chat/useChat.ts';
 import type { Client, ClientError, Reply } from '../client/client.ts';
 import { untilText } from '../online/days.ts';
 import { Lobby } from '../online/Lobby.tsx';
@@ -10,7 +11,14 @@ import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
 
 /** Keeps one match in step with the server and shows its lobby or its game. */
-export function Match(props: { client: Client; id: string; onLeave: () => void; lobbyNote?: ReactNode }) {
+export function Match(props: {
+  client: Client;
+  id: string;
+  onLeave: () => void;
+  lobbyNote?: ReactNode;
+  /** Set when a notification about messages was tapped. A new number opens them again. */
+  openChat?: number | undefined;
+}) {
   const { client, id, onLeave } = props;
   useBack(onLeave);
   const [update, setUpdate] = useState<Update | null>(null);
@@ -18,7 +26,21 @@ export function Match(props: { client: Client; id: string; onLeave: () => void; 
   const [refused, setRefused] = useState<ClientError | null>(null);
   const [message, setMessage] = useState('');
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  useEffect(() => client.watch(id, setUpdate, setConnected, setRefused), [client, id]);
+  const { chat, hear, seat } = useChat(client, id, (error) => setMessage(ERRORS[error]));
+  useEffect(
+    () =>
+      client.watch(
+        id,
+        (now) => {
+          seat.current = now.kind === 'match' ? now.view.seat : now.you;
+          setUpdate(now);
+        },
+        setConnected,
+        setRefused,
+        hear,
+      ),
+    [client, id, hear, seat],
+  );
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(''), 3500);
@@ -74,7 +96,14 @@ export function Match(props: { client: Client; id: string; onLeave: () => void; 
   return (
     <>
       {update?.kind === 'match' ? (
-        <Game match={update} act={act} onLeave={onLeave} onNight={setNight} />
+        <Game
+          match={update}
+          act={act}
+          onLeave={onLeave}
+          onNight={setNight}
+          chat={chat}
+          openChat={props.openChat}
+        />
       ) : update ? (
         <Lobby
           lobby={update}

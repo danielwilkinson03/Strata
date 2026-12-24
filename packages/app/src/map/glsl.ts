@@ -21,6 +21,45 @@ vec3 remembered(vec3 c, vec2 p) {
 }
 `;
 
+/** The season, the clouds and the lamps at any place. Must come after WORLD. */
+export const SKY = /* glsl */ `
+uniform sampler2D uNoise;
+uniform sampler2D uSoilA;
+/** How much weather (0 to 1), how clearly shadows show (0 to 1), the time of the year (0 to 1), whether there are seasons. */
+uniform vec4 uSky;
+uniform vec2 uWind;
+/** How far sideways a cloud throws its shadow. */
+uniform vec2 uCast;
+uniform vec3 uTint;
+uniform vec3 uLamp;
+/** -1 at the north pole, 1 at the south pole. */
+float latitude(vec2 p) { return worldUv(p).y * 2.0 - 1.0; }
+/** Winter and autumn, from 0 to 1. The south has them half a year later, and the tropics never. */
+vec2 seasonAt(vec2 p) {
+  float lat = latitude(p);
+  float far = smoothstep(0.24, 0.5, abs(lat)) * uSky.w;
+  float when = uSky.z + (lat > 0.0 ? 0.5 : 0.0);
+  return far * vec2(smoothstep(0.1, 0.8, cos(6.2832 * when)), smoothstep(0.3, 0.85, cos(6.2832 * (when - 0.8))));
+}
+/** Whether it snows here rather than rains. */
+float coldAt(vec2 p) { return max(seasonAt(p).x, smoothstep(0.70, 0.82, abs(latitude(p)))); }
+/** The weather map: high where clouds are. The pattern repeats round the globe without a seam. */
+float weatherAt(vec2 p) {
+  vec2 q = (p + uWind) / uWorld.x;
+  return texture2D(uNoise, q * 5.0).r * 0.7 + texture2D(uNoise, q * 11.0).b * 0.3;
+}
+float rainOf(float mass) { return smoothstep(0.60, 0.72, mass); }
+/** Clouds dim the ground under them, and lamps light what stands near a city. own: the colour of the thing itself. */
+vec3 underSky(vec3 c, vec3 own, vec2 p) {
+  if (uSky.x > 0.0) {
+    float mass = weatherAt(p + uCast);
+    c *= 1.0 - uSky.x * uSky.y * (0.28 * smoothstep(0.50, 0.68, mass) + 0.20 * rainOf(mass));
+  }
+  if (uLamp.r > 0.0) c += own * uLamp * texture2D(uSight, worldUv(p)).a;
+  return c;
+}
+`;
+
 export const HEXES = /* glsl */ `
 const float W = ${HEX_W.toFixed(6)};
 const float R = ${ROW_H.toFixed(6)};
@@ -68,7 +107,6 @@ export const CHART = /* glsl */ `
 #define OWNERS 32
 uniform vec3 uOwners[OWNERS];
 uniform vec3 uTrims[OWNERS];
-uniform sampler2D uNoise;
 uniform sampler2D uMarks;
 uniform float uPixel;
 vec3 blankChart(vec2 p) {

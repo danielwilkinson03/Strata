@@ -21,6 +21,8 @@ export type Panel =
   | { at: 'country' }
   | { at: 'rivals'; tab?: RivalsTab }
   | { at: 'talk'; seat: number }
+  /** `to` is a seat. Left out, it opens on whatever is new. */
+  | { at: 'chat'; to?: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'night' }

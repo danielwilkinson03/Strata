@@ -20,7 +20,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MEMORY, WORLD } from './glsl.ts';
+import { MEMORY, SKY, WORLD } from './glsl.ts';
 import type { Land } from './land.ts';
 
 /** Every model file in this folder is found by itself. Adding a file is all it takes to use it. */
@@ -174,6 +174,45 @@ if (vFade < 0.995) {
 }
 `;
 
+/** What the seasons and the night do to a model. */
+const looksOf = (name: string): Record<string, string> =>
+  name.startsWith('units/')
+    ? {}
+    : {
+        STANDING: '',
+        ...(/^nature\/(oak|beech)$/.test(name) ? { LEAFY: '' } : {}),
+        ...(/^cities\/.*\//.test(name) ? { WINDOWS: '' } : {}),
+        ...(name.startsWith('wonders/') ? { FLOODLIT: '' } : {}),
+      };
+const SEASONS = /* glsl */ `
+#ifdef STANDING
+  vec2 season = seasonAt(vPlace);
+  #ifdef LEAFY
+    // Every tree turns its own colour, from yellow to red.
+    vec3 leaf = mix(vec3(1.9, 1.25, 0.25), vec3(1.9, 0.55, 0.22), vSeed) * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, leaf, season.y * 0.85 * smoothstep(0.0, 0.03, diffuseColor.g - diffuseColor.r * 0.9));
+  #endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.92), season.x * 0.5 * smoothstep(0.35, 0.8, vFacing.y));
+#endif
+`;
+const LAMPS = /* glsl */ `
+#ifdef WINDOWS
+if (uLamp.r > 0.0) {
+  // Some of the windows of each house are lit. From afar they melt into one soft glow.
+  vec2 wall = (abs(vFacing.x) > abs(vFacing.z) ? vOwn.zy : vOwn.xy) / vec2(0.46, 0.62);
+  vec2 room = floor(wall), pane = abs(fract(wall) - 0.5);
+  float blur = max(fwidth(wall.x), fwidth(wall.y));
+  float home = step(0.45, fract(sin(dot(room, vec2(12.99, 78.23)) + vSeed * 40.0) * 43758.5));
+  float shape = (1.0 - smoothstep(0.17, 0.21 + blur, pane.x)) * (1.0 - smoothstep(0.22, 0.27 + blur, pane.y));
+  float lit = mix(home * shape, 0.13, smoothstep(0.5, 1.1, blur));
+  gl_FragColor.rgb += uLamp * lit * 0.75 * (1.0 - smoothstep(0.25, 0.5, abs(vFacing.y))) * smoothstep(0.1, 0.2, vOwn.y);
+}
+#endif
+#ifdef FLOODLIT
+  gl_FragColor.rgb += diffuseColor.rgb * uLamp * 0.8 * (1.0 - smoothstep(0.0, 8.0, vOwn.y));
+#endif
+`;
+
 /** One figure or object to draw. x and y are its place in the world. */
 export interface Copy {
   x: number;
@@ -213,6 +252,7 @@ export class Crowd {
   constructor(
     readonly model: Model,
     shared: Land['shared'],
+    name: string,
   ) {
     this.bytes = this.textures.reduce((sum, t) => sum + sizeOf(t), 0);
     // Once the graphics chip has a picture, the unpacked one is only in the way. It is as big again.
@@ -224,7 +264,7 @@ export class Crowd {
       uBones: { value: model.bones },
       uDrape: { value: model.info.drape ? 1 : 0 },
     };
-    const defines = model.bones ? { MOVING: '' } : {};
+    const defines = { ...(model.bones ? { MOVING: '' } : {}), ...looksOf(name) };
     const material = new MeshStandardMaterial({
       map: model.map,
       roughnessMap: model.data,
@@ -239,7 +279,7 @@ export class Crowd {
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vMain;\nvarying vec3 vTrim;`,
+          `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;`,
         )
         .replace(
           '#include <beginnormal_vertex>',
@@ -248,6 +288,9 @@ export class Crowd {
           #ifdef MOVING
             objectNormal = mat3(posed) * objectNormal;
           #endif
+          vFacing = objectNormal;
+          vOwn = position;
+          vSeed = fract(dot(aPlace.xy, vec2(0.731, 0.417)));
           objectNormal = turned(objectNormal);
           vMain = aMain;
           vTrim = aTrim;`,
@@ -256,7 +299,7 @@ export class Crowd {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\n${WORLD}${MEMORY}`,
+          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${WORLD}${MEMORY}${SKY}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -264,11 +307,12 @@ export class Crowd {
           #include <map_fragment>
           float team = texture2D(roughnessMap, vRoughnessMapUv).r;
           vec3 dyed = mix(vTrim, vMain, smoothstep(0.6, 0.9, team));
-          diffuseColor.rgb *= mix(vec3(1.0), dyed, smoothstep(0.2, 0.4, team));`,
+          diffuseColor.rgb *= mix(vec3(1.0), dyed, smoothstep(0.2, 0.4, team));
+          ${SEASONS}`,
         )
         .replace(
           '#include <opaque_fragment>',
-          `#include <opaque_fragment>\ngl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);`,
+          `#include <opaque_fragment>\ngl_FragColor.rgb = underSky(gl_FragColor.rgb, diffuseColor.rgb * 0.3, vPlace);\n${LAMPS}\ngl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);`,
         );
     };
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
@@ -387,7 +431,7 @@ export class Library {
     load(name)
       .then((model) => {
         if (this.gone) return;
-        const crowd = new Crowd(model, this.shared);
+        const crowd = new Crowd(model, this.shared, name);
         crowd.set([]);
         crowd.used = performance.now();
         this.crowds.set(name, crowd);
