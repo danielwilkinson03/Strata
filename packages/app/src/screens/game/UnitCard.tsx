@@ -129,7 +129,6 @@ export function UnitCard(props: {
             {roads.along !== null && (
               <button
                 type="button"
-                className="gold"
                 disabled={locked}
                 onClick={() => order({ do: 'road', to: roads.along! })}
               >
@@ -173,7 +172,6 @@ export function UnitCard(props: {
               <button
                 type="button"
                 key={c.id}
-                className="gold"
                 data-hint="road"
                 disabled={locked}
                 onClick={() => order({ do: 'road', to: c.at })}
