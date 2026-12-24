@@ -22,7 +22,8 @@ Each model is saved to `packages/app/src/map/models/<name>.glb`, and a picture o
 Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.html?turn=90&all&zoom=1.7`.
 - `unit=tank` shows that unit in every movement (`clip=walk`, `attack` or `die`), `sampler` puts every
   improvement round the city, and `props=wonders/colosseum,natural/uluru` stands models on nearby tiles.
-- `style=desert&era=5&size=14` shows a city in that style, era and size.
+- `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
+  in it, and `walls` surrounds it.
 
 A model is used as soon as its file exists. Nothing else has to be registered. Until then the map shows the
 closest thing it has.
@@ -47,7 +48,7 @@ City styles are `mediterranean`, `desert`, `east-asian`, `south-asian`, `mesoame
 - In **metres**, a person is 1.85 tall. A whole unit, with all its figures, has to fit in a circle 6 metres
   across, so big things are made smaller than life: a tank about 4 long, a ship 5 to 6, an aircraft 4.5 to 5.5.
 - In **tile units**, a tile measures 10 from its middle to a corner. A house is about 2.4 wide and 2 to 3.2 high.
-  A wonder fits in 5.5 by 5.5 and is at most 9 high, because it stands among houses. A natural wonder may fill
+  A wonder fits in 5.5 by 5.5 (the game shrinks it a little, to fit inside town walls) and is at most 9 high, because it stands among houses. A natural wonder may fill
   its tile (radius 8) and be up to 11 high. An improvement stays within a radius of 7.5.
 - Let anything that stands on land reach 0.3 below z = 0, so that uneven ground leaves no gap.
 - Ships float with their waterline at z = 0. Aircraft are made at z = 0 with `info={"lift": 7}`.

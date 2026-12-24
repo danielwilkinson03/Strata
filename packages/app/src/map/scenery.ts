@@ -186,7 +186,9 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     hasModel(model) ? put(model, x, y, 0, scale) : put(`${style}/house-b`, x, y, 0, scale);
   const random = chance(c.at * 17 + 3);
   put('cities/square', 0, 0, 0);
-  put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
+  // The seat of government makes room for landmarks.
+  if (c.wonders?.length) put(`${style}/grand`, 0, -0.25, 0, 0.88);
+  else put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
   const wonders = c.wonders ?? [];
   const spots: { x: number; y: number }[] = [];
   const ring = (count: number, r: number, from: number) => {
@@ -198,22 +200,22 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
   ring(8, 4.5, 0.3);
   ring(14, 7.0, 0.1);
   ring(18, 9.1, 0.2);
-  // Landmarks take the front row, where nothing hides them.
+  // Landmarks stand close round the middle, inside the town walls. The first takes the front, where nothing hides it.
   const kept = wonders.slice(-4).map((w, i) => {
     const place = [
-      { x: 0, y: 6.6 },
-      { x: -6.6, y: 3.2 },
-      { x: 6.6, y: 3.2 },
-      { x: 0, y: -7.4 },
+      { x: 0, y: 4.55 },
+      { x: -4.75, y: 0 },
+      { x: 4.75, y: 0 },
+      { x: 0, y: -4.9 },
     ][i]!;
-    put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 1);
+    put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 0.85);
     return place;
   });
   const walls = !!c.own?.buildings.some((x) => /wall|castle/.test(x));
   if (walls && era < 5) put('cities/walls', 0, 0, 0);
   const count = Math.min(spots.length, 5 + Math.round(c.size * 1.9));
   spots.slice(0, count).forEach((s, i) => {
-    if (kept.some((k) => Math.hypot(k.x - s.x, k.y - s.y) < 3.1)) return;
+    if (kept.some((k) => Math.abs(k.x - s.x) < 3.6 && Math.abs(k.y - s.y) < 3.5)) return;
     if (walls && era < 5 && Math.hypot(s.x, s.y) > 8.2) return;
     const x = s.x + (random() - 0.5) * 0.7;
     const y = s.y + (random() - 0.5) * 0.7;
