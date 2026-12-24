@@ -23,8 +23,8 @@ export default {
     const { pathname } = new URL(request.url);
     const match = env.MATCHES.getByName('match');
     if (pathname === '/new') {
-      // The cleverest bots take the most work.
-      await match.create('measure', ME, 'Measure', null, 'quick', DEFAULT_WORLD, 'hard');
+      // The cleverest bots take the most work. Early victories are off, so that the match lasts to the final turn.
+      await match.create('measure', ME, 'Measure', null, 'quick', DEFAULT_WORLD, 'hard', []);
       return Response.json((await match.start(ME)).update);
     }
     const { turn, actions } = (await request.json()) as { turn: number; actions: unknown[] };
