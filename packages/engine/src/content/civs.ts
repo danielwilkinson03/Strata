@@ -2,11 +2,13 @@ export interface CivDef {
   name: string;
   people: string;
   leader: string;
-  /** Territory and unit colours: main, then accent. */
+  /** Who the leader was. States only what `sources` say. */
+  story: string;
+  /** Territory and unit colours: main, then accent. Five countries share a map, so no two mains look alike. */
   colours: readonly [string, string];
   /** The capital comes first. */
   cities: readonly string[];
-  /** Where the leader, the capital and the city names come from. */
+  /** Where the story, the leader and the city names come from. */
   sources: readonly string[];
 }
 
@@ -15,8 +17,21 @@ const DEFS = {
     name: 'Egypt',
     people: 'Egyptians',
     leader: 'Hatshepsut',
+    story:
+      'Hatshepsut ruled Egypt as pharaoh from about 1479 to 1458 BC. She sent an expedition to the Land of Punt that came home with 31 live myrrh trees.',
     colours: ['#d9a520', '#2b2140'],
-    cities: ['Thebes', 'Memphis', 'Heliopolis', 'Abydos', 'Elephantine', 'Armant', 'Avaris', 'Buto'],
+    cities: [
+      'Thebes',
+      'Memphis',
+      'Heliopolis',
+      'Abydos',
+      'Elephantine',
+      'Armant',
+      'Avaris',
+      'Buto',
+      'Sais',
+      'Bubastis',
+    ],
     sources: [
       'https://en.wikipedia.org/wiki/Hatshepsut',
       'https://en.wikipedia.org/wiki/List_of_ancient_Egyptian_towns_and_cities',
@@ -26,30 +41,71 @@ const DEFS = {
     name: 'Rome',
     people: 'Romans',
     leader: 'Augustus',
+    story:
+      'Augustus became the first Roman emperor in 27 BC. His reign began the long Pax Romana and gave Rome a standing army, police and a fire service.',
     colours: ['#a3263a', '#f4e3b2'],
-    cities: ['Rome', 'Tarentum', 'Brundisium', 'Tarraco', 'Perusia', 'Mutina', 'Cumae', 'Nicopolis'],
+    cities: [
+      'Rome',
+      'Tarentum',
+      'Brundisium',
+      'Tarraco',
+      'Perusia',
+      'Mutina',
+      'Cumae',
+      'Nicopolis',
+      'Nola',
+      'Velitrae',
+    ],
     sources: ['https://en.wikipedia.org/wiki/Augustus'],
   },
   mali: {
     name: 'Mali',
     people: 'Malians',
     leader: 'Mansa Musa',
+    story:
+      'Mansa Musa ruled the Mali Empire from about 1312 to 1337 and made a famous pilgrimage to Mecca in 1324. Historians still argue over where his capital stood; Niani is one candidate.',
     colours: ['#2f8f5b', '#ffe08a'],
-    cities: ['Niani', 'Timbuktu', 'Gao', 'Walata', 'Tadmekka', 'Djenne', 'Kangaba', 'Taghaza'],
-    sources: ['https://worldhistory.org/Mansa_Musa_I', 'https://en.wikipedia.org/wiki/Mali_Empire'],
+    cities: [
+      'Niani',
+      'Timbuktu',
+      'Gao',
+      'Walata',
+      'Tadmekka',
+      'Djenne',
+      'Kangaba',
+      'Taghaza',
+      'Kirina',
+      'Takedda',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Mali_Empire'],
   },
   japan: {
     name: 'Japan',
     people: 'Japanese',
     leader: 'Tokugawa Ieyasu',
+    story:
+      'Ieyasu seized power after the Battle of Sekigahara in 1600 and became shogun in 1603. The shogunate he founded lasted until 1868.',
     colours: ['#e8e4dc', '#c0392b'],
-    cities: ['Edo', 'Kyoto', 'Osaka', 'Sunpu', 'Okazaki', 'Hamamatsu', 'Odawara', 'Sakai'],
+    cities: [
+      'Edo',
+      'Kyoto',
+      'Osaka',
+      'Sunpu',
+      'Okazaki',
+      'Hamamatsu',
+      'Odawara',
+      'Sakai',
+      'Nagoya',
+      'Sekigahara',
+    ],
     sources: ['https://en.wikipedia.org/wiki/Tokugawa_Ieyasu'],
   },
   inca: {
     name: 'Inca',
     people: 'Inca',
     leader: 'Pachacuti',
+    story:
+      'Pachacuti defended Cusco against the Chankas, took the throne in the 15th century and rebuilt the city. His conquests began an empire that spread across western South America.',
     colours: ['#e2711d', '#3b1f0b'],
     cities: [
       'Cusco',
@@ -60,13 +116,17 @@ const DEFS = {
       'Quito',
       'Tumbes',
       'Chincha',
+      'Jauja',
+      'Vilcashuaman',
     ],
-    sources: ['https://en.wikipedia.org/wiki/Pachacuti'],
+    sources: ['https://en.wikipedia.org/wiki/Pachacuti', 'https://en.wikipedia.org/wiki/Inca_road_system'],
   },
   england: {
     name: 'England',
     people: 'English',
     leader: 'Elizabeth I',
+    story:
+      'Elizabeth reigned from 1558 to 1603. She never married, settled the Church of England under the crown and saw off the Spanish Armada in 1588.',
     colours: ['#c94f7c', '#ffffff'],
     cities: [
       'London',
@@ -77,6 +137,7 @@ const DEFS = {
       'Woodstock',
       'Tilbury',
       'Richmond',
+      'Hatfield',
     ],
     sources: ['https://en.wikipedia.org/wiki/Elizabeth_I'],
   },
@@ -84,14 +145,21 @@ const DEFS = {
     name: 'Persia',
     people: 'Persians',
     leader: 'Cyrus the Great',
+    story:
+      'Cyrus founded the Achaemenid Empire in 550 BC and took Sardis and Babylon. He governed through provinces called satrapies and freed the Jews held captive in Babylon.',
     colours: ['#6c4ab6', '#f0d9ff'],
-    cities: ['Pasargadae', 'Persepolis', 'Susa', 'Ecbatana', 'Sardis', 'Babylon', 'Bactra', 'Arbela'],
-    sources: ['https://worldhistory.org/Pasargadae', 'https://en.wikipedia.org/wiki/Achaemenid_Empire'],
+    cities: ['Pasargadae', 'Persepolis', 'Susa', 'Ecbatana', 'Sardis', 'Babylon', 'Anshan', 'Opis', 'Sippar'],
+    sources: [
+      'https://en.wikipedia.org/wiki/Achaemenid_Empire',
+      'https://en.wikipedia.org/wiki/Cyrus_the_Great',
+    ],
   },
   maurya: {
     name: 'Maurya India',
     people: 'Mauryans',
     leader: 'Ashoka',
+    story:
+      'Ashoka came to the throne in about 268 BC. After a brutal war in Kalinga his edicts spoke of remorse, and he gave himself to dhamma, the path of right living.',
     colours: ['#1f9aa8', '#fff1c9'],
     cities: [
       'Pataliputra',
@@ -102,8 +170,281 @@ const DEFS = {
       'Tosali',
       'Suvarnagiri',
       'Sarnath',
+      'Girnar',
     ],
     sources: ['https://en.wikipedia.org/wiki/Ashoka', 'https://en.wikipedia.org/wiki/Maurya_Empire'],
+  },
+  greece: {
+    name: 'Greece',
+    people: 'Greeks',
+    leader: 'Pericles',
+    story:
+      'Pericles led Athens from about 461 to 429 BC. He began the building of the Parthenon and turned the Delian League into an Athenian empire.',
+    colours: ['#7cc4f0', '#123a6b'],
+    cities: [
+      'Athens',
+      'Delos',
+      'Samos',
+      'Miletus',
+      'Chalcis',
+      'Naxos',
+      'Thasos',
+      'Amphipolis',
+      'Thurii',
+      'Megara',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Pericles', 'https://en.wikipedia.org/wiki/Delian_League'],
+  },
+  china: {
+    name: 'China',
+    people: 'Chinese',
+    leader: 'Taizong of Tang',
+    story:
+      'Taizong helped his father found the Tang dynasty and reigned from 626 to 649. He widened the examinations for choosing officials, and later emperors were measured against him.',
+    colours: ['#f2e14c', '#a61c1c'],
+    cities: [
+      "Chang'an",
+      'Luoyang',
+      'Taiyuan',
+      'Yangzhou',
+      'Suzhou',
+      'Hangzhou',
+      'Guangzhou',
+      'Kaifeng',
+      'Dunhuang',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Emperor_Taizong_of_Tang',
+      'https://en.wikipedia.org/wiki/Tang_dynasty',
+    ],
+  },
+  ethiopia: {
+    name: 'Ethiopia',
+    people: 'Ethiopians',
+    leader: 'Menelik II',
+    story:
+      "Menelik became emperor in 1889. In 1896 his army defeated Italy at Adwa and secured Ethiopia's independence.",
+    colours: ['#1f4d2e', '#f7d038'],
+    cities: [
+      'Addis Ababa',
+      'Ankober',
+      'Entoto',
+      'Harar',
+      'Adwa',
+      'Gondar',
+      'Axum',
+      'Mekelle',
+      'Dire Dawa',
+      'Debre Berhan',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Menelik_II'],
+  },
+  ottomans: {
+    name: 'Ottoman Empire',
+    people: 'Ottomans',
+    leader: 'Suleiman the Magnificent',
+    story:
+      'Suleiman reigned from 1520 to 1566, longer than any other Ottoman sultan. He took Belgrade, Rhodes and Baghdad, gave the empire a single code of law and backed the architect Mimar Sinan.',
+    colours: ['#f29a86', '#5a1020'],
+    cities: [
+      'Constantinople',
+      'Edirne',
+      'Bursa',
+      'Amasya',
+      'Manisa',
+      'Trabzon',
+      'Konya',
+      'Damascus',
+      'Baghdad',
+      'Belgrade',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Suleiman_the_Magnificent'],
+  },
+  france: {
+    name: 'France',
+    people: 'French',
+    leader: 'Louis XIV',
+    story:
+      'Louis became king in 1643 and reigned for 72 years. He ruled from Versailles, founded the French Academy of Sciences and had the Canal du Midi dug across the south.',
+    colours: ['#1f5fbf', '#f6e27a'],
+    cities: [
+      'Paris',
+      'Versailles',
+      'Reims',
+      'Lyon',
+      'Strasbourg',
+      'Toulouse',
+      'Carcassonne',
+      'Arras',
+      'Briançon',
+      'Sète',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Louis_XIV',
+      'https://en.wikipedia.org/wiki/Canal_du_Midi',
+      'https://en.wikipedia.org/wiki/Fortifications_of_Vauban',
+    ],
+  },
+  khmer: {
+    name: 'Khmer Empire',
+    people: 'Khmer',
+    leader: 'Jayavarman VII',
+    story:
+      'Jayavarman came to power in 1181 and won Angkor back from the Cham. He built Angkor Thom, the Bayon and 102 hospitals.',
+    colours: ['#7a4a24', '#ffd9a0'],
+    cities: [
+      'Yasodharapura',
+      'Hariharalaya',
+      'Mahendraparvata',
+      'Lingapura',
+      'Phimai',
+      'Banteay Chhmar',
+      'Lavo',
+      'Phnom Penh',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Khmer_Empire'],
+  },
+  maya: {
+    name: 'Maya',
+    people: 'Maya',
+    leader: "K'inich Janaab Pakal",
+    story:
+      'Pakal became ruler of Palenque in 615, aged 12, and reigned for 68 years. His carved tomb lay hidden inside the Temple of the Inscriptions until 1952.',
+    colours: ['#7fe0b8', '#0f4d43'],
+    cities: [
+      'Palenque',
+      'Tikal',
+      'Calakmul',
+      'Copán',
+      'Yaxchilan',
+      'Caracol',
+      'Quiriguá',
+      'Uxmal',
+      'Chichen Itza',
+      'Cobá',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/K%CA%BCinich_Janaab%CA%BC_Pakal',
+      'https://en.wikipedia.org/wiki/Maya_civilization',
+    ],
+  },
+  aztec: {
+    name: 'Aztec Empire',
+    people: 'Aztecs',
+    leader: 'Moctezuma I',
+    story:
+      'Moctezuma ruled from 1440 to 1468 and pushed the empire towards the Gulf of Mexico and into Oaxaca. Under his laws every neighbourhood had a school.',
+    colours: ['#9ccc3c', '#4a1f0c'],
+    cities: [
+      'Tenochtitlan',
+      'Texcoco',
+      'Tlacopan',
+      'Azcapotzalco',
+      'Coyoacan',
+      'Culhuacan',
+      'Cuauhnahuac',
+      'Tlatelolco',
+      'Xochimilco',
+      'Chalco',
+    ],
+    sources: ['https://en.wikipedia.org/wiki/Aztec_Empire'],
+  },
+  korea: {
+    name: 'Korea',
+    people: 'Koreans',
+    leader: 'Sejong the Great',
+    story:
+      'Sejong reigned from 1418 to 1450 and is credited with creating Hangul, the Korean alphabet. He also revived the Hall of Worthies, a government research body, and cut the land tax.',
+    colours: ['#b79be8', '#2a2250'],
+    cities: [
+      'Hanyang',
+      'Pyongyang',
+      'Gyeongju',
+      'Jeonju',
+      'Kaesong',
+      'Suwon',
+      'Daegu',
+      'Gongju',
+      'Chungju',
+      'Naju',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Sejong_the_Great',
+      'https://en.wikipedia.org/wiki/Joseon',
+      'https://en.wikipedia.org/wiki/Eight_Provinces_of_Korea',
+    ],
+  },
+  russia: {
+    name: 'Russia',
+    people: 'Russians',
+    leader: 'Catherine the Great',
+    story:
+      'Catherine overthrew her husband in 1762 and reigned until 1796. She founded new cities in the south, began the Hermitage collection and was inoculated against smallpox to promote it.',
+    colours: ['#8a8f98', '#b01020'],
+    cities: [
+      'Saint Petersburg',
+      'Moscow',
+      'Kazan',
+      'Orenburg',
+      'Kherson',
+      'Sevastopol',
+      'Odessa',
+      'Yekaterinoslav',
+      'Samara',
+      'Tsaritsyn',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Catherine_the_Great',
+      'https://en.wikipedia.org/wiki/Pugachev%27s_Rebellion',
+    ],
+  },
+  brazil: {
+    name: 'Brazil',
+    people: 'Brazilians',
+    leader: 'Pedro II',
+    story:
+      'Pedro was emperor of Brazil from 1831 to 1889 and a supporter of science and schools. Slavery was abolished in 1888, near the end of his reign.',
+    colours: ['#b8379e', '#ffe14d'],
+    cities: [
+      'Rio de Janeiro',
+      'Salvador',
+      'Recife',
+      'São Paulo',
+      'Ouro Preto',
+      'Porto Alegre',
+      'Belém',
+      'Manaus',
+      'Fortaleza',
+      'São Luís',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Pedro_II_of_Brazil',
+      'https://en.wikipedia.org/wiki/Empire_of_Brazil',
+    ],
+  },
+  america: {
+    name: 'United States',
+    people: 'Americans',
+    leader: 'Abraham Lincoln',
+    story:
+      'Lincoln was president from 1861 until his murder in 1865. He led the country through civil war, issued the Emancipation Proclamation and promoted the amendment that abolished slavery.',
+    colours: ['#1d2a5c', '#f5f5f5'],
+    cities: [
+      'Washington',
+      'New York',
+      'Philadelphia',
+      'Baltimore',
+      'Boston',
+      'New Orleans',
+      'Cincinnati',
+      'St. Louis',
+      'Chicago',
+      'Buffalo',
+    ],
+    sources: [
+      'https://en.wikipedia.org/wiki/Abraham_Lincoln',
+      'https://en.wikipedia.org/wiki/1860_United_States_census',
+    ],
   },
 } as const satisfies Record<string, CivDef>;
 
