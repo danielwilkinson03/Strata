@@ -6,8 +6,11 @@ import {
   ERAS,
   type GameEvent,
   GOVERNMENTS,
+  GUARD_NEAR,
+  guardTurns,
   IMPROVEMENTS,
   type Item,
+  loanTurns,
   MISSIONS,
   type MissionId,
   NATURAL_WONDERS,
@@ -23,6 +26,7 @@ import {
   placeTitle,
   RAIDERS,
   resourceDef,
+  type SpeedId,
   TECHS,
   type TechId,
   TOWNS,
@@ -33,6 +37,7 @@ import {
   type ViewUnit,
   VOWS,
   type VowKey,
+  type Wish,
   WONDERS,
 } from '@strata/engine';
 import type { ClientError } from './client/client.ts';
@@ -46,6 +51,26 @@ export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** What a town asks for, and how to do it. */
+export function wishText(wish: Wish, speed: SpeedId): string {
+  switch (wish.kind) {
+    case 'trade':
+      return 'It would like a trade route from one of your cities.';
+    case 'camp':
+      return 'It fears a raider camp nearby. Move a soldier onto the camp to clear it before anyone else does.';
+    case 'goods':
+      return `It would like to borrow a source of ${resourceDef(wish.resource).name.toLowerCase()} for ${plural(loanTurns(speed), 'turn')}.`;
+    case 'building': {
+      const { name } = BUILDINGS[wish.building];
+      return `It wants to learn how your people build. Finish this in any of your cities: ${name}.`;
+    }
+    case 'person':
+      return 'It hopes to host someone famous. Welcome a great person to your country.';
+    case 'guard':
+      return `It feels unsafe. Keep a soldier within ${GUARD_NEAR} tiles of the town for ${plural(guardTurns(speed), 'turn')} in a row.`;
+  }
+}
 
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
@@ -309,6 +334,18 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'town-asks':
+      return {
+        text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed)}`,
+        tone: 'plain',
+        at: e.at,
+      };
+    case 'town-thanks':
+      return {
+        text: `${TOWNS[e.town].name} thanks you for your help. Your standing there rose by ${e.amount}.`,
+        tone: 'good',
+        at: e.at,
+      };
     case 'policy':
       return { text: `Your people learned a policy: ${POLICIES[e.policy].name}.`, tone: 'good' };
     case 'belief':

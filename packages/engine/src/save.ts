@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -154,6 +154,18 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Independent towns ask for things. The first requests come a few turns apart.
+  11: (old) => ({
+    ...old,
+    towns: (old.towns as object[]).map((t, n) => ({
+      ...t,
+      ask: null,
+      asked: null,
+      asksFrom: (old.turn as number) + 1 + n,
+      helped: [0, 0, 0, 0, 0],
+    })),
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, aid: [] } })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

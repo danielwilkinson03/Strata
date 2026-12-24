@@ -10,7 +10,7 @@ import type { Action, View } from '../types.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { runDeals } from './deals.ts';
-import { courtTowns, runDiplomacy } from './diplomacy.ts';
+import { runDiplomacy } from './diplomacy.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
 import { chooseProduction, wantedCities } from './production.ts';
@@ -20,6 +20,7 @@ import { commandSettlers, commandWorkers, findSites, goodSites } from './settlin
 import { runCountry } from './society.ts';
 import { runSpies } from './spies.ts';
 import { runStanding } from './standing.ts';
+import { courtTowns } from './towns.ts';
 import { voteForLeader } from './victory.ts';
 
 export type BotPlan = Action[];

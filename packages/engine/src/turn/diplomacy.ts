@@ -15,6 +15,7 @@ export const newPlan = (): Plan => ({
   declare: [],
   peace: [],
   gifts: {},
+  aid: [],
   deals: {},
   accept: {},
   leave: [],

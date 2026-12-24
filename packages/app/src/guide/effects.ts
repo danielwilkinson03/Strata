@@ -67,7 +67,7 @@ export function wonderEffects(id: WonderId): string {
   ].join(', ');
 }
 
-/** What a government, policy or belief does. */
+/** What a government, policy, belief or allied town does. */
 export function effectText(e: Effects): string {
   const everywhere = [
     ...bonus(e.everywhere),

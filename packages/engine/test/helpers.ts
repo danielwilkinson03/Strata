@@ -11,6 +11,7 @@ import {
   seededRng,
   serialize,
   type Tile,
+  type Town,
   type Unit,
   type UnitTypeId,
 } from '../src/index.ts';
@@ -124,4 +125,19 @@ export const city = (id: string, owner: number, at: number): City => ({
   specialists: {},
   trade: null,
   route: null,
+});
+
+/** A town that has met nobody and asks for nothing. */
+export const town = (cityId: string, more: Partial<Town> = {}): Town => ({
+  id: 'samarkand',
+  owner: 101,
+  city: cityId,
+  met: [],
+  standing: [0, 0, 0, 0, 0],
+  ally: null,
+  ask: null,
+  asked: null,
+  asksFrom: 9999,
+  helped: [0, 0, 0, 0, 0],
+  ...more,
 });

@@ -10,6 +10,7 @@ import { distance } from '../hex.ts';
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import type { Mind } from './mind.ts';
+import { asking, favour, wantsBuilding } from './towns.ts';
 
 const WEIGHT: Yields = { food: 1.6, production: 2, gold: 0.8, science: 1.7, culture: 1.1 };
 /** What a point of score at the end is worth, next to a point of yield every turn. */
@@ -107,7 +108,9 @@ export function bestProject(
     if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
-    const gain = itemWorth(m, city, item) * use + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
+    const asked = building && !allow.taken.has(item) && wantsBuilding(m, building) ? favour(m) : 0;
+    const gain =
+      itemWorth(m, city, item) * use + asked + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));
     if (value > 0 && (!best || value > best.value)) best = { item, value };
   }
@@ -141,14 +144,23 @@ function assignJobs(m: Mind, city: ViewCity): void {
 function runTrade(m: Mind): void {
   const { view } = m;
   let free = view.you.routes.limit - view.you.routes.used;
+  // One route is enough to please a town.
+  const wanted = new Set(asking(m, 'trade').map((t) => t.owner));
+  for (const c of m.myCities)
+    if (c.own!.trade) wanted.delete(m.view.cities.find((o) => o.id === c.own!.trade)?.owner ?? -1);
   for (const c of m.myCities) {
     if (free <= 0) break;
     if (c.own!.trade) continue;
     const best = tradePartners(view, c)
-      .map((p) => ({ id: p.city.id, v: m.guess(worth(m, p.yields)) }))
+      .map(({ city, yields }) => ({
+        id: city.id,
+        owner: city.owner,
+        v: m.guess(worth(m, yields)) + (wanted.has(city.owner) ? favour(m) : 0),
+      }))
       .sort((a, b) => b.v - a.v)[0];
     if (!best) continue;
     m.add({ type: 'trade', city: c.id, to: best.id });
+    wanted.delete(best.owner);
     free -= 1;
   }
 }

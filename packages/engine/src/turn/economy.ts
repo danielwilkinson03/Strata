@@ -51,7 +51,7 @@ import {
   treasuresIn,
 } from '../society.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
-import { isSeat } from '../world/owners.ts';
+import { allyEffects, isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
@@ -152,7 +152,8 @@ function homeOf(state: GameState, seat: number): string | undefined {
 
 export function upkeep(state: GameState, seat: number): number {
   const army = Object.values(state.units).filter((u) => u.owner === seat && isMilitary(u));
-  const free = FREE_UNITS + effectsOf(state.players[seat]!.society, state.turn).freeUnits;
+  const free =
+    FREE_UNITS + effectsOf(state.players[seat]!.society, state.turn, allyEffects(state, seat)).freeUnits;
   let cost = Math.max(0, army.length - free) * (1 + eraOf(state.players[seat]!.techs) * 0.5);
   for (const c of Object.values(state.cities))
     if (c.owner === seat) for (const b of c.buildings) cost += BUILDINGS[b].upkeep;
@@ -318,7 +319,8 @@ export function goBroke(state: GameState, p: Player): void {
   if (p.gold >= 0) return;
   p.gold = 0;
   const army = Object.values(state.units).filter((u) => u.owner === p.seat && isMilitary(u));
-  if (army.length <= FREE_UNITS + effectsOf(p.society, state.turn).freeUnits) return;
+  if (army.length <= FREE_UNITS + effectsOf(p.society, state.turn, allyEffects(state, p.seat)).freeUnits)
+    return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
   bury(state, weakest);
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);

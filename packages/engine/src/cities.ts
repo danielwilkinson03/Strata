@@ -15,6 +15,7 @@ import { defenceOf, effectsOf, residentDefence } from './society.ts';
 import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
 import { sourcesOf } from './supply.ts';
 import type { City, GameState, Item, View, ViewCity } from './types.ts';
+import { allyEffects, hostile, isTown } from './world/owners.ts';
 
 // ---- Happiness ----
 
@@ -61,7 +62,7 @@ export interface Empire {
   everywhere: Yields;
   everywherePercent: Yields;
   growth: number;
-  /** Everything its government, policies and beliefs do. */
+  /** Everything its government, policies, beliefs and allied towns do. */
   society: Totals;
   /** What foreign trade pays, compared with a country of average standing. */
   merchants: number;
@@ -71,7 +72,7 @@ export interface Empire {
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
-  const society = player ? effectsOf(player.society, state.turn) : sumEffects([]);
+  const society = player ? effectsOf(player.society, state.turn, allyEffects(state, seat)) : sumEffects([]);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -126,9 +127,14 @@ export function happinessOf(city: City, empire: Empire): Happiness {
 }
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
-export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number {
+export function cityDefence(
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'towns'>,
+  city: City,
+): number {
   const player = state.players[city.owner];
-  let sum = residentDefence(city.people) + (player ? defenceOf(player.society, state.turn) : 0);
+  let sum =
+    residentDefence(city.people) +
+    (player ? defenceOf(player.society, state.turn, allyEffects(state, city.owner)) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
   for (const c of Object.values(state.cities))
@@ -205,7 +211,7 @@ export const tradeRange = (techs: readonly TechId[]): number =>
 export const routeLimit = (
   techs: readonly TechId[],
   cities: readonly Pick<City, 'buildings' | 'wonders'>[],
-  /** From government, policies and beliefs. */
+  /** From government, policies, beliefs and allied towns. */
   extra: number,
 ): number =>
   extra +
@@ -235,7 +241,7 @@ export const HOST_GOLD = 2;
 
 /** Every city this one could trade with, from what the player knows. */
 export function tradePartners(
-  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat'>,
+  view: Pick<View, 'cities' | 'players' | 'towns' | 'you' | 'grid' | 'seat'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
@@ -244,9 +250,9 @@ export function tradePartners(
     .filter(
       (c) =>
         c.id !== from.id &&
-        view.players[c.owner] &&
+        (view.players[c.owner] || (isTown(c.owner) && view.towns.some((t) => t.owner === c.owner))) &&
         inRange(view.grid, from.at, c.at, range) &&
-        !view.players[c.owner]!.atWar &&
+        !hostile(view, c.owner) &&
         tradeOpenIn(view, view.seat, c.owner),
     )
     .map((city) => {

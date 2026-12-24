@@ -92,8 +92,11 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 export function effectsOf(
   s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
   turn: number,
+  /** From allied towns: see `allyEffects`. */
+  allies: readonly Effects[],
 ): Totals {
   const all: Effects[] = [
+    ...allies,
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
   ];
@@ -105,8 +108,10 @@ export function effectsOf(
 export function defenceOf(
   s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
   turn: number,
+  allies: readonly Effects[],
 ): number {
   let sum = turn >= s.settled ? (GOVERNMENTS[s.government].effects.defence ?? 0) : 0;
+  for (const e of allies) sum += e.defence ?? 0;
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   return sum;

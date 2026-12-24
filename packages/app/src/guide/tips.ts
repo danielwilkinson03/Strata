@@ -138,6 +138,13 @@ export const TIPS: readonly Tip[] = [
     when: (m) => rivals(m).some((p) => p.met),
   },
   {
+    id: 'town-asks',
+    text: 'An independent town asks for help. Open Rivals, then Towns, to see what it wants. Towns you help become friends, and send you something every turn.',
+    hint: 'rivals',
+    when: (m) => m.view.towns.some((t) => t.ask && !t.ask.done),
+    done: (m) => m.view.towns.some((t) => t.ask?.done || t.grateful),
+  },
+  {
     id: 'chat',
     text: 'You are playing with friends. Tap here to write to everyone, or to one of them in private.',
     hint: 'chat',

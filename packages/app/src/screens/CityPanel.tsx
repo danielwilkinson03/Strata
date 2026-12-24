@@ -417,7 +417,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   people: 'Crowding',
   empire: 'Running many cities',
   war: 'Tired of war',
-  society: 'Government, policies, beliefs',
+  society: 'Government, policies, beliefs, towns',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -542,7 +542,13 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
             onClick={() => send({ type: 'trade', city: city.id, to: chosen ? null : to.id })}
           >
             <strong>{to.name}</strong>
-            <span>{foreign ? CIVS[view.players[to.owner]!.civ].name : 'Your own city'}</span>
+            <span>
+              {foreign
+                ? isSeat(to.owner)
+                  ? CIVS[view.players[to.owner]!.civ].name
+                  : 'Independent town'
+                : 'Your own city'}
+            </span>
             <em>
               {bonus(yields).join(', ')}
               {chosen && (own.route === to.id ? ' · trading, tap to end' : ' · starts when the turn ends')}
