@@ -1,4 +1,13 @@
-import { CIVS, colOf, neighbours, rowOf, type View, type ViewCity, type ViewUnit } from '@strata/engine';
+import {
+  colOf,
+  hostile,
+  neighbours,
+  ownerLook,
+  rowOf,
+  type View,
+  type ViewCity,
+  type ViewUnit,
+} from '@strata/engine';
 import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
 import { Art, corners, HEX, HEX_W, ROW_H } from './art.ts';
 import { reachable, routeOf, targets } from './reach.ts';
@@ -169,7 +178,9 @@ export class MapView {
     view.tiles.forEach((t, i) => {
       if (!t) return;
       this.put(ground, i, this.sprite(this.art.ground(t.t, (i * 7 + rowOf(view.grid, i)) % 3)));
-      if (t.t === 'mountain') this.put(land, i, this.sprite(this.art.mountain()));
+      if (t.n || t.camp) this.put(land, i, this.sprite(this.art.landmark(t.n ? 'wonder' : 'camp')));
+      if (t.rv) this.put(land, i, this.river(t.rv));
+      if (t.t === 'mountain' && !t.n) this.put(land, i, this.sprite(this.art.mountain()));
       if (t.h) this.put(land, i, this.sprite(this.art.hills()));
       if (t.i) this.put(land, i, this.sprite(this.art.improvement(t.i)));
       if (t.f) this.put(land, i, this.sprite(this.art.feature(t.f)));
@@ -184,12 +195,25 @@ export class MapView {
     });
   }
 
+  private river(sides: number): Graphics {
+    const c = corners(HEX);
+    const g = new Graphics();
+    // Corner 0 is at the top and they go clockwise. Sides count anticlockwise from the east.
+    for (let d = 0; d < 6; d++) {
+      if (!((sides >> d) & 1)) continue;
+      const a = (7 - d) % 6;
+      const b = (a + 1) % 6;
+      g.moveTo(c[a * 2]!, c[a * 2 + 1]!).lineTo(c[b * 2]!, c[b * 2 + 1]!);
+    }
+    return g.stroke({ width: 6, color: 0x3585a3, cap: 'round' });
+  }
+
   /** Lines along the edges where a country's land stops. */
   private drawBorder(view: View, tile: number, owner: number): void {
     const edges = this.edges(view, tile).filter(([n]) => n === undefined || view.tiles[n]?.o !== owner);
     if (!edges.length) return;
     const g = new Graphics();
-    const [main] = CIVS[view.players[owner]!.civ].colours;
+    const [main] = ownerLook(view, owner).colours;
     for (const [, x1, y1, x2, y2] of edges) g.moveTo(x1, y1).lineTo(x2, y2);
     g.stroke({ width: 5, color: 0x0f1820, alpha: 0.45, cap: 'round' });
     for (const [, x1, y1, x2, y2] of edges) g.moveTo(x1, y1).lineTo(x2, y2);
@@ -224,7 +248,9 @@ export class MapView {
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
       const hits = new Set(targets(view, unit));
       const foes = new Set(
-        [...view.units, ...view.cities].filter((x) => view.players[x.owner]!.atWar).map((x) => x.at),
+        [...view.units, ...view.cities]
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .map((x) => x.at),
       );
       for (const t of new Set([...reachable(view, unit), ...hits])) {
         const danger = hits.has(t) || foes.has(t);
@@ -280,7 +306,7 @@ export class MapView {
   }
 
   private drawUnit(view: View, u: ViewUnit, inCity: boolean): void {
-    const [main, accent] = CIVS[view.players[u.owner]!.civ].colours;
+    const [main, accent] = ownerLook(view, u.owner).colours;
     const box = new Container();
     const sharing = view.units.filter((o) => o.at === u.at);
     const badge = this.sprite(
@@ -298,7 +324,7 @@ export class MapView {
   }
 
   private drawCity(view: View, c: ViewCity): void {
-    const [main, accent] = CIVS[view.players[c.owner]!.civ].colours;
+    const [main, accent] = ownerLook(view, c.owner).colours;
     const box = new Container();
     box.addChild(this.sprite(this.art.city(c.size, main)));
     const label = new Text({

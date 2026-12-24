@@ -38,6 +38,23 @@ describe('lobby', () => {
     expect(view(room, 'b').players[1]).toMatchObject({ name: 'B2', civ: 'mali' });
   });
 
+  it('plays on the chosen map, and still starts a lobby saved before maps could be chosen', () => {
+    const store = new MemoryStore();
+    const open = () => new Room(store, seededRng(1), () => T0);
+    open().create('m', { uid: 'a', name: 'A', civ: null }, 'blitz', { type: 'earth', size: 'small' });
+    expect(open().updateFor('a')).toMatchObject({ world: { type: 'earth', size: 'small' } });
+    const { world: _, ...old } = JSON.parse(store.read('meta')!);
+    const room = open();
+    room.start('a');
+    expect(view(room, 'a')).toMatchObject({ world: { type: 'earth' }, grid: { width: 48 } });
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify(old));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.start('a').ok).toBe(true);
+    expect(view(restored, 'a').world).toEqual({ type: 'continents', size: 'standard' });
+  });
+
   it('cleans names', () => {
     expect(cleanName('  Dan \u202e\n x ')).toBe('Dan x');
     expect(cleanName('a'.repeat(500))).toHaveLength(20);

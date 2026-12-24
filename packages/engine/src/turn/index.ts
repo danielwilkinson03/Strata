@@ -1,6 +1,9 @@
 import type { Rng } from '../rng.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { findWonders } from '../world/discovery.ts';
+import { planRaiders, resolveCamps } from '../world/raiders.ts';
+import { resolveTowns } from '../world/towns.ts';
 import { checkEliminated } from './capture.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy, resolveHealing } from './economy.ts';
@@ -18,8 +21,10 @@ const NEWS_TURNS = 12;
 export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
+  planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveMovement(state, rng);
+  resolveCamps(state, rng);
   resolveFounding(state, rng);
   resolveWork(state);
   checkEliminated(state);
@@ -30,8 +35,10 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const fought = new Set(units.filter((u) => u.hp < (before.get(u.id)?.hp ?? 0)).map((u) => u.id));
   resolveHealing(state, fought, moved);
 
+  resolveTowns(state, rng);
   resolveDiplomacy(state);
   syncVision(state);
+  findWonders(state);
   checkEnding(state, rng);
   if (state.ending) return;
 

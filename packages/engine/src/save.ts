@@ -7,12 +7,26 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type Saved = Record<string, unknown> & { version: number };
 
 /** MIGRATIONS[n] turns a version n match into version n + 1. */
-export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {};
+export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
+  // Version 2 added map types, natural wonders, raider camps and independent towns. A match that is already
+  // under way keeps its map and gets no towns. Raiders may still set up camp in land nobody has claimed.
+  1: (old) => ({
+    ...old,
+    world: { type: 'continents', size: 'standard' },
+    camps: [],
+    towns: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, gifts: {} },
+      wonders: [],
+    })),
+  }),
+};
 
 export const serialize = (state: GameState): string => JSON.stringify(state);
 

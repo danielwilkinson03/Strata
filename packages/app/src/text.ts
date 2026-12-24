@@ -1,13 +1,15 @@
 import {
   BUILDINGS,
-  CIVS,
   ERAS,
   type GameEvent,
   IMPROVEMENTS,
   type Item,
+  NATURAL_WONDERS,
   type Order,
+  ownerLook,
   parseItem,
   TECHS,
+  TOWNS,
   UNITS,
   type View,
 } from '@strata/engine';
@@ -48,10 +50,7 @@ export interface News {
   at?: number;
 }
 export function newsFor(e: GameEvent, view: View): News | null {
-  const who = (seat: number) => {
-    const p = view.players[seat]!;
-    return `${p.name} (${CIVS[p.civ].name})`;
-  };
+  const who = (owner: number) => ownerLook(view, owner).name;
   switch (e.type) {
     case 'founded':
       return { text: `${e.city} was founded.`, tone: 'good', at: e.at };
@@ -111,6 +110,28 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'plain',
         at: e.at,
       };
+    case 'wonder':
+      return {
+        text: `You found ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'camp-cleared':
+      return { text: `You cleared a raider camp and took ${e.gold} gold.`, tone: 'good', at: e.at };
+    case 'sacked':
+      return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
+    case 'pillaged':
+      return { text: `Raiders wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`, tone: 'bad', at: e.at };
+    case 'town-met':
+      return {
+        text: `You met the independent town of ${TOWNS[e.town].name}. ${TOWNS[e.town].story}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'town-ally':
+      return e.on
+        ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
+        : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
     case 'finished':
       return null;
   }

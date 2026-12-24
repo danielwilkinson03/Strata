@@ -9,6 +9,7 @@ import {
   type CivId,
   coverSeat,
   createMatch,
+  DEFAULT_WORLD,
   deserialize,
   type GameState,
   nextStep,
@@ -22,6 +23,7 @@ import {
   TURN_LIMIT_MS,
   type View,
   viewFor,
+  type World,
 } from '@strata/engine';
 import type { Store } from './store.ts';
 
@@ -39,6 +41,8 @@ interface Meta {
   id: string;
   status: 'lobby' | 'playing';
   speed: SpeedId;
+  /** Missing in lobbies saved before there was a choice of map. */
+  world?: World;
   seats: Seat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
@@ -62,6 +66,7 @@ export interface Lobby {
   kind: 'lobby';
   id: string;
   speed: SpeedId;
+  world: World;
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null }[];
@@ -146,7 +151,7 @@ export class Room {
     return this.meta?.seats.findIndex((s) => s.uid === uid) ?? -1;
   }
 
-  create(id: string, host: Seat, speed: SpeedId): RoomResult {
+  create(id: string, host: Seat, speed: SpeedId, world: World = DEFAULT_WORLD): RoomResult {
     if (this.meta) return no('already-started');
     this.change(() => {
       this.meta = {
@@ -154,6 +159,7 @@ export class Room {
         id,
         status: 'lobby',
         speed,
+        world,
         seats: [host],
         deadline: null,
         active: false,
@@ -192,7 +198,7 @@ export class Room {
         name: s.name,
         ...(s.civ ? { civ: s.civ } : {}),
       }));
-      this.game = createMatch({ speed: meta.speed, seats }, this.rng);
+      this.game = createMatch({ speed: meta.speed, seats, world: meta.world ?? DEFAULT_WORLD }, this.rng);
       meta.status = 'playing';
       this.startClock();
       this.store.addSnapshot(this.game.turn, serialize(this.game));
@@ -280,6 +286,7 @@ export class Room {
         kind: 'lobby',
         id: meta.id,
         speed: meta.speed,
+        world: meta.world ?? DEFAULT_WORLD,
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ }) => ({ name, civ })),

@@ -51,6 +51,10 @@ describe('hidden information', () => {
         p.plan.declare = [0];
         p.events = [{ turn: 1, type: 'covered' }];
       }
+    for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
+    for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
+    s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
+    for (const c of s.camps) c.ready = 1;
     for (const c of Object.values(s.cities)) if (c.owner !== 0) c.stock = { 'unit:warrior': 5 };
     // Scores of met rivals are public and depend on land and buildings, so compare everything else.
     const strip = (json: string) => json.replace(/"score":\d+/g, '');

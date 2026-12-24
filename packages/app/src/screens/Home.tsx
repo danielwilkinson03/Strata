@@ -1,8 +1,9 @@
-import { CIV_IDS, CIVS, type CivId, SPEEDS, type SpeedId } from '@strata/engine';
+import { CIV_IDS, CIVS, type CivId, DEFAULT_WORLD, SPEEDS, type SpeedId, type World } from '@strata/engine';
 import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { WorldPicker } from './WorldPicker.tsx';
 
 interface Props {
   practice: Client;
@@ -81,6 +82,7 @@ function Setup(props: {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [speed, setSpeed] = useState<SpeedId>('standard');
+  const [world, setWorld] = useState<World>(DEFAULT_WORLD);
   const [civ, setCiv] = useState<CivId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -92,7 +94,7 @@ function Setup(props: {
     let reply: Reply =
       kind === 'join'
         ? await client.join(code.trim().toLowerCase(), options)
-        : await client.create({ ...options, speed });
+        : await client.create({ ...options, speed, world });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -142,6 +144,7 @@ function Setup(props: {
           ))}
         </fieldset>
       )}
+      {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}
       <fieldset>
         <legend>Your country</legend>
         <div className="civs">

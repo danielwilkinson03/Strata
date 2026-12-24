@@ -7,6 +7,7 @@ import {
   IMPROVEMENTS,
   type ImprovementId,
   itemCost,
+  ownerLook,
   parseItem,
   researchCost,
   TECHS,
@@ -21,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { itemName, newsFor, orderText, plural, signed, yearText } from '../text.ts';
+import { Towns } from './Towns.tsx';
 
 type Panel = 'research' | 'production' | 'players' | 'news' | null;
 interface Props {
@@ -232,8 +234,7 @@ export function Game({ match, act, onLeave }: Props) {
           <section className="card">
             <h3>{UNITS[unit.type].name}</h3>
             <p>
-              {view.players[unit.owner]!.name} · {CIVS[view.players[unit.owner]!.civ].name} · {unit.hp}/100
-              health
+              {ownerLook(view, unit.owner).name} · {unit.hp}/100 health
             </p>
           </section>
         )}
@@ -326,6 +327,7 @@ export function Game({ match, act, onLeave }: Props) {
       {panel === 'players' && (
         <Sheet title="Rivals" onClose={() => setPanel(null)}>
           <Players view={view} locked={locked} send={send} />
+          <Towns view={view} locked={locked} send={send} />
         </Sheet>
       )}
       {view.ending && panel === null && (
@@ -503,7 +505,7 @@ function CityCard({
       <section className="card">
         <h3>{city.name}</h3>
         <p>
-          {CIVS[view.players[city.owner]!.civ].name} · size {city.size} · {city.hp}/{city.maxHp} health
+          {ownerLook(view, city.owner).name} · size {city.size} · {city.hp}/{city.maxHp} health
         </p>
       </section>
     );

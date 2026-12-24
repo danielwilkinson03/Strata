@@ -52,6 +52,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByRole('button', { name: /^Pangaea/ }).tap();
+  await page.getByRole('button', { name: /^Small/ }).tap();
+  await shot('02b-map');
   await button('Start').tap();
   await turnIs(1);
   await page.waitForFunction(() => window.strataTest?.view().turn === 1);
@@ -124,6 +127,12 @@ try {
   await shot('09-turn-90');
   await button('Rivals').tap();
   await shot('10-rivals');
+  const towns = page.getByText('Independent towns');
+  if (await towns.count()) {
+    await towns.scrollIntoViewIfNeeded();
+    await page.locator('.sheet .list').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await shot('11-towns');
+  }
 } catch (error) {
   problems.push(String(error));
   await browser
