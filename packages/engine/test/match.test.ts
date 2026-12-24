@@ -3,16 +3,19 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   CIVS,
+  canResearch,
   createMatch,
   deserialize,
   ERAS,
   eraOf,
   isMilitary,
   nextStep,
+  researchable,
   runStep,
   SAVE_VERSION,
   SPEEDS,
   type SpeedId,
+  STARTING_TECHS,
   secureRng,
   seededRng,
   serialize,
@@ -43,7 +46,7 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
     expect(s.ending).not.toBeNull();
     expect(resolved).toBe(SPEEDS[speed].turns);
     // Even the fastest speed must reach every era.
-    expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBeGreaterThanOrEqual(ERAS.length - 2);
+    expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBe(ERAS.length - 1);
     expect(Object.keys(s.cities).length).toBeGreaterThan(15);
     // Also the most a single write may cost: the database refuses rows over 2 MB on some plans.
     expect(serialize(s).length).toBeLessThan(1_000_000);
@@ -100,6 +103,17 @@ describe('saved matches', () => {
     expect(s.turn).toBe(from + 3);
   });
 
+  it('keeps research that was chosen before the technology tree changed', () => {
+    const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
+    const s = deserialize(gunzipSync(readFileSync(file)).toString());
+    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research));
+    expect(moved.length).toBeGreaterThan(0);
+    const before = moved.map((p) => ({ p, tech: p.research!, done: p.progress[p.research!] ?? 0 }));
+    endTurn(s);
+    for (const { p, tech, done } of before)
+      expect(p.techs.includes(tech) || p.progress[tech]! > done, tech).toBe(true);
+  });
+
   it('refuses a match from a newer version instead of damaging it', () => {
     expect(() => deserialize(JSON.stringify({ version: SAVE_VERSION + 1 }))).toThrow(/newer version/);
     expect(() => deserialize('{}')).toThrow();
@@ -120,11 +134,30 @@ describe('content', () => {
       if (u.upgrade) expect(UNITS).toHaveProperty(u.upgrade);
     }
   });
-  it('records a source for every country', () => {
-    for (const c of Object.values(CIVS)) {
-      expect(c.sources.length).toBeGreaterThan(0);
-      for (const s of c.sources) expect(s).toMatch(/^https:\/\//);
+  it('makes every technology worth something: each one before the last era leads to another', () => {
+    const used = new Set<string>(Object.values(TECHS).flatMap((t) => t.needs));
+    const deadEnds = Object.entries(TECHS).filter(([id, t]) => t.era < ERAS.length - 1 && !used.has(id));
+    expect(deadEnds.map(([id]) => id)).toEqual([]);
+  });
+  it('lets a player learn the whole tree', () => {
+    const known = [...STARTING_TECHS];
+    for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
+    expect(known).toHaveLength(Object.keys(TECHS).length);
+  });
+  it('tells a sourced story for every technology, country and era', () => {
+    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...ERAS];
+    for (const { name, story, sources } of all) {
+      expect(story.length, name).toBeGreaterThan(60);
+      // Longer than this does not fit a phone card.
+      expect(story.length, name).toBeLessThanOrEqual(230);
+      expect(sources.length, name).toBeGreaterThan(0);
+      for (const s of sources) expect(s, name).toMatch(/^https:\/\//);
     }
+  });
+  it('gives every country its own city names, enough for a full match', () => {
+    const cities = Object.values(CIVS).flatMap((c) => c.cities);
+    expect(new Set(cities).size).toBe(cities.length);
+    for (const c of Object.values(CIVS)) expect(c.cities.length, c.name).toBeGreaterThanOrEqual(8);
   });
   it('moves the calendar forward every turn at every speed', () => {
     for (const { turns } of Object.values(SPEEDS))

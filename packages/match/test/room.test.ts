@@ -135,7 +135,9 @@ describe('turns', () => {
     }
     expect(view(room, 'ann').turn).toBe(1 + IDLE_TURNS_BEFORE_PAUSE);
     expect(room.nextWake()).toBeNull();
-    expect(send(room, 'ann', { type: 'research', tech: 'mining' }).ok).toBe(true);
+    // Bots have studied for a few turns by now, so ask for something still on offer.
+    const { tech } = view(room, 'ann').you.choices[0]!;
+    expect(send(room, 'ann', { type: 'research', tech }).ok).toBe(true);
     expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
   });
 

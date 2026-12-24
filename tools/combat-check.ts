@@ -22,6 +22,7 @@ import {
   viewFor,
 } from '@strata/engine';
 import { preview } from 'vite';
+import { TIPS } from '../packages/app/src/guide/tips.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -125,6 +126,9 @@ try {
   const url = server.resolvedUrls!.local[0]!;
   await page.goto(url);
   await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), saved);
+  // Beginner tips would sit on top of the battle.
+  const tips = JSON.stringify(TIPS.map((t) => t.id));
+  await page.evaluate((all: string) => localStorage.setItem('strata.tips', all), tips);
   await page.goto(`${url}?test&seed=5`);
   await button(/^Continue practice/).tap();
   await page.waitForFunction(() => 'strataTest' in globalThis);
