@@ -44,6 +44,7 @@ import {
   LIST_LIMIT,
   lawTurns,
   MANNERS,
+  MEDALS,
   MISSIONS,
   MOST_BELIEFS,
   MOST_CEDED,
@@ -104,7 +105,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, strengthText } from '../text.ts';
+import { capital, featName, featText, lowerFirst, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
@@ -582,6 +583,28 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Speed is chosen when a match is made. A faster match has fewer turns, and everything costs less to match, so every speed runs from the ancient world to the future.',
       ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
+    ],
+  ],
+  [
+    'story',
+    'The story of a match',
+    [
+      'When a match is over, everyone can watch it again from the first turn to the last in about a minute: how every country grew, and its great moments. Nobody can see it earlier, because it shows the whole world.',
+      'Open it with Watch the story on the final scores. Drag the bar to any turn, or use the arrows to go from one moment to the next.',
+      'Save as pictures keeps the moment you are looking at, or the whole story in a few pictures. You see them first, and choose whether to save or share them.',
+      'A match that began before stories were kept starts its story at a later turn.',
+    ],
+  ],
+  [
+    'medals',
+    'Medals and the hall of fame',
+    [
+      'Medals are given when a match is over, for unusual feats. They are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
+      `All the medals there are: ${Object.values(MEDALS)
+        .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
+        .join(', ')}.`,
+      'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
     ],
   ],
   [

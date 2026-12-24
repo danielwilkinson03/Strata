@@ -79,6 +79,7 @@ export function onlineClient(server: string, rules: string, token: () => Promise
     holiday: (holiday) => get('/holiday', { holiday }),
     alerts: (change) => get('/alerts', change),
     fame: () => get('/fame'),
+    widget: (forget) => get('/widget', forget ? { forget } : {}),
     people: () => get('/people'),
     setRemoved: (person, removed) => get(`/people/${person}`, { removed }),
     // Never repeated automatically: a second "create" would make a second match.

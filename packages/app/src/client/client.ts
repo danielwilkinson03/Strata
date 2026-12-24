@@ -79,7 +79,7 @@ export interface AlertChange extends Partial<Omit<Alerts, 'ready'>> {
   test?: boolean;
 }
 
-/** What only the real server offers: leaving matches, the friends list, and notifications. */
+/** What only the real server offers: leaving matches, the friends list, notifications, and the widget. */
 export interface OnlineClient extends Client {
   overview(): Promise<
     Answer<{ me: { member: boolean; owner: boolean; holiday: Holiday | null }; matches: Summary[] }>
@@ -91,6 +91,8 @@ export interface OnlineClient extends Client {
   alerts(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>>;
   /** What became of every match the friends finished. */
   fame(): Promise<Answer<{ hall: Hall }>>;
+  /** Makes a key for this phone's home screen widget, or cancels the given one. */
+  widget(forget?: string): Promise<Answer<{ key: string | null }>>;
   people(): Promise<Answer<{ people: Person[] }>>;
   setRemoved(person: string, removed: boolean): Promise<Answer<{ people: Person[] }>>;
 }

@@ -14,6 +14,7 @@ import { DOWNLOAD } from './invite.ts';
 import { Notifications, OfferNotifications } from './Notifications.tsx';
 import { People } from './People.tsx';
 import type { Session } from './session.ts';
+import type { PhoneWidget } from './widget.ts';
 
 type State =
   | { is: 'loading' | 'signed-out' }
@@ -28,10 +29,11 @@ export function Online(props: {
   session: Session;
   client: OnlineClient;
   alerts: PhoneAlerts;
+  widget: PhoneWidget;
   onOpen: (id: string) => void;
   onBack: () => void;
 }) {
-  const { session, client, alerts, onOpen, onBack } = props;
+  const { session, client, alerts, widget, onOpen, onBack } = props;
   useBack(onBack);
   const [state, setState] = useState<State>({ is: 'loading' });
   const [page, setPage] = useState<
@@ -48,13 +50,17 @@ export function Online(props: {
     if (!(await session.signedIn().catch(failed))) return setState({ is: 'signed-out' });
     void session.suggestedName().then(setName, () => {});
     const reply = await client.overview();
-    if (reply.ok) return setState({ is: 'ready', ...reply.me, matches: reply.matches });
+    if (reply.ok) {
+      // Only friends get a key. It is tried again each time the app is opened.
+      if (reply.me.member) void widget.sync().catch(() => {});
+      return setState({ is: 'ready', ...reply.me, matches: reply.matches });
+    }
     if (reply.error === 'sign-in-needed') return setState({ is: 'signed-out' });
     // A dropped connection must not wipe a list that is already on screen.
     setState((old) =>
       old.is === 'ready' && reply.error === 'offline' ? old : { is: 'refused', error: reply.error },
     );
-  }, [session, client]);
+  }, [session, client, widget]);
   useEffect(() => {
     const look = () => document.visibilityState === 'visible' && void refresh();
     look();
@@ -71,6 +77,7 @@ export function Online(props: {
     try {
       if (!(await session.signIn())) return;
       alerts.reset();
+      await widget.reset().catch(() => {});
       setState({ is: 'loading' });
       await refresh();
     } catch (error) {
@@ -93,7 +100,8 @@ export function Online(props: {
 
   if (page === 'people') return <People client={client} onBack={() => setPage(null)} />;
   if (page === 'fame') return <Fame client={client} onBack={() => setPage(null)} />;
-  if (page === 'notifications') return <Notifications alerts={alerts} onBack={() => setPage(null)} />;
+  if (page === 'notifications')
+    return <Notifications alerts={alerts} widget={widget} onBack={() => setPage(null)} />;
   if (page === 'holiday' && state.is === 'ready')
     return (
       <HolidayPage
@@ -192,7 +200,7 @@ export function Online(props: {
             onClick={() =>
               void alerts
                 .forget()
-                .then(session.signOut)
+                .then(() => widget.leave(session.signOut))
                 .then(
                   () => {
                     replays.clear();
@@ -226,7 +234,8 @@ function describe(m: Summary): string {
   const turn = `Turn ${m.turn} of ${m.turnLimit}${m.night ? ', match night' : ''}`;
   if (m.away) return `${turn}. A bot is playing for you. Tap to come back.`;
   if (m.holidayUntil !== null) return `${turn}. A bot is playing for you ${untilText(m.holidayUntil)}.`;
-  if (!m.yourMove) return `${turn}. Waiting for others.`;
+  if (!m.yourMove)
+    return `${turn}. Waiting for ${m.waitingFor.length ? new Intl.ListFormat('en-GB').format(m.waitingFor) : 'others'}.`;
   return `${turn}. Your move${m.deadline ? `, ${timeLeft(m.deadline)}` : ''}.`;
 }
 

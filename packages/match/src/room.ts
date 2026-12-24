@@ -170,6 +170,8 @@ export interface Summary {
   turn: number;
   turnLimit: number;
   yourMove: boolean;
+  /** The names of the others who have not confirmed this turn. */
+  waitingFor: string[];
   /** You left this match, and can come back by joining it again. */
   away: boolean;
   /** Until when a bot plays for you because you have days away, or null. */
@@ -710,6 +712,12 @@ export class Room {
     };
   }
 
+  /** The seats of real players who still have to confirm this turn. */
+  private unconfirmed(): number[] {
+    const players = this.game?.players ?? [];
+    return players.filter((p) => p.kind === 'human' && p.alive && !p.confirmed).map((p) => p.seat);
+  }
+
   /** Everything one player's app is allowed to know, or null if they are not in this match. */
   updateFor(uid: string): Update | null {
     const { meta, game } = this;
@@ -732,9 +740,7 @@ export class Room {
       kind: 'match',
       id: meta.id,
       deadline: meta.deadline,
-      waitingFor: game.players
-        .filter((p) => p.kind === 'human' && p.alive && !p.confirmed)
-        .map((p) => p.seat),
+      waitingFor: this.unconfirmed(),
       here: this.present(),
       away: meta.seats.flatMap((_, i) => (this.isAbsent(i) ? [i] : [])),
       holidays: meta.seats.flatMap((s, i) => (this.onHoliday(i) ? [{ seat: i, until: s.holiday!.to }] : [])),
@@ -757,6 +763,11 @@ export class Room {
       turn: game?.turn ?? 0,
       turnLimit: SPEEDS[meta.speed].turns,
       yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !this.isAbsent(seat),
+      waitingFor: game?.ending
+        ? []
+        : this.unconfirmed()
+            .filter((i) => i !== seat)
+            .map((i) => meta.seats[i]!.name),
       away: meta.seats[seat]!.away,
       holidayUntil: this.onHoliday(seat) ? meta.seats[seat]!.holiday!.to : null,
       deadline: meta.deadline,
