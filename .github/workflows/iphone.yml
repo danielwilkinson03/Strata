@@ -1,0 +1,107 @@
+name: Build and try the iPhone app
+
+# A file of its own, because only GitHub's Macs can do it. They are scarce, so this runs once a day and when a pull
+# request changes something only the iPhone app has. No release waits for it.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/iphone.yml
+      - packages/app/capacitor.config.json
+      - packages/app/ios/**
+      - packages/app/package.json
+      - packages/app/vite.config.ts
+      - tools/iphone/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  simulator:
+    name: Play the app in the iPhone simulator
+    # The older Intel Macs are easier to get, but need over half an hour to build this instead of five minutes.
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      # Milliseconds. On a slow Mac the tapping tool needs longer than its usual two minutes to start.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Look up what the app needs for online play
+        # Only for main, so that no other branch ever uses the real accounts.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: setup
+        run: node tools/online/setup.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OTHERS_SET: ${{ secrets.OWNER_EMAIL != '' && secrets.TEST_SIGNING_KEY != '' }}
+      - name: Add it to the app
+        if: steps.setup.outputs.iphone != ''
+        env:
+          SERVER: ${{ steps.setup.outputs.server }}
+          SETTINGS: ${{ steps.setup.outputs.iphone }}
+        run: |
+          file=packages/app/ios/App/App/GoogleService-Info.plist
+          printf '%s' "$SETTINGS" | xxd -r -p > "$file"
+          # Google's page hands the player back to the app through this address.
+          back=$(plutil -extract REVERSED_CLIENT_ID raw "$file")
+          plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLSchemes\":[\"$back\"]}]" packages/app/ios/App/App/Info.plist
+          echo "VITE_SERVER_URL=$SERVER" >> "$GITHUB_ENV"
+          echo "VITE_RULES_VERSION=$(node tools/online/rules-version.mjs)" >> "$GITHUB_ENV"
+          echo "ONLINE=yes" >> "$GITHUB_ENV"
+      - run: npm run build:ios
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/packages
+          key: swift-${{ hashFiles('package-lock.json') }}
+      - name: Build the app
+        # Before the iPhone starts, because both want the whole Mac.
+        run: |
+          xcodebuild build -project packages/app/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/build" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" -skipPackagePluginValidation -quiet
+      - name: Get the tool that taps the screen
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip
+          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+      - name: Start an iPhone
+        run: |
+          phone=$(xcrun simctl create Strata "iPhone 17 Pro")
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$phone" -b
+      - name: Play
+        run: |
+          xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/practice.yaml
+          if [ -n "$ONLINE" ]; then "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
+      - name: Collect the pictures
+        if: always() && env.PHONE != ''
+        run: |
+          mkdir -p shots
+          find "$HOME/.maestro/tests" . -name 'iphone-*.png' -not -path './shots/*' -not -path './node_modules/*' -exec cp {} shots/ \;
+          xcrun simctl io "$PHONE" screenshot shots/last.png
+          test -f shots/iphone-1-home.png
+      - name: Show what went wrong
+        # In the log itself, because Claude can read the log but cannot download the pictures.
+        if: failure() && env.PHONE != ''
+        run: |
+          xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
+            '(eventMessage CONTAINS[c] "WebContent" OR eventMessage CONTAINS[c] "WebProcess") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive")' | tail -40 || true
+          ls -t "$HOME/Library/Logs/DiagnosticReports" | head -5 || true
+          sips -Z 900 -s format jpeg -s formatOptions 50 shots/last.png --out "$RUNNER_TEMP/last.jpg" > /dev/null
+          echo "PICTURE last.jpg"; xxd -p "$RUNNER_TEMP/last.jpg"; echo "END PICTURE"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: iphone-screenshots, path: shots, retention-days: 14 }

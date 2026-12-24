@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
-    "sync:android": "vite build && cap sync android"
+    "sync:android": "vite build && cap sync android",
+    "sync:ios": "vite build && cap sync ios"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^9.0.0",

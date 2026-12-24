@@ -2,13 +2,13 @@
 A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. The goal is a finished, full-featured game they can play together, not a prototype or a commercial release. It must be built to run on Android and iPhone; it is tested on Android first, on a Google Pixel 9 Pro.
 
 ## Status
-The game is complete and online for Android. The iPhone version is still to come. What was decided, and what is left, is in `docs/PLAN.md`.
+The game is complete and online for Android. The iPhone app runs in Apple's simulator, and the web version for iPhones is ready but not public yet. What was decided, and what is left, is in `docs/PLAN.md`.
 
 ## Commands
 Needs Node 24 (22 works for everything except the Android step).
 - Install: `npm ci`
 - Everything that must pass before a commit: `npm run check` (lint, types and all tests, including a full-length match at every speed). `npm run format` fixes formatting.
-- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run combat-check` plays a staged late-game battle. `npm run talks-check` goes through deals, treaties, spies and the World Council. `npm run online-check` plays an online match between two phones and a real local server. All four need Playwright.
+- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run combat-check` plays a staged late-game battle. `npm run talks-check` goes through deals, treaties, spies and the World Council. `npm run online-check` plays an online match between two phones and a real local server. `npm run web-check` plays the web version for iPhones, including offline and with a notification. All five need Playwright.
 - `npm run long-check` plays full online matches at every speed and cuts the server off again and again, to prove that no progress is lost. It takes about six minutes. Run it after changing how matches are saved, or how a turn ends. `npm run long-check -- blitz` takes one.
 - Run it by hand: `npm run dev:server`, and in another terminal `VITE_SERVER_URL=http://localhost:8787 npm run dev:app`. Then open `http://localhost:5173/?as=ann` (the owner) or `?as=ben` (a friend, who needs a match code first).
 - 3D models: `/opt/blender/bin/python art/blender/build.py <set>`. Setup, names, sizes and limits are in `art/README.md`. Look at a model in the game with `npm run dev:app` and `/gallery.html`.
@@ -16,6 +16,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - Bot matches with statistics, for balance work: `npm run simulate -- standard 3 earth large hard` (speed, matches, map, size, difficulty). To see which bots are better, `npm run duel -- hard normal quick 6` lets two levels share the same matches. A folder with an older copy of the repository works in place of a level.
 - Balance: `npm run balance -- blitz,quick 20 all` plays 20 matches at each of those speeds on each map, on all processor cores, and shows whether any country, start or government has an edge. See "Balance" in `docs/ARCHITECTURE.md`.
 - Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes two minutes. Name pieces to redo only those: `npm run audio -- marble tap`. What to install is at the top of `tools/audio/build.ts`.
+- iPhone: `npm run build:ios`, then open `packages/app/ios/App/App.xcodeproj` in Xcode. Needs a Mac, so normally let GitHub's "Build and try the iPhone app" do it. It plays a practice match in the iPhone simulator, following `tools/iphone`.
 - Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
 
 ## Layout

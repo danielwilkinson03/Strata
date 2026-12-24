@@ -3,5 +3,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
-  build: { target: 'es2024', chunkSizeWarningLimit: 1500 },
+  // The list lets public/sw.js drop the files of older versions.
+  build: { manifest: 'files.json', target: 'es2024', chunkSizeWarningLimit: 1500 },
 });

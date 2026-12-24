@@ -1,0 +1,53 @@
+# Plays the start of a practice match in the iPhone simulator, by tapping what a person would read on the screen.
+# GitHub runs it from .github/workflows/iphone.yml, using a tool called Maestro.
+# Every wait is long, because the simulator has no graphics chip and can stand still for over a minute.
+appId: io.github.danielwilkinson03.strata
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New practice match.*"
+    timeout: 180000
+- takeScreenshot: iphone-1-home
+- tapOn: "New practice match.*"
+- extendedWaitUntil:
+    visible: "How long.*|Blitz.*"
+    timeout: 180000
+- scrollUntilVisible:
+    element: "Start"
+    direction: DOWN
+    timeout: 180000
+- tapOn: "Start"
+# The date says which turn it is: an iPhone hands "Turn 1/300" to the tool in pieces.
+- extendedWaitUntil:
+    visible: "(?s).*4000 BCE.*"
+    timeout: 180000
+- extendedWaitUntil:
+    visible: "Got it"
+    timeout: 180000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: iphone-2-first-turn
+- tapOn: "Got it"
+- extendedWaitUntil:
+    visible: "End turn now"
+    timeout: 180000
+- tapOn: "End turn now"
+- extendedWaitUntil:
+    visible: "End turn anyway"
+    timeout: 180000
+- tapOn: "End turn anyway"
+- extendedWaitUntil:
+    visible: "(?s).*3900 BCE.*"
+    timeout: 180000
+- takeScreenshot: iphone-3-second-turn
+# The match must still be there after the app is closed and opened again.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue practice.*"
+    timeout: 180000
+- tapOn: "Continue practice.*"
+- extendedWaitUntil:
+    visible: "(?s).*3900 BCE.*"
+    timeout: 180000

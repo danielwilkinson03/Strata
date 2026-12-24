@@ -7,9 +7,13 @@ import {
 } from '@capacitor-firebase/messaging';
 import type { AlertChange, Alerts, Answer, OnlineClient } from '../client/client.ts';
 import { recall, remember } from '../ui/storage.ts';
+import type { FromHelper } from '../web/browser.ts';
 
-/** `ask`: the phone has not asked the player yet. `denied`: only the phone's own settings can change it. */
-export type Permission = 'granted' | 'denied' | 'ask';
+/**
+ * `ask`: the phone has not asked the player yet. `denied`: only the phone's own settings can change it.
+ * `install`: this browser cannot, but on an iPhone it can once Strata is on the home screen.
+ */
+export type Permission = 'granted' | 'denied' | 'ask' | 'install';
 export interface Arrived {
   match: string;
   title: string;
@@ -32,6 +36,19 @@ interface Phone {
 /** The server names this kind too, in push.ts. Players can adjust it in their phone's settings. */
 const CHANNEL = 'turns';
 const REGISTER_MS = 20_000;
+
+/** Signing up must end one way or the other, because signing out waits for it. */
+async function inTime(address: Promise<string>): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error('Google did not answer')), REGISTER_MS);
+  });
+  try {
+    return await Promise.race([address, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const plain = (receive: string): Permission =>
   receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'ask';
@@ -57,17 +74,9 @@ const real: Phone = {
       done = resolve;
     });
     const listener = await FirebaseMessaging.addListener('registered', (e) => done(e.installationId));
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await FirebaseMessaging.register();
-      return await Promise.race([
-        address,
-        new Promise<never>((_, fail) => {
-          timer = setTimeout(() => fail(new Error('Google did not answer')), REGISTER_MS);
-        }),
-      ]);
+      return await inTime(FirebaseMessaging.register().then(() => address));
     } finally {
-      clearTimeout(timer);
       void listener.remove();
     }
   },
@@ -85,6 +94,37 @@ const real: Phone = {
     void FirebaseMessaging.addListener('notificationReceived', ({ notification }) =>
       onArrive({ match: matchOf(notification.data), title: notification.title ?? '' }),
     );
+  },
+};
+
+/** The web version. Notifications are shown by public/sw.js, which runs even while the page is closed. */
+const browser: Phone = {
+  permission: async () =>
+    'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator
+      ? plain(Notification.permission)
+      : 'install',
+  // Must come straight after the tap, or an iPhone ignores it.
+  request: async () => plain(await Notification.requestPermission()),
+  register: () => inTime(import('../web/firebase.ts').then((google) => google.pushAddress())),
+  unregister: async () => (await import('../web/firebase.ts')).dropPushAddress(),
+  async clear(match) {
+    const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications({ tag: match });
+    for (const note of shown ?? []) note.close();
+  },
+  async clearAll() {
+    const shown = await (await navigator.serviceWorker?.getRegistration())?.getNotifications();
+    for (const note of shown ?? []) note.close();
+  },
+  listen(onTap, onArrive) {
+    navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<FromHelper>) => {
+      if (e.data?.strata === 'tapped') onTap(matchOf(e.data));
+      if (e.data?.strata === 'arrived') onArrive({ match: matchOf(e.data), title: e.data.title });
+    });
+    // A tap while the game was closed opens it with the match in its address.
+    const match = /^[a-z0-9]{12}$/.exec(new URLSearchParams(location.search).get('match') ?? '')?.[0];
+    if (!match) return;
+    history.replaceState(null, '', location.pathname);
+    onTap(match);
   },
 };
 
@@ -123,7 +163,7 @@ export class PhoneAlerts {
     testName: string | null,
     private readonly client: OnlineClient,
   ) {
-    this.phone = Capacitor.isNativePlatform() ? real : pretend(testName ?? 'nobody');
+    this.phone = Capacitor.isNativePlatform() ? real : testName ? pretend(testName) : browser;
   }
 
   permission = (): Promise<Permission> => this.phone.permission();

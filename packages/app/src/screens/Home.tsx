@@ -2,6 +2,7 @@ import { SPEEDS } from '@strata/engine';
 import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client } from '../client/client.ts';
+import { InstallHint } from '../web/InstallHint.tsx';
 import { HomeHelp } from './HomeHelp.tsx';
 import { Setup } from './Setup.tsx';
 
@@ -60,6 +61,7 @@ export function Home({ practice, onOpen, onOnline }: Props) {
           {onOnline ? 'Online matches, saved on the game server' : 'Opens once the game server is set up'}
         </small>
       </button>
+      <InstallHint />
       <HomeHelp />
     </main>
   );

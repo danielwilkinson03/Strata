@@ -5,6 +5,7 @@ import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import { IN_BROWSER } from '../web/browser.ts';
 import type { PhoneAlerts } from './alerts.ts';
 import { DOWNLOAD } from './invite.ts';
 import { Notifications, OfferNotifications } from './Notifications.tsx';
@@ -17,6 +18,7 @@ type State =
   | { is: 'ready'; member: boolean; owner: boolean; matches: Summary[] };
 
 const REFRESH_MS = 60_000;
+const failedSignIn = (error: unknown) => `Signing in did not work. ${(error as Error)?.message ?? ''}`;
 
 /** Everything about playing with friends outside a match: signing in, the player's matches, and the friends list. */
 export function Online(props: {
@@ -34,7 +36,11 @@ export function Online(props: {
   const [problem, setProblem] = useState('');
 
   const refresh = useCallback(async () => {
-    if (!(await session.signedIn().catch(() => false))) return setState({ is: 'signed-out' });
+    const failed = (error: unknown) => {
+      setProblem(failedSignIn(error));
+      return false;
+    };
+    if (!(await session.signedIn().catch(failed))) return setState({ is: 'signed-out' });
     void session.suggestedName().then(setName, () => {});
     const reply = await client.overview();
     if (reply.ok) return setState({ is: 'ready', ...reply.me, matches: reply.matches });
@@ -63,7 +69,7 @@ export function Online(props: {
       setState({ is: 'loading' });
       await refresh();
     } catch (error) {
-      setProblem(`Signing in did not work. ${(error as Error)?.message ?? ''}`);
+      setProblem(failedSignIn(error));
     }
   };
   const open = async (match: Summary) => {
@@ -107,7 +113,11 @@ export function Online(props: {
         <>
           <p role="alert">{ERRORS[state.error]}</p>
           {state.error === 'update-needed' ? (
-            <button type="button" className="big" onClick={() => window.open(DOWNLOAD, '_blank')}>
+            <button
+              type="button"
+              className="big"
+              onClick={() => (IN_BROWSER ? location.reload() : window.open(DOWNLOAD, '_blank'))}
+            >
               Get the newest version
             </button>
           ) : (

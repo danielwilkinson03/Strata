@@ -1,4 +1,4 @@
-/** Sends notifications through Firebase Cloud Messaging, which is free and reaches Android and iPhone. */
+/** Sends notifications through Firebase Cloud Messaging, which is free and reaches Android, iPhone and the web version. */
 import type { Env } from './env.ts';
 import { googleToken, type ServiceAccount } from './google.ts';
 import type { Note } from './reminders.ts';
@@ -15,6 +15,7 @@ export const canPush = (env: Env): boolean => !!env.FIREBASE_SERVICE_ACCOUNT;
 /** Throws if it is worth trying again later. */
 export async function push(env: Env, phone: string, note: Note): Promise<Sent> {
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT!) as ServiceAccount;
+  const seconds = Math.max(1, Math.floor(note.lasts / 1000));
   const response = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
     method: 'POST',
     headers: {
@@ -28,9 +29,20 @@ export async function push(env: Env, phone: string, note: Note): Promise<Sent> {
         data: { match: note.match },
         android: {
           priority: 'HIGH',
-          ttl: `${Math.max(1, Math.floor(note.lasts / 1000))}s`,
+          ttl: `${seconds}s`,
           notification: { channel_id: CHANNEL, tag: note.match || 'test' },
         },
+        // The same for the iPhone app and for browsers: arrive at once, not after it stops being true, and
+        // replace the reminder before it. For browsers, public/sw.js in the app does the replacing.
+        apns: {
+          headers: {
+            'apns-priority': '10',
+            'apns-expiration': String(Math.floor(Date.now() / 1000) + seconds),
+            'apns-collapse-id': note.match || 'test',
+          },
+          payload: { aps: { sound: 'default' } },
+        },
+        webpush: { headers: { TTL: String(seconds), Urgency: 'high' } },
       },
     }),
     signal: AbortSignal.timeout(10_000),

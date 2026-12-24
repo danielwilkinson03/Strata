@@ -70,7 +70,11 @@ Google sign-in, a friends list, automatic server deployment, create, join and lo
 
 ## Done: piece 9, turn notifications
 
-A notification for each new turn, reminders until the player confirms, quiet hours, a test button, and tapping one opens its match. Works on Android. iPhone needs an Apple push key and its app settings, which piece 14 adds.
+A notification for each new turn, reminders until the player confirms, quiet hours, a test button, and tapping one opens its match. Works on Android and in the web version for iPhones. The iPhone app has its settings, and also needs an Apple push key.
+
+## Done: piece 14, iPhone
+
+An iPhone app that builds and plays in the simulator, and a web version for iPhone home screens with sign-in, notifications and play without a connection. Two steps wait for Daniel: putting the web version online (`PUBLISH_WEB` in `tools/online/setup.mjs`), and joining the paid Apple Developer Program if the group ever wants the app itself.
 
 ## Done: piece 10, government, culture and artifacts
 
@@ -108,7 +112,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 11 ✓ | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 ✓ | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
-| 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
+| 14 ✓ | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
 
 ## Wave 3: finishing
 
