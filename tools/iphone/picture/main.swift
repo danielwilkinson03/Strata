@@ -16,9 +16,8 @@ let answer = """
   {"id": "e", "title": "Gus", "status": "Waiting to start", "turn": 0, "yourMove": false, "deadline": null}
 ]}
 """
-guard let matches = WidgetData.read(Data(answer.utf8), ahead: 0)?.matches, matches.count == 5 else {
-    fatalError("The widget cannot read what the server sends")
-}
+let matches = WidgetData.read(Data(answer.utf8), ahead: 0)?.matches ?? []
+precondition(matches.count == 5, "The widget cannot read what the server sends")
 
 struct Sheet: View {
     var body: some View {
@@ -47,9 +46,11 @@ struct Sheet: View {
     }
 }
 
-let drawer = ImageRenderer(content: Sheet())
-drawer.scale = 2
-guard let image = drawer.cgImage,
-    let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-else { fatalError("Nothing was drawn") }
+@MainActor func draw() -> Data? {
+    let drawer = ImageRenderer(content: Sheet())
+    drawer.scale = 2
+    return drawer.cgImage.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+}
+
+guard let png = MainActor.assumeIsolated({ draw() }) else { fatalError("Nothing was drawn") }
 try png.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
