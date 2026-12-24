@@ -15,9 +15,11 @@ import {
 } from '../diplomacy.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, eraOf, itemCost, researchable, researchCost, scaled } from '../rules.ts';
+import { vowBetween } from '../standing.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
 import { isSeat, isTown, townOf } from '../world/owners.ts';
 import { cityReport } from './economy.ts';
+import { breakVow, recordDeed } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 /** Chance in a hundred that a spy whose mission fails is caught. */
@@ -72,6 +74,9 @@ function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
     tell(state, p.seat, { type: 'spy-failed', ...place, caught } as never);
     if (caught) {
       tell(state, city.owner, { type: 'spied', ...place, worked: false, seat: p.seat } as never);
+      const vow = vowBetween(state, p.seat, city.owner, 'no-spies');
+      if (vow) breakVow(state, vow);
+      else recordDeed(state, p.seat, city.owner, 'spy-caught');
       p.spies = p.spies.filter((o) => o !== spy);
       p.recruits.push(state.turn + recruitTurns(state.speed));
       return;
