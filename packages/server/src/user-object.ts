@@ -21,7 +21,7 @@ const ANSWER_MS = 20_000;
 
 /** Gives up on a match that never answers, because every later notification waits for the current ones. */
 async function inTime<T>(answer: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const late = new Promise<never>((_, fail) => {
     timer = setTimeout(() => fail(new Error('The match did not answer')), ANSWER_MS);
   });
