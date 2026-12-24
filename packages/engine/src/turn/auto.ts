@@ -7,7 +7,7 @@ import { viewFor } from '../view.ts';
 /** Gives these units of one player an order each. Returns those that found nothing left to explore. */
 export function orderAuto(state: GameState, seat: number, units: readonly Unit[]): Unit[] {
   // Work already begun goes on, unless it has become dangerous there.
-  for (const u of units) if (u.order?.do !== 'improve' && u.order?.do !== 'dig') u.order = null;
+  for (const u of units) if (!u.order || !['improve', 'dig', 'road'].includes(u.order.do)) u.order = null;
   const chosen = new Set(units.map((u) => u.id));
   const view = viewFor(state, seat);
   for (const u of view.units) if (!chosen.has(u.id)) delete u.auto;

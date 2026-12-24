@@ -44,6 +44,7 @@ describe('hidden information', () => {
     s.tiles.forEach((t, i) => {
       if (!view.tiles[i]?.v) {
         t.i = 'farm';
+        t.rd = 2;
         delete t.o;
         delete t.w;
       }
@@ -100,8 +101,12 @@ describe('hidden information', () => {
         expect(p.score).toBeUndefined();
         expect(p.government).toBeUndefined();
       }
-    v.tiles.forEach((t) => {
-      if (t && t.o !== 0) expect(t.c ?? t.w).toBeUndefined();
+    const mine = new Set(v.units.filter((u) => u.owner === 0).map((u) => u.at));
+    v.tiles.forEach((t, i) => {
+      if (!t || t.o === 0) return;
+      expect(t.c).toBeUndefined();
+      // Where one of your own Workers builds a road on land nobody owns, you see how far it is.
+      if (t.o !== undefined || !mine.has(i)) expect(t.w).toBeUndefined();
     });
   });
 
