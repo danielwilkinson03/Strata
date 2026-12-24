@@ -23,7 +23,7 @@ def field(x, y, w, d, turn, mat, rows, tall, seed):
         for i in range(steps):
             b = j * (steps + 1) + i
             faces.append((b, b + 1, b + steps + 2, b + steps + 1))
-    custom(verts, faces, soil)
+    custom(verts, faces, soil, facing=(0, 0, 1))
     gap = d / rows
     for r in range(rows):
         v = -d / 2 + gap * (r + 0.5)
@@ -35,7 +35,7 @@ def field(x, y, w, d, turn, mat, rows, tall, seed):
         for i in range(steps):
             b = i * 3
             faces += [(b, b + 3, b + 4, b + 1), (b + 1, b + 4, b + 5, b + 2)]
-        custom(verts, faces, mat)
+        custom(verts, faces, mat, facing=(0, 0, 1))
 
 
 def farm():

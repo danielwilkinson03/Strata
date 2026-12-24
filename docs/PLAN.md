@@ -33,6 +33,11 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | What do raiders do? | They come from camps in unclaimed land, wreck farms and sack cities for gold, but never hold a city. They never take the settlers of a country with no city. |
 | How are towns won over? | Gifts of gold, or clearing raider camps nearby. Standing 25 makes a friend, and the best friend with at least 60 is its one ally. A tie changes nothing. When a town falls, everyone who knew it hears the news. |
 | More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
+| What is culture for? | It widens borders, as before, and the same culture also buys policies for the whole country. The government sets how many policies work at once and has strengths of its own. |
+| Changing government | Allowed at any time. The new one takes over when the turn ends, and its own strengths start a few turns later. Countries that have met see each other's government, never their policies or plans. |
+| Beliefs | Practices found in many faiths, such as pilgrimage. The game never names or ranks real religions. Up to 4 per country, and rivals can hold the same ones. |
+| Great people | 52 real people, each once per match. If two countries would get the same one, chance decides. They help at once or settle in a city for good. |
+| Artifacts | 24 real ones lie buried, the same number near each start, and Workers dig them up. 12 more are the works of great artists. They pay only while on display, and go to whoever takes the city. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Each player can choose every hour or only the last hour instead, or none at all. |
 | Do reminders pause overnight? | Yes, from 22:00 to 8:00 on the player's own clock, and one notification follows when that ends. Players can move or switch off these quiet hours, but not cover a whole 12-hour turn. |
@@ -63,6 +68,10 @@ A notification for each new turn, reminders until the player confirms, quiet hou
 
 An iPhone app that builds and plays in the simulator, and a web version for iPhone home screens with sign-in, notifications and play without a connection. Two steps wait for Daniel: putting the web version online (`PUBLISH_WEB` in `tools/online/setup.mjs`), and joining the paid Apple Developer Program if the group ever wants the app itself.
 
+## Done: piece 10, government, culture and artifacts
+
+14 governments, 31 policies, 10 beliefs, 52 great people and 36 treasures, each with its story and source, and the Culture screen.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -79,7 +88,7 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Waits for |
 | --- | --- | --- | --- |
-| 10 | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
+| 10 ✓ | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |

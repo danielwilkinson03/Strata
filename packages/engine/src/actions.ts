@@ -4,22 +4,46 @@
  * against what that player may do and see. A rejected request changes nothing.
  */
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
+import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
+import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, terrainDef } from './content/terrain.ts';
+import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { WONDERS } from './content/wonders.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { atWar, CITY_SPACING, canImprove, canMake, canStudy, isAircraft, itemCost } from './rules.ts';
+import {
+  beliefOptions,
+  effectsOf,
+  governmentOptions,
+  policyOptions,
+  treasureRoom,
+  treasuresIn,
+} from './society.ts';
 import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
-import type { Action, ActionError, ActionResult, City, GameState, Item, Order, Unit } from './types.ts';
+import type {
+  Action,
+  ActionError,
+  ActionResult,
+  City,
+  GameState,
+  Item,
+  Order,
+  Player,
+  Unit,
+} from './types.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { canDig } from './world/digs.ts';
 import { isTown } from './world/owners.ts';
 import { planTown } from './world/towns.ts';
 
@@ -40,6 +64,7 @@ function parseOrder(o: Record<string, unknown>): Order | null {
     case 'upgrade':
       return isKey(UNITS, o.into) ? { do: 'upgrade', into: o.into as UnitTypeId } : null;
     case 'found':
+    case 'dig':
     case 'fortify':
     case 'patrol':
     case 'pillage':
@@ -100,6 +125,32 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'government':
+      if (!(a.government === null || isKey(GOVERNMENTS, a.government))) return null;
+      return { type: 'government', government: a.government as GovernmentId | null };
+    case 'learn-policy':
+      return isKey(POLICIES, a.policy) ? { type: 'learn-policy', policy: a.policy } : null;
+    case 'policies': {
+      if (!Array.isArray(a.active) || a.active.length > POLICY_IDS.length) return null;
+      const active = a.active.filter((id): id is PolicyId => isKey(POLICIES, id));
+      return new Set(active).size === a.active.length ? { type: 'policies', active } : null;
+    }
+    case 'belief':
+      return isKey(BELIEFS, a.belief) ? { type: 'belief', belief: a.belief } : null;
+    case 'person': {
+      if (!isKey(PEOPLE, a.person)) return null;
+      const { person } = a;
+      if (a.use === null) return { type: 'person', person, use: null };
+      if (!isRecord(a.use)) return null;
+      const { do: what, city } = a.use;
+      if (what === 'settle' && isId(city)) return { type: 'person', person, use: { do: what, city } };
+      if (what === 'gift' && (city === null || isId(city)))
+        return { type: 'person', person, use: { do: what, city } };
+      return null;
+    }
+    case 'display':
+      if (!isKey(TREASURES, a.treasure) || !(a.city === null || isId(a.city))) return null;
+      return { type: 'display', treasure: a.treasure, city: a.city };
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -179,6 +230,15 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       unit.pick = action.perk;
       return OK;
     }
+    case 'government':
+    case 'learn-policy':
+    case 'policies':
+    case 'belief':
+    case 'person':
+    case 'display': {
+      const error = planSociety(state, p, action);
+      return error ? no(error) : OK;
+    }
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
@@ -195,6 +255,65 @@ export function applyAction(state: GameState, seat: number, turn: number, action
         if (!list.includes(action.seat)) list.push(action.seat);
       } else if (list.includes(action.seat)) list.splice(list.indexOf(action.seat), 1);
       return OK;
+    }
+  }
+}
+
+type SocietyAction = Extract<
+  Action,
+  { type: 'government' | 'learn-policy' | 'policies' | 'belief' | 'person' | 'display' }
+>;
+
+/** How the country is run. Everything but the place of a treasure waits until the turn ends. */
+function planSociety(state: GameState, p: Player, action: SocietyAction): ActionError | null {
+  const s = p.society;
+  switch (action.type) {
+    case 'government':
+      if (action.government && !governmentOptions(p.techs, s.government).includes(action.government))
+        return 'not-allowed';
+      s.next = action.government;
+      return null;
+    case 'learn-policy':
+      if (!policyOptions(p.techs, s.policies).includes(action.policy)) return 'not-allowed';
+      s.goal = action.policy;
+      return null;
+    case 'policies':
+      if (action.active.some((id) => !s.policies.includes(id))) return 'not-allowed';
+      // Fewer than before is always fine, so a player moving to a smaller government can choose what to drop.
+      if (
+        action.active.length > GOVERNMENTS[s.next ?? s.government].slots &&
+        !(action.active.length < s.chosen.length && action.active.every((id) => s.chosen.includes(id)))
+      )
+        return 'no-room';
+      s.chosen = [...action.active];
+      return null;
+    case 'belief':
+      if (!beliefOptions(s.beliefs).includes(action.belief)) return 'not-allowed';
+      s.belief = action.belief;
+      return null;
+    case 'person': {
+      const guest = s.guests.find((g) => g.id === action.person);
+      if (!guest) return 'not-yours';
+      const { use } = action;
+      const city = use?.city ? state.cities[use.city] : undefined;
+      if (use?.city && city?.owner !== p.seat) return 'not-yours';
+      // An engineer's work goes into something a city is making. Nobody else's gift needs a city.
+      if (use?.do === 'gift' && (PEOPLE[guest.id].kind === 'engineer' ? !city?.making || city.paid : city))
+        return 'not-allowed';
+      guest.use = use && { ...use };
+      return null;
+    }
+    case 'display': {
+      const held = state.treasures[action.treasure];
+      if (held?.owner !== p.seat) return 'not-yours';
+      if (action.city !== null) {
+        const city = state.cities[action.city];
+        if (city?.owner !== p.seat) return 'not-yours';
+        const full = treasuresIn(state, city.id).length >= treasureRoom(city);
+        if (held.city !== city.id && full) return 'no-room';
+      }
+      held.city = action.city;
+      return null;
     }
   }
 }
@@ -219,7 +338,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
-  return used < routeLimit(p.techs, cities) ? null : 'no-routes';
+  return used < routeLimit(p.techs, cities, effectsOf(p.society, state.turn).routes) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
@@ -279,6 +398,9 @@ function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null
         canImprove(tile, order.what, p.techs);
       return fine ? null : 'not-allowed';
     }
+    case 'dig':
+      // Someone standing here can see for themselves whether anything is still buried.
+      return canDig(state, u) ? null : 'not-allowed';
     case 'nuke':
       return checkNuke(state, u, order.to);
     case 'fortify':

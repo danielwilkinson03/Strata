@@ -11,6 +11,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   citizens: 'Citizens',
   buildings: 'Buildings',
   wonders: 'Wonders',
+  culture: 'Culture',
   land: 'Land',
 };
 

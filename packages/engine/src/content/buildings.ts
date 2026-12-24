@@ -17,6 +17,10 @@ export interface BuildingDef {
   slots?: Partial<Record<SpecialistId, number>>;
   /** Extra trade routes for the whole country. */
   routes?: number;
+  /** Faith each turn, towards the country's next belief. */
+  faith?: number;
+  /** Treasures it has room to show. */
+  displays?: number;
   /** Experience of new units trained here. */
   xp?: number;
   needs?: string;
@@ -25,6 +29,7 @@ export interface BuildingDef {
 
 const DEFS = {
   monument: { name: 'Monument', cost: 40, upkeep: 0, yields: { culture: 2 } },
+  shrine: { name: 'Shrine', cost: 45, tech: 'calendar', upkeep: 0, yields: { culture: 1 }, faith: 2 },
   granary: { name: 'Granary', cost: 55, tech: 'pottery', upkeep: 1, yields: { food: 3 } },
   weavers: {
     name: "Weavers' Hall",
@@ -80,6 +85,16 @@ const DEFS = {
     happiness: 1,
     slots: { artist: 1 },
   },
+  temple: {
+    name: 'Temple',
+    cost: 110,
+    tech: 'philosophy',
+    upkeep: 1,
+    yields: { culture: 2 },
+    happiness: 1,
+    faith: 3,
+    needs: 'shrine',
+  },
   aqueduct: { name: 'Aqueduct', cost: 120, tech: 'engineering', upkeep: 1, yields: { food: 4 } },
   caravanserai: { name: 'Caravanserai', cost: 110, tech: 'roads', upkeep: 1, yields: { gold: 2 }, routes: 1 },
   harbour: {
@@ -133,6 +148,15 @@ const DEFS = {
     upkeep: 1,
     yields: { production: 1, culture: 1 },
     happiness: 1,
+  },
+  monastery: {
+    name: 'Monastery',
+    cost: 150,
+    tech: 'heavy-plough',
+    upkeep: 1,
+    yields: { food: 1, science: 2, culture: 1 },
+    faith: 3,
+    needs: 'temple',
   },
   university: {
     name: 'University',
@@ -206,6 +230,7 @@ const DEFS = {
     yields: { culture: 5 },
     happiness: 1,
     slots: { artist: 1 },
+    displays: 2,
   },
   'anatomy-theatre': {
     name: 'Anatomy Theatre',
@@ -216,6 +241,15 @@ const DEFS = {
     needs: 'university',
   },
   bastion: { name: 'Bastion Fort', cost: 260, tech: 'star-forts', upkeep: 0, defence: 26, needs: 'castle' },
+  museum: {
+    name: 'Museum',
+    cost: 280,
+    tech: 'scientific-method',
+    upkeep: 2,
+    yields: { culture: 3 },
+    slots: { artist: 1 },
+    displays: 3,
+  },
   academy: {
     name: 'Scientific Academy',
     cost: 290,
@@ -437,6 +471,7 @@ const DEFS = {
     yields: { science: 5, culture: 10 },
     happiness: 1,
     slots: { artist: 1 },
+    displays: 2,
   },
   'chip-plant': {
     name: 'Chip Plant',

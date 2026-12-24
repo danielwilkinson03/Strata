@@ -19,6 +19,9 @@ uv pip install --python /opt/blender/bin/python bpy==5.3.1 pillow
 Each model is saved to `packages/app/src/map/models/<name>.glb`, and a picture of it to `shots/models/<name>.png`.
 **Open the picture and look at it.** Fix what looks wrong before going on.
 
+`/opt/blender/bin/python art/blender/backs.py <files.glb>` finds surfaces facing the wrong way. The map leaves
+them out, so they show as holes, but the picture hides them. Keep it under 1%.
+
 Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.html?turn=90&all&zoom=1.7`.
 - `unit=tank` shows that unit in every movement (`clip=walk`, `attack` or `die`), `sampler` puts every
   improvement round the city, and `props=wonders/colosseum,natural/uluru` stands models on nearby tiles.
@@ -86,7 +89,7 @@ One model has one material and at most 32 bones. No see-through parts: glass is 
 ## Movement
 Units need four clips, which `save` takes as name to (seconds, pose function):
 - `idle` and `walk` loop, so the last pose equals the first. `attack` ends as it began. `die` stays as it ends.
-- Lengths: idle 2 to 3 seconds, walk 0.8 to 1.1, attack 0.9 to 1.3, die 1.2 to 1.5.
+- Lengths: idle 2 to 3 seconds, walk 0.8 to 1.1, attack 0.9 to 1.3 (1.5 for siege engines), die 1.2 to 1.5.
 - `info={"count": 4, "hit": 0.42, "space": 1.25}`: figures in the unit, how far into the attack the blow or shot
   lands, and metres between figures.
 - People use `people.py` (`body`, clothes, `keyed`, `wave`, `march`, `fall`). `warrior` is the example.

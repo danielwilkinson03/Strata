@@ -9,10 +9,13 @@ import {
   type Jobs,
   MOODS,
   ownerLook,
+  PEOPLE,
+  paceOf,
   SETTINGS,
   SPECIALIST_IDS,
   SPECIALISTS,
   specialistYields,
+  TREASURES,
   tradePartners,
   tradeRange,
   type View,
@@ -83,7 +86,11 @@ export function CityCard(props: {
         {own.making && cost ? (
           <Progress
             share={own.paid ? 1 : done / cost}
-            note={own.paid ? 'paid for, ready next turn' : turnsLeft(cost, done, own.yields.production)}
+            note={
+              own.paid
+                ? 'paid for, ready next turn'
+                : turnsLeft(cost, done, paceOf(own.yields.production, own.making, view.you.making))
+            }
           />
         ) : (
           <span className="note">Spare production becomes gold</span>
@@ -221,7 +228,13 @@ function Build(props: {
                   onClick={() => pick(item)}
                 >
                   <strong>{itemName(item)}</strong>
-                  <span>{turnsLeft(cost, own.stock[item] ?? 0, own.yields.production)}</span>
+                  <span>
+                    {turnsLeft(
+                      cost,
+                      own.stock[item] ?? 0,
+                      paceOf(own.yields.production, item, view.you.making),
+                    )}
+                  </span>
                   <em>{itemBlurb(item)}</em>
                 </button>
                 <button
@@ -268,6 +281,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   people: 'Crowding',
   empire: 'Running many cities',
   war: 'Tired of war',
+  society: 'Government, policies, beliefs',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -422,6 +436,12 @@ function About({ city, own }: { city: ViewCity; own: Own }) {
           note={turnsLeft(own.cultureNeeded, own.culture, own.yields.culture)}
         />
       </div>
+      {own.people.length > 0 && (
+        <p className="note">Home of {own.people.map((id) => PEOPLE[id].name).join(', ')}.</p>
+      )}
+      {own.treasures.length > 0 && (
+        <p className="note">On display: {own.treasures.map((id) => TREASURES[id].name).join(', ')}.</p>
+      )}
       <h4>Buildings: {own.buildings.length}</h4>
       {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}
       {own.buildings.map((b) => (

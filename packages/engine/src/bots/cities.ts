@@ -8,7 +8,7 @@ import { parseItem } from '../rules.ts';
 import type { Action, Item, View, ViewCity } from '../types.ts';
 
 const WEIGHT: Yields = { food: 1.6, production: 2, gold: 1.1, science: 1.7, culture: 1.1 };
-const worth = (y: Partial<Yields> | undefined): number =>
+export const worth = (y: Partial<Yields> | undefined): number =>
   y ? YIELD_KEYS.reduce((sum, k) => sum + (y[k] ?? 0) * WEIGHT[k], 0) : 0;
 
 /** Happiness matters most when a city is about to become unhappy. */
@@ -34,6 +34,8 @@ export function itemWorth(view: View, city: ViewCity, item: Item): number {
       worth(b.yields) +
       percentWorth(city, b.percent) +
       (b.happiness ?? 0) * happinessWorth(city) +
+      (b.faith ?? 0) * (view.you.society.beliefChoices.length ? 1.6 : 0) +
+      (b.displays ?? 0) * (view.you.society.storage.length ? 5 : 1.2) +
       (b.defence ?? 0) * defence +
       (b.xp ?? 0) * (atWar ? 0.3 : 0.1) +
       (b.routes ?? 0) * 7 +

@@ -3,7 +3,7 @@ import { figure, isCivilian } from './figures.ts';
 import { bright, light, mix, Pen } from './pen.ts';
 import { resource } from './resources.ts';
 
-export type Sign = 'camp' | 'wonder' | 'works';
+export type Sign = 'camp' | 'wonder' | 'works' | 'dig';
 export type Picture = HTMLCanvasElement;
 
 /** Draws each picture once, at the sharpness of the screen, and reuses it. */
@@ -41,7 +41,7 @@ export class Icons {
       else q.poly(shield(1.08), trim).poly(shield(0.96), main, false).poly(shield(0.78), back, false);
       figure(type)(q.at(0, 0.6, 0.66), main, trim);
     });
-  /** Stands in for something that has no model. */
+  /** Marks a place to dig, or stands in for something that has no model. */
   sign = (kind: Sign): Picture =>
     this.get(`sign:${kind}`, 34, (p) => {
       if (kind === 'camp') p.poly([-12, 10, 0, -11, 12, 10], 0x8a3b2a).poly([-4, 10, 0, 0, 4, 10], 0x1d1712);
@@ -54,6 +54,8 @@ export class Icons {
           }),
           0xd9b8ff,
         );
+      else if (kind === 'dig')
+        p.dot(0, 0, 12, 0xf1ddb0).bar([-5, -5, 5, 5], 3.4, 0x6b4a1f).bar([5, -5, -5, 5], 3.4, 0x6b4a1f);
       else p.dot(0, 0, 11, 0xc9a26a).bar([-5, 6, 4, -3], 2.6, 0x7a5434).box(-1, -7.5, 9, 5, 0x9aa4ad, 1);
     });
   resource = (id: string): Picture => this.get(`resource:${id}`, 26, (p) => resource(p.at(0, 0, 0.8), id));
