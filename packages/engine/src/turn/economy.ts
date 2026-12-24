@@ -114,8 +114,9 @@ export function cityReport(
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
   const end = city.route ? state.cities[city.route] : undefined;
   if (end) {
-    const { merchants, society } = empire;
-    addYields(total, routeYields(end.owner !== city.owner, end.size, era, merchants, society.abroad));
+    const { merchants, roads, society } = empire;
+    const foreign = end.owner !== city.owner;
+    addYields(total, routeYields(foreign, end.size, era, merchants, roads.get(city.id), society.abroad));
   }
   total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
   addYields(total, empire.everywhere);

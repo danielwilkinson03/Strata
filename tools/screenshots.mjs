@@ -263,7 +263,7 @@ try {
   await page.evaluate((id) => window.strataTest.open(id), first.id);
   await page.locator('.card').waitFor();
   await page.locator('.card .gold').tap();
-  await page.locator('.sheet .row').first().tap();
+  await page.locator('.sheet button.row').first().tap();
   await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot('29-city-card');
   const buy = page.getByRole('button', { name: /^Buy for/ });
@@ -483,9 +483,13 @@ try {
     const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
     if (at.x < 20 || at.x > 400 || at.y < 330 || at.y > 700) continue;
     await tapTile(tile);
-    await page.getByText('Your land').waitFor();
-    break;
+    await page.waitForTimeout(400);
+    if (await page.getByText('Your land').isVisible()) break;
+    // The flag or name of something nearby was in the way.
+    while (await button('Deselect').isVisible()) await button('Deselect').tap();
+    while (await button('Close').first().isVisible()) await button('Close').first().tap();
   }
+  await page.getByText('Your land').waitFor();
   await shot('26-tile');
   await reopen(() => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));

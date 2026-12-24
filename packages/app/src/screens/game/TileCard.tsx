@@ -6,13 +6,15 @@ import {
   NATURAL_WONDERS,
   ownerLook,
   RESOURCES,
+  ROADS,
   resourceDef,
+  roadOf,
   terrainDef,
   tileYields,
   type View,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { plural } from '../../text.ts';
+import { plural, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
@@ -108,9 +110,10 @@ export function TileCard(props: {
         ))}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
       {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
+      {tile.rd && <p>{ROADS[roadOf(tile.rd)].name}</p>}
       {tile.w && (
         <p>
-          {IMPROVEMENTS[tile.w.i].name} ready after {plural(tile.w.left, 'turn')} of work
+          {workName(tile.w.i)} ready after {plural(tile.w.left, 'turn')} of work
         </p>
       )}
       <p>

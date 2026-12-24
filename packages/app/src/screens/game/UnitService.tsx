@@ -133,7 +133,9 @@ export function ServiceOrders({
   if (def.kind !== 'military') return null;
   const tile = view.tiles[unit.at]!;
   const offer = upgradeOffer(view, unit);
-  const canPillage = def.domain === 'land' && !!tile.i && tile.o !== undefined && enemiesOf(view).has(tile.o);
+  const wreckable = !!tile.i || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
+  const canPillage =
+    def.domain === 'land' && wreckable && tile.o !== undefined && enemiesOf(view).has(tile.o);
   return (
     <>
       {def.domain === 'air' && def.guardsAir && (

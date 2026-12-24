@@ -128,7 +128,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Great Reservoirs',
     story:
       'The Khmer dug vast rectangular reservoirs called barays, some about 8 km long. Historians still debate whether they watered the fields or stood for the Sea of Creation.',
-    effects: { land: [{ on: 'river-farms', yields: { food: 1, culture: 1 } }], growth: 10 },
+    effects: { land: [{ on: 'river-farms', yields: { food: 1, gold: 1, culture: 1 } }], growth: 10 },
     sources: wiki('Baray'),
   },
   maya: {

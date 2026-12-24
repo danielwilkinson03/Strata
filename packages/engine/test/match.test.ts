@@ -133,6 +133,15 @@ describe('saved matches', () => {
     expect(s.turn).toBe(from + 3);
   });
 
+  it('lays roads in a match that began without them', () => {
+    const file = new URL('./fixtures/match-v11.json.gz', import.meta.url);
+    const s = deserialize(gunzipSync(readFileSync(file)).toString());
+    expect(s.tiles.some((t) => t.rd)).toBe(false);
+    for (const p of s.players) p.kind = 'bot';
+    for (let i = 0; i < 12; i++) endTurn(s);
+    expect(s.tiles.some((t) => t.rd)).toBe(true);
+  });
+
   it('keeps research that was chosen before the technology tree changed', () => {
     const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());

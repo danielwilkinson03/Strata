@@ -59,6 +59,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.i) out.i = memory.i;
   if (memory.o !== undefined) out.o = memory.o;
   if (memory.x) out.x = memory.x;
+  if (memory.rd) out.rd = memory.rd;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -156,14 +157,14 @@ export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
   const over = !!state.ending;
+  const standing = new Set(Object.values(state.units).flatMap((u) => (u.owner === seat ? [u.at] : [])));
   const tiles = state.tiles.map((tile, i) => {
     const out = knownTile(state, seat, i);
     if (!out) return null;
     if (seen[i]) out.v = 1;
-    if (tile.o === seat) {
-      if (tile.c) out.c = tile.c;
-      if (tile.w) out.w = { ...tile.w };
-    }
+    if (tile.o === seat && tile.c) out.c = tile.c;
+    // Workers may build roads on land nobody owns.
+    if (tile.w && (tile.o === seat || (tile.o === undefined && standing.has(i)))) out.w = { ...tile.w };
     return out;
   });
 
