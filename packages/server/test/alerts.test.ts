@@ -132,6 +132,59 @@ it('still tells a player if the server stopped before it could', async () => {
   expect(to('eve').map((m) => m.notification.title)).toEqual(['Turn 2: your move']);
 });
 
+it('waits longer each time when a turn cannot finish, and tells the others when one account fails', async () => {
+  const id = await newMatch('jo', 'kit');
+  await deliver('jo', 'kit');
+  sent = [];
+  const match = bindings.MATCHES.getByName(id);
+  await runInDurableObject(match, async (object, state) => {
+    const inside = object as unknown as {
+      room: { advance(): boolean; act(uid: string, r: object): unknown };
+      env: Env;
+      alarm(): Promise<void>;
+    };
+    const { advance } = inside.room;
+    inside.room.advance = () => {
+      throw new Error('test: the turn cannot finish');
+    };
+    for (const who of ['jo', 'kit'])
+      inside.room.act(`dev:${who}`, { id: `confirm-${who}`, turn: 1, action: { type: 'confirm' } });
+    await inside.alarm();
+    expect(await state.storage.getAlarm()).toBeGreaterThan(Date.now() + 3_000);
+    inside.room.advance = advance;
+
+    const real = inside.env;
+    const USERS = {
+      getByName: (uid: string) => {
+        if (uid === 'dev:jo') throw new Error('test: this account is not answering');
+        return real.USERS.getByName(uid);
+      },
+    } as unknown as Env['USERS'];
+    inside.env = { ...real, USERS };
+    await inside.alarm();
+    inside.env = real;
+    // Books another try for the one it missed, long before the turn runs out.
+    expect(await state.storage.getAlarm()).toBeLessThan(Date.now() + 5 * 60_000);
+  });
+  await deliver('kit');
+  expect(sent.map((m) => m.fid)).toEqual([PHONE('kit')]);
+  await runDurableObjectAlarm(match);
+  await deliver('jo');
+  expect(sent.map((m) => m.fid)).toEqual([PHONE('kit'), PHONE('jo')]);
+});
+
+it('looks again when quiet hours are switched off, even if it had given up on this turn', async () => {
+  await newMatch('liv');
+  await deliver('liv');
+  await runInDurableObject(user('liv'), (_, state) => {
+    state.storage.sql.exec('UPDATE watched SET next = NULL, last = 1');
+  });
+  sent = [];
+  await call('liv', '/alerts', { quiet: null });
+  await deliver('liv');
+  expect(to('liv')).toHaveLength(1);
+});
+
 it('keeps trying while Google is unreachable, and forgets phones without the app', async () => {
   await newMatch('fin');
   trouble[PHONE('fin')] = { status: 503, body: {} };

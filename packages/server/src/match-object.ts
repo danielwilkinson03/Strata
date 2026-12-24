@@ -94,6 +94,8 @@ export class MatchObject extends DurableObject<Env> {
   private readonly store: SqlStore;
   private lastAt = 0;
   private failures = 0;
+  /** After a turn failed to finish, the earliest moment to try again. */
+  private retryAt = 0;
   private telling = false;
   private untold = 0;
 
@@ -172,10 +174,12 @@ export class MatchObject extends DurableObject<Env> {
     } catch (error) {
       // Nothing half-done was saved. The player's own action already was, so try the rest again shortly.
       console.error('Turn could not finish, will retry', error);
-      void this.ctx.storage.setAlarm(Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000));
+      this.retryAt = Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000);
+      this.bookAlarm();
       return;
     }
     this.failures = 0;
+    this.retryAt = 0;
     this.bookAlarm();
     for (const ws of this.ctx.getWebSockets()) {
       const { uid } = ws.deserializeAttachment() as Attachment;
@@ -185,7 +189,8 @@ export class MatchObject extends DurableObject<Env> {
   }
 
   private bookAlarm(): void {
-    const next = this.room.nextWake();
+    const wake = this.room.nextWake();
+    const next = wake === null ? null : Math.max(wake, this.retryAt);
     // Also wakes for a player who has not been told about their turn yet, in case the server stops first.
     const retell = this.news().length > 0 ? Date.now() + RETELL_MS * 2 ** Math.min(this.untold, 6) : null;
     if (next === null && retell === null) void this.ctx.storage.deleteAlarm();
@@ -212,17 +217,18 @@ export class MatchObject extends DurableObject<Env> {
     if (this.telling) return;
     this.telling = true;
     try {
-      for (let news = this.news(); news.length > 0; news = this.news()) {
-        const match = this.room.summaryFor(news[0]!.uid)!.id;
-        for (const { uid, about } of news) {
-          await this.env.USERS.getByName(uid).hear(match);
-          this.store.write('told', JSON.stringify({ ...this.told(), [uid]: about }));
-        }
-      }
-      this.untold = 0;
-    } catch (error) {
-      this.untold++;
-      console.error('A player could not be told, will retry', error);
+      let failed = false;
+      // Goes round again if a new turn starts meanwhile, but leaves anyone it could not reach for later.
+      for (let news = this.news(); news.length > 0 && !failed; news = this.news())
+        for (const { uid, about } of news)
+          try {
+            await this.env.USERS.getByName(uid).hear(this.room.summaryFor(uid)!.id);
+            this.store.write('told', JSON.stringify({ ...this.told(), [uid]: about }));
+          } catch (error) {
+            failed = true;
+            console.error('A player could not be told, will retry', error);
+          }
+      this.untold = failed ? this.untold + 1 : 0;
     } finally {
       this.telling = false;
     }

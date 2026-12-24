@@ -18,7 +18,11 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const FAILED = 'Could not switch on notifications. Check your connection and try again.';
 
 /** Asks for permission. Shown where players wait for each other, until they have answered. */
-export function OfferNotifications({ alerts }: { alerts: PhoneAlerts }) {
+export function OfferNotifications(props: {
+  alerts: PhoneAlerts;
+  onAnswer?: (permission: Permission) => void;
+}) {
+  const { alerts, onAnswer } = props;
   const [permission, setPermission] = useState<Permission | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => {
@@ -34,7 +38,13 @@ export function OfferNotifications({ alerts }: { alerts: PhoneAlerts }) {
         className="big quiet"
         onClick={() => {
           setProblem('');
-          void alerts.turnOn().then(setPermission, () => setProblem(FAILED));
+          void alerts.turnOn().then(
+            (answer) => {
+              setPermission(answer);
+              onAnswer?.(answer);
+            },
+            () => setProblem(FAILED),
+          );
         }}
       >
         Turn on notifications
@@ -104,7 +114,7 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
         </button>
         <h2>Notifications</h2>
       </header>
-      {permission === 'ask' && <OfferNotifications alerts={alerts} />}
+      {permission === 'ask' && <OfferNotifications alerts={alerts} onAnswer={setPermission} />}
       {permission === 'denied' && (
         <p>
           Your phone is blocking notifications from Strata. To allow them, open your phone’s settings, then

@@ -53,8 +53,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
       pathname,
     );
   if (!route) return fail('not-found', 404);
-  // An app with other rules could show nonsense or crash, so it is told to update before anything else.
-  if (env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION) return fail('update-needed', 426);
+  // An app with other rules could show nonsense or crash, so it is told to update before anything else. It can
+  // still sign its phone out of notifications.
+  if (!route[1] && env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION)
+    return fail('update-needed', 426);
   const account = await whoIs(request, env);
   if (!account) return fail('sign-in-needed', 401);
   const { uid } = account;

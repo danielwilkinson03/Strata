@@ -7,6 +7,7 @@ import {
   DEFAULT_CHOICES,
   type Heard,
   type Note,
+  OVER,
   type Pace,
   plan,
   type Quiet,
@@ -90,7 +91,7 @@ export class UserObject extends DurableObject<Env> {
     if (Object.keys(choices).length > 0) {
       this.write('alerts', { ...this.choices(), ...choices });
       // Look at every waiting match again, because the times may have changed.
-      sql.exec('UPDATE watched SET asked = asked + 1, next = ? WHERE next IS NOT NULL', Date.now());
+      sql.exec('UPDATE watched SET asked = asked + 1, next = ? WHERE about IS NOT ?', Date.now(), OVER);
     }
     if (forget) sql.exec('DELETE FROM phones WHERE id = ?', forget);
     if (phone) {

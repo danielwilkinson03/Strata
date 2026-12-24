@@ -114,6 +114,7 @@ export class PhoneAlerts {
   /** The time zone the server was last told, once this phone is signed up. */
   private told: string | null = null;
   private syncing: Promise<void> | null = null;
+  private leaving = false;
 
   constructor(
     testName: string | null,
@@ -138,6 +139,7 @@ export class PhoneAlerts {
    * when nothing changed. Call it often: a failed try is repeated by the next call.
    */
   sync(): Promise<void> {
+    if (this.leaving) return Promise.resolve();
     this.syncing ??= this.signUp().finally(() => {
       this.syncing = null;
     });
@@ -154,20 +156,26 @@ export class PhoneAlerts {
   }
 
   /**
-   * Before signing out: the next person to use this phone must not get this player's notifications. Either
-   * the server or Google forgetting the phone is enough. Throws if neither could be reached.
+   * Before signing out: the next person to use this phone must not get this player's notifications. The phone
+   * keeps its address, so the server has to forget it. Throws if the server could not be reached.
    */
   async forget(): Promise<void> {
-    const phone = recall<string | null>('phone', null);
-    if (!phone) return;
-    const [server, google] = await Promise.allSettled([
-      this.client.alerts({ forget: phone }),
-      this.phone.unregister(),
-    ]);
-    if (google.status === 'rejected' && !(server.status === 'fulfilled' && server.value.ok))
-      throw new Error('Not connected');
-    this.told = null;
-    remember('phone', null);
+    this.leaving = true;
+    try {
+      // A sign-up still on its way could otherwise arrive last and undo this.
+      await this.syncing?.catch(() => {});
+      const phone = recall<string | null>('phone', null);
+      if (!phone) return;
+      const reply = await this.client.alerts({ forget: phone });
+      // Someone the server no longer accepts is not notified either, and must still be able to sign out.
+      if (!reply.ok && reply.error !== 'not-invited' && reply.error !== 'sign-in-needed')
+        throw new Error(reply.error);
+      await this.phone.unregister().catch(() => {});
+      this.told = null;
+      remember('phone', null);
+    } finally {
+      this.leaving = false;
+    }
   }
 
   choices = (change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> => this.client.alerts(change);

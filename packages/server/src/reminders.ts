@@ -123,13 +123,16 @@ export function quietUntil({ quiet, zone }: Choices, now: number): number | null
   return Math.floor(now / MINUTE) * MINUTE + (length - since) * MINUTE;
 }
 
+/** What `newsKey` calls the end of a match, after which there is no more news. */
+export const OVER = 'over';
+
 /**
  * Names the thing a player should hear about, or null if nothing needs them. It changes with every new turn,
  * and when a paused match starts moving again.
  */
 export function newsKey(s: Summary): string | null {
   if (s.away) return null;
-  if (s.status === 'finished') return 'over';
+  if (s.status === 'finished') return OVER;
   return s.yourMove ? `${s.turn}.${s.deadline}` : null;
 }
 
