@@ -557,7 +557,7 @@ def stealth_bomber():
 # inside. https://en.wikipedia.org/wiki/Fat_Man  It stands on a trolley, as it did when it was made ready on Tinian.
 # https://www.atomicarchive.com/media/photographs/tinian/fat-man.html
 def atomic_bomb():
-    s = 1.22
+    s = 1.02
     r, mid = 0.8, 1.42
     axles = {"front": -0.95, "back": 0.95}
     rig = bones(s, body=(None, (0, 0, 0.3)), bomb=("body", (0, 0, mid)), **{k: ("body", (0, y, 0.3)) for k, y in axles.items()})
