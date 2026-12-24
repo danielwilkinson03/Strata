@@ -121,7 +121,8 @@ interface Film {
   /** It waits for a playback to end, then for the models, and then it runs. */
   state: 'wait' | 'load' | 'run';
   at: number;
-  held: number;
+  /** When it began to load. Real time, because a phone that struggles must not wait any longer. */
+  since: number;
   frames: number;
   stage: Stage | null;
   /** The next puff of dust. */
@@ -395,7 +396,7 @@ export class MapView {
   }
   /** Films a wonder being built, as soon as any playback is over. Call `stop` to go back to the map. */
   startFilm(wonder: WonderId, tell: (step: FilmStep) => void): { skip: () => void; stop: () => void } {
-    const film: Film = { wonder, tell, state: 'wait', at: 0, held: 0, frames: 0, stage: null, puff: 0 };
+    const film: Film = { wonder, tell, state: 'wait', at: 0, since: 0, frames: 0, stage: null, puff: 0 };
     this.film = film;
     this.wake();
     // A map that cannot draw must not keep the player waiting.
@@ -440,6 +441,7 @@ export class MapView {
     if (film.state === 'wait') {
       if (this.veil < 1) return;
       film.state = 'load';
+      film.since = performance.now();
       this.items.clear();
       this.redraw();
       film.tell('dark');
@@ -447,7 +449,7 @@ export class MapView {
     const star = this.library.get(`wonders/${film.wonder}`);
     const scaffold = this.library.get(SCAFFOLD);
     if (film.state === 'load') {
-      film.held += ms;
+      const held = performance.now() - film.since;
       const put = this.starCopy(film.wonder);
       if (star && put && !film.stage) {
         const tall = star.tall * put.scale;
@@ -457,8 +459,11 @@ export class MapView {
         this.drawnFrom = null;
       }
       const all = scaffold && this.library.ready;
-      if (star && film.stage && (all || film.held > MOMENT_MS)) film.frames++;
-      if (film.held > FILM_MS && !film.stage) film.tell('failed');
+      if (star && film.stage && (all || held > MOMENT_MS)) film.frames++;
+      if (held > FILM_MS && !film.stage) {
+        film.tell('failed');
+        return;
+      }
       // A few pictures are drawn in the dark first, because the first ones take a phone the longest.
       if (film.frames > 4) {
         film.state = 'run';
