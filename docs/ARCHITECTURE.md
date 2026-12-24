@@ -6,7 +6,7 @@
 | `packages/engine` | The rules, as plain TypeScript with no server or screen code. |
 | `packages/match` | One match from lobby to final score: seats, saving, the 12-hour turn limit, moving to the next turn. |
 | `packages/server` | A Cloudflare Worker. Checks sign-in and gives each match its own small database (a Durable Object). |
-| `packages/app` | The phone app: React screens and a PixiJS map, wrapped by Capacitor for Android and iPhone. |
+| `packages/app` | The phone app: React screens and a 3D map drawn with Three.js, wrapped by Capacitor for Android and iPhone. |
 | `tools` | Bot simulations, automatic play-throughs with screenshots, save fixtures. |
 
 One language and one set of rules everywhere means the server, the bots and the app's previews cannot disagree. Cloudflare was chosen because its free plan needs no card, does not go to sleep, and can restore a database to any moment in the last 30 days.
@@ -38,10 +38,28 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
+## Drawing the map
+Everything is in `packages/app/src/map`, and works only from the view the player was sent.
+
+- `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
+- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands.
+- `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
+- `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. It lowers the sharpness by itself when frames come too slowly, draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
+
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
 - `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.
 - The owner is the account whose address is in the `OWNER_EMAIL` secret. Only the owner sees the list or removes people. A removed person is disconnected at once, and a bot plays their seats.
+
+## Turn notifications
+1. After each step, `MatchObject` works out who has something new: a turn to play, or the end of the match. It tells that player's `UserObject` and notes that it did. If the server stops in between, the match's alarm does it again.
+2. `UserObject` keeps the player's phones and choices, and books its own alarm. When that rings it asks the match for the latest, so nobody is reminded about a turn they have confirmed.
+3. `reminders.ts` decides whether to send, when to look again and what to say. It has no side effects, so change timings and wording there.
+4. `push.ts` hands the message to Firebase, which delivers it to the phone. In the app, `online/alerts.ts` signs the phone up.
+
+A notification shows on a locked phone and passes through Google, so it only says what everyone in the match knows: the turn, the time left and the players' names. Everyone hears about a new turn at the same moment.
+
+Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
 
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
@@ -51,7 +69,7 @@ Both sides are built with `rules-version.mjs`, a code that changes whenever `pac
 | GitHub secret | What for |
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Updating the server |
-| `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings, and filing backups |
+| `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings, sending notifications, and filing backups |
 | `OWNER_EMAIL` | Who runs the group |
 | `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. The key that locks the backups is also made from it. |
 
