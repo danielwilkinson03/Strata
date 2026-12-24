@@ -409,7 +409,7 @@ def tank():
     flames(m, "flash", 0.62)
     blast(m, 0.8)
     save("units/tank", m.rig, tank_clips(m, (0, -2.5, 1.46), ((0.42, 0.55, -0.02), (9, 17, 38)), pitch * 6, 0.33, 6),
-         texture=896, limit=5600, info={"count": 2, "hit": 0.34, "space": 2.3})
+         texture=1024, limit=6500, info={"count": 2, "hit": 0.34, "space": 2.3})
 
 
 def modern_tank():
@@ -477,7 +477,7 @@ def modern_tank():
     flames(m, "flash", 0.62)
     blast(m, 0.8)
     save("units/modern-tank", m.rig, tank_clips(m, (0, -2.8, 1.24), ((-0.4, 0.5, 0.02), (-8, -14, -34)), pitch * 7, 0.26, 4),
-         texture=832, limit=4700, info={"count": 2, "hit": 0.34, "space": 2.35})
+         texture=1024, limit=6500, info={"count": 2, "hit": 0.34, "space": 2.35})
 
 
 def robotic_tank():
@@ -533,7 +533,7 @@ def robotic_tank():
         tube([at, at + V((math.cos(a) * 0.45, -0.25, math.sin(a) * 0.45))], [0.09, 0.004], light("#54d8ff"), "flash", 4)
     blast(m, 0.75)
     save("units/robotic-tank", m.rig, tank_clips(m, (0, -2.34, 1.42), ((0.35, 0.5, -0.12), (6, 16, 44)), pitch * 7, 0.2, 5),
-         texture=800, limit=4500, info={"count": 2, "hit": 0.34, "space": 2.4})
+         texture=1024, limit=6500, info={"count": 2, "hit": 0.34, "space": 2.4})
 
 
 # ---- Launchers ----
@@ -647,7 +647,7 @@ def rocket_artillery():
         }, bursting(t, "root", 0.6, 1.75, y=0.45))
 
     save("units/rocket-artillery", m.rig, {"idle": (2.6, idle), "walk": (0.9, walk), "attack": (1.3, attack), "die": (1.4, die)},
-         texture=896, limit=5600, info={"count": 1, "hit": 0.36})
+         texture=1024, limit=6500, info={"count": 1, "hit": 0.36})
 
 
 def missile_launcher():
@@ -774,7 +774,7 @@ def missile_launcher():
         }, bursting(t, "root", 0.6, 1.9))
 
     save("units/missile-launcher", m.rig, {"idle": (3.0, idle), "walk": (1.0, walk), "attack": (1.3, attack), "die": (1.4, die)},
-         texture=896, limit=5200, info={"count": 1, "hit": 0.36})
+         texture=1024, limit=6500, info={"count": 1, "hit": 0.36})
 
 
 # ---- Helicopter ----
