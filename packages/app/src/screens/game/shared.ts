@@ -21,6 +21,8 @@ export type Panel =
   | { at: 'country' }
   | { at: 'rivals'; tab?: RivalsTab }
   | { at: 'talk'; seat: number }
+  /** `to` is a seat. Left out, it opens on whatever is new. */
+  | { at: 'chat'; to?: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'news'; since: number; away?: boolean }
@@ -41,7 +43,7 @@ export interface Place {
 }
 
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order);
+  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;

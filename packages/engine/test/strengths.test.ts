@@ -196,13 +196,14 @@ describe('a match that began before countries had strengths', () => {
 describe('abilities', () => {
   it('make some land better, both for the city and on the player’s screen', () => {
     const { land } = ABILITIES.inca.effects;
-    expect(tileYields({ t: 'plains', h: 1 }, [], land).food).toBe(
-      tileYields({ t: 'plains', h: 1 }, []).food + 1,
+    expect(tileYields({ t: 'plains', h: 1, i: 'mine' }, [], land).food).toBe(
+      tileYields({ t: 'plains', h: 1, i: 'mine' }, []).food + 1,
     );
+    expect(tileYields({ t: 'plains', h: 1 }, [], land).food).toBe(tileYields({ t: 'plains', h: 1 }, []).food);
     expect(tileYields({ t: 'mountain' }, [], land).food).toBe(0);
     const hills = (civ: CivId) => {
       const { state } = realm(civ);
-      for (const i of [999, 1001]) state.tiles[i]!.h = 1;
+      for (const i of [999, 1001]) Object.assign(state.tiles[i]!, { h: 1, i: 'mine' });
       return report(state).yields.food;
     };
     expect(hills('inca')).toBe(hills('egypt') + 2);
@@ -340,5 +341,22 @@ describe('abilities', () => {
       expect(least).toBe(plain[0]);
       expect(most).toBeGreaterThan(plain[1]);
     }
+  });
+
+  it('fit in the lists of what cities make next', () => {
+    const { state, ann, a } = realm('rome');
+    ann.techs = [...TECH_IDS];
+    a.buildings = [];
+    // As a match from before countries had buildings of their own would have saved it.
+    Object.assign(a, { making: 'building:walls', queue: ['building:market', 'unit:swordsman'] });
+    endTurn(state);
+    expect(a.queue).toEqual(expect.arrayContaining(['building:forum']));
+    expect(a.queue).not.toContain('building:market');
+    // What needs a Market can follow a Forum.
+    Object.assign(a, { making: 'building:forum', queue: [] });
+    const after = BUILDING_IDS.filter((b) => BUILDINGS[b].needs === 'market' && !BUILDINGS[b].civ);
+    expect(after.length).toBeGreaterThan(0);
+    const { later } = viewFor(state, 0).cities.find((c) => c.own)!.own!;
+    for (const b of after) expect(later.map((l) => l.item)).toContain(`building:${b}`);
   });
 });

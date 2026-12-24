@@ -21,7 +21,19 @@ import { PROJECTS } from './content/victories.ts';
 import { WONDERS } from './content/wonders.ts';
 import { type Deal, pactBetween, type Terms } from './diplomacy.ts';
 import { disc, distance, inGrid } from './hex.ts';
-import { atWar, CITY_SPACING, canImprove, canMake, canStudy, isAircraft, itemCost } from './rules.ts';
+import { fitsList, followList, LIST_LIMIT } from './queue.ts';
+import {
+  atWar,
+  autoTask,
+  CITY_SPACING,
+  canImprove,
+  canMake,
+  canStudy,
+  firstStep,
+  isAircraft,
+  itemCost,
+  pathTo,
+} from './rules.ts';
 import {
   beliefOptions,
   effectsOf,
@@ -33,6 +45,7 @@ import {
 import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
+import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
@@ -59,6 +72,18 @@ const isCount = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1e6;
 const isKey = <T extends object>(table: T, v: unknown): v is keyof T & string =>
   typeof v === 'string' && Object.hasOwn(table, v);
+
+function isItem(v: unknown): v is Item {
+  if (typeof v !== 'string') return false;
+  const [kind, id, extra] = v.split(':');
+  return (
+    extra === undefined &&
+    ((kind === 'unit' && isKey(UNITS, id)) ||
+      (kind === 'building' && isKey(BUILDINGS, id)) ||
+      (kind === 'wonder' && isKey(WONDERS, id)) ||
+      (kind === 'project' && isKey(PROJECTS, id)))
+  );
+}
 
 function parseOrder(o: Record<string, unknown>): Order | null {
   switch (o.do) {
@@ -115,17 +140,18 @@ export function parseAction(a: unknown): Action | null {
   switch (a.type) {
     case 'research':
       return isKey(TECHS, a.tech) ? { type: 'research', tech: a.tech as TechId } : null;
+    case 'goal':
+      if (!(a.tech === null || isKey(TECHS, a.tech))) return null;
+      return { type: 'goal', tech: a.tech as TechId | null };
     case 'produce': {
       if (!isId(a.city)) return null;
       if (a.item === null) return { type: 'produce', city: a.city, item: null };
-      if (typeof a.item !== 'string') return null;
-      const [kind, id, extra] = a.item.split(':');
-      const known =
-        (kind === 'unit' && isKey(UNITS, id)) ||
-        (kind === 'building' && isKey(BUILDINGS, id)) ||
-        (kind === 'wonder' && isKey(WONDERS, id)) ||
-        (kind === 'project' && isKey(PROJECTS, id));
-      return known && extra === undefined ? { type: 'produce', city: a.city, item: a.item as Item } : null;
+      return isItem(a.item) ? { type: 'produce', city: a.city, item: a.item } : null;
+    }
+    case 'queue': {
+      const { city, items } = a;
+      if (!isId(city) || !Array.isArray(items) || items.length > LIST_LIMIT) return null;
+      return items.every(isItem) ? { type: 'queue', city, items: [...items] } : null;
     }
     case 'order': {
       if (!isId(a.unit)) return null;
@@ -133,6 +159,8 @@ export function parseAction(a: unknown): Action | null {
       const order = isRecord(a.order) ? parseOrder(a.order) : null;
       return order && { type: 'order', unit: a.unit, order };
     }
+    case 'automate':
+      return isId(a.unit) && typeof a.on === 'boolean' ? { type: 'automate', unit: a.unit, on: a.on } : null;
     case 'promote':
       if (!isId(a.unit) || !(a.perk === null || isKey(PERKS, a.perk))) return null;
       return { type: 'promote', unit: a.unit, perk: a.perk as PerkId | null };
@@ -232,12 +260,31 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (!canStudy(p, action.tech)) return no('not-allowed');
       p.research = action.tech;
       return OK;
+    case 'goal': {
+      const { tech } = action;
+      if (tech && p.techs.includes(tech)) return no('not-allowed');
+      p.goal = tech;
+      // Anything already being studied for this goal is as good a start as any.
+      if (tech && !(p.research && pathTo(tech, p.techs).includes(p.research)))
+        p.research = firstStep(tech, p.techs, state.speed) ?? p.research;
+      return OK;
+    }
     case 'produce': {
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');
       if (action.item && !canMake(state, city, action.item)) return no('not-allowed');
       if (city.making !== action.item) refund(state, city);
       city.making = action.item;
+      // What is being made now is no longer something for later.
+      if (!action.item?.startsWith('unit:')) city.queue = city.queue.filter((i) => i !== action.item);
+      return OK;
+    }
+    case 'queue': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      if (!fitsList(state, city, action.items)) return no('not-allowed');
+      city.queue = [...action.items];
+      followList(state, city);
       return OK;
     }
     case 'buy': {
@@ -276,7 +323,25 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = action.order && checkOrder(state, unit, action.order);
       if (error) return no(error);
       unit.order = action.order;
+      delete unit.auto;
       return OK;
+    }
+    case 'automate': {
+      const unit = state.units[action.unit];
+      if (unit?.owner !== seat) return no('not-yours');
+      if (!action.on) {
+        if (unit.auto) unit.order = null;
+        delete unit.auto;
+        return OK;
+      }
+      if (!autoTask(unit.type)) return no('not-allowed');
+      if (unit.auto) return OK;
+      const { order } = unit;
+      unit.auto = true;
+      if (!orderAuto(state, seat, [unit]).length) return OK;
+      delete unit.auto;
+      unit.order = order;
+      return no('all-explored');
     }
     case 'promote': {
       const unit = state.units[action.unit];
@@ -467,7 +532,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
-function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null {
+export function checkOrder(state: GameState, u: Unit, order: Order): ActionError | null {
   const def = UNITS[u.type];
   const p = state.players[u.owner]!;
   const tile = state.tiles[u.at]!;

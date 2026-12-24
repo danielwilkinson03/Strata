@@ -29,6 +29,7 @@ export * from './diplomacy.ts';
 export * from './hex.ts';
 export * from './match.ts';
 export * from './preview.ts';
+export * from './queue.ts';
 export * from './rng.ts';
 export * from './rules.ts';
 export * from './save.ts';

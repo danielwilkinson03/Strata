@@ -1,7 +1,16 @@
-import { ERAS, researchCost, TECHS, type TechId, techDef, type View } from '@strata/engine';
+import {
+  ERAS,
+  firstStep,
+  pathTo,
+  researchCost,
+  TECHS,
+  type TechId,
+  techDef,
+  type View,
+} from '@strata/engine';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type EntryId, unlockedBy } from '../../guide/book.ts';
-import { firstStep, layoutTree, pathTo } from '../../guide/tree.ts';
+import { layoutTree } from '../../guide/tree.ts';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Progress, Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -53,6 +62,22 @@ export function Research({
         <Tree view={view} open={(id) => place.open({ at: 'entry', id })} />
       ) : (
         <>
+          {you.goal && (
+            <div className="goal">
+              <p>
+                <strong>Working towards {TECHS[you.goal].name}</strong>
+                <span>{distanceTo(view, you.goal)} What it needs is studied by itself, step by step.</span>
+              </p>
+              <button type="button" disabled={locked} onClick={() => void send({ type: 'goal', tech: null })}>
+                Stop
+              </button>
+            </div>
+          )}
+          {!you.goal && you.choices.length > 0 && (
+            <p className="note">
+              To plan further ahead, tap a technology in the tree and choose Work towards this.
+            </p>
+          )}
           {!you.choices.length && <p className="note empty">Your people have learned everything there is.</p>}
           {you.choices.map((c) => (
             <div key={c.tech} className="pick">
@@ -107,6 +132,8 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const x = (col: number) => col * (W + GAP) + 0.5;
   const y = (row: number) => row * ROW + TOP;
+  const { goal } = view.you;
+  const way = new Set(goal ? pathTo(goal, view.you.techs) : []);
   // Opens on what the player is working towards now.
   const focus = view.you.research ?? view.you.choices[0]?.tech ?? view.you.techs.at(-1);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the tree opens
@@ -155,13 +182,15 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
               key={tech}
               data-tech={tech}
               data-state={state}
-              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}`}
+              data-way={way.has(tech) || undefined}
+              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}${tech === goal ? ', your goal' : way.has(tech) ? ', on the way to your goal' : ''}`}
               style={{ left: `${x(col)}rem`, top: `${y(row)}rem`, width: `${W}rem`, height: `${H}rem` }}
               onClick={() => open(`tech:${tech}`)}
             >
               {TECHS[tech].name}
               {state === 'known' && <Icon name="done" size={14} />}
               {state === 'studying' && <Icon name="science" size={14} />}
+              {tech === goal && state !== 'studying' && <Icon name="rivals" size={14} />}
             </button>
           );
         })}
@@ -170,7 +199,21 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
   );
 }
 
-/** What a technology's encyclopedia page adds during a match: where you stand, and what to study for it. */
+/** "3 technologies away: about 12 turns at your current pace." */
+function distanceTo(view: View, tech: TechId): string {
+  const { science } = view.you.income;
+  const path = pathTo(tech, view.you.techs);
+  const total = path.reduce((sum, t) => sum + researchCost(t, view.speed) - (view.you.progress[t] ?? 0), 0);
+  const time =
+    science > 0
+      ? `about ${plural(Math.max(1, Math.ceil(total / science)), 'turn')} at your current pace`
+      : 'starts with your first city';
+  return path.length === 1
+    ? `You can study this now: ${time}.`
+    : `${plural(path.length, 'technology', 'technologies')} away: ${time}.`;
+}
+
+/** What a technology's encyclopedia page adds during a match: where you stand, and how to get there. */
 export function studyPanel(
   view: View,
   tech: TechId,
@@ -180,50 +223,59 @@ export function studyPanel(
 ): { extra: ReactNode; foot?: ReactNode } {
   const state = stateOf(view, tech);
   if (state === 'known') return { extra: <p className="status">Your people know this.</p> };
-  const { science } = view.you.income;
-  const left = (t: TechId) => researchCost(t, view.speed) - (view.you.progress[t] ?? 0);
-  if (state === 'studying')
+  const { goal, research, techs } = view.you;
+  const cost = researchCost(tech, view.speed);
+  const done = view.you.progress[tech] ?? 0;
+  const extra =
+    state === 'studying' ? (
+      <Progress share={done / cost} note={studyTime(view, cost, done)} />
+    ) : (
+      <p className="status">{distanceTo(view, tech)}</p>
+    );
+  if (goal === tech)
     return {
       extra: (
-        <Progress
-          share={(view.you.progress[tech] ?? 0) / researchCost(tech, view.speed)}
-          note={studyTime(view, researchCost(tech, view.speed), view.you.progress[tech] ?? 0)}
-        />
+        <>
+          {extra}
+          <p className="note">
+            This is your goal.{research && research !== tech && ` Studying ${TECHS[research].name} now.`}
+          </p>
+        </>
+      ),
+      foot: (
+        <button
+          type="button"
+          className="big"
+          disabled={locked}
+          onClick={() => void send({ type: 'goal', tech: null })}
+        >
+          Stop working towards this
+        </button>
       ),
     };
-  const path = pathTo(tech, view.you.techs);
-  const { research } = view.you;
-  // Anything already being studied for this goal is as good a start as any.
-  const step = research && path.includes(research) ? research : firstStep(tech, view.you.techs, view.speed);
-  const total = path.reduce((sum, t) => sum + left(t), 0);
-  // Only one technology can be finished in a turn, however much science there is.
-  const time =
-    science > 0
-      ? `about ${plural(Math.max(path.length, Math.ceil(total / science)), 'turn')} at your current pace`
-      : 'starts with your first city';
+  if (state === 'studying') return { extra };
+  const path = pathTo(tech, techs);
+  // Something begun before the tree changed can be studied, even if it now needs more.
+  const now = path.length === 1 || state === 'open';
+  const step = research && path.includes(research) ? research : firstStep(tech, techs, view.speed);
   return {
     extra: (
-      <p className="status">
-        {path.length === 1
-          ? `You can study this now: ${time}.`
-          : `${plural(path.length, 'technology', 'technologies')} away: ${time}.`}
-      </p>
+      <>
+        {extra}
+        {!now && step && <p className="note">Starts with {TECHS[step].name}.</p>}
+      </>
     ),
-    foot: step && (
+    foot: (
       <button
         type="button"
         className="big"
-        disabled={locked || view.you.research === step}
+        disabled={locked}
         onClick={() => {
-          void send({ type: 'research', tech: step });
+          void send(now ? { type: 'research', tech } : { type: 'goal', tech });
           onDone();
         }}
       >
-        {step === tech
-          ? 'Study this'
-          : view.you.research === step
-            ? `On the way: studying ${TECHS[step].name}`
-            : `Study ${TECHS[step].name} first`}
+        {now ? 'Study this' : 'Work towards this'}
       </button>
     ),
   };

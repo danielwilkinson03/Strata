@@ -1,7 +1,7 @@
 import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, orderText, plural, signed } from '../../text.ts';
+import { itemName, plural, signed, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import type { Place } from './shared.ts';
@@ -94,7 +94,7 @@ export function Country({
               <strong>{UNITS[u.type].name}</strong>
               <span>
                 {u.hp < 100 && `${u.hp}/100 health · `}
-                {orderText(u.order)}
+                {unitText(u)}
               </span>
             </button>
           ))

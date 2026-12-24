@@ -15,6 +15,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   city.buildings = city.buildings.filter(() => rng() < 0.6).map(plainBuilding);
   city.hp = Math.round(cityMaxHp(state, city) / 2);
   city.making = null;
+  city.queue = [];
   city.stock = {};
   city.food = 0;
   city.specialists = {};

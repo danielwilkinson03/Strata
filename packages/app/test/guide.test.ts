@@ -7,6 +7,7 @@ import {
   CIVS,
   createMatch,
   ERAS,
+  firstStep,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -18,6 +19,7 @@ import {
   PEOPLE,
   POLICIES,
   PROJECTS,
+  pathTo,
   RESOURCES,
   runStep,
   seededRng,
@@ -36,7 +38,7 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { abilityText, ownBuilding, ownUnit, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
-import { firstStep, layoutTree, pathTo } from '../src/guide/tree.ts';
+import { layoutTree } from '../src/guide/tree.ts';
 import { rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';

@@ -9,6 +9,7 @@ import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { listOnly } from './queue.ts';
 import {
   atWar,
   canMake,
@@ -167,6 +168,8 @@ export function viewFor(state: GameState, seat: number): View {
         culture: own.culture,
         cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
+        queue: [...own.queue],
+        later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         stock: { ...own.stock },
         buildings: [...own.buildings],
         options: makeable(state, own, supply).map((item) => ({ item, cost: itemCost(item, state.speed) })),
@@ -217,7 +220,14 @@ export function viewFor(state: GameState, seat: number): View {
         at: u.at,
         hp: u.hp,
         perks: [...u.perks],
-        ...(u.owner === seat ? { order: u.order && { ...u.order }, xp: u.xp, pick: u.pick } : {}),
+        ...(u.owner === seat
+          ? {
+              order: u.order && { ...u.order },
+              xp: u.xp,
+              pick: u.pick,
+              ...(u.auto ? { auto: true as const } : {}),
+            }
+          : {}),
       })),
     cities,
     players: state.players.map((o) => {
@@ -250,6 +260,7 @@ export function viewFor(state: GameState, seat: number): View {
       era: eraOf(p.techs),
       score: scoreParts(state, p),
       research: p.research,
+      goal: p.goal,
       progress: { ...p.progress },
       choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
       routes: {

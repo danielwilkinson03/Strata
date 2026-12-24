@@ -63,6 +63,23 @@ export const canStudy = (p: Pick<Player, 'techs' | 'research' | 'progress'>, tec
 export const studyOptions = (p: Pick<Player, 'techs' | 'research' | 'progress'>): TechId[] =>
   TECH_IDS.filter((t) => canStudy(p, t));
 
+/** Everything still to learn before `goal`, with the goal itself last. */
+export function pathTo(goal: TechId, known: readonly TechId[]): TechId[] {
+  const path: TechId[] = [];
+  const visit = (t: TechId) => {
+    if (known.includes(t) || path.includes(t)) return;
+    for (const n of techDef(t).needs) visit(n);
+    path.push(t);
+  };
+  visit(goal);
+  return path;
+}
+/** The cheapest technology that can be studied now and leads to `goal`. */
+export const firstStep = (goal: TechId, known: readonly TechId[], speed: SpeedId): TechId | undefined =>
+  pathTo(goal, known)
+    .filter((t) => canResearch(known, t))
+    .sort((a, b) => researchCost(a, speed) - researchCost(b, speed))[0];
+
 interface ParsedItem {
   readonly unit?: keyof typeof UNITS;
   readonly building?: keyof typeof BUILDINGS;
@@ -324,6 +341,12 @@ export const makeUnit = (rng: Rng, type: UnitTypeId, owner: number, at: number, 
   perks: [],
   pick: null,
 });
+
+/** What a unit does when it is told to work alone, or null if it cannot. */
+export const autoTask = (type: UnitTypeId): 'explore' | 'improve' | null => {
+  const { role, can }: UnitDef = UNITS[type];
+  return role === 'recon' ? 'explore' : can?.includes('improve') ? 'improve' : null;
+};
 
 export const isMilitary = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].kind === 'military';
 

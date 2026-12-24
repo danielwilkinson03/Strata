@@ -52,6 +52,7 @@ button:disabled {
   opacity: 0.55;
 }
 button:focus-visible,
+textarea:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
@@ -313,7 +314,7 @@ input {
 .news ul {
   list-style: none;
 }
-.news li button {
+.news li > button {
   width: 100%;
   border: 0;
   background: none;
@@ -724,7 +725,7 @@ nav.pair button {
 
 .sheet {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--keyboard, 0px);
   z-index: 2;
   display: flex;
   align-items: flex-end;
@@ -744,7 +745,7 @@ nav.pair button {
   position: relative;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100dvh - var(--top) - 24px);
+  max-height: calc(100dvh - var(--keyboard, 0px) - var(--top) - 24px);
   display: flex;
   flex-direction: column;
   padding: 8px 14px 0;
@@ -756,7 +757,7 @@ nav.pair button {
   animation: rise 0.18s ease-out;
 }
 .sheet > section[data-tall] {
-  height: calc(100dvh - var(--top) - 24px);
+  height: calc(100dvh - var(--keyboard, 0px) - var(--top) - 24px);
 }
 @keyframes rise {
   from {
@@ -846,6 +847,55 @@ nav.pair button {
 }
 .pick .icon {
   color: var(--soft);
+}
+.queue {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.queue li {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-left: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.queue strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.queue span {
+  margin-left: 10px;
+  font-size: 0.875rem;
+  color: var(--soft);
+  text-align: right;
+}
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+}
+.goal p {
+  flex: 1;
+  min-width: 0;
+}
+.goal span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.research small {
+  color: var(--soft);
+}
+.status.oneline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .row[aria-pressed="true"] strong::after {
   content: " ✓";
@@ -1055,6 +1105,9 @@ dd {
 }
 .tree .i {
   stroke-width: 2.6;
+}
+.tree [data-way] {
+  box-shadow: 0 0 0 2px var(--gold);
 }
 .tree [data-state="known"] {
   background: #4a3d17;
