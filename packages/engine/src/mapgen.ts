@@ -211,6 +211,15 @@ function startValue(g: Grid, tiles: Tile[], i: number): number {
   return value;
 }
 
+/** Land near a start that a country could settle, and how far it is to the closest other start. */
+function roomAround(g: Grid, tiles: Tile[], starts: readonly number[]): { land: number[]; apart: number[] } {
+  const dry = (n: number) => !terrainDef(tiles[n]!.t).water && !terrainDef(tiles[n]!.t).impassable;
+  return {
+    land: starts.map((s) => disc(g, s, 8).filter(dry).length),
+    apart: starts.map((s) => Math.min(...starts.filter((o) => o !== s).map((o) => distance(g, s, o)))),
+  };
+}
+
 /** 1 when every start is equally good, and lower the further the worst is behind the best. */
 const evenness = (values: readonly number[]): number => Math.min(...values) / Math.max(...values);
 
@@ -238,7 +247,7 @@ function pickStarts(
   spots.sort((a, b) => b.value - a.value);
   const good = shuffle(rng, spots.slice(0, Math.ceil(spots.length * 0.5)));
   let best: { starts: number[]; fair: number } | null = null;
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < 30; attempt++) {
     const chosen = [good[attempt % good.length]!];
     while (chosen.length < count) {
       let far = good[0]!;
@@ -251,8 +260,14 @@ function pickStarts(
     }
     const gap = Math.min(...chosen.flatMap((a, x) => chosen.slice(x + 1).map((b) => distance(g, a.i, b.i))));
     const values = chosen.map((c) => c.value);
-    const fair = Math.min(gap, 14) / 14 + evenness(values);
-    if (gap >= 9 && (!best || fair > best.fair)) best = { starts: chosen.map((c) => c.i), fair };
+    if (gap < 9) continue;
+    const room = roomAround(
+      g,
+      tiles,
+      chosen.map((c) => c.i),
+    );
+    const fair = Math.min(gap, 14) / 14 + evenness(values) + evenness(room.land) + evenness(room.apart);
+    if (!best || fair > best.fair) best = { starts: chosen.map((c) => c.i), fair };
   }
   return best;
 }

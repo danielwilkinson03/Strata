@@ -24,7 +24,8 @@
     "talks-check": "node tools/talks-check.ts",
     "audio": "node tools/audio/build.ts",
     "simulate": "node tools/simulate.ts",
-    "duel": "node tools/duel.ts"
+    "duel": "node tools/duel.ts",
+    "balance": "node tools/balance.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

@@ -1,0 +1,264 @@
+/**
+ * Plays many bot matches at once and shows who wins them, to find a country, start or choice with an edge.
+ * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match]
+ * Speeds and maps are names with commas between them, or `all`. Example: npm run balance -- blitz,quick 40 all
+ */
+import { availableParallelism } from 'node:os';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import {
+  type CivId,
+  createMatch,
+  type Difficulty,
+  disc,
+  distance,
+  eraOf,
+  type GameState,
+  type GovernmentId,
+  LEADERS,
+  MAP_TYPES,
+  type MapTypeId,
+  nextStep,
+  runStep,
+  SPEEDS,
+  type SpeedId,
+  scoreOf,
+  seededRng,
+  terrainDef,
+  tileYields,
+  type World,
+} from '@strata/engine';
+
+interface Job {
+  speed: SpeedId;
+  map: MapTypeId;
+  size: string;
+  bots: Difficulty;
+  n: number;
+}
+interface SeatResult {
+  civ: CivId;
+  alive: boolean;
+  score: number;
+  techs: number;
+  cities: number;
+  /** What the start was like: its land, how near the closest rival was and how much land lies within reach. */
+  land: number;
+  room: number;
+  reach: number;
+  /** Turns spent under each government, by era. */
+  ruled: Record<string, number>;
+  policies: string[];
+  gold: number;
+  /** Place by score, 1 to 5, halfway through. */
+  halfway: number;
+}
+interface Result extends Job {
+  turns: number;
+  reason: string;
+  winner: number;
+  wars: number;
+  captures: number;
+  seats: SeatResult[];
+}
+
+const place = (scores: readonly number[], seat: number): number =>
+  1 + scores.filter((s) => s > scores[seat]!).length;
+
+function startOf(s: GameState, seat: number): Pick<SeatResult, 'land' | 'room' | 'reach'> {
+  const home = (x: number) => Object.values(s.units).find((u) => u.owner === x && u.type === 'settler')!.at;
+  const at = home(seat);
+  const sum = (steps: number) =>
+    disc(s.grid, at, steps).reduce((n, i) => {
+      const y = tileYields({ ...s.tiles[i]! }, []);
+      return n + y.food * 1.3 + y.production * 1.2 + y.gold * 0.5;
+    }, 0);
+  const dry = disc(s.grid, at, 8).filter((i) => {
+    const t = terrainDef(s.tiles[i]!.t);
+    return !t.water && !t.impassable;
+  });
+  const others = s.players.filter((p) => p.seat !== seat).map((p) => distance(s.grid, at, home(p.seat)));
+  return { land: sum(3), room: Math.min(...others), reach: dry.length };
+}
+
+function play(job: Job): Result {
+  const rng = seededRng(job.n * 7919);
+  const s = createMatch(
+    { speed: job.speed, seats: [], world: { type: job.map, size: job.size } as World, bots: job.bots },
+    rng,
+  );
+  const starts = s.players.map((p) => startOf(s, p.seat));
+  const ruled = s.players.map((): Record<string, number> => ({}));
+  let half: number[] = [];
+  let wars = 0;
+  let captures = 0;
+  for (let step = nextStep(s); step; step = nextStep(s)) {
+    const before = new Set(Object.keys(s.wars));
+    const at = s.turn;
+    runStep(s, step, rng);
+    if (step.do !== 'resolve') continue;
+    wars += Object.keys(s.wars).filter((k) => !before.has(k)).length;
+    if (at === Math.round(s.turnLimit / 2)) half = s.players.map((p) => scoreOf(s, p));
+    for (const p of s.players) {
+      captures += p.events.filter((e) => e.turn === at && e.type === 'took-city').length;
+      const key = `${eraOf(p.techs)} ${p.society.government}`;
+      if (p.alive) ruled[p.seat]![key] = (ruled[p.seat]![key] ?? 0) + 1;
+    }
+  }
+  return {
+    ...job,
+    turns: s.turn,
+    reason: s.ending!.reason,
+    winner: s.ending!.winner,
+    wars,
+    captures,
+    seats: s.players.map((p) => ({
+      civ: p.civ,
+      alive: p.alive,
+      score: scoreOf(s, p),
+      techs: p.techs.length,
+      cities: Object.values(s.cities).filter((c) => c.owner === p.seat).length,
+      ...starts[p.seat]!,
+      ruled: ruled[p.seat]!,
+      policies: p.society.active,
+      gold: Math.round(p.gold),
+      halfway: half.length ? place(half, p.seat) : 3,
+    })),
+  };
+}
+
+// ---- What it all adds up to ----
+
+type Row = { r: Result; s: SeatResult; won: boolean };
+
+/** Wins out of matches played, next to the fifth that chance alone would give. `z` beyond 2.5 is suspicious. */
+function table(title: string, rows: readonly Row[], key: (row: Row) => string): void {
+  const groups = Map.groupBy(rows, key);
+  const mean = (list: readonly Row[], f: (row: Row) => number) =>
+    list.reduce((n, row) => n + f(row), 0) / list.length;
+  console.log(`\n${title}`);
+  for (const [name, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const share = mean(list, (x) => (x.won ? 1 : 0));
+    const z = (share - 0.2) / Math.sqrt(0.16 / list.length);
+    // A score only means something next to the others in its match.
+    const score = mean(list, (x) => (x.s.score * 5) / x.r.seats.reduce((n, o) => n + o.score, 0));
+    console.log(
+      `  ${name.padEnd(24)} won ${`${(share * 100).toFixed(0)}%`.padStart(4)} of ${String(list.length).padStart(4)}  z ${z.toFixed(1).padStart(5)}  score ${score.toFixed(2)}`,
+    );
+  }
+}
+
+/** Splits seats into thirds by how they compare with the others in their match. */
+const third = (f: (s: SeatResult) => number) => (row: Row) => {
+  const all = row.r.seats.map(f);
+  const p = 1 + all.filter((x) => x > f(row.s)).length;
+  return p === 1 ? '1 best in the match' : p === 5 ? '3 worst in the match' : '2 between';
+};
+
+function report(results: readonly Result[]): void {
+  const rows = results.flatMap((r) => r.seats.map((s, i) => ({ r, s, won: r.winner === i })));
+  for (const speed of new Set(results.map((r) => r.speed))) {
+    const list = results.filter((r) => r.speed === speed);
+    const ends = Map.groupBy(list, (r) => r.reason);
+    const seats = list.flatMap((r) => r.seats);
+    const avg = (f: (r: Result) => number) => (list.reduce((n, r) => n + f(r), 0) / list.length).toFixed(1);
+    console.log(
+      `\n${speed}: ${list.length} matches of ${SPEEDS[speed].turns} turns, wars ${avg((r) => r.wars)}, cities taken ${avg((r) => r.captures)}`,
+      `\n  ends: ${[...ends]
+        .map(([k, l]) => {
+          const t = l.map((r) => r.turns).sort((a, b) => a - b);
+          return `${k} ${l.length} (turn ${t[0]}, usually ${t[t.length >> 1]}, last ${t.at(-1)})`;
+        })
+        .join('; ')}`,
+      `\n  winner's score ${avg((r) => r.seats[r.winner]!.score)}, last ${avg((r) => Math.min(...r.seats.map((s) => s.score)))}; knocked out ${seats.filter((s) => !s.alive).length} of ${seats.length}`,
+      `\n  technologies ${avg((r) => r.seats.reduce((n, s) => n + s.techs, 0) / 5)}, gold left ${avg((r) => r.seats.reduce((n, s) => n + s.gold, 0) / 5)}`,
+    );
+  }
+  table('Seat', rows, (x) => `seat ${x.r.seats.indexOf(x.s)}`);
+  table('Manner of the leader', rows, (x) => LEADERS[x.s.civ]);
+  table('Country', rows, (x) => x.s.civ);
+  table(
+    'Land at the start',
+    rows,
+    third((s) => s.land),
+  );
+  table(
+    'Distance to the nearest rival',
+    rows,
+    third((s) => s.room),
+  );
+  table(
+    'Dry land within 8 tiles',
+    rows,
+    third((s) => s.reach),
+  );
+  table('Place halfway', rows, (x) => `place ${x.s.halfway}`);
+
+  console.log('\nShare of turns under each government, by era');
+  for (let era = 0; era <= 8; era++) {
+    const turns = new Map<string, number>();
+    for (const { s } of rows)
+      for (const [k, n] of Object.entries(s.ruled))
+        if (k.startsWith(`${era} `)) turns.set(k.slice(2) as GovernmentId, (turns.get(k.slice(2)) ?? 0) + n);
+    const all = [...turns.values()].reduce((a, b) => a + b, 0);
+    const parts = [...turns]
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, n]) => `${k} ${Math.round((n / all) * 100)}%`);
+    console.log(`  era ${era}: ${parts.join(', ')}`);
+  }
+  const last = Map.groupBy(rows, (x) => Object.keys(x.s.ruled).at(-1)?.slice(2) ?? '');
+  console.log(`\nPolicies in force at the end, of ${rows.length} countries`);
+  const active = Map.groupBy(
+    rows.flatMap((x) => x.s.policies),
+    (p) => p,
+  );
+  console.log(
+    `  ${[...active]
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([k, l]) => `${k} ${l.length}`)
+      .join(', ')}`,
+  );
+  console.log(
+    `Last government: ${[...last]
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([k, l]) => `${k} ${l.length}`)
+      .join(', ')}`,
+  );
+}
+
+if (isMainThread) {
+  const [speeds = 'all', each = '20', maps = 'continents', size = 'standard', bots = 'hard', first = '1'] =
+    process.argv.slice(2);
+  const pick = (given: string, all: object) => (given === 'all' ? Object.keys(all) : given.split(','));
+  const jobs: Job[] = pick(speeds, SPEEDS).flatMap((speed) =>
+    pick(maps, MAP_TYPES).flatMap((map) =>
+      Array.from(
+        { length: Number(each) },
+        (_, i) => ({ speed, map, size, bots, n: Number(first) + i }) as Job,
+      ),
+    ),
+  );
+  // The longest first, so no single one is left running at the end.
+  jobs.sort((a, b) => SPEEDS[b.speed].turns - SPEEDS[a.speed].turns);
+  const results: Result[] = [];
+  const total = jobs.length;
+  await Promise.all(
+    Array.from({ length: Math.min(availableParallelism(), total) }, () => {
+      const worker = new Worker(new URL(import.meta.url), { workerData: 'play' });
+      return new Promise<void>((done, fail) => {
+        const next = () => {
+          const job = jobs.shift();
+          if (job) worker.postMessage(job);
+          else void worker.terminate().then(() => done());
+        };
+        worker.on('message', (r: Result) => {
+          results.push(r);
+          if (results.length % 20 === 0) console.error(`${results.length} of ${total} played`);
+          next();
+        });
+        worker.on('error', fail);
+        next();
+      });
+    }),
+  );
+  report(results);
+} else if (workerData === 'play') parentPort!.on('message', (job: Job) => parentPort!.postMessage(play(job)));

@@ -464,6 +464,8 @@ export interface ViewCity extends CityGlimpse {
     food: number;
     foodNeeded: number;
     yields: Yields;
+    /** What its yields are raised by, in percent. All of it is added together first. */
+    percent: Yields;
     surplus: number;
     /** Culture saved towards the next tile of land, and how much that takes. */
     culture: number;

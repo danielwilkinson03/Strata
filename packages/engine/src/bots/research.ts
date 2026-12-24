@@ -13,6 +13,7 @@ import {
 import { UNIT_IDS, UNITS } from '../content/units.ts';
 import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
 import { DIG_TECH } from '../society.ts';
+import { RENOWN_TECH } from '../victory.ts';
 import { worth } from './cities.ts';
 import type { Mind } from './mind.ts';
 import { countryValues } from './society.ts';
@@ -75,10 +76,11 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
   for (const id of GOVERNMENT_IDS) {
     const g = GOVERNMENTS[id];
     if (g.tech !== tech) continue;
-    const more = Math.max(0, g.slots - GOVERNMENTS[view.you.society.government].slots);
-    v += price(g.effects) * 0.4 + more * cities * 2;
+    const now = GOVERNMENTS[view.you.society.government];
+    const more = Math.max(0, g.slots - now.slots);
+    v += Math.max(0, price(g.effects) - price(now.effects, true)) * 0.7 + more * cities * 3;
   }
-  if (tech === DIG_TECH) v += 6 * scale;
+  if (tech === DIG_TECH || tech === RENOWN_TECH) v += 6 * scale;
   if (tech === 'sailing') v += 5;
   if (tech === 'currency' || tech === 'compass' || tech === 'economics') v += 6 * manner.trade * scale;
   // Every discovery adds to the score, and older ones are cheap.

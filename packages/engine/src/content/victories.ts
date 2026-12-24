@@ -19,7 +19,8 @@ const VICTORY_DEFS = {
   },
   culture: {
     name: 'Culture victory',
-    blurb: 'Make your culture the favourite in every other country still in the match.',
+    blurb:
+      'Once you have the Internet, make your culture the favourite in every other country still in the match.',
     story:
       'Joseph Nye made the term soft power popular in 1990. It means influencing others by attraction instead of force, through culture, values and policies.',
     sources: wiki('Soft_power'),

@@ -13,7 +13,7 @@ const punch = (id: UnitTypeId): number =>
 
 /** How many cities this bot would like by now. */
 export const wantedCities = (m: Mind): number =>
-  Math.round((4 + m.progress * 14) * m.skill.growth * m.manner.settling);
+  Math.round((5 + m.progress * 18) * m.skill.growth * m.manner.settling);
 
 /** How many soldiers this bot would like: more at war, near rivals, and for leaders who like armies. */
 export function wantedArmy(m: Mind): number {

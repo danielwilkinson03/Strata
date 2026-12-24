@@ -7,6 +7,7 @@ import { enterCost, findPath, slotOf } from '../rules.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
+import { wadeCost } from '../world/rivers.ts';
 import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
 import { DIFFICULTIES, type Skill } from './skill.ts';
 
@@ -57,6 +58,8 @@ export interface Mind {
   free(u: ViewUnit): boolean;
   reach(u: ViewUnit, to: number, avoid?: ReadonlySet<number>): number[] | null;
   go(u: ViewUnit, to: number): boolean;
+  /** Whether it gets all the way there this turn, as far as the bot can see. */
+  arrives(u: ViewUnit, to: number): boolean;
   /** Goes there around danger, as far as this turn allows. For anyone who cannot fight. */
   sneak(u: ViewUnit, to: number): boolean;
   canStand(u: ViewUnit, at: number): boolean;
@@ -168,6 +171,23 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       if (to === u.at || !m.reach(u, to)?.length) return false;
       m.order(u, { do: 'move', to });
       return true;
+    },
+    arrives(u, to) {
+      const moves = movesOf(u);
+      if (distance(grid, u.at, to) > moves) return false;
+      const who = { def: UNITS[u.type], techs: view.you.techs };
+      let [from, spent] = [u.at, 0];
+      const path = m.reach(u, to);
+      for (const [n, at] of (path ?? []).entries()) {
+        const [here, next] = [tiles[from], tiles[at]];
+        if (!here || !next) return false;
+        const cost = (enterCost(next, who, cityAt.has(at)) ?? 99) + wadeCost(grid, from, at, here, next, who);
+        // Everyone can take one step, however hard it is.
+        if (n > 0 && spent + cost > moves) return false;
+        spent += cost;
+        from = at;
+      }
+      return !!path?.length;
     },
     sneak(u, to) {
       if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);

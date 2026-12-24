@@ -46,7 +46,7 @@ const DEFS = {
     name: 'Republic',
     tech: 'currency',
     slots: 2,
-    effects: { everywhere: { gold: 2 }, making: { building: 10 } },
+    effects: { everywhere: { gold: 3 }, making: { building: 10 } },
     story:
       'By tradition the Romans drove out their king in 509 BC. In his place they elected two consuls, who served for one year and could each block the other. The Republic lasted until 27 BC.',
     sources: wiki('Roman_Republic'),
@@ -55,7 +55,7 @@ const DEFS = {
     name: 'Feudal Realm',
     tech: 'castles',
     slots: 3,
-    effects: { defence: 6, freeUnits: 4, everywhere: { food: 1 } },
+    effects: { defence: 6, freeUnits: 4, everywhere: { food: 2 } },
     story:
       'In much of Europe from the 9th to the 15th century, a lord granted land to a vassal in return for military service and counsel, and gave him protection.',
     sources: wiki('Feudalism'),
@@ -82,7 +82,7 @@ const DEFS = {
     name: 'Constitutional Monarchy',
     tech: 'printing-press',
     slots: 4,
-    effects: { happiness: 1, everywhere: { gold: 2, culture: 2 } },
+    effects: { happiness: 1, everywhere: { gold: 4, culture: 3 } },
     story:
       'The monarch acts within a constitution and does not decide alone. In England, the revolution of 1688 led to limits on the crown in laws such as the Bill of Rights of 1689.',
     sources: wiki('Constitutional_monarchy'),
@@ -108,8 +108,8 @@ const DEFS = {
   'military-rule': {
     name: 'Military Rule',
     tech: 'combustion',
-    slots: 5,
-    effects: { making: { unit: 25 }, freeUnits: 10, defence: 10 },
+    slots: 6,
+    effects: { making: { unit: 20 }, freeUnits: 8, defence: 12, everywhere: { production: 3 } },
     story:
       'A member of the armed forces holds supreme power, most often after a coup. Governments of this kind were common in Latin America in the 19th century and again during the Cold War.',
     sources: wiki('Military_dictatorship'),
@@ -118,7 +118,7 @@ const DEFS = {
     name: 'Welfare State',
     tech: 'antibiotics',
     slots: 6,
-    effects: { happiness: 2, growth: 15, everywhere: { science: 3 } },
+    effects: { happiness: 2, growth: 15, everywhere: { science: 5, food: 1 } },
     story:
       'The state protects the health and living standards of its people. Germany under Bismarck brought in health insurance in 1883, accident insurance in 1884 and old age pensions in 1889.',
     sources: wiki('Welfare_state'),
@@ -126,8 +126,8 @@ const DEFS = {
   'union-of-nations': {
     name: 'Union of Nations',
     tech: 'satellites',
-    slots: 7,
-    effects: { routes: 2, everywherePercent: { gold: 15, culture: 15 } },
+    slots: 6,
+    effects: { routes: 2, everywherePercent: { gold: 25, culture: 25 }, everywhere: { culture: 4 } },
     story:
       'The treaty that founded the European Union came into force on 1 November 1993. Its 27 member countries share a single market, and their citizens elect its parliament directly every five years.',
     sources: wiki('European_Union'),
@@ -135,8 +135,8 @@ const DEFS = {
   'digital-democracy': {
     name: 'Digital Democracy',
     tech: 'internet',
-    slots: 7,
-    effects: { everywherePercent: { science: 15, gold: 10 }, happiness: 1 },
+    slots: 6,
+    effects: { everywherePercent: { science: 18, gold: 10 }, happiness: 1 },
     story:
       'In 2005 Estonia held the first legally binding elections with voting over the internet. In its 2023 parliamentary election, more than half of all votes were cast online.',
     sources: wiki('Electronic_voting_in_Estonia'),
