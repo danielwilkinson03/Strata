@@ -38,6 +38,24 @@ describe('lobby', () => {
     expect(view(room, 'b').players[1]).toMatchObject({ name: 'B2', civ: 'mali' });
   });
 
+  it('plays on the chosen map, and still starts a lobby saved before maps could be chosen', () => {
+    const store = new MemoryStore();
+    const open = () => new Room(store, seededRng(1), () => T0);
+    open().create('m', { uid: 'a', name: 'A', civ: null }, 'blitz', { type: 'earth', size: 'small' });
+    expect(open().updateFor('a')).toMatchObject({ world: { type: 'earth', size: 'small' } });
+    const { world: _, ...saved } = JSON.parse(store.read('meta')!);
+    const old = { ...saved, version: 2 };
+    const room = open();
+    room.start('a');
+    expect(view(room, 'a')).toMatchObject({ world: { type: 'earth' }, grid: { width: 48 } });
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify(old));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.start('a').ok).toBe(true);
+    expect(view(restored, 'a').world).toEqual({ type: 'continents', size: 'standard' });
+  });
+
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {
     const room = new Room(new MemoryStore(), seededRng(1), () => T0);
     room.create('m', { uid: 'a', name: 'A', civ: 'rome' }, 'quick');
@@ -148,7 +166,8 @@ describe('turns', () => {
     }
     expect(view(room, 'ann').turn).toBe(1 + IDLE_TURNS_BEFORE_PAUSE);
     expect(room.nextWake()).toBeNull();
-    expect(send(room, 'ann', { type: 'research', tech: 'mining' }).ok).toBe(true);
+    const { tech } = view(room, 'ann').you.choices[0]!;
+    expect(send(room, 'ann', { type: 'research', tech }).ok).toBe(true);
     expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
   });
 

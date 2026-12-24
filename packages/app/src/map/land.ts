@@ -380,8 +380,10 @@ w[2] += beach;
 vec3 landColour = vec3(0.0);
 vec3 landSlope = vec3(0.0);
 float landSum = 0.0;
+// Land nobody has charted is covered by the chart, so its ground is not worth working out.
+float covered = texture2D(uSight, worldUv(spot)).g;
 for (int i = 0; i < 8; i++) {
-  if (w[i] < 0.02) continue;
+  if (w[i] < 0.045 || covered < 0.3) continue;
   float size = i == 5 ? 0.62 : 1.0;
   vec3 at = vec3(st * size, float(i));
   vec3 bump = textureGrad(uGroundShape, at, gx * size, gy * size).xyz;
@@ -715,7 +717,7 @@ export class Land {
     const shape = new Uint8Array(view.tiles.length * 3);
     const sight = new Uint8Array(view.tiles.length);
     view.tiles.forEach((t, i) => {
-      const extra = t as (ViewTile & { rv?: number; n?: string; x?: number }) | null;
+      const extra = t as (ViewTile & { x?: number }) | null;
       let flags = 0;
       let kind = 0;
       if (t) {
