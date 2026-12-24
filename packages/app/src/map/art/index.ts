@@ -10,6 +10,9 @@ export class Icons {
   private readonly cache = new Map<string, Picture>();
   constructor(private readonly sharp: number) {}
 
+  clear(): void {
+    this.cache.clear();
+  }
   private get(key: string, size: number, draw: (p: Pen) => void): Picture {
     let c = this.cache.get(key);
     if (!c) {

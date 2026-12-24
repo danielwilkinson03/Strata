@@ -3,7 +3,7 @@
  * Open /gallery.html?turn=60&seat=0&zoom=1. art/README.md lists what else can go in the address.
  */
 import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
-import { MapView } from './MapView.ts';
+import { type MapQuality, MapView } from './MapView.ts';
 import { modelNames } from './models.ts';
 import { extras } from './scenery.ts';
 
@@ -77,7 +77,7 @@ if (unit) {
   Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
 }
 
-const map = new MapView(document.getElementById('map')!, () => {});
+const map = new MapView(document.getElementById('map')!, () => {}, null, (params.get('quality') ?? 'best') as MapQuality);
 map.show(view, {});
 map.centreOn(unit ? land[0]!.i : at);
 map.zoomTo(num('zoom', unit ? 2.6 : 1));
