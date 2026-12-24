@@ -19,7 +19,7 @@ import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts
 import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
-import { resolveSpies } from './spies.ts';
+import { resolveSpies, writeReports } from './spies.ts';
 import { endWarRoutes, resolveTrade } from './trade.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
@@ -89,6 +89,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   checkEnding(state, elected, rng);
   if (state.ending) return;
 
+  writeReports(state);
   state.turn += 1;
   for (const p of state.players) {
     p.confirmed = !p.alive;

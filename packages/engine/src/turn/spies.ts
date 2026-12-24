@@ -1,4 +1,5 @@
 /** Spies at work. Everything they do is decided by chance on the server, once the turn has ended. */
+
 import { tell } from '../combat.ts';
 import type { MissionId } from '../content/missions.ts';
 import type { TechId } from '../content/techs.ts';
@@ -13,9 +14,10 @@ import {
   spiesAllowed,
 } from '../diplomacy.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
-import { atWar, eraOf, researchable, researchCost, scaled } from '../rules.ts';
+import { atWar, eraOf, itemCost, researchable, researchCost, scaled } from '../rules.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
 import { isSeat, isTown, townOf } from '../world/owners.ts';
+import { cityReport } from './economy.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 /** Chance in a hundred that a spy whose mission fails is caught. */
@@ -96,7 +98,8 @@ function succeed(
       if (!tech) return {};
       const cost = researchCost(tech, state.speed);
       // Never quite the whole of it: the last step is always made at home.
-      p.progress[tech] = round1(Math.min(cost * 0.95, (p.progress[tech] ?? 0) + cost / 2));
+      const done = p.progress[tech] ?? 0;
+      p.progress[tech] = round1(Math.max(done, Math.min(cost * 0.95, done + cost / 2)));
       return { tech };
     }
     case 'gold': {
@@ -124,6 +127,24 @@ function succeed(
   }
 }
 
+/** Writes down what each spy sees once everything else this turn has happened. */
+export function writeReports(state: GameState): void {
+  for (const p of state.players)
+    for (const spy of p.spies) {
+      const city = spy.city ? state.cities[spy.city] : undefined;
+      spy.report =
+        city && isSeat(city.owner) && city.owner !== p.seat
+          ? {
+              making: city.making,
+              done: city.making ? (city.stock[city.making] ?? 0) : 0,
+              cost: city.making ? itemCost(city.making, state.speed) : 0,
+              buildings: [...city.buildings],
+              yields: cityReport(state, city).yields,
+            }
+          : null;
+    }
+}
+
 /** Follows the orders given this turn. The journey is part of the mission. */
 function sendOut(state: GameState, p: Player, spy: Spy): void {
   const { next } = spy;
@@ -147,7 +168,15 @@ function sendOut(state: GameState, p: Player, spy: Spy): void {
 function recruit(state: GameState, p: Player, rng: Rng): void {
   p.recruits = p.recruits.filter((turn) => turn > state.turn);
   while (p.spies.length + p.recruits.length < spiesAllowed(p.techs)) {
-    p.spies.push({ id: randomId(rng), skill: 0, city: null, mission: null, due: null, next: null });
+    p.spies.push({
+      id: randomId(rng),
+      skill: 0,
+      city: null,
+      mission: null,
+      due: null,
+      next: null,
+      report: null,
+    });
     tell(state, p.seat, { type: 'spy-new' } as never);
   }
 }

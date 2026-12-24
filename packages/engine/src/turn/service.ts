@@ -71,6 +71,7 @@ export const freeGold = (
   p.gold -
   Object.values(p.plan.gifts).reduce((sum, g) => sum + g, 0) -
   Object.values(p.plan.accept).reduce((sum, g) => sum + g, 0) -
+  Object.values(p.plan.deals).reduce((sum, d) => sum + d.give.gold, 0) -
   p.plan.pledged -
   upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 

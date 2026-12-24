@@ -2,13 +2,14 @@
  * Treaties, deals and spies between countries. These rules only read the match, so the server, the bots and
  * the app all get the same answers.
  */
+import type { BuildingId } from './content/buildings.ts';
 import { MISSIONS, type MissionId, SPY_TECHS } from './content/missions.ts';
 import { PACTS, type PactId } from './content/pacts.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
-import type { ResourceId } from './content/terrain.ts';
+import type { ResourceId, Yields } from './content/terrain.ts';
 import type { TreasureId } from './content/treasures.ts';
-import type { GameState } from './types.ts';
+import type { GameState, Item } from './types.ts';
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
 
@@ -98,6 +99,16 @@ export interface Spy {
   due: number | null;
   /** What to do from the end of this turn on. */
   next: { city: string; mission: MissionId } | 'home' | null;
+  /** What the spy saw of a rival city as the last turn ended. What its owner chose since then stays secret. */
+  report: SpyReport | null;
+}
+/** What a spy reports about a city. */
+export interface SpyReport {
+  making: Item | null;
+  done: number;
+  cost: number;
+  buildings: BuildingId[];
+  yields: Yields;
 }
 export const MOST_SKILL = 2;
 export const spiesAllowed = (techs: readonly TechId[]): number =>

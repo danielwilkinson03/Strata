@@ -34,13 +34,12 @@ import {
   treasureRoom,
   treasuresIn,
 } from './society.ts';
-import { sourcesOf, supplyOf } from './supply.ts';
+import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, Race, SpyReport, View, ViewCity, ViewPlayer, ViewTile } from './types.ts';
+import type { GameState, Race, View, ViewCity, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
-import { isSeat } from './world/owners.ts';
 import { townsFor } from './world/towns.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
@@ -190,21 +189,11 @@ export function viewFor(state: GameState, seat: number): View {
     });
   });
 
-  const reports = new Map<string, SpyReport>();
-  for (const spy of p.spies) {
-    const city = spy.city ? state.cities[spy.city] : undefined;
-    if (!city || !isSeat(city.owner) || city.owner === seat) continue;
-    reports.set(city.id, {
-      making: city.making,
-      done: city.making ? (city.stock[city.making] ?? 0) : 0,
-      cost: city.making ? itemCost(city.making, state.speed) : 0,
-      buildings: [...city.buildings],
-      yields: cityReport(state, city).yields,
-    });
-  }
+  // As the last turn ended. What the owner chose since then is a secret.
+  const reports = new Map(p.spies.flatMap((spy) => (spy.city && spy.report ? [[spy.city, spy.report]] : [])));
   for (const c of cities) {
     const report = reports.get(c.id);
-    if (report) c.spied = report;
+    if (report) c.spied = structuredClone(report);
   }
   const next = nextCouncil(state);
 
@@ -269,7 +258,8 @@ export function viewFor(state: GameState, seat: number): View {
       plan: structuredClone(p.plan),
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
-      spies: p.spies.map((spy) => {
+      goods: goodsOf(state, seat),
+      spies: p.spies.map(({ report: _, ...spy }) => {
         const at = spy.city ? p.known.findIndex((k) => k && k.city?.id === spy.city) : -1;
         const seen = p.known[at];
         return {

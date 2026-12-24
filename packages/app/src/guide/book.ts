@@ -357,7 +357,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'You can offer gold, resources, treasures and treaties, and ask for gold, resources and treaties in return. They see your offer when the turn ends, and have one turn to accept it.',
       `Gold and treasures change hands at once. Gold by the turn and resources are delivered for ${DEAL_TURNS} turns at standard speed. You can only ask for a resource you have seen on their land.`,
-      'A deal is carried out completely or not at all. If one side can no longer keep its part when the turn ends, nothing changes hands. If someone cannot pay what they owe each turn, that deal ends.',
+      'A deal is carried out completely or not at all. If one side can no longer keep its part when the turn ends, nothing changes hands. Gold you owe this turn, or have offered, is set aside, so you cannot spend it by accident. If someone cannot pay or deliver what they owe each turn, that deal ends. You can only promise as much gold each turn as you earn, and you cannot pass on what you receive from others.',
       'War ends every deal and treaty between the two sides.',
     ],
   ],

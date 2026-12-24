@@ -218,7 +218,9 @@ describe('small things', () => {
     expect(rivalNeeds(viewFor(s, 0), [])).toBeNull();
     s.turn = 225;
     s.players[0]!.proposals = { 2: { give: { ...noTerms(), gold: 9 }, take: noTerms(), pacts: [] } };
-    s.players[0]!.spies = [{ id: 'a', skill: 0, city: null, mission: null, due: null, next: null }];
+    s.players[0]!.spies = [
+      { id: 'a', skill: 0, city: null, mission: null, due: null, next: null, report: null },
+    ];
     const keys: string[] = [];
     for (let need = rivalNeeds(viewFor(s, 0), keys); need; need = rivalNeeds(viewFor(s, 0), keys))
       keys.push(need.key);

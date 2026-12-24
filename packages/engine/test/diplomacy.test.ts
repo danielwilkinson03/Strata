@@ -12,6 +12,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { startPact } from '../src/turn/diplomacy.ts';
+import { resolveSpies } from '../src/turn/spies.ts';
 import { syncVision } from '../src/vision.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
 
@@ -130,7 +131,7 @@ describe('deals', () => {
 
   it('pays by the turn until it runs out, and stops when someone cannot pay', () => {
     const { state: s } = world();
-    agree(s, 0, 1, deal({ give: { income: 10 } }));
+    s.flows = [{ from: 0, to: 1, gold: 10, since: 1, until: 99 }];
     expect(viewFor(s, 0).you.income.gold).toBe(-10);
     endTurn(s);
     expect([s.players[0]!.gold, s.players[1]!.gold]).toEqual([190, 210]);
@@ -374,7 +375,9 @@ describe('turn rules for talks', () => {
   });
   it("cannot direct another player's spy", () => {
     const { state: s } = world();
-    s.players[1]!.spies = [{ id: 'theirs', skill: 0, city: null, mission: null, due: null, next: null }];
+    s.players[1]!.spies = [
+      { id: 'theirs', skill: 0, city: null, mission: null, due: null, next: null, report: null },
+    ];
     expect(act(s, 0, { type: 'spy', spy: 'theirs', to: 'home' })).toEqual({ ok: false, error: 'not-yours' });
     expect(act(s, 0, { type: 'spy', spy: 'nobody', to: 'home' })).toEqual({ ok: false, error: 'not-yours' });
   });
@@ -401,5 +404,129 @@ describe('turn rules for talks', () => {
     expect(parseAction({ type: 'end-pact', seat: 1, pact: 'peace', on: true })).toBeNull();
     expect(parseAction({ type: 'end-pact', seat: 1, pact: 'truce', on: true })).toBeNull();
     expect(parseAction({ type: 'spy', spy: 'a', to: { city: 'b', mission: 'valueOf' } })).toBeNull();
+  });
+});
+
+describe('promises that cannot be kept', () => {
+  /** Silk, improved, on land that belongs to `seat`. */
+  const silk = (s: GameState, seat: number, at: number) => {
+    s.tiles[at] = { t: 'grassland', o: seat, r: 'silk', i: 'plantation' };
+  };
+
+  it('does not let a country sell on what it only receives', () => {
+    const { state: s } = world();
+    silk(s, 1, 700);
+    s.flows = [{ from: 1, to: 0, resource: 'silk', since: 1, until: 99 }];
+    expect(sourcesOf(s, 0).silk).toBe(1);
+    expect(viewFor(s, 0).you.goods.silk ?? 0).toBe(0);
+    const d = deal({ give: { resources: ['silk'] }, take: { gold: 50 } });
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: d })).toEqual({ ok: false, error: 'not-allowed' });
+  });
+
+  it('refuses a promise of more gold a turn than the country earns, over all its offers', () => {
+    const { state: s } = world();
+    const d = deal({ give: { income: 10_000 }, take: { gold: 100 } });
+    expect(act(s, 0, { type: 'propose', seat: 1, deal: d })).toEqual({ ok: false, error: 'too-poor' });
+    s.flows = [{ from: 3, to: 0, gold: 10, since: 1, until: 99 }];
+    const some = (income: number) => deal({ give: { income } });
+    expect(act(s, 0, { type: 'propose', seat: 1, deal: some(6) }).ok).toBe(true);
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: some(6) })).toEqual({ ok: false, error: 'too-poor' });
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: some(4) }).ok).toBe(true);
+    endTurn(s);
+    expect(act(s, 0, { type: 'propose', seat: 4, deal: some(1) })).toEqual({ ok: false, error: 'too-poor' });
+  });
+
+  it('sets aside what running deals cost, so that nobody breaks one by accident', () => {
+    const { state: s } = world();
+    s.flows = [{ from: 0, to: 1, gold: 20, since: 1, until: 99 }];
+    endTurn(s);
+    const gold = Math.floor(s.players[0]!.gold);
+    const all = deal({ give: { gold } });
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: all })).toEqual({ ok: false, error: 'too-poor' });
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: deal({ give: { gold: gold - 20 } }) }).ok).toBe(true);
+  });
+
+  it('never lets offers of one turn add up to more gold than there is', () => {
+    const { state: s } = world();
+    s.players[0]!.gold = 100;
+    const d = deal({ give: { gold: 100 } });
+    expect(act(s, 0, { type: 'propose', seat: 1, deal: d }).ok).toBe(true);
+    // The same offer may be changed, but not made twice.
+    expect(act(s, 0, { type: 'propose', seat: 1, deal: d }).ok).toBe(true);
+    expect(act(s, 0, { type: 'propose', seat: 2, deal: d })).toEqual({ ok: false, error: 'too-poor' });
+  });
+
+  it('ends the whole deal once a resource can no longer be delivered', () => {
+    const { state: s } = world();
+    silk(s, 1, 700);
+    s.flows = [
+      { from: 1, to: 0, resource: 'silk', since: 1, until: 99 },
+      { from: 0, to: 1, gold: 5, since: 1, until: 99 },
+    ];
+    endTurn(s);
+    expect(s.flows).toHaveLength(2);
+    delete s.tiles[700]!.i;
+    endTurn(s);
+    expect(s.flows).toEqual([]);
+    expect(s.players[1]!.events).toContainEqual(expect.objectContaining({ type: 'deal-broken', byMe: true }));
+    expect(s.players[0]!.events).toContainEqual(
+      expect.objectContaining({ type: 'deal-broken', byMe: false }),
+    );
+  });
+
+  it('keeps a truce even when an ally is attacked in the same turn', () => {
+    const { state: s } = world();
+    war(s, 0, 1);
+    startPact(s, 1, 2, 'alliance');
+    const d = deal({ give: { gold: 50 }, pacts: ['peace'] });
+    expect(act(s, 1, { type: 'propose', seat: 0, deal: d }).ok).toBe(true);
+    endTurn(s);
+    expect(act(s, 0, { type: 'accept', seat: 1, on: true }).ok).toBe(true);
+    expect(act(s, 0, { type: 'declare-war', seat: 2, on: true }).ok).toBe(true);
+    endTurn(s);
+    expect(viewFor(s, 0).players.map((p) => p.atWar)).toEqual([false, false, true, false, false]);
+  });
+
+  it('introduces an ally the attacker had not met, so that they can make peace', () => {
+    const { state: s } = world();
+    s.players[0]!.met = [1];
+    s.players[2]!.met = [1];
+    startPact(s, 1, 2, 'alliance');
+    act(s, 0, { type: 'declare-war', seat: 1, on: true });
+    endTurn(s);
+    expect(viewFor(s, 0).players[2]).toMatchObject({ atWar: true, met: true });
+    expect(act(s, 2, { type: 'offer-peace', seat: 0, on: true }).ok).toBe(true);
+  });
+});
+
+describe('what a spy can tell', () => {
+  it('never shows what the other player chose this turn', () => {
+    const { state: s } = world();
+    s.cities.b = { ...city('b', 1, 1000), size: 6, buildings: ['library'] };
+    syncVision(s);
+    s.players[0]!.known[1000] = s.players[1]!.known[1000]!;
+    const spy = { id: 'x', skill: 0, mission: 'watch' as const, due: null, next: null, report: null };
+    s.players[0]!.spies = [{ ...spy, city: 'b' }];
+    endTurn(s);
+    const before = JSON.stringify(viewFor(s, 0));
+    expect(viewFor(s, 0).cities.find((c) => c.id === 'b')!.spied).toMatchObject({ making: null });
+    expect(act(s, 1, { type: 'produce', city: 'b', item: 'unit:warrior' }).ok).toBe(true);
+    expect(act(s, 1, { type: 'specialists', city: 'b', jobs: { scholar: 1 } }).ok).toBe(true);
+    expect(JSON.stringify(viewFor(s, 0))).toBe(before);
+    endTurn(s);
+    expect(viewFor(s, 0).cities.find((c) => c.id === 'b')!.spied).toMatchObject({ making: 'unit:warrior' });
+  });
+
+  it('never sets research back by stealing plans', () => {
+    for (let seed = 1; seed < 12; seed++) {
+      const { state: s } = world();
+      s.cities.b = city('b', 1, 1000);
+      s.players[1]!.techs = [...s.players[0]!.techs, 'mining'];
+      s.players[0]!.progress = { mining: 1e6 };
+      const spy = { id: 'x', skill: 2, mission: 'plans' as const, due: s.turn, next: null, report: null };
+      s.players[0]!.spies = [{ ...spy, city: 'b' }];
+      resolveSpies(s, seededRng(seed));
+      expect(s.players[0]!.progress.mining).toBe(1e6);
+    }
   });
 });

@@ -2,6 +2,7 @@ import {
   CIVS,
   type Deal,
   dealTurns,
+  freeGold,
   isEmptyDeal,
   knowsPact,
   noTerms,
@@ -161,12 +162,22 @@ export function Talk({
   const peace: PactId[] = p.atWar ? ['peace'] : [];
   const fresh = (): Deal => ({ give: noTerms(), take: noTerms(), pacts: peace });
   const [deal, setDeal] = useState<Deal>(() => planned ?? fresh());
+  const free = Math.max(
+    0,
+    Math.floor(
+      freeGold(
+        you,
+        view.units.filter((u) => u.owner === view.seat),
+        view.speed,
+      ),
+    ),
+  );
   const accepted = you.plan.accept[seat] !== undefined;
   const shut = locked || !!planned || !p.alive;
   const change = (side: 'give' | 'take', part: Partial<Terms>) =>
     setDeal((d) => ({ ...d, [side]: { ...d[side], ...part } }));
 
-  const goods = (Object.keys(you.sources) as ResourceId[]).filter((r) => (you.sources[r] ?? 0) > 0);
+  const goods = (Object.keys(you.goods) as ResourceId[]).filter((r) => (you.goods[r] ?? 0) > 0);
   const theirs = [...new Set(view.tiles.flatMap((t) => (t?.r && t.o === seat ? [t.r] : [])))].filter(
     (r) => resourceDef(r).kind !== 'food',
   );
@@ -302,9 +313,9 @@ export function Talk({
           <h4>You give</h4>
           <GoldRow
             name="Gold"
-            note={`You have ${Math.floor(you.gold)}`}
+            note={`${free} free to offer`}
             value={deal.give.gold}
-            most={Math.max(0, Math.floor(you.gold))}
+            most={free}
             locked={shut}
             set={(gold) => change('give', { gold })}
           />
@@ -312,6 +323,7 @@ export function Talk({
             name="Gold each turn"
             note={`For ${plural(turns, 'turn')}`}
             value={deal.give.income}
+            most={Math.max(0, Math.floor(you.income.gold))}
             locked={shut}
             set={(income) => change('give', { income })}
           />

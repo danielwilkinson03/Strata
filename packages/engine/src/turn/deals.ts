@@ -1,11 +1,14 @@
 /** Offers between countries, and what is delivered because of them. */
+
 import { tell } from '../combat.ts';
 import { PACTS, type PactId } from '../content/pacts.ts';
 import type { ResourceId } from '../content/terrain.ts';
 import {
   allied,
   type Deal,
+  dealIncome,
   dealTurns,
+  type Flow,
   isEmptyDeal,
   knowsPact,
   pactBetween,
@@ -14,10 +17,11 @@ import {
 } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar } from '../rules.ts';
-import { sourcesOf } from '../supply.ts';
+import { goodsOf, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { isBond, startPact } from './diplomacy.ts';
+import { cityReport, upkeep, WEALTH_RATE } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
 
@@ -25,7 +29,7 @@ const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 /** Whether a country has everything it would hand over. */
 function canDeliver(state: GameState, seat: number, t: Terms): boolean {
-  const have = t.resources.length ? sourcesOf(state, seat) : {};
+  const have = t.resources.length ? goodsOf(state, seat) : {};
   return (
     t.resources.every((r) => (have[r] ?? 0) > 0) &&
     t.treasures.every((id) => state.treasures[id]?.owner === seat)
@@ -58,6 +62,17 @@ export function knownGoods(state: GameState, seat: number, other: number): Set<R
 const ownUnits = (state: GameState, seat: number) =>
   Object.values(state.units).filter((u) => u.owner === seat);
 
+/** Gold a country makes each turn now, after upkeep and running deals. */
+function earnings(state: GameState, seat: number): number {
+  let sum = dealIncome(state, seat) - upkeep(state, seat);
+  for (const c of Object.values(state.cities)) {
+    if (c.owner !== seat) continue;
+    const { yields } = cityReport(state, c);
+    sum += yields.gold + (c.making ? 0 : yields.production * WEALTH_RATE);
+  }
+  return sum;
+}
+
 /** Checks an offer against what the one who makes it has and knows. */
 export function checkProposal(state: GameState, seat: number, to: number, deal: Deal): ActionError | null {
   const p = state.players[seat]!;
@@ -70,6 +85,11 @@ export function checkProposal(state: GameState, seat: number, to: number, deal: 
     const seen = knownGoods(state, seat, to);
     if (deal.take.resources.some((r) => !seen.has(r))) return 'not-allowed';
   }
+  // Nobody can promise more by the turn than the country earns, counting offers that are still open.
+  const promised = [p.plan.deals, ...state.players.map((o) => ({ 0: o.proposals[seat] }))]
+    .flatMap((d) => Object.values(d))
+    .reduce((sum, d) => sum + (d?.give.income ?? 0), 0);
+  if (deal.give.income && deal.give.income + promised > earnings(state, seat)) return 'too-poor';
   return deal.give.gold > freeGold(p, ownUnits(state, seat), state.speed) ? 'too-poor' : null;
 }
 
@@ -79,6 +99,7 @@ export function checkAccept(state: GameState, seat: number, from: number): Actio
   const deal = p.proposals[from];
   if (!deal) return 'not-allowed';
   if (!canSign(state, seat, from, deal.pacts) || !canDeliver(state, seat, deal.take)) return 'not-allowed';
+  if (deal.take.income && deal.take.income > earnings(state, seat)) return 'too-poor';
   const free = freeGold(p, ownUnits(state, seat), state.speed) + (p.plan.accept[from] ?? 0);
   return deal.take.gold > free ? 'too-poor' : null;
 }
@@ -159,7 +180,7 @@ function recallSpies(state: GameState, a: number, b: number): void {
     }
 }
 
-/** Whoever cannot pay in full breaks everything that was agreed in the same deal. */
+/** Whoever cannot pay or deliver in full breaks everything that was agreed in the same deal. */
 function payFlows(state: GameState): void {
   const { players } = state;
   state.flows = state.flows.filter(
@@ -169,16 +190,26 @@ function payFlows(state: GameState): void {
   const key = (f: { from: number; to: number; since: number }) =>
     `${Math.min(f.from, f.to)}-${Math.max(f.from, f.to)}-${f.since}`;
   const before = players.map((p) => p.gold);
-  for (const f of state.flows) {
-    if (!f.gold) continue;
+  const goods = new Map<number, Sources>();
+  /** Whether this part can be kept, taking it from what the giver has left. */
+  const keep = (f: Flow): boolean => {
     // What arrives this turn cannot be passed on until the next, so the order of payments decides nothing.
-    if (before[f.from]! < f.gold) {
+    if (f.gold) return before[f.from]! >= f.gold;
+    if (!goods.has(f.from)) goods.set(f.from, ownSources(state, f.from));
+    const left = goods.get(f.from)!;
+    if (!left[f.resource!]) return false;
+    left[f.resource!]! -= 1;
+    return true;
+  };
+  for (const f of state.flows) {
+    if (!keep(f)) {
       if (broken.has(key(f))) continue;
       broken.add(key(f));
       tell(state, f.from, { type: 'deal-broken', seat: f.to, byMe: true } as never);
       tell(state, f.to, { type: 'deal-broken', seat: f.from, byMe: false } as never);
       continue;
     }
+    if (!f.gold) continue;
     before[f.from]! -= f.gold;
     players[f.from]!.gold = round1(players[f.from]!.gold - f.gold);
     players[f.to]!.gold = round1(players[f.to]!.gold + f.gold);

@@ -19,7 +19,7 @@ import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
-import type { Bond, Deal, Flow, Pact, Spy } from './diplomacy.ts';
+import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Grid } from './hex.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Council } from './victory.ts';
@@ -231,7 +231,7 @@ export type GameEvent = { turn: number } & (
   | { type: 'deal-refused'; seat: number }
   /** Agreed, but one side could no longer keep its part, or went to war instead. Nothing changed hands. */
   | { type: 'deal-failed'; seat: number }
-  /** Someone could not pay what a running deal asks each turn. */
+  /** Someone could not pay or deliver what a running deal asks each turn. */
   | { type: 'deal-broken'; seat: number; byMe: boolean }
   | { type: 'pact'; pact: PactId; seat: number }
   | { type: 'pact-ending'; pact: Bond; seat: number; byMe: boolean; until: number }
@@ -282,7 +282,7 @@ export interface Plan {
   accept: Record<number, number>;
   /** Treaties to end. */
   leave: { seat: number; pact: Bond }[];
-  /** Gold in offers made last turn, which may be taken up as this turn ends. */
+  /** Gold set aside: offers made last turn that may be taken up, and what running deals cost this turn. */
   pledged: number;
   /** Who should lead the World Council, on a turn when it votes. */
   vote: number | null;
@@ -534,17 +534,9 @@ export interface Race {
   /** Votes in the World Council, once it is about to meet for the first time. */
   votes?: number;
 }
-export interface ViewSpy extends Spy {
+export interface ViewSpy extends Omit<Spy, 'report'> {
   /** The city's name and place, as last known. */
   where?: { name: string; at: number };
-}
-/** What a spy reports about a city. */
-export interface SpyReport {
-  making: Item | null;
-  done: number;
-  cost: number;
-  buildings: BuildingId[];
-  yields: Yields;
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -592,6 +584,8 @@ export interface View {
     wonders: NaturalWonderId[];
     /** Improved sources of each luxury and strategic resource, after trade. */
     sources: Partial<Record<ResourceId, number>>;
+    /** The part of them that could be sent abroad: from the country's own land, and not promised yet. */
+    goods: Partial<Record<ResourceId, number>>;
     spies: ViewSpy[];
     spiesAllowed: number;
     /** Renown made each turn, before ties with each country. */

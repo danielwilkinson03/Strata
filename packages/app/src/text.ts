@@ -283,8 +283,8 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'deal-broken':
       return {
         text: e.byMe
-          ? `You could not pay ${who(e.seat)}, so that deal is over.`
-          : `${who(e.seat)} could not pay you, so that deal is over.`,
+          ? `You could not keep your side of a deal with ${who(e.seat)}, so it is over.`
+          : `${who(e.seat)} could not keep their side of a deal with you, so it is over.`,
         tone: 'bad',
       };
     case 'pact':

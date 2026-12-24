@@ -21,7 +21,8 @@ function sourceValue(m: Mind, r: ResourceId, have: number): number {
 function termsValue(m: Mind, t: Terms, giving: boolean): number {
   const turns = dealTurns(m.view.speed);
   const { sources } = m.view.you;
-  let sum = t.gold + t.income * turns * 0.75;
+  // A promise to pay later may be broken, so it is worth less than gold in hand.
+  let sum = t.gold + t.income * turns * (giving ? 0.9 : 0.4);
   for (const r of t.resources) {
     const have = (sources[r] ?? 0) - (giving ? 1 : 0);
     sum += sourceValue(m, r, have) * turns * (giving ? 1.1 : 0.9);
@@ -60,8 +61,9 @@ export function runDeals(m: Mind): void {
   for (const { p, value } of offers) {
     const deal = p.proposal!;
     const allowed = deal.pacts.every((id) => canAgree(m, p, id)) && deal.take.gold <= m.gold;
-    const has = deal.take.resources.every((r) => (view.you.sources[r] ?? 0) > 0);
-    if (!allowed || !has || m.guess(value) <= 0) continue;
+    const has = deal.take.resources.every((r) => (view.you.goods[r] ?? 0) > 0);
+    const affordable = deal.take.income <= Math.max(0, view.you.income.gold);
+    if (!allowed || !has || !affordable || m.guess(value) <= 0) continue;
     m.add({ type: 'accept', seat: p.seat, on: true });
     m.gold -= deal.take.gold;
     m.talking.add(p.seat);
@@ -108,15 +110,15 @@ function idea(m: Mind, p: ViewPlayer): Deal | null {
   if (pacts.length && rng() < 0.6)
     return { give: noTerms(), take: noTerms(), pacts: [pacts[Math.floor(rng() * pacts.length)]!] };
 
-  const { sources, income } = view.you;
+  const { sources, goods, income } = view.you;
   const theirs = new Set(view.tiles.flatMap((t) => (t?.r && t.o === p.seat ? [t.r] : [])));
   const wanted = [...theirs]
     .filter((r) => !sources[r])
     .map((r) => ({ r, v: sourceValue(m, r, 0) }))
     .sort((a, b) => b.v - a.v)[0];
   if (!wanted || wanted.v < 1) return null;
-  const spare = (Object.keys(sources) as ResourceId[]).filter(
-    (r) => resourceDef(r).kind === 'luxury' && sources[r]! > 1 && !theirs.has(r),
+  const spare = (Object.keys(goods) as ResourceId[]).filter(
+    (r) => resourceDef(r).kind === 'luxury' && goods[r]! > 1 && !theirs.has(r),
   )[0];
   const take = { ...noTerms(), resources: [wanted.r] };
   if (spare) return { give: { ...noTerms(), resources: [spare] }, take, pacts: [] };

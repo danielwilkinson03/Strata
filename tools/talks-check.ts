@@ -68,6 +68,7 @@ function stage(): GameState {
     mission: null,
     due: null,
     next: null,
+    report: null,
   }));
   s.council.leader = rival.seat;
   s.council.last = {

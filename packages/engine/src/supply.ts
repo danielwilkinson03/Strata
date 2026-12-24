@@ -31,6 +31,13 @@ export function ownSources(state: GameState, seat: number): Sources {
   return out;
 }
 
+/** What a country could still send abroad. What it receives itself cannot be passed on. */
+export function goodsOf(state: GameState, seat: number): Sources {
+  const out = ownSources(state, seat);
+  for (const f of state.flows) if (f.from === seat && f.resource && out[f.resource]) out[f.resource]! -= 1;
+  return out;
+}
+
 /** What is left after sending sources abroad and receiving them. Nobody can send on what they do not have. */
 export function sourcesOf(state: GameState, seat: number): Sources {
   const out = ownSources(state, seat);

@@ -58,7 +58,14 @@ describe('hidden information', () => {
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
-        const spy = { skill: 1, city: mine.id, mission: 'watch' as const, due: null, next: null };
+        const spy = {
+          skill: 1,
+          city: mine.id,
+          mission: 'watch' as const,
+          due: null,
+          next: null,
+          report: null,
+        };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
       }

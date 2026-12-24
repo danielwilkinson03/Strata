@@ -382,7 +382,9 @@ describe('bots and other countries', () => {
     syncVision(s);
     expect(talk(s, 0, 'produce')).toContainEqual({ type: 'produce', city: 'a', item: 'project:satellite' });
     s.cities.a.making = 'project:satellite';
-    s.players[0]!.spies = [{ id: 'x', skill: 2, city: null, mission: null, due: null, next: null }];
+    s.players[0]!.spies = [
+      { id: 'x', skill: 2, city: null, mission: null, due: null, next: null, report: null },
+    ];
     const sent = [1, 2, 3, 4, 5, 6].flatMap((seed) => plan(s, 0, seed).filter((a) => a.type === 'spy'));
     expect(sent).toContainEqual({ type: 'spy', spy: 'x', to: { city: 'a', mission: 'guard' } });
   });
@@ -391,7 +393,9 @@ describe('bots and other countries', () => {
     const { state: s } = arena([]);
     s.turn = 225;
     s.players[0]!.proposals = { 1: { give: terms({ gold: 90 }), take: terms(), pacts: [] } };
-    s.players[0]!.spies = [{ id: 'x', skill: 2, city: null, mission: null, due: null, next: null }];
+    s.players[0]!.spies = [
+      { id: 'x', skill: 2, city: null, mission: null, due: null, next: null, report: null },
+    ];
     const covered = planTurn(viewFor(s, 0), seededRng(1), 'cover').map((a) => a.type);
     for (const type of ['propose', 'accept', 'end-pact', 'vote', 'spy'] as const)
       expect(covered).not.toContain(type);

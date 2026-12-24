@@ -35,7 +35,7 @@ export * from './society.ts';
 export * from './strength.ts';
 export * from './supply.ts';
 export { CITY_AIR_SPACE, rebaseRange } from './turn/air.ts';
-export { perkChoices, upgradeCost, upgradeOffer } from './turn/service.ts';
+export { freeGold, perkChoices, upgradeCost, upgradeOffer } from './turn/service.ts';
 export * from './types.ts';
 export * from './victory.ts';
 export * from './view.ts';
