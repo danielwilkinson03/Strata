@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=12`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=8`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -302,7 +302,7 @@ try {
   await page.evaluate((id) => window.strataTest.open(id), first.id);
   await page.locator('.card').waitFor();
   await page.locator('.card .gold').tap();
-  await page.locator('.sheet .row').first().tap();
+  await page.locator('.sheet button.row').first().tap();
   await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot('29-city-card');
   const buy = page.getByRole('button', { name: /^Buy for/ });
@@ -523,6 +523,8 @@ try {
     if (busy.has(tile) || now.tiles[tile]?.o !== now.seat) continue;
     const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
     if (at.x < 20 || at.x > 400 || at.y < 330 || at.y > 700) continue;
+    // News and buttons may lie on top of the map.
+    if (await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.matches('canvas'), at)) continue;
     await tapTile(tile);
     await page.waitForTimeout(400);
     if (await page.getByText('Your land').isVisible()) break;

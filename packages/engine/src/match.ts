@@ -27,6 +27,7 @@ import { placeFinds } from './world/finds.ts';
 import { layPlaces } from './world/places.ts';
 import { pitchFirstCamps } from './world/raiders.ts';
 import { placeTowns } from './world/towns.ts';
+import { placeVolcanoes } from './world/volcanoes.ts';
 
 export interface SeatSetup {
   kind: 'human' | 'bot';
@@ -41,6 +42,8 @@ export interface MatchSetup {
   /** Ways to win early. All of them unless this says otherwise. */
   wins?: readonly VictoryId[];
   bots?: Difficulty;
+  /** Floods, eruptions, droughts and storms. On unless this says otherwise. */
+  disasters?: boolean;
 }
 
 const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
@@ -106,6 +109,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     sites: [],
     places: null,
     finds: [],
+    disasters: (setup.disasters ?? true) ? { coming: [], past: [] } : null,
     wars: {},
     wins: [...(setup.wins ?? VICTORY_IDS)],
     pacts: [],
@@ -136,6 +140,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
   state.places = layPlaces(state, rng);
   syncVision(state);
   pitchFirstCamps(state, rng);
+  if (state.disasters) placeVolcanoes(state, starts, rng);
   return state;
 }
 
