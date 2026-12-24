@@ -1,4 +1,12 @@
-import { terrainDef, UNITS, type View, type ViewCity, type ViewUnit } from '@strata/engine';
+import {
+  hostile,
+  terrainDef,
+  UNITS,
+  type UnitTypeId,
+  type View,
+  type ViewCity,
+  type ViewUnit,
+} from '@strata/engine';
 import {
   ACESFilmicToneMapping,
   BackSide,
@@ -34,7 +42,7 @@ import {
   scenesBetween,
 } from './playback.ts';
 import { reachable, routeOf, targets } from './reach.ts';
-import { type Item, itemsInCity, itemsOnTile } from './scenery.ts';
+import { type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
 
 /** Zoomed out further than this, figures become flags alone. */
 const FLAG_ZOOM = 0.5;
@@ -88,6 +96,8 @@ const LEVELS = {
   test: { detail: 0.7, shadow: 512, mesh: 60, sharpest: 0.8 },
 } as const;
 export type MapQuality = keyof typeof LEVELS;
+
+const domainOf = (type: UnitTypeId): string => UNITS[type].domain ?? 'land';
 
 /** The last turn already shown for each match since the app was opened. */
 const sessionSeen = new Map<string, number>();
@@ -249,9 +259,10 @@ export class MapView {
       if (this.before && !follows(this.before, view)) this.before = null;
       if (this.match) replays.save(this.match, { before: this.before, now: momentOf(view) });
       // On opening a match, its last turn is played if this phone has not shown it yet.
-      const unseen = !last && !!this.match && !!this.before && sessionSeen.get(this.match) !== view.turn;
+      const unseen = !last && !!this.match && !!this.before && sessionSeen.get(this.key) !== view.turn;
       if (ended || unseen) this.play(false);
-      else this.finish();
+      // The same turn often arrives twice, over the live connection and as an answer. That stops nothing.
+      else if (!last || last.turn !== view.turn || last.seat !== view.seat) this.finish();
       this.items.clear();
     }
     this.redraw();
@@ -276,6 +287,14 @@ export class MapView {
     const p = this.view ? tilePoint(this.view.grid, tile) : { x: 0, y: 0 };
     return this.camera.screenOf(tile, this.land.heightAt(p.x, p.y));
   }
+  /** Where the map is looking, to hand on to the map that replaces this one. */
+  get place(): { x: number; y: number; zoom: number } {
+    const { x, y, zoom } = this.camera;
+    return { x, y, zoom };
+  }
+  set place(to: { x: number; y: number; zoom: number }) {
+    this.camera.jump(to);
+  }
   /** Whether everything has loaded and come to rest. Used by the automatic screenshots. */
   get still(): boolean {
     return this.ready && this.library.ready && !this.playing && !this.camera.busy && this.frames > 1;
@@ -293,13 +312,17 @@ export class MapView {
     this.redraw();
   }
 
+  private get key(): string {
+    return `${this.match}:${this.view?.seat}`;
+  }
+
   // ---- Playing back a turn ----
 
   private play(asked: boolean): void {
     this.finish();
     const { view, before } = this;
     if (!view) return;
-    if (this.match) sessionSeen.set(this.match, view.turn);
+    if (this.match) sessionSeen.set(this.key, view.turn);
     if (!before || (!this.motion && !asked)) return;
     const all = scenesBetween(before, view);
     if (!all.length) return;
@@ -317,6 +340,7 @@ export class MapView {
         fresh: rest.flatMap((s) => s.fresh),
         founded: rest.flatMap((s) => s.founded),
         taken: rest.flatMap((s) => s.taken),
+        launched: rest.flatMap((s) => s.launched),
         blasts: rest.flatMap((s) => s.blasts),
       });
     if (guided && this.pendingCentre === null) this.pendingCentre = this.camera.tileInMiddle();
@@ -365,6 +389,30 @@ export class MapView {
     const now = new Map(view.units.map((u) => [u.id, u]));
     const parts: Part[] = [];
     if (s.at !== null) parts.push({ ms: 520, start: () => this.camera.goTo(s.at!) });
+    if (s.launched.length)
+      parts.push({
+        ms: 1500,
+        start: () => {
+          for (const id of s.launched) {
+            this.act(id, 'attack');
+            const a = this.actors.get(id);
+            if (a) this.effects.burst('smoke', a.x, a.y, 1, 0.3);
+          }
+        },
+        // The weapon has left the picture by two thirds of its launch.
+        during: (t) => {
+          for (const id of s.launched) {
+            const a = this.actors.get(id);
+            if (a) a.fade = Math.max(0, Math.min(1, (0.62 - t) * 12));
+          }
+        },
+        end: () => {
+          for (const id of s.launched) {
+            this.stage?.units.delete(id);
+            this.actors.delete(id);
+          }
+        },
+      });
     if (s.blasts.length)
       parts.push({
         ms: 3300,
@@ -539,13 +587,20 @@ export class MapView {
       const to = tilePoint(g, f.at);
       const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
       const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
-      const kind = /archer|crossbow/.test(type)
-        ? 'arrow'
-        : /rocket|missile/.test(type)
-          ? 'rocket'
-          : /rail|drone|robot/.test(type)
-            ? 'beam'
-            : 'ball';
+      // Aircraft and rocket launchers show the shot leaving as part of their own model.
+      const own =
+        !!type &&
+        (domainOf(type) === 'air' ||
+          (/^(rocket-artillery|missile-launcher)$/.test(type) && hasModel(`units/${type}`)));
+      const kind = own
+        ? 'own'
+        : /archer|crossbow/.test(type)
+          ? 'arrow'
+          : /rocket|missile/.test(type)
+            ? 'rocket'
+            : /rail|drone|robot/.test(type)
+              ? 'beam'
+              : 'ball';
       return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind };
     });
     return {
@@ -555,7 +610,7 @@ export class MapView {
         for (const f of flights) {
           const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
           // These wait until the shot leaves and lands, as timed below.
-          if (f.kind !== 'arrow')
+          if (f.kind !== 'arrow' && f.kind !== 'own')
             this.effects.burst('smoke', f.from.x + f.dx * 0.14, f.from.y + f.dy * 0.14, 3, 0.37);
           this.effects.burst(f.kind === 'arrow' ? 'dust' : 'blast', end.x, end.y, 1, 0.8);
         }
@@ -570,7 +625,7 @@ export class MapView {
         this.missiles =
           fly > 0 && fly < 1
             ? flights.flatMap((f) =>
-                (f.kind === 'arrow' ? [0, 1, 2] : [1]).map((i) => {
+                (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
                   const here = at(f, fly, i);
                   const past = at(f, Math.max(0, fly - 0.07), i);
                   const tail = this.camera.toScreen(
@@ -703,9 +758,10 @@ export class MapView {
     const reach = new Set<number>();
     const danger = new Set<number>();
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
-      const atWar = new Set(view.players.filter((p) => p.atWar).map((p) => p.seat));
       const foes = new Set(
-        [...view.units, ...view.cities].filter((x) => atWar.has(x.owner)).map((x) => x.at),
+        [...view.units, ...view.cities]
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .map((x) => x.at),
       );
       for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);
       for (const t of targets(view, unit)) {
@@ -742,6 +798,7 @@ export class MapView {
     this.signs.height = Math.round(h * sharp);
     this.signs.style.width = `${w}px`;
     this.signs.style.height = `${h}px`;
+    this.drawnFrom = null;
     this.land.setMesh(this.level.mesh, this.level.mesh * 1.5);
     this.wake();
   }
@@ -765,9 +822,11 @@ export class MapView {
       const gap = now - this.lastFrame;
       const ms = Math.min(100, Math.max(0, gap));
       this.lastFrame = now;
+      this.sharpen();
       this.draw(ms);
       const quick = !!this.playing || this.camera.busy || this.effects.busy;
-      if (quick) this.learn(gap);
+      // Loading makes any phone stutter, which says nothing about how fast it draws.
+      if (quick && this.library.ready) this.learn(gap);
       if (quick) this.ask();
       else if (this.motion && now - this.lastTouch < REST_MS)
         this.calm = setTimeout(() => this.ask(), Math.max(0, CALM_MS - (performance.now() - now) - 4));
@@ -786,22 +845,42 @@ export class MapView {
   /** Frames a second while the map moves, for the speed check in the settings. */
   onSpeed: ((text: string) => void) | null = null;
   private pace: number[] = [];
-  /** Lowers the sharpness a step when frames come too slowly, and raises it when there is room to spare. */
+  /** Batches of frames since the sharpness last changed, and a sharpness that proved too much. */
+  private steady = 0;
+  private tooSharp = Number.POSITIVE_INFINITY;
+  private wanted: number | null = null;
+  /** Lowers the sharpness a step when frames come too slowly, and raises it again when they have been steady. */
   private learn(gap: number): void {
     if (gap > 1000) return;
     this.pace.push(gap);
     if (this.pace.length < 24) return;
-    const typical = [...this.pace].sort((a, b) => a - b)[12]!;
+    const typical = this.pace.sort((a, b) => a - b)[12]!;
     this.pace = [];
     const { triangles } = this.renderer.info.render;
+    const share = this.sharp / Math.min(window.devicePixelRatio, 3);
     this.onSpeed?.(
-      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round((this.sharp / Math.min(window.devicePixelRatio, 3)) * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
+      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
     );
-    const next = this.sharp * (typical > 23 ? 0.84 : typical < 12 ? 1.08 : 1);
-    const kept = Math.min(this.finest, Math.max(0.8, next));
-    if (Math.abs(kept - this.sharp) < 0.04) return;
-    sharpness = kept;
-    this.renderer.setPixelRatio(kept);
+    this.steady++;
+    if (typical > 21) {
+      this.tooSharp = this.sharp;
+      this.wanted = Math.max(Math.min(0.8, this.finest), this.sharp * 0.84);
+      this.steady = 0;
+      return;
+    }
+    // What was too much once may be fine later, such as when the phone has cooled down.
+    if (this.steady > 60) this.tooSharp = Number.POSITIVE_INFINITY;
+    const next = Math.min(this.finest, this.sharp * 1.12);
+    if (this.steady % 5 === 0 && next < this.tooSharp) this.wanted = next;
+  }
+  /** Changing the sharpness wipes the picture, so it happens just before a new one is drawn. */
+  private sharpen(): void {
+    if (this.wanted === null) return;
+    if (Math.abs(this.wanted - this.sharp) > 0.01) {
+      sharpness = this.wanted;
+      this.renderer.setPixelRatio(this.sharp);
+    }
+    this.wanted = null;
   }
 
   private draw(ms: number): void {
@@ -962,11 +1041,16 @@ export class MapView {
     }
     this.library.fill(lists, (n) => n.startsWith('units/'));
   }
+  /** Flags have to clear whatever flies. */
+  private liftOf(a: Actor): number {
+    const name = this.modelOf(a);
+    const lift = (name && this.library.get(name)?.model.info.lift) || 0;
+    return lift && lift + 2;
+  }
   /** Land units at sea are shown in a boat. */
   private modelOf(a: Actor): string | null {
     const t = this.view!.tiles[a.unit.at];
-    const def = UNITS[a.unit.type as keyof typeof UNITS] as { domain?: string } | undefined;
-    const sails = def?.domain === 'sea' || def?.domain === 'air';
+    const sails = domainOf(a.unit.type) !== 'land';
     if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
     return unitModel(a.unit.type);
   }
@@ -1008,9 +1092,17 @@ export class MapView {
       const bottom = Math.min(height - 1, Math.ceil(w.bottom / ROW_H));
       for (let i = top * width; i < (bottom + 1) * width; i++) {
         const t = view.tiles[i];
-        if (!t?.r || cityTiles.has(i)) continue;
+        if (!t || cityTiles.has(i)) continue;
         const p = tilePoint(view.grid, i);
+        // Whatever has no model yet gets a sign, so that nothing on the map goes unseen.
+        const plain = signFor(t);
+        if (plain) {
+          const s = spot(p.x, p.y, 1);
+          if (onScreen(s)) stamp(this.icons.sign(plain), s.x, s.y, near * 1.15);
+        }
+        if (!t.r) continue;
         const s = spot(p.x - 4.6, p.y + 4.4, 1);
+
         if (!onScreen(s)) continue;
         pen.globalAlpha = t.v ? 1 : 0.6;
         stamp(this.icons.resource(t.r), s.x, s.y, near * 0.92);
@@ -1043,7 +1135,7 @@ export class MapView {
       pen.fill();
     }
 
-    this.effects.draw(pen, spot, POINTS * camera.zoom);
+    this.effects.draw(pen, spot, POINTS);
 
     // Farther signs first, so nearer ones lie on top.
     const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);
@@ -1058,7 +1150,7 @@ export class MapView {
         const p = tilePoint(view.grid, a.unit.at);
         s = spot(p.x, p.y + 7, 0);
         s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
-      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2) : spot(a.x, a.y, 1);
+      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
       if (!onScreen(s)) continue;
       const [main, trim] = coloursOf(view, a.unit.owner);
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));

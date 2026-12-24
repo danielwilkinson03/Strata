@@ -1,4 +1,4 @@
-import type { Action, CivId, SpeedId } from '@strata/engine';
+import type { Action, CivId, SpeedId, World } from '@strata/engine';
 import type { RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
@@ -11,7 +11,7 @@ export type Reply = { ok: true; update: Update } | { ok: false; error: ClientErr
  */
 export interface Client {
   list(): Promise<Summary[]>;
-  create(options: { name: string; speed: SpeedId; civ: CivId | null }): Promise<Reply>;
+  create(options: { name: string; speed: SpeedId; civ: CivId | null; world: World }): Promise<Reply>;
   join(id: string, options: { name: string; civ: CivId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
   act(id: string, turn: number, action: Action): Promise<Reply>;
@@ -36,10 +36,28 @@ export interface Person {
 }
 export type Answer<T> = ({ ok: true } & T) | { ok: false; error: ClientError };
 
-/** What only the real server offers: leaving matches, and the friends list. */
+/** When this player wants to be notified. The server keeps it. */
+export interface Alerts {
+  on: boolean;
+  pace: 'few' | 'hourly' | 'last';
+  /** Whole hours of the day on the player's own clock. */
+  quiet: { from: number; to: number } | null;
+  /** Whether the server is able to send notifications at all. */
+  ready: boolean;
+}
+export interface AlertChange extends Partial<Omit<Alerts, 'ready'>> {
+  phone?: string;
+  forget?: string;
+  zone?: string;
+  test?: boolean;
+}
+
+/** What only the real server offers: leaving matches, the friends list, and notifications. */
 export interface OnlineClient extends Client {
   overview(): Promise<Answer<{ me: { member: boolean; owner: boolean }; matches: Summary[] }>>;
   leave(id: string): Promise<Answer<object>>;
+  /** Changes something if asked to, and returns how things are now. */
+  alerts(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>>;
   people(): Promise<Answer<{ people: Person[] }>>;
   setRemoved(person: string, removed: boolean): Promise<Answer<{ people: Person[] }>>;
 }

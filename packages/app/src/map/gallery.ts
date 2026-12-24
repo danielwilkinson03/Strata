@@ -69,6 +69,9 @@ if (params.has('style') || params.has('era') || params.has('size')) {
   view.you.era = num('era', view.you.era) as typeof view.you.era;
   home.size = num('size', home.size);
 }
+const wonders = params.get('wonders');
+if (wonders) home.wonders = wonders.split(',') as NonNullable<typeof home.wonders>;
+if (params.has('walls')) home.own?.buildings.push('walls');
 const unit = params.get('unit');
 if (unit) {
   view.units = view.units.slice(0, 1);
@@ -77,9 +80,30 @@ if (unit) {
   Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
 }
 
-const map = new MapView(document.getElementById('map')!, () => {}, null, (params.get('quality') ?? 'best') as MapQuality);
+const map = new MapView(
+  document.getElementById('map')!,
+  () => {},
+  null,
+  (params.get('quality') ?? 'best') as MapQuality,
+);
 map.show(view, {});
 map.centreOn(unit ? land[0]!.i : at);
 map.zoomTo(num('zoom', unit ? 2.6 : 1));
 map.pose = params.get('clip');
+// Plays turns until this player has a fight to see, and shows the last of them as the game would.
+if (params.has('fight')) {
+  let before = view;
+  for (let tries = 0; tries < 250 && !state.ending; tries++) {
+    const { turn } = state;
+    while (state.turn === turn && !state.ending) runStep(state, nextStep(state)!, rng);
+    const after = viewFor(state, seat);
+    const fight = after.you.events.find((e) => e.type === 'fight' && e.turn === turn);
+    if (fight) {
+      map.show(before, {});
+      Object.assign(window, { play: () => map.show(after, {}) });
+      break;
+    }
+    before = after;
+  }
+}
 Object.assign(window, { map, view, ready: true });

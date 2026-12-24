@@ -6,7 +6,7 @@
 | `packages/engine` | The rules, as plain TypeScript with no server or screen code. |
 | `packages/match` | One match from lobby to final score: seats, saving, the 12-hour turn limit, moving to the next turn. |
 | `packages/server` | A Cloudflare Worker. Checks sign-in and gives each match its own small database (a Durable Object). |
-| `packages/app` | The phone app: React screens and a PixiJS map, wrapped by Capacitor for Android and iPhone. |
+| `packages/app` | The phone app: React screens and a 3D map drawn with Three.js, wrapped by Capacitor for Android and iPhone. |
 | `tools` | Bot simulations, automatic play-throughs with screenshots, save fixtures. |
 
 One language and one set of rules everywhere means the server, the bots and the app's previews cannot disagree. Cloudflare was chosen because its free plan needs no card, does not go to sleep, and can restore a database to any moment in the last 30 days.
@@ -16,6 +16,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 2. Every action only edits that player's own plan. Nothing is rolled or revealed until the turn ends, so there is no result to undo.
 3. When the last player confirms, `nextStep` names what is left: each bot's plan, then the end of the turn. Each step is saved whole before the next. `nextStep` works this out from the saved match alone, so after a crash the server carries on where it stopped. An alarm is booked beforehand to make sure it does.
 4. `resolveTurn` in `engine/src/turn/index.ts` lists what happens, in order. To add a system, add a file and call it there.
+   How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
 ## Rules that keep it fair
@@ -23,14 +24,42 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Error messages may only depend on what the player can see.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
+- `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
+- Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app.
+- A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
+- A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
+
+## The world
+- `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
+- **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
+- Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
+- A land wonder sits on a mountain tile, so nothing can stand on it.
+
+## Drawing the map
+Everything is in `packages/app/src/map`, and works only from the view the player was sent.
+
+- `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
+- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands.
+- `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
+- `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. It lowers the sharpness by itself when frames come too slowly, draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
 - `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.
 - The owner is the account whose address is in the `OWNER_EMAIL` secret. Only the owner sees the list or removes people. A removed person is disconnected at once, and a bot plays their seats.
+
+## Turn notifications
+1. After each step, `MatchObject` works out who has something new: a turn to play, or the end of the match. It tells that player's `UserObject` and notes that it did. If the server stops in between, the match's alarm does it again.
+2. `UserObject` keeps the player's phones and choices, and books its own alarm. When that rings it asks the match for the latest, so nobody is reminded about a turn they have confirmed.
+3. `reminders.ts` decides whether to send, when to look again and what to say. It has no side effects, so change timings and wording there.
+4. `push.ts` hands the message to Firebase, which delivers it to the phone. In the app, `online/alerts.ts` signs the phone up.
+
+A notification shows on a locked phone and passes through Google, so it only says what everyone in the match knows: the turn, the time left and the players' names. Everyone hears about a new turn at the same moment.
+
+Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
 
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
@@ -40,9 +69,9 @@ Both sides are built with `rules-version.mjs`, a code that changes whenever `pac
 | GitHub secret | What for |
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Updating the server |
-| `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings |
+| `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings, sending notifications, and filing backups |
 | `OWNER_EMAIL` | Who runs the group |
-| `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. |
+| `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. The key that locks the backups is also made from it. |
 
 ## Practice matches
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
@@ -51,6 +80,21 @@ Practice runs `packages/match` on the phone, so the game can be tried without a 
 The whole match is one JSON text of about 170 KB with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
 The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
+
+## Backups
+`BackupObject` keeps an encrypted copy of every match, and of the friends list, in a Firestore database in the Firebase account. That is a different company from the live server, so losing the Cloudflare account does not lose a match.
+
+- A match tells it about each saved change, and nobody waits for that. 30 seconds later the newest state goes out, so a disaster can cost at most the last minute or so of planning. Every 6 hours it also looks for changes nobody reported.
+- Each match keeps a copy of its last 20 turns and of every 10th turn, and only the last 3 once it is over. At about 40 KB a copy, the free gigabyte holds hundreds of matches.
+- Copies are compressed and encrypted before they leave the server, and filed under names that reveal nothing. A match's id is its invitation, so it is never readable there.
+- If the friends list is suddenly shorter, or a match cannot be opened, the good copy is not overwritten.
+- "Put back" restores only matches that are gone or cannot be opened. One that still works is never touched, because results are final. Players get a fresh 12 hours for the turn.
+
+The "Check match backups" workflow runs daily. It restores some backups into an empty match nobody can reach, undoes that, and fails if anything is wrong, so GitHub sends an email. To repair, run it by hand and choose "Put back matches the server has lost". The log is public, so the server only answers it with counts.
+
+If `TEST_SIGNING_KEY` ever changes, the server files everything again with the new key by itself. Until it has, only the old key opens the backups, so keep the old one for a day. To change what a backup holds, raise `BACKUP_VERSION` in `backup-object.ts` and keep reading the old one.
+
+GitHub stops daily workflows after 60 days without a change to the repository. Backups do not depend on it, but the check does: switch it back on under Actions.
 
 ## Notes kept on the phone
 Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.

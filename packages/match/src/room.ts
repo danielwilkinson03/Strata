@@ -9,8 +9,10 @@ import {
   type CivId,
   coverSeat,
   createMatch,
+  DEFAULT_WORLD,
   deserialize,
   type GameState,
+  NewerSave,
   nextStep,
   parseAction,
   type Rng,
@@ -22,12 +24,13 @@ import {
   TURN_LIMIT_MS,
   type View,
   viewFor,
+  type World,
 } from '@strata/engine';
 import type { Store } from './store.ts';
 
 /** After this many turns in a row with no real player, the clock stops until someone comes back. */
 export const IDLE_TURNS_BEFORE_PAUSE = 3;
-const META_VERSION = 2;
+const META_VERSION = 3;
 
 interface Seat {
   uid: string;
@@ -43,6 +46,7 @@ interface Meta {
   id: string;
   status: 'lobby' | 'playing';
   speed: SpeedId;
+  world: World;
   seats: SavedSeat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
@@ -53,13 +57,16 @@ interface Meta {
 
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
-  const saved = JSON.parse(json) as Omit<Meta, 'seats'> & { seats: (Seat & { away?: boolean })[] };
-  if (saved.version > META_VERSION)
-    throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
-  // Version 1 had no way to leave a running match.
+  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world'> & {
+    world?: World;
+    seats: (Seat & { away?: boolean })[];
+  };
+  if (saved.version > META_VERSION) throw new NewerSave(saved.version);
+  // Version 1 had no way to leave a running match, and before version 3 there was only one kind of map.
   return {
     ...saved,
     version: META_VERSION,
+    world: saved.world ?? DEFAULT_WORLD,
     seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false })),
   };
 }
@@ -80,6 +87,7 @@ export interface Lobby {
   kind: 'lobby';
   id: string;
   speed: SpeedId;
+  world: World;
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null }[];
@@ -96,8 +104,19 @@ export interface MatchUpdate {
 }
 export type Update = Lobby | MatchUpdate;
 
+/** Everything needed to put a match back, exactly as it was saved. Holds every player's secrets. */
+export interface SavedMatch {
+  id: string;
+  turn: number;
+  finished: boolean;
+  meta: string;
+  state: string | null;
+}
+
 export interface Summary {
   id: string;
+  /** Which of `players` is you. */
+  seat: number;
   status: 'lobby' | 'playing' | 'finished';
   speed: SpeedId;
   players: string[];
@@ -144,6 +163,7 @@ export class Room {
     const state = this.store.read('state');
     this.meta = meta ? readMeta(meta) : null;
     this.game = state ? deserialize(state) : null;
+    if (this.meta?.status === 'playing' && !this.game) throw new Error('This match has lost its state');
   }
 
   /** Runs a change and saves it. If anything goes wrong, neither memory nor storage keeps any part of it. */
@@ -164,11 +184,45 @@ export class Room {
   get exists(): boolean {
     return this.meta !== null;
   }
+  /** The account in each taken seat. */
+  members(): string[] {
+    return this.meta?.seats.map((s) => s.uid) ?? [];
+  }
+
+  /** The match as last saved, for a backup. Null if there is no match here. */
+  backup(): SavedMatch | null {
+    const meta = this.store.read('meta');
+    if (!this.meta || meta === null) return null;
+    const { game } = this;
+    return {
+      id: this.meta.id,
+      turn: game?.turn ?? 0,
+      finished: !!game?.ending,
+      meta,
+      state: this.store.read('state'),
+    };
+  }
+
+  /**
+   * Puts back a match that was lost. Players get the full time for the turn again, because they could not
+   * play while it was gone. Never replaces a match that is still here: that would undo results.
+   */
+  restore(saved: SavedMatch): void {
+    if (this.meta) throw new Error('There is already a match here');
+    this.change(() => {
+      this.meta = readMeta(saved.meta);
+      this.game = saved.state === null ? null : deserialize(saved.state);
+      if (this.meta.deadline !== null && this.limitMs !== null)
+        this.meta.deadline = this.now() + this.limitMs;
+      if (this.game) this.store.addSnapshot(this.game.turn, serialize(this.game));
+    });
+  }
+
   private seatOf(uid: string): number {
     return this.meta?.seats.findIndex((s) => s.uid === uid) ?? -1;
   }
 
-  create(id: string, host: Seat, speed: SpeedId): RoomResult {
+  create(id: string, host: Seat, speed: SpeedId, world: World = DEFAULT_WORLD): RoomResult {
     if (this.meta) return no('already-started');
     this.change(() => {
       this.meta = {
@@ -176,6 +230,7 @@ export class Room {
         id,
         status: 'lobby',
         speed,
+        world,
         seats: [{ ...host, away: false }],
         deadline: null,
         active: false,
@@ -269,7 +324,7 @@ export class Room {
         name: s.name,
         ...(s.civ ? { civ: s.civ } : {}),
       }));
-      this.game = createMatch({ speed: meta.speed, seats }, this.rng);
+      this.game = createMatch({ speed: meta.speed, seats, world: meta.world }, this.rng);
       meta.status = 'playing';
       this.startClock();
       this.store.addSnapshot(this.game.turn, serialize(this.game));
@@ -360,6 +415,7 @@ export class Room {
         kind: 'lobby',
         id: meta.id,
         speed: meta.speed,
+        world: meta.world,
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ }) => ({ name, civ })),
@@ -383,6 +439,7 @@ export class Room {
     const me = game?.players[seat];
     return {
       id: meta.id,
+      seat,
       status: game?.ending ? 'finished' : meta.status,
       speed: meta.speed,
       players: meta.seats.map((s) => s.name),

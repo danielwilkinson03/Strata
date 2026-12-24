@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { saveTips } from '../guide/tips.ts';
 import { changeSettings, type Settings, useSettings } from '../settings.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -63,6 +64,8 @@ export function SettingsSheet(props: {
       <h4>Map</h4>
       {toggle('light', 'Lighter graphics', 'A simpler map that saves battery')}
       {toggle('speed', 'Show map speed', 'Frames a second while the map moves. 50 or more is smooth')}
+      <h4>Sound</h4>
+      <SoundSettings />
       <h4>Playing</h4>
       {toggle('askEnd', 'Check before ending early', 'Asks first if something still needs a decision')}
       {toggle('tips', 'Tips', 'Short explanations the first time something comes up')}
