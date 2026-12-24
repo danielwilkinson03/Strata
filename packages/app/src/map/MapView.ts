@@ -184,6 +184,7 @@ export class MapView {
       if (t.h) this.put(land, i, this.sprite(this.art.hills()));
       if (t.i) this.put(land, i, this.sprite(this.art.improvement(t.i)));
       if (t.f) this.put(land, i, this.sprite(this.art.feature(t.f)));
+      if (t.dig) this.put(land, i, this.sprite(this.art.landmark('dig')));
       if (t.r && !cities.has(i)) {
         const badge = this.sprite(this.art.resource(t.r));
         this.put(land, i, badge);

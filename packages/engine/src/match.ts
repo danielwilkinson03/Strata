@@ -11,10 +11,12 @@ import { generateMap } from './mapgen.ts';
 import { type Rng, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
+import { newSociety } from './society.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
 import { viewFor } from './view.ts';
 import { syncVision } from './vision.ts';
+import { placeSites } from './world/digs.ts';
 import { pitchFirstCamps } from './world/raiders.ts';
 import { placeTowns } from './world/towns.ts';
 
@@ -71,6 +73,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         known: tiles.map(() => 0 as const),
         plan: { declare: [], peace: [], gifts: {} },
         wonders: [],
+        society: newSociety(),
         offers: {},
         events: [],
       };
@@ -78,6 +81,9 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     units: {},
     cities: {},
     wonders: {},
+    people: {},
+    treasures: {},
+    sites: [],
     wars: {},
     history: [],
     ending: null,
@@ -93,6 +99,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     });
   });
   placeTowns(state, rng);
+  placeSites(state, rng);
   syncVision(state);
   pitchFirstCamps(state, rng);
   return state;

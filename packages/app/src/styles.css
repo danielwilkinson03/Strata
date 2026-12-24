@@ -1216,3 +1216,7 @@ summary {
   line-height: 44px;
   color: var(--soft);
 }
+
+.choices .row {
+  background: var(--raised);
+}

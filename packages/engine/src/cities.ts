@@ -3,12 +3,14 @@
  * server, the bots and the app all get the same answers.
  */
 import { BUILDINGS } from './content/buildings.ts';
+import { sumEffects, type Totals } from './content/effects.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, resourceDef, type Yields } from './content/terrain.ts';
 import { WONDERS } from './content/wonders.ts';
 import { distance, type Grid } from './hex.ts';
-import type { City, GameState, View, ViewCity } from './types.ts';
+import { defenceOf, effectsOf, residentDefence } from './society.ts';
+import type { City, GameState, Item, View, ViewCity } from './types.ts';
 
 // ---- Happiness ----
 
@@ -25,6 +27,7 @@ export interface Happiness {
     people: number;
     empire: number;
     war: number;
+    society: number;
   };
 }
 /** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
@@ -54,19 +57,24 @@ export interface Empire {
   everywhere: Yields;
   everywherePercent: Yields;
   growth: number;
+  /** Everything its government, policies and beliefs do. */
+  society: Totals;
   /** Foreign trade routes that end in each city. */
   incoming: Map<string, number>;
 }
 
 export function empireOf(state: GameState, seat: number): Empire {
+  const player = state.players[seat];
+  const society = player ? effectsOf(player.society, state.turn) : sumEffects([]);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
     wars: 0,
     happiness: 0,
-    everywhere: noYields(),
-    everywherePercent: noYields(),
-    growth: 0,
+    everywhere: addYields(noYields(), society.everywhere),
+    everywherePercent: addYields(noYields(), society.everywherePercent),
+    growth: society.growth,
+    society,
     incoming: new Map(),
   };
   for (const c of Object.values(state.cities)) {
@@ -107,14 +115,16 @@ export function happinessOf(city: City, empire: Empire): Happiness {
     people: -Math.floor(city.size * PER_CITIZEN),
     empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
     war: -Math.min(MOST_WAR_WEARINESS, empire.wars),
+    society: empire.society.happiness,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total, mood: moodAt(total), parts };
 }
 
-/** Strength that buildings and wonders add to a city's defence. */
-export function cityDefence(state: Pick<GameState, 'cities'>, city: City): number {
-  let sum = 0;
+/** Strength that buildings, wonders and how the country is run add to a city's defence. */
+export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number {
+  const player = state.players[city.owner];
+  let sum = residentDefence(city.people) + (player ? defenceOf(player.society, state.turn) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
   for (const c of Object.values(state.cities))
@@ -191,7 +201,10 @@ export const tradeRange = (techs: readonly TechId[]): number =>
 export const routeLimit = (
   techs: readonly TechId[],
   cities: readonly Pick<City, 'buildings' | 'wonders'>[],
+  /** From government, policies and beliefs. */
+  extra: number,
 ): number =>
+  extra +
   ROUTE_TECHS.filter((t) => techs.includes(t)).length +
   cities.reduce(
     (sum, c) =>
@@ -234,6 +247,15 @@ export function tradePartners(
 }
 export const inRange = (grid: Grid, a: number, b: number, range: number): boolean =>
   distance(grid, a, b) <= range;
+
+// ---- Making things ----
+
+/** Production a city puts into an item each turn, with what the country adds for that kind of thing. */
+export const paceOf = (
+  production: number,
+  item: Item,
+  making: Record<'unit' | 'building' | 'wonder', number>,
+): number => Math.round(production * (100 + making[item.split(':')[0] as keyof typeof making])) / 100;
 
 // ---- Buying ----
 

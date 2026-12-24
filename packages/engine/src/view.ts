@@ -4,7 +4,9 @@
  */
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { yearOf } from './content/eras.ts';
+import { PERSON_KIND_IDS } from './content/people.ts';
 import { resourceDef } from './content/terrain.ts';
+import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import {
   atWar,
@@ -19,8 +21,22 @@ import {
   scoreParts,
   studyOptions,
 } from './rules.ts';
+import {
+  beliefCost,
+  beliefOptions,
+  DIG_TECH,
+  digTurns,
+  faithOf,
+  governmentOptions,
+  personCost,
+  policyCost,
+  policyOptions,
+  treasureRoom,
+  treasuresIn,
+} from './society.ts';
 import { supplyOf } from './supply.ts';
-import { cityReport, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { noHarvest } from './turn/society.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { townsFor } from './world/towns.ts';
@@ -40,6 +56,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.o !== undefined) out.o = memory.o;
   if (memory.x) out.x = memory.x;
   if (memory.camp) out.camp = 1;
+  if (memory.s && p.techs.includes(DIG_TECH)) out.dig = digTurns(state.speed);
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
     if (!need || p.techs.includes(need)) out.r = tile.r;
@@ -51,6 +68,7 @@ export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
   const over = !!state.ending;
+  const digs = new Map(state.sites?.map((s) => [s.at, s.work]));
   const tiles = state.tiles.map((tile, i) => {
     const out = knownTile(state, seat, i);
     if (!out) return null;
@@ -59,6 +77,10 @@ export function viewFor(state: GameState, seat: number): View {
       if (tile.c) out.c = tile.c;
       if (tile.w) out.w = { ...tile.w };
     }
+    if (out.dig) {
+      const work = digs.get(i);
+      if (work?.seat === seat) out.dig = work.left;
+    }
     return out;
   });
 
@@ -66,6 +88,8 @@ export function viewFor(state: GameState, seat: number): View {
   let gold = -upkeep(state, seat);
   let science = 0;
   let culture = 0;
+  let faith = 0;
+  const points = noHarvest().points;
   const cities: ViewCity[] = [];
   const empire = empireOf(state, seat);
   const mine = Object.values(state.cities).filter((c) => c.owner === seat);
@@ -81,6 +105,9 @@ export function viewFor(state: GameState, seat: number): View {
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
     culture += yields.culture;
+    faith += faithOf(own);
+    const made = pointsFrom(own, jobs, empire.society.people);
+    for (const k of PERSON_KIND_IDS) points[k] = Math.round((points[k] + made[k]) * 100) / 100;
     cities.push({
       ...memory.city,
       at,
@@ -108,6 +135,9 @@ export function viewFor(state: GameState, seat: number): View {
             ? buyPrice(own.making, cost, own.stock[own.making] ?? 0)
             : null,
         paid: own.paid ?? 0,
+        people: [...own.people],
+        treasures: treasuresIn(state, own.id),
+        room: treasureRoom(own),
       },
     });
   });
@@ -145,7 +175,7 @@ export function viewFor(state: GameState, seat: number): View {
         met,
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,
-        ...(met || over ? { score: scoreOf(state, o) } : {}),
+        ...(met || over ? { score: scoreOf(state, o), government: o.society.government } : {}),
       };
     }),
     towns: townsFor(state, seat),
@@ -165,10 +195,26 @@ export function viewFor(state: GameState, seat: number): View {
       choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
       routes: {
         used: mine.filter((c) => c.trade !== null).length,
-        limit: routeLimit(p.techs, mine),
+        limit: routeLimit(p.techs, mine, empire.society.routes),
       },
       plan: { declare: [...p.plan.declare], peace: [...p.plan.peace], gifts: { ...p.plan.gifts } },
       wonders: [...p.wonders],
+      society: {
+        ...structuredClone(p.society),
+        policyCost: policyCost(p.society.policies.length, state.speed),
+        beliefCost: beliefCost(p.society.beliefs.length, state.speed),
+        personCost: personCost(p.society.met, state.speed),
+        faithIncome: faith,
+        pointsIncome: points,
+        governments: governmentOptions(p.techs, p.society.government),
+        policyChoices: policyOptions(p.techs, p.society.policies),
+        beliefChoices: beliefOptions(p.society.beliefs),
+        storage: TREASURE_IDS.filter((t) => {
+          const held = state.treasures[t];
+          return held?.owner === seat && !held.city;
+        }),
+      },
+      making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),
     },

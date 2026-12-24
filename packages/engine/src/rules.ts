@@ -261,7 +261,7 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
   scaled(12 + 9 * claimed ** 1.25, speed);
 
-export const cityMaxHp = (state: Pick<GameState, 'cities'>, city: City): number =>
+export const cityMaxHp = (state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number =>
   100 + 3 * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
@@ -288,7 +288,15 @@ export const unitsAt = (state: Pick<GameState, 'units'>, at: number): Unit[] =>
   Object.values(state.units).filter((u) => u.at === at);
 
 export function scoreParts(state: GameState, p: Player): ScoreParts {
-  const parts: ScoreParts = { technologies: 0, cities: 0, citizens: 0, buildings: 0, wonders: 0, land: 0 };
+  const parts: ScoreParts = {
+    technologies: 0,
+    cities: 0,
+    citizens: 0,
+    buildings: 0,
+    wonders: 0,
+    culture: 0,
+    land: 0,
+  };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
   for (const c of Object.values(state.cities)) {
@@ -298,6 +306,9 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
+  const { policies, beliefs, met } = p.society;
+  parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
+  for (const t of Object.values(state.treasures)) if (t.owner === p.seat && t.city) parts.culture += 4;
   for (const t of state.tiles) if (t.o === p.seat) parts.land += 1;
   return parts;
 }

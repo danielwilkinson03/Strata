@@ -14,6 +14,7 @@ import type { Action, Item, Order, View, ViewCity, ViewUnit } from '../types.ts'
 import { hostile } from '../world/owners.ts';
 import { bestProject, manageCities } from './cities.ts';
 import { bestShot, commandAircraft, commandShips, type Forces, goodAttack, improveForces } from './forces.ts';
+import { runCountry } from './society.ts';
 
 export type BotPlan = Action[];
 
@@ -114,7 +115,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     plan.push({ type: 'produce', city: city.id, item });
   }
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
-  if (mode === 'play') plan.push(...manageCities(view, started));
+  if (mode === 'play') plan.push(...manageCities(view, started), ...runCountry(view, rng));
 
   function chooseItem(city: ViewCity): Item | null {
     const options = city.own!.options;
@@ -228,8 +229,13 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   for (const u of mine) {
     if (u.type !== 'worker' || u.order) continue;
     const jobs = tiles
-      .flatMap((t, i) => {
-        if (!t || t.o !== me || cityAt.has(i) || claimed.has(i) || (occupied.has(i) && i !== u.at)) return [];
+      .flatMap((t, i): { i: number; what: ImprovementId | null; d: number }[] => {
+        if (!t || cityAt.has(i) || claimed.has(i) || (occupied.has(i) && i !== u.at)) return [];
+        // Something buried at home, or not far off in land that nobody owns.
+        const near = distance(grid, u.at, i);
+        if (t.dig && (t.o === me || (t.o === undefined && near <= 8)))
+          return [{ i, what: null, d: near - 3 }];
+        if (t.o !== me) return [];
         // A farm makes way when a later discovery reveals something more useful under it.
         const resource = t.r && resourceDef(t.r);
         if (t.i && !(resource && resource.improvement)) return [];
@@ -250,7 +256,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     const job = jobs.slice(0, 4).find((j) => j.i === u.at || reach(u, j.i));
     if (!job) order(u, { do: 'wait' });
     else if (job.i === u.at) {
-      order(u, { do: 'improve', what: job.what });
+      order(u, job.what ? { do: 'improve', what: job.what } : { do: 'dig' });
       claimed.add(u.at);
     } else go(u, job.i);
   }

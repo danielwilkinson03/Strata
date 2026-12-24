@@ -116,6 +116,7 @@ export const city = (id: string, owner: number, at: number): City => ({
   stock: {},
   buildings: [],
   wonders: [],
+  people: [],
   specialists: {},
   trade: null,
   route: null,

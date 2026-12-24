@@ -1,0 +1,271 @@
+/**
+ * Treasures for museums: real artifacts found in the ground, and works great artists made. There is one of
+ * each in a match. Every `story` states only what its `sources` say.
+ */
+import { wiki } from './effects.ts';
+
+export const AGES = {
+  ancient: 'Ancient',
+  classical: 'Classical',
+  medieval: 'Medieval',
+  modern: 'Modern',
+} as const;
+export type Age = keyof typeof AGES;
+
+export interface TreasureDef {
+  name: string;
+  /** Three from the same age in one city make a collection. */
+  age: Age;
+  /** Dug up, or made by a great artist. */
+  kind: 'artifact' | 'work';
+  story: string;
+  sources: readonly string[];
+}
+
+const DEFS = {
+  'venus-of-willendorf': {
+    name: 'Venus of Willendorf',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO venus-of-willendorf',
+    sources: wiki('Venus_of_Willendorf'),
+  },
+  'narmer-palette': {
+    name: 'Narmer Palette',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO narmer-palette',
+    sources: wiki('Narmer_Palette'),
+  },
+  'standard-of-ur': {
+    name: 'Standard of Ur',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO standard-of-ur',
+    sources: wiki('Standard_of_Ur'),
+  },
+  'dancing-girl': {
+    name: 'Dancing Girl of Mohenjo-daro',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO dancing-girl',
+    sources: wiki('Dancing_Girl_(prehistoric_sculpture)'),
+  },
+  'phaistos-disc': {
+    name: 'Phaistos Disc',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO phaistos-disc',
+    sources: wiki('Phaistos_Disc'),
+  },
+  'nebra-sky-disc': {
+    name: 'Nebra Sky Disc',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO nebra-sky-disc',
+    sources: wiki('Nebra_sky_disc'),
+  },
+  'mask-of-tutankhamun': {
+    name: 'Mask of Tutankhamun',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO mask-of-tutankhamun',
+    sources: wiki('Mask_of_Tutankhamun'),
+  },
+  'olmec-heads': {
+    name: 'Olmec Colossal Head',
+    age: 'ancient',
+    kind: 'artifact',
+    story: 'TODO olmec-heads',
+    sources: wiki('Olmec_colossal_heads'),
+  },
+  'cyrus-cylinder': {
+    name: 'Cyrus Cylinder',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO cyrus-cylinder',
+    sources: wiki('Cyrus_Cylinder'),
+  },
+  'sword-of-goujian': {
+    name: 'Sword of Goujian',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO sword-of-goujian',
+    sources: wiki('Sword_of_Goujian'),
+  },
+  'terracotta-warrior': {
+    name: 'Terracotta Warrior',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO terracotta-warrior',
+    sources: wiki('Terracotta_Army'),
+  },
+  'rosetta-stone': {
+    name: 'Rosetta Stone',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO rosetta-stone',
+    sources: wiki('Rosetta_Stone'),
+  },
+  'antikythera-mechanism': {
+    name: 'Antikythera Mechanism',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO antikythera-mechanism',
+    sources: wiki('Antikythera_mechanism'),
+  },
+  'dead-sea-scrolls': {
+    name: 'Dead Sea Scrolls',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO dead-sea-scrolls',
+    sources: wiki('Dead_Sea_Scrolls'),
+  },
+  'gundestrup-cauldron': {
+    name: 'Gundestrup Cauldron',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO gundestrup-cauldron',
+    sources: wiki('Gundestrup_cauldron'),
+  },
+  'vindolanda-tablets': {
+    name: 'Vindolanda Tablets',
+    age: 'classical',
+    kind: 'artifact',
+    story: 'TODO vindolanda-tablets',
+    sources: wiki('Vindolanda_tablets'),
+  },
+  'sutton-hoo-helmet': {
+    name: 'Sutton Hoo Helmet',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO sutton-hoo-helmet',
+    sources: wiki('Sutton_Hoo_helmet'),
+  },
+  'silla-crown': {
+    name: 'Gold Crown of Silla',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO silla-crown',
+    sources: wiki('Crowns_of_Silla'),
+  },
+  'staffordshire-hoard': {
+    name: 'Staffordshire Hoard',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO staffordshire-hoard',
+    sources: wiki('Staffordshire_Hoard'),
+  },
+  'helgo-buddha': {
+    name: 'Helgö Buddha',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO helgo-buddha',
+    sources: wiki('Helg%C3%B6'),
+  },
+  'oseberg-ship': {
+    name: 'Oseberg Ship',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO oseberg-ship',
+    sources: wiki('Oseberg_Ship'),
+  },
+  'lewis-chessmen': {
+    name: 'Lewis Chessmen',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO lewis-chessmen',
+    sources: wiki('Lewis_chessmen'),
+  },
+  'golden-rhinoceros': {
+    name: 'Golden Rhinoceros of Mapungubwe',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO golden-rhinoceros',
+    sources: wiki('Golden_Rhinoceros_of_Mapungubwe'),
+  },
+  'muisca-raft': {
+    name: 'Muisca Raft',
+    age: 'medieval',
+    kind: 'artifact',
+    story: 'TODO muisca-raft',
+    sources: wiki('Muisca_raft'),
+  },
+  'exaltation-of-inanna': {
+    name: 'The Exaltation of Inanna',
+    age: 'ancient',
+    kind: 'work',
+    story: 'TODO exaltation-of-inanna',
+    sources: wiki('Nin-me-%C5%A1ara'),
+  },
+  aeneid: { name: 'Aeneid', age: 'classical', kind: 'work', story: 'TODO aeneid', sources: wiki('Aeneid') },
+  'tale-of-genji': {
+    name: 'The Tale of Genji',
+    age: 'medieval',
+    kind: 'work',
+    story: 'TODO tale-of-genji',
+    sources: wiki('The_Tale_of_Genji'),
+  },
+  'travelers-among-mountains': {
+    name: 'Travelers Among Mountains and Streams',
+    age: 'medieval',
+    kind: 'work',
+    story: 'TODO travelers-among-mountains',
+    sources: wiki('Travelers_among_Mountains_and_Streams'),
+  },
+  'mona-lisa': {
+    name: 'Mona Lisa',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO mona-lisa',
+    sources: wiki('Mona_Lisa'),
+  },
+  hamlet: { name: 'Hamlet', age: 'modern', kind: 'work', story: 'TODO hamlet', sources: wiki('Hamlet') },
+  'great-wave': {
+    name: 'The Great Wave off Kanagawa',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO great-wave',
+    sources: wiki('The_Great_Wave_off_Kanagawa'),
+  },
+  'ninth-symphony': {
+    name: 'Symphony No. 9',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO ninth-symphony',
+    sources: wiki('Symphony_No._9_(Beethoven)'),
+  },
+  'starry-night': {
+    name: 'The Starry Night',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO starry-night',
+    sources: wiki('The_Starry_Night'),
+  },
+  'two-fridas': {
+    name: 'The Two Fridas',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO two-fridas',
+    sources: wiki('The_Two_Fridas'),
+  },
+  'seven-samurai': {
+    name: 'Seven Samurai',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO seven-samurai',
+    sources: wiki('Seven_Samurai'),
+  },
+  'pata-pata': {
+    name: 'Pata Pata',
+    age: 'modern',
+    kind: 'work',
+    story: 'TODO pata-pata',
+    sources: wiki('Pata_Pata'),
+  },
+} as const satisfies Record<string, TreasureDef>;
+
+export type TreasureId = keyof typeof DEFS;
+export const TREASURES: Record<TreasureId, TreasureDef> = DEFS;
+export const TREASURE_IDS = Object.keys(DEFS) as TreasureId[];
+export const ARTIFACT_IDS = TREASURE_IDS.filter((t) => TREASURES[t].kind === 'artifact');

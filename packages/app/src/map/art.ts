@@ -184,9 +184,19 @@ function improvement(i: ImprovementId): Graphics {
   return g;
 }
 
-/** A plain marker for natural wonders and raider camps. */
-function landmark(kind: 'wonder' | 'camp'): Graphics {
+/** A plain marker for natural wonders, raider camps and places to dig. */
+function landmark(kind: 'wonder' | 'camp' | 'dig'): Graphics {
   const g = new Graphics();
+  if (kind === 'dig')
+    return g
+      .roundRect(-13, -13, 26, 26, 5)
+      .fill(0xf1ddb0)
+      .stroke({ width: 2.5, color: 0x6b4a1f })
+      .moveTo(-7, -7)
+      .lineTo(7, 7)
+      .moveTo(7, -7)
+      .lineTo(-7, 7)
+      .stroke({ width: 4, color: 0x6b4a1f });
   if (kind === 'camp')
     return g
       .poly([-16, 13, 0, -15, 16, 13])

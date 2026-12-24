@@ -2,6 +2,7 @@ import { bury, tell } from '../combat.ts';
 import type { Rng } from '../rng.ts';
 import { cityMaxHp, isMilitary, unitsAt } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
+import { seizeTreasures } from './society.ts';
 
 /** Hands a fallen city to the unit that is moving in. */
 export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): void {
@@ -19,6 +20,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   city.route = null;
   delete city.paid;
   delete city.capital;
+  seizeTreasures(state, city, from);
   for (const t of state.tiles)
     if (t.c === city.id) {
       t.o = by.owner;
