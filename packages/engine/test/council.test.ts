@@ -177,10 +177,14 @@ describe('rules of the World Council', () => {
       ...city('a', 0, 1000),
       size: 5,
       making: 'unit:atomic-bomb',
+      queue: ['building:library'],
       stock: { 'unit:atomic-bomb': 9 },
     };
     syncVision(s);
     war(s, 0, 1);
+    s.players[0]!.techs.push('writing', 'nuclear-fission');
+    for (const at of [1001, 1002, 999])
+      Object.assign(s.tiles[at]!, { o: 0, c: 'a', r: 'uranium', i: 'mine' });
     s.players[0]!.known[1004] = { o: 1 };
     const launch: Action = { type: 'order', unit: unit[0]!.id, order: { do: 'nuke', to: 1004 } };
     expect(act(s, 0, launch)).toEqual({ ok: true });
@@ -191,7 +195,7 @@ describe('rules of the World Council', () => {
     endTurn(s);
     expect(s.laws.active[0]!.law).toBe('no-nukes');
     expect(act(s, 0, launch)).toEqual({ ok: false, error: 'law' });
-    expect(s.cities.a.making).toBe('unit:warrior');
+    expect(s.cities.a.making).toBe('building:library');
     expect(s.cities.a.stock['unit:atomic-bomb']).toBeGreaterThanOrEqual(9);
     expect(act(s, 0, { type: 'produce', city: 'a', item: 'unit:atomic-bomb' }).ok).toBe(false);
   });
