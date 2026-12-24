@@ -141,6 +141,8 @@ try {
     'Two phones created, joined and played an online match, including a lost connection, leaving, coming back and being removed.',
   );
 } catch (error) {
+  const pages = browser?.contexts().flatMap((c) => c.pages()) ?? [];
+  for (const [i, page] of pages.entries()) await page.screenshot({ path: path(`shots/stuck-${i}.png`) });
   failed ??= error;
 } finally {
   await browser?.close();

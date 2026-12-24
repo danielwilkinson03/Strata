@@ -19,8 +19,7 @@ export default {
       return Response.json((await match.start(ME)).update);
     }
     const { turn, actions } = (await request.json()) as { turn: number; actions: unknown[] };
-    for (const [n, action] of actions.entries())
-      await match.act(ME, { id: `measure-${turn}-${n}`, turn, action });
+    for (const action of actions) await match.act(ME, { id: crypto.randomUUID(), turn, action });
     return Response.json((await match.look(ME)).update);
   },
 } satisfies ExportedHandler<Env>;

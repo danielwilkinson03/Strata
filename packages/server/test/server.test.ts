@@ -191,6 +191,9 @@ describe('leaving', () => {
     expect((await call('mia', `/matches/${id}/leave`, {})).status).toBe(200);
     expect((await call('mia', '/matches')).matches).toMatchObject([{ id, away: true }]);
     await confirm('ned', id, 1);
+    expect((await call('mia', `/matches/${id}/join`, { name: 'Player' })).status).toBe(200);
+    const { people } = await call('owner', '/people');
+    expect(people.filter((p) => p.name === 'Player')).toEqual([]);
     expect(viewOf(await call('ned', `/matches/${id}`)).turn).toBe(2);
   });
 });

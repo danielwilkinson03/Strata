@@ -103,7 +103,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         : await match.join(uid, name, civ);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.
-      await people.admit(uid, name);
+      // Coming back to a running match keeps the name already on the friends list.
+      if (standing !== 'friend' || reply.update?.kind === 'lobby') await people.admit(uid, name);
       await user.addMatch(matchId);
     }
     return answer(reply);
