@@ -61,8 +61,12 @@ export function placeTowns(state: GameState, rng: Rng): void {
       making: null,
       stock: {},
       buildings: ['walls'],
+      wonders: [],
+      specialists: {},
+      trade: null,
+      route: null,
     };
-    city.hp = cityMaxHp(city);
+    city.hp = cityMaxHp(state, city);
     state.cities[city.id] = city;
     for (const i of disc(grid, at, 1)) Object.assign(tiles[i]!, { o: owner, c: city.id });
     delete tiles[at]!.f;

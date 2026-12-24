@@ -4,14 +4,15 @@ import { cityMaxHp } from './rules.ts';
 import type { City, CityGlimpse, GameState, TileMemory } from './types.ts';
 import { isSeat, isTown, townOf } from './world/owners.ts';
 
-export const glimpse = (c: City): CityGlimpse => ({
+export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   id: c.id,
   name: c.name,
   owner: c.owner,
   size: c.size,
   hp: c.hp,
-  maxHp: cityMaxHp(c),
+  maxHp: cityMaxHp(state, c),
   ...(c.capital ? { capital: true as const } : {}),
+  ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
 });
 
 /** Tiles a seat can see right now: around its units and cities, and across its own land. */
@@ -20,7 +21,12 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
   for (const u of Object.values(state.units))
     if (u.owner === seat) for (const t of disc(state.grid, u.at, UNITS[u.type].sight)) seen[t] = 1;
   for (const c of Object.values(state.cities))
-    if (c.owner === seat) for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
+    if (c.owner === seat) {
+      for (const t of disc(state.grid, c.at, 2)) seen[t] = 1;
+      // Traders bring back news of the city they visit.
+      const end = c.route ? state.cities[c.route] : undefined;
+      if (end) seen[end.at] = 1;
+    }
   state.tiles.forEach((t, i) => {
     if (t.o === seat) for (const n of disc(state.grid, i, 1)) seen[n] = 1;
   });
@@ -39,7 +45,7 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   if (t.i) m.i = t.i;
   if (t.o !== undefined) m.o = t.o;
   const city = cities.get(i);
-  if (city) m.city = glimpse(city);
+  if (city) m.city = glimpse(state, city);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;
   state.players[seat]!.known[i] = m;
 }

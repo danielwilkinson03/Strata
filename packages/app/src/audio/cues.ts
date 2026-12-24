@@ -45,9 +45,13 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'broke':
     case 'blocked':
     case 'found-failed':
+    case 'wonder-missed':
+    case 'trade-ended':
     case 'sacked':
     case 'pillaged':
       return 'warning';
+    case 'wonder-built':
+      return e.seat === seat ? 'triumph' : null;
     case 'eliminated':
       return e.seat === seat ? 'defeat' : null;
     case 'fight':
@@ -80,7 +84,7 @@ const plans = (view: View): string =>
     view.you.research,
     view.you.plan,
     view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order]),
-    view.cities.map((c) => c.own?.making),
+    view.cities.map((c) => c.own && [c.own.making, c.own.paid, c.own.chosen, c.own.trade]),
   ]);
 
 /**
