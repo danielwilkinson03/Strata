@@ -317,7 +317,6 @@ def cannon():
     cast.add("barrel", "gun", trunnion, muzzle)
     cast.add("wheels", "gun", hub, hub + V((0.4, 0, 0)))
     cast.add("flash", "barrel", muzzle, muzzle + V((0, -0.4, 0)))
-    cast.add("smoke", None, (0, 0, 1.2))
     cast.add("stores", None, (1.1, -0.5, 0))
     bronze, wood, iron = M.bronze("#b07a34"), M.main_paint(), M.iron()
     f = (0, -1, 0)
@@ -348,14 +347,12 @@ def cannon():
     for y, z in ((0.42, 0.58), (0.95, 0.35), (1.45, 0.14)):
         box((0.42, 0.13, 0.12), (0, y, z), wood, "gun", 0.015)
     tube([hub - V((0.6, 0, 0)), hub + V((0.6, 0, 0))], 0.055, iron, "gun", 8)
-    E_FLASH = trunnion + V((0, -1.3, 0))
-    lathe([(0, 0), (0.12, 0.1), (0.2, 0.28), (0.09, 0.5), (0, 0.85)], E.flame(), "flash", 8, E_FLASH, f)
+    mouth = trunnion + V((0, -1.3, 0))
+    lathe([(0, 0), (0.12, 0.1), (0.2, 0.28), (0.09, 0.5), (0, 0.85)], E.flame(), "flash", 8, mouth, f)
     for i in range(6):
         a = math.pi * i / 3
         d = V((math.cos(a), -0.75, math.sin(a)))
-        lathe([(0, 0), (0.06, 0.12), (0, 0.42)], E.flame(), "flash", 4, E_FLASH, d)
-    for i, (x, y, z, r) in enumerate(((0, 0, 0, 0.26), (0.18, -0.22, 0.1, 0.2), (-0.17, -0.18, 0.06, 0.22), (0.02, -0.4, 0.03, 0.18))):
-        blob(r, V((0, 0, 1.2)) + V((x, y, z)), E.smoke(), "smoke", 2, 0.35, 1.8, i + 4)
+        lathe([(0, 0), (0.06, 0.12), (0, 0.42)], E.flame(), "flash", 4, mouth, d)
     # Balls and a powder keg at the ready.
     ball_ = M.iron("#4a4d52")
     for x, y, z in ((1.0, -0.62, 0.1), (1.2, -0.62, 0.1), (1.1, -0.45, 0.1), (1.1, -0.56, 0.26)):
@@ -400,10 +397,8 @@ def cannon():
         fr.set("wheels", (-42 * kick + (108 * t if clip == "walk" else 0), 22 * k, 0))
         fr.put("stores", E.UNSEEN if clip == "walk" else Matrix())
         lit = clip == "attack" and 0.42 <= t <= 0.47
+        # The game adds the smoke.
         fr.set("flash") if lit else fr.put("flash", E.UNSEEN)
-        puff = clip == "attack" and 0.44 <= t <= 0.72
-        u = (t - 0.44) / 0.28
-        fr.put("smoke", Matrix.Translation((0.1 * u, -1.75 - 0.55 * u, -0.3 + 0.75 * u)) @ Matrix.Rotation(u, 4, "Y") if puff else E.UNSEEN)
 
     ready = {**STAND, "hand_R": (-0.34, -0.26, -0.24), "tool_R": (-0.1, -0.12, 1), "chest": (2, 0, 0)}
     ram = {**STAND, "hand_R": (-0.34, -0.28, -0.22), "tool_R": (-0.02, -0.02, 1), "hand_L": (0.26, -0.2, -0.4)}

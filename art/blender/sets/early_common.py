@@ -38,10 +38,6 @@ def flame():
     return M.surface("flame", "#ffd257", 0.9, pattern="plain", vary=0.1, wear=0)
 
 
-def smoke():
-    return M.surface("smoke", "#e9e6df", 1.0, scale=3, vary=0.12, bump=0.4, wear=0)
-
-
 # ---- Heads ----
 
 

@@ -427,7 +427,6 @@ def crossbowman():
 GUN_RIG = {
     **P.RIG,
     "flash": ("tool.R", tuple(R + V((0, -0.03, 1.0))), tuple(R + V((0, -0.03, 1.2)))),
-    "smoke": ("tool.R", tuple(R + V((0, -0.03, 1.12))), tuple(R + V((0, -0.03, 1.3)))),
 }
 
 
@@ -480,7 +479,6 @@ def musketeer():
     E.plume([(0.15, -0.06, 1.9), (0.19, 0.04, 2.03), (0.17, 0.18, 2.09), (0.1, 0.32, 2.04), (0.05, 0.4, 1.93)], M.trim_cloth(), thick=0.055)
     musket()
     burst(R + V((0, -0.035, 0.98)), "flash")
-    blob((0.09, 0.09, 0.12), R + V((0, -0.035, 1.18)), E.smoke(), "smoke", 2, 0.5, 1.6, 4)
 
     idle = held({**STANCE, "hand_R": (-0.27, -0.3, -0.36), "tool_R": (0.12, -0.12, 1), "face_R": (0.1, -1, 0.1), "chest": (2, 0, -8), "head": (-2, 0, 10)}, 0.3)
     walk = {**idle, "hand_R": (-0.24, -0.28, -0.22), "tool_R": (-0.1, 0.62, 0.78), "face_R": (0, -0.8, 0.6), "hand_L": (0.3, -0.12, -0.42)}
@@ -491,10 +489,9 @@ def musketeer():
         def at(t):
             out = move(t)
             lift = out["tool.R"] @ P._rest("tool.R", GUN_RIG).inverted()
-            for bone, first, last, speed in (("flash", 0.42, 0.48, 0.0), ("smoke", 0.44, 0.66, 1.5)):
-                rest = P._rest(bone, GUN_RIG)
-                seen = clip == "attack" and first <= t <= last
-                out[bone] = (lift @ Matrix.Translation((0, -(t - first) * 0.9, (t - first) * speed)) @ rest) if seen else E.UNSEEN @ rest
+            # The game adds the smoke.
+            seen = clip == "attack" and 0.42 <= t <= 0.48
+            out["flash"] = (lift if seen else E.UNSEEN) @ P._rest("flash", GUN_RIG)
             return out
 
         return at
