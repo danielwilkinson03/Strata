@@ -101,7 +101,8 @@ Units need four clips, which `save` takes as name to (seconds, pose function):
   lands, and metres between figures.
 - People use `people.py` (`body`, clothes, `keyed`, `wave`, `march`, `fall`). `warrior` is the example.
 - A unit has the same movements in every dress: `dress_*.py` calls the `..._moves` functions of the shared unit.
-  `dress_common.py` has the clothes, armour, hats, shields and weapons.
+  `dress_common.py` has the clothes, armour, hats, shields and weapons. Its `strap`, `cloak` and `over` lie on what is
+  already worn, so make them after the clothes. Look at every soldier from behind too.
 - Anything else has its own skeleton: `{bone: (parent or None, head, tail)}`, and a pose function that takes
   0 to 1 and returns `{bone: 4x4 matrix}` in model space for each bone that moves. Give each part its `bones`.
 - Buildings and nature have no clips.
