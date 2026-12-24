@@ -8,6 +8,7 @@ import os
 import random
 
 import bpy
+import bmesh
 import kit
 import materials as M
 import numpy as np
@@ -115,7 +116,12 @@ class Hull:
             if wall:
                 x = max(0.004, side[-1].x - wall)
                 side.append(V((x, side[-1].y, top)))
-                side.append(V((max(0.003, x - 0.01), side[-1].y, row[6])))
+                # The foot of the wall stays inside a side that leans in towards the keel.
+                foot = self._point(row, self._share(row, ("z", row[6])))
+                side.append(V((max(0.003, min(x - 0.01, foot.x - wall)), foot.y, row[6])))
+                # Inside the bow and stern too, so that the wall there has a face on both sides.
+                for p in side[-2:]:
+                    p.y = min(max(p.y, start + wall), end - wall)
             loop = [V((-p.x, p.y, p.z)) for p in reversed(side[1:])] + side
             loop.append(V((0, side[-1].y, side[-1].z + 0.02)))
             verts += loop
@@ -424,12 +430,24 @@ def broadside_attack(yaw):
     return at
 
 
+def face_outwards():
+    """Turns round any closed shape that faces inwards. The game does not draw the inside of a surface."""
+    for o in kit._parts:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        if all(len(e.link_faces) == 2 for e in bm.edges) and bm.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+            bm.to_mesh(o.data)
+        bm.free()
+
+
 def finish(name, rig, idle, walk, attack, die=sinking, hit=0.31, seconds=(3.0, 1.1, 1.2, 1.5), limit=8000):
     """Saves a ship. Each movement is a function from 0..1 to {bone: (shift, turn)}."""
     known = {
         n: (s, lambda t, f=f: pose(rig, {b: m for b, m in f(t).items() if b in rig}))
         for n, s, f in zip(("idle", "walk", "attack", "die"), seconds, (idle, walk, attack, die))
     }
+    face_outwards()
     save(f"units/{name}", rig, known, texture=1024, limit=limit, info={"count": 1, "hit": hit})
     path = os.path.join(kit.OUT, f"units/{name}.glb")
     slim(path)

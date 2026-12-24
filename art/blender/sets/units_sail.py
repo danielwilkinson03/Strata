@@ -129,7 +129,7 @@ def trireme():
         for i in range(9):
             y = -1.28 + i * 0.32
             c = V((s * 0.67, y, 0.72))
-            lathe([(0.125, 0), (0.11, 0.022), (0.05, 0.04)], M.trim_paint() if i % 2 else M.main_paint(), "hull", 9, c, (s, 0, 0.25))
+            lathe([(0, 0), (0.125, 0), (0.11, 0.022), (0.05, 0.04)], M.trim_paint() if i % 2 else M.main_paint(), "hull", 9, c, (s, 0, 0.25))
             lathe([(0.05, 0.038), (0.035, 0.06), (0, 0.068)], M.bronze(), "hull", 6, c, (s, 0, 0.25))
     h.rail(-2.3, 2.3, 0.56, 0.028, M.trim_paint(), 14)
     # A ram of three fins, cast in bronze.
