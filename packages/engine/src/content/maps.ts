@@ -58,6 +58,8 @@ export interface MapSizeDef {
   camps: number;
   /** Abandoned settlements between countries, besides those near each start. */
   finds: number;
+  /** Mountains that can erupt, besides natural wonders. */
+  volcanoes: number;
 }
 export const MAP_SIZES = {
   small: {
@@ -68,6 +70,7 @@ export const MAP_SIZES = {
     towns: 4,
     camps: 4,
     finds: 3,
+    volcanoes: 3,
   },
   standard: {
     name: 'Standard',
@@ -77,6 +80,7 @@ export const MAP_SIZES = {
     towns: 6,
     camps: 6,
     finds: 4,
+    volcanoes: 4,
   },
   large: {
     name: 'Large',
@@ -86,6 +90,7 @@ export const MAP_SIZES = {
     towns: 8,
     camps: 9,
     finds: 6,
+    volcanoes: 6,
   },
 } as const satisfies Record<string, MapSizeDef>;
 export type MapSizeId = keyof typeof MAP_SIZES;

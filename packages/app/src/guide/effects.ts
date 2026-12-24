@@ -2,6 +2,7 @@
 import {
   BUILDINGS,
   type BuildingId,
+  DISASTERS,
   type Effects,
   type Item,
   PERSON_KINDS,
@@ -40,6 +41,7 @@ export function buildingEffects(id: BuildingId): string {
     ...(b.displays ? [`room for ${plural(b.displays, 'treasure')}`] : []),
     ...plus(b.xp, 'experience for new units'),
     ...routes(b.routes),
+    ...(b.guards ? [`safe from ${DISASTERS[b.guards].name.toLowerCase()}s`] : []),
     ...SPECIALIST_IDS.flatMap((k) =>
       b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
     ),
