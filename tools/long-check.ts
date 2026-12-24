@@ -2,10 +2,21 @@
  * Plays whole online matches against a real copy of the server on this computer, and cuts the server off without
  * warning again and again, also in the middle of ending a turn. After every crash each player must find exactly
  * what they last saw, and no turn may be lost, repeated or replayed.
+ * If something goes wrong, everything needed to find out why is kept in `long-check-failures`: the last requests
+ * with their answers, the server's own log, its database, and whether the match could still go on.
  * Usage: npm run long-check -- [speeds, such as blitz,epic] [turns between crashes]
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,17 +32,37 @@ const PLAYERS = ['ann', 'ben'];
 /** More than this many plans in a turn only slows the check down. */
 const MOST_ACTIONS = 12;
 
+/** How many of the last requests are kept for the report of a failure. */
+const KEPT = 60;
+
 type Answer = { status: number; error?: string; update: Update };
 
 class Server {
   private process: ChildProcess | null = null;
   private readonly data = mkdtempSync(join(tmpdir(), 'strata-long-'));
   private readonly port: number;
+  /** What happened last, oldest first. */
+  private noted: { at: string; text: string; times: number }[] = [];
   constructor(port: number) {
     this.port = port;
   }
+  note(text: string): void {
+    // Asking both players again and again whether the turn has ended must not push out what came before.
+    const same = this.noted.slice(-2).find((n) => n.text === text);
+    if (same) same.times++;
+    else this.noted.push({ at: new Date().toISOString(), text, times: 1 });
+    if (this.noted.length > KEPT) this.noted.shift();
+  }
+  /** Hands over the notes so far and starts afresh. */
+  takeNotes(): string[] {
+    const notes = this.noted.map((n) => `${n.at} ${n.text}${n.times > 1 ? ` (${n.times} times)` : ''}`);
+    this.noted = [];
+    return notes;
+  }
 
   async start(): Promise<void> {
+    this.note('server starts');
+    const log = openSync(join(this.data, 'server.log'), 'a');
     this.process = spawn(
       process.execPath,
       [
@@ -41,14 +72,15 @@ class Server {
       ],
       {
         cwd: path('packages/server'),
-        stdio: 'ignore',
+        stdio: ['ignore', log, log],
         // Its own group, so that everything it started can be cut off at the same moment.
         detached: true,
         env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
       },
     );
+    closeSync(log);
     for (let i = 0; i < 240; i++) {
-      if ((await this.fetch('health').catch(() => null))?.ok) return;
+      if ((await this.fetch('health').catch(() => null))?.ok) return this.note('server is up');
       await pause(250);
     }
     throw new Error('The game server did not start');
@@ -56,10 +88,15 @@ class Server {
   /** Like pulling the plug: nothing gets a chance to tidy up. */
   async crash(): Promise<void> {
     const { process: running } = this;
-    if (!running?.pid || running.exitCode !== null) return;
+    if (!running?.pid || running.exitCode !== null || running.signalCode !== null) return;
     const gone = new Promise((done) => running.once('exit', done));
     process.kill(-running.pid, 'SIGKILL');
     await gone;
+    this.note('server was cut off');
+  }
+  /** Keeps the database and the server's log. Call it while the server is off. */
+  keep(folder: string): void {
+    cpSync(this.data, folder, { recursive: true });
   }
   async close(): Promise<void> {
     await this.crash();
@@ -72,11 +109,22 @@ class Server {
     });
   }
   async ask(who: string, what: string, body?: unknown): Promise<Answer> {
-    const response = await this.fetch(what, {
-      headers: { Authorization: `Bearer dev.${who}` },
-      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-    });
-    return { status: response.status, ...((await response.json()) as Omit<Answer, 'status'>) };
+    const asked = `${who} ${what}${body === undefined ? '' : ` ${JSON.stringify(body)}`}`;
+    let text = '';
+    try {
+      const response = await this.fetch(what, {
+        headers: { Authorization: `Bearer dev.${who}` },
+        ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+      });
+      text = await response.text();
+      const answer = { status: response.status, ...(JSON.parse(text) as Omit<Answer, 'status'>) };
+      const turn = answer.update?.kind === 'match' ? `, sees turn ${answer.update.view.turn}` : '';
+      this.note(`${asked} -> ${answer.status} ${answer.error ?? 'ok'}${turn}`);
+      return answer;
+    } catch (error) {
+      this.note(`${asked} -> no answer: ${error} ${text.slice(0, 200)}`);
+      throw error;
+    }
   }
 }
 
@@ -100,15 +148,70 @@ const leftAlone = (view: View, a: Action): boolean =>
   a.type === 'research' ||
   (a.type === 'order' && view.units.some((u) => u.id === a.unit && autoTask(u.type) !== null));
 
+/** After a failure: whether the players could simply have gone on, once the server has been restarted. */
+async function goesOn(server: Server, id: string): Promise<string> {
+  try {
+    await server.crash();
+    await server.start();
+    const look = async (who: string) => {
+      const { status, error, update } = await server.ask(who, `matches/${id}`);
+      if (update?.kind !== 'match') throw new Error(`${who} cannot open the match: ${status} ${error}`);
+      return update.view;
+    };
+    const { turn, ending } = await look('ann');
+    if (ending) return 'The match was already over, and still opens.';
+    for (const who of PLAYERS) {
+      const view = await look(who);
+      if (!view.players[view.seat]!.alive || view.you.confirmed) continue;
+      const request = { id: `${who}-goes-on-${turn}`, turn: view.turn, action: { type: 'confirm' } };
+      await server.ask(who, `matches/${id}/act`, request);
+    }
+    // Longer than the server waits before it tries a turn that failed again.
+    for (let i = 0; i < 60; i++) {
+      const now = await look('ann');
+      if (now.turn > turn || now.ending) return `The match could go on: turn ${turn} ended normally.`;
+      await pause(500);
+    }
+    return `THE MATCH IS STUCK at turn ${turn}.`;
+  } catch (error) {
+    return `THE MATCH COULD NOT GO ON: ${error}`;
+  }
+}
+
+/** Keeps everything that could explain a failure, and says where. Whatever goes wrong here, the failure is told. */
+async function report(server: Server, speed: SpeedId, id: string, error: unknown): Promise<Error> {
+  const notes = server.takeNotes();
+  const last = notes.slice(-6).map((n) => `  ${n.slice(0, 300)}`);
+  const lines = [String(error)];
+  try {
+    const folder = path(`long-check-failures/${speed}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    const file = join(folder, 'report.txt');
+    const stack = error instanceof Error ? error.stack : String(error);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(file, [stack, 'Last requests:', ...notes, ''].join('\n'));
+    lines.push(`Everything known about it is in ${folder}`);
+    await server.crash();
+    // As it was when it went wrong, before anything below changes it.
+    server.keep(join(folder, 'data'));
+    const verdict = id ? await goesOn(server, id) : 'The match never started.';
+    lines.push(verdict);
+    appendFileSync(file, [verdict, 'Afterwards:', ...server.takeNotes(), ''].join('\n'));
+  } catch (problem) {
+    lines.push(`The report is not complete: ${problem}`);
+  }
+  return new Error([...lines, 'Last requests:', ...last].join('\n'));
+}
+
 async function play(speed: SpeedId, port: number): Promise<string> {
   const server = new Server(port);
   const rng = seededRng(port);
   const seen = new Map<string, MatchUpdate>();
   let [requests, crashes, cutShort, repeats, slowest] = [0, 0, 0, 0, 0];
+  let id = '';
   try {
     await server.start();
     const made = await server.ask('ann', 'matches', { name: 'ann', speed, bots: 'hard' });
-    const { id } = made.update;
+    id = made.update.id;
     for (const who of PLAYERS.slice(1)) await server.ask(who, `matches/${id}/join`, { name: who });
     await server.ask('ann', `matches/${id}/start`, {});
 
@@ -151,8 +254,9 @@ async function play(speed: SpeedId, port: number): Promise<string> {
         ].slice(0, MOST_ACTIONS);
         for (const [n, action] of plan.entries()) {
           const request = { id: `${who}-turn-${turn}-${n}`, turn, action };
-          const { status } = await act(who, request);
-          if (status !== 200 && status !== 409) throw problem(`an action was answered with ${status}`);
+          const { status, error } = await act(who, request);
+          if (status !== 200 && status !== 409)
+            throw problem(`an action was answered with ${status} ${error}: ${JSON.stringify(action)}`);
           // Now and then the phone never hears back and sends the same thing again.
           if (status === 200 && n % 9 === 4) {
             const before = JSON.stringify(seen.get(who));
@@ -205,7 +309,8 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       }
       // Sent again, as the app does. Whoever got through before the crash is not counted twice.
       for (const answer of await Promise.all(living.map(confirm)))
-        if (answer.status !== 200) throw problem(`a confirmation was answered with ${answer.error}`);
+        if (answer.status !== 200)
+          throw problem(`a confirmation was answered with ${answer.status} ${answer.error}`);
       for (let i = 0; ; i++) {
         await refresh();
         const { view } = seen.get('ann')!;
@@ -220,11 +325,13 @@ async function play(speed: SpeedId, port: number): Promise<string> {
     await compare('at the end of the match');
     const { view } = seen.get('ann')!;
     return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
+  } catch (error) {
+    throw await report(server, speed, id, error);
   } finally {
     await server.close();
   }
 }
 
 const results = await Promise.allSettled(speeds.map((speed, i) => play(speed, 8800 + i)));
-for (const r of results) console.log(r.status === 'fulfilled' ? r.value : `FAILED ${r.reason?.stack}`);
+for (const r of results) console.log(r.status === 'fulfilled' ? r.value : `FAILED ${r.reason?.message}`);
 process.exit(results.some((r) => r.status === 'rejected') ? 1 : 0);
