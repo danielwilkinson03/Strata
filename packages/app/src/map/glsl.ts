@@ -25,7 +25,7 @@ vec3 remembered(vec3 c, vec2 p) {
 export const SKY = /* glsl */ `
 uniform sampler2D uNoise;
 uniform sampler2D uSoilA;
-/** How much weather (0 to 1), how dark it is (0 to 1), the time of the year (0 to 1), whether there are seasons. */
+/** How much weather (0 to 1), how clearly shadows show (0 to 1), the time of the year (0 to 1), whether there are seasons. */
 uniform vec4 uSky;
 uniform vec2 uWind;
 /** How far sideways a cloud throws its shadow. */
@@ -53,7 +53,7 @@ float rainOf(float mass) { return smoothstep(0.60, 0.72, mass); }
 vec3 underSky(vec3 c, vec3 own, vec2 p) {
   if (uSky.x > 0.0) {
     float mass = weatherAt(p + uCast);
-    c *= 1.0 - uSky.x * (0.28 * smoothstep(0.50, 0.68, mass) + 0.20 * rainOf(mass));
+    c *= 1.0 - uSky.x * uSky.y * (0.28 * smoothstep(0.50, 0.68, mass) + 0.20 * rainOf(mass));
   }
   if (uLamp.r > 0.0) c += own * uLamp * texture2D(uSight, worldUv(p)).a;
   return c;

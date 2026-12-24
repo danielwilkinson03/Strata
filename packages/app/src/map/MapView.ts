@@ -1028,7 +1028,7 @@ export class MapView {
     uTint.value.copy(light.tint);
     // A rival's own era is secret, so all lamps follow the calendar.
     uLamp.value.copy(lampAt(light.night, eraByYear(this.view!.year)));
-    uSky.value.set(this.weatherOn && this.motion ? 1 : 0, light.night, sky.year, this.weatherOn ? 1 : 0);
+    uSky.value.set(this.weatherOn && this.motion ? 1 : 0, light.shade, sky.year, this.weatherOn ? 1 : 0);
     // The pattern of the clouds repeats after one trip round the globe, and small numbers stay exact.
     uWind.value.set(-sky.wind % uWorld.value.x, (sky.wind * 0.3) % uWorld.value.x);
     uCast.value.set(shining.x, shining.z).multiplyScalar(CLOUD_HEIGHT / shining.y);
@@ -1039,17 +1039,20 @@ export class MapView {
     const { sun, camera, shining } = this;
     const reach = Math.max(w.right - w.left, (w.bottom - w.top) * 0.9) * 0.56 + 10;
     const middle = { x: camera.x, y: (w.top + w.bottom) / 2 };
+    // The light stands far enough back that even the nearest corner of the ground is in front of it.
+    const corner = Math.hypot(w.right - w.left, w.bottom - w.top) / 2;
+    const back = Math.max(300, corner + 80);
     // Whole steps of the shadow picture, so that edges do not crawl while the map moves.
     const step = (reach * 2) / this.level.shadow;
     const [x, y] = [Math.round(middle.x / step) * step, Math.round(middle.y / step) * step];
     sun.target.position.set(x, 0, y);
-    sun.position.set(x + shining.x * 300, shining.y * 300, y + shining.z * 300);
+    sun.position.set(x + shining.x * back, shining.y * back, y + shining.z * back);
     const c = sun.shadow.camera;
     if (Math.abs(c.right - reach) > reach * 0.04) {
       c.left = c.bottom = -reach;
       c.right = c.top = reach;
       c.near = 40;
-      c.far = 700;
+      c.far = Math.max(700, back + corner + 40);
       c.updateProjectionMatrix();
     }
   }

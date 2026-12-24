@@ -484,7 +484,8 @@ void main() {
   vec3 ocean = vec3(0.010, 0.072, 0.150);
   vec3 body = mix(mix(shallow, coast, open), ocean, far);
   body *= 0.85 + 0.3 * texture2D(uNoise, vPlace / uWorld.x * 5.0).r;
-  float lit = getShadowMask();
+  // Shadows on the sea fade out while the sun and the moon change places.
+  float lit = mix(0.8, getShadowMask(), uSky.y);
   vec3 colour = body * (0.55 + 0.55 * lit) * 1.5;
   float facing = max(dot(up, eye), 0.0);
   float mirror = 0.03 + 0.97 * pow(1.0 - facing, 5.0);

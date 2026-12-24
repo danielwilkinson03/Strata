@@ -189,7 +189,7 @@ const SEASONS = /* glsl */ `
   vec2 season = seasonAt(vPlace);
   #ifdef LEAFY
     // Every tree turns its own colour, from yellow to red.
-    vec3 leaf = mix(vec3(1.9, 1.25, 0.25), vec3(1.9, 0.55, 0.22), vOwn.w) * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    vec3 leaf = mix(vec3(1.9, 1.25, 0.25), vec3(1.9, 0.55, 0.22), vSeed) * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
     diffuseColor.rgb = mix(diffuseColor.rgb, leaf, season.y * 0.85 * smoothstep(0.0, 0.03, diffuseColor.g - diffuseColor.r * 0.9));
   #endif
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.92), season.x * 0.5 * smoothstep(0.35, 0.8, vFacing.y));
@@ -202,7 +202,7 @@ if (uLamp.r > 0.0) {
   vec2 wall = (abs(vFacing.x) > abs(vFacing.z) ? vOwn.zy : vOwn.xy) / vec2(0.46, 0.62);
   vec2 room = floor(wall), pane = abs(fract(wall) - 0.5);
   float blur = max(fwidth(wall.x), fwidth(wall.y));
-  float home = step(0.45, fract(sin(dot(room, vec2(12.99, 78.23)) + vOwn.w * 40.0) * 43758.5));
+  float home = step(0.45, fract(sin(dot(room, vec2(12.99, 78.23)) + vSeed * 40.0) * 43758.5));
   float shape = (1.0 - smoothstep(0.17, 0.21 + blur, pane.x)) * (1.0 - smoothstep(0.22, 0.27 + blur, pane.y));
   float lit = mix(home * shape, 0.13, smoothstep(0.5, 1.1, blur));
   gl_FragColor.rgb += uLamp * lit * 0.75 * (1.0 - smoothstep(0.25, 0.5, abs(vFacing.y))) * smoothstep(0.1, 0.2, vOwn.y);
@@ -279,7 +279,7 @@ export class Crowd {
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec4 vOwn;`,
+          `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;`,
         )
         .replace(
           '#include <beginnormal_vertex>',
@@ -289,7 +289,8 @@ export class Crowd {
             objectNormal = mat3(posed) * objectNormal;
           #endif
           vFacing = objectNormal;
-          vOwn = vec4(position, fract(dot(aPlace.xy, vec2(0.731, 0.417))));
+          vOwn = position;
+          vSeed = fract(dot(aPlace.xy, vec2(0.731, 0.417)));
           objectNormal = turned(objectNormal);
           vMain = aMain;
           vTrim = aTrim;`,
@@ -298,7 +299,7 @@ export class Crowd {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec4 vOwn;\n${WORLD}${MEMORY}${SKY}`,
+          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${WORLD}${MEMORY}${SKY}`,
         )
         .replace(
           '#include <map_fragment>',

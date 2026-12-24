@@ -26,6 +26,8 @@ export interface Light {
   from: Vector3;
   colour: Color;
   strength: number;
+  /** How clearly shadows show, from 0 to 1. Nothing at the moment sun and moon change places. */
+  shade: number;
   /** Light from the open sky, as a share of what there is at noon. */
   sky: number;
   skyColour: Color;
@@ -46,7 +48,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** The light at an hour from 0 (midnight) to 1, where 0.5 is noon. Night takes a little under a third of the day. */
 export function lightAt(hour: number): Light {
-  const high = Math.cos(TAU * (hour - 0.5)) + 0.35;
+  const high = Math.cos(TAU * (hour - 0.5)) + 0.6;
   const day = smooth(-0.25, 0.25, high);
   const low = day * (1 - smooth(0.1, 0.75, high));
   const isDay = high > 0;
@@ -55,11 +57,13 @@ export function lightAt(hour: number): Light {
     from.y -= 0.24 * low;
     from.normalize().applyAxisAngle(UP, -(whole(hour) - 0.5) * TAU * 0.3);
   } else from.applyAxisAngle(UP, -1.1);
+  const shade = isDay ? smooth(0, 0.3, high) : smooth(0, 0.2, -high);
   return {
     from,
     colour: isDay ? SUNLIGHT.clone().lerp(EVENING, low) : MOONLIGHT.clone(),
     // Sun and moon change places while neither casts a shadow.
-    strength: isDay ? 4.6 * smooth(0, 0.3, high) : 1.7 * smooth(0, 0.2, -high),
+    strength: (isDay ? 4.6 : 1.7) * shade,
+    shade,
     sky: 0.62 + 0.38 * day,
     skyColour: NIGHT_SKY.clone().lerp(DAY_SKY, day),
     tint: NIGHT_TINT.clone().lerp(WHITE.clone().lerp(DUSK_TINT, low), day),
