@@ -98,6 +98,10 @@ public class TurnWidget extends AppWidgetProvider {
         float height
     ) {
         RemoteViews widget = new RemoteViews(context.getPackageName(), R.layout.widget);
+        // The home screen changes the widget it already shows, so whatever was there before has to go.
+        widget.removeAllViews(R.id.widget_matches);
+        widget.setViewVisibility(R.id.widget_message, View.GONE);
+        widget.setViewVisibility(R.id.widget_more, View.GONE);
         widget.setOnClickPendingIntent(R.id.widget, open(context, null));
         if (!connected) return say(context, widget, R.string.widget_sign_in);
         if (matches == null) return say(context, widget, R.string.widget_loading);

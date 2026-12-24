@@ -144,8 +144,11 @@ try {
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   await page.getByRole('button', { name: 'Add the widget' }).click();
-  await tap('the phone asks whether to add it', /^add (to home screen|automatically)$/i);
+  const add = /^add (to home screen|automatically)$/i;
+  await see('the phone asks whether to add it', add);
+  await pause(3000);
   shot('2-asked');
+  await tap('saying yes', add);
   await page.getByRole('button', { name: 'Add the widget' }).waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Back' }).click();
   home();
@@ -160,6 +163,8 @@ try {
   await confirm('ann', 1);
   push();
   await see('it says who is still playing', /^Waiting for Ben$/);
+  const shown = () => screen().filter((n) => n.id.endsWith('widget_status')).length;
+  if (shown() !== 1) throw new Error('The old state is still there beside the new one');
   shot('4-waiting');
 
   adb('shell', 'am', 'kill', PKG);
