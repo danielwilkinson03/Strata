@@ -1,0 +1,33 @@
+/** Exploring the unknown. */
+import { UNITS } from '../content/units.ts';
+import { disc, distance, neighbours } from '../hex.ts';
+import type { ViewUnit } from '../types.ts';
+import type { Mind } from './mind.ts';
+
+/** The closest place that touches unexplored ground. */
+export function explore(m: Mind, u: ViewUnit): number | null {
+  const { grid, tiles } = m.view;
+  const near = disc(grid, u.at, 9).filter(
+    (i) => i !== u.at && m.canStand(u, i) && neighbours(grid, i).some((n) => !tiles[n]),
+  );
+  for (const i of near.slice(0, 3)) if (m.reach(u, i)) return i;
+  return null;
+}
+
+export function commandScouts(m: Mind): void {
+  for (const u of m.mine) {
+    if (UNITS[u.type].role !== 'recon' || !m.free(u)) continue;
+    if (u.hp < 45) {
+      m.dig(u);
+      continue;
+    }
+    const lone = m.foes.find(
+      (f) => UNITS[f.type].kind === 'civilian' && distance(m.view.grid, u.at, f.at) <= 3,
+    );
+    if (lone && m.go(u, lone.at)) continue;
+    const frontier = explore(m, u);
+    if (frontier !== null && m.go(u, frontier)) continue;
+    if (m.progress > 0.4 && m.mode === 'play') m.order(u, { do: 'disband' });
+    else m.dig(u);
+  }
+}

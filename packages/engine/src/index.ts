@@ -1,4 +1,6 @@
 export * from './actions.ts';
+export { LEADERS, MANNERS, type Manner, type MannerId } from './bots/leaders.ts';
+export * from './bots/skill.ts';
 export * from './cities.ts';
 export * from './content/buildings.ts';
 export * from './content/civs.ts';

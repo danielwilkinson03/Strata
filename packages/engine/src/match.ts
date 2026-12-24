@@ -1,5 +1,6 @@
 import { applyAction } from './actions.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
+import { DEFAULT_DIFFICULTY, type Difficulty } from './bots/skill.ts';
 import { CIV_IDS, CIVS, type CivId } from './content/civs.ts';
 import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -28,6 +29,7 @@ export interface MatchSetup {
   /** Real players, in seat order. Bots fill the rest. */
   seats: readonly SeatSetup[];
   world?: World;
+  bots?: Difficulty;
 }
 
 const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
@@ -48,6 +50,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     turnLimit: SPEEDS[setup.speed].turns,
     turn: 1,
     world: { ...world },
+    bots: setup.bots ?? DEFAULT_DIFFICULTY,
     grid: { ...grid },
     tiles,
     camps: [],

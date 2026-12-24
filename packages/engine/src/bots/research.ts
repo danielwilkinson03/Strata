@@ -1,0 +1,94 @@
+/** What to study next: what a discovery opens up for this country, and where it leads. */
+import { BUILDING_IDS, BUILDINGS } from '../content/buildings.ts';
+import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
+import {
+  IMPROVEMENTS,
+  type ImprovementId,
+  resourceDef,
+  YIELD_KEYS,
+  type Yields,
+} from '../content/terrain.ts';
+import { UNIT_IDS, UNITS } from '../content/units.ts';
+import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
+import { worth } from './cities.ts';
+import type { Mind } from './mind.ts';
+
+const LATER = new Map<TechId, TechId[]>(
+  TECH_IDS.map((t) => [t, TECH_IDS.filter((x) => techDef(x).needs.includes(t))]),
+);
+const SOLDIERS = UNIT_IDS.filter((u) => UNITS[u].kind === 'military' && !UNITS[u].nuke);
+const punch = (id: (typeof UNIT_IDS)[number]): number =>
+  Math.max(UNITS[id].strength, UNITS[id].ranged?.strength ?? 0);
+
+/** Rough value of knowing this, in points of yield a turn across the country. */
+export function techWorth(m: Mind, tech: TechId): number {
+  const { view, manner } = m;
+  const era = techDef(tech).era;
+  const cities = Math.max(1, m.myCities.length);
+  // Everything costs more in later eras and gives more, so values are compared within the bot's own era.
+  const scale = 1 + view.you.era * 0.8;
+  let v = 0;
+  for (const id of BUILDING_IDS) {
+    const b = BUILDINGS[id];
+    if (b.tech !== tech) continue;
+    const percent: Partial<Yields> = {};
+    for (const k of YIELD_KEYS)
+      if (b.percent?.[k]) percent[k] = (b.percent[k]! / 100) * (5 + view.you.era * 6);
+    const share = b.coastal ? 0.5 : 1;
+    v +=
+      (worth(m, b.yields) +
+        worth(m, percent) +
+        (b.happiness ?? 0) * 5 +
+        (b.routes ?? 0) * 6 * manner.trade +
+        (b.defence ?? 0) * 0.12 * manner.defence -
+        b.upkeep) *
+      share *
+      cities;
+  }
+  for (const id of WONDER_IDS) if (WONDERS[id].tech === tech) v += 7 * manner.wonders * scale;
+  const best = Math.max(0, ...SOLDIERS.filter((u) => known(m, UNITS[u].tech)).map(punch));
+  for (const id of SOLDIERS) {
+    if (UNITS[id].tech !== tech) continue;
+    const gain = punch(id) / Math.max(10, best) - 1;
+    const { resource, domain } = UNITS[id];
+    const usable = resource && !view.you.supply[resource]?.have ? 0.3 : 1;
+    const need = m.atWar.size ? 2 : 1;
+    v += Math.max(0.1, gain) * 9 * manner.army * need * usable * (domain === 'land' ? 1 : 0.35) * scale;
+  }
+  for (const what of Object.keys(IMPROVEMENTS) as ImprovementId[]) {
+    const def = IMPROVEMENTS[what];
+    const spots = (tests: 'waiting' | 'built') =>
+      view.tiles.filter(
+        (t) =>
+          t?.o === view.seat &&
+          (tests === 'built' ? t.i === what : !t.i && !!t.r && resourceDef(t.r).improvement === what),
+      ).length;
+    if (def.tech === tech) v += 2 + spots('waiting') * 6;
+    if (def.later?.tech === tech) v += spots('built') * worth(m, def.later.yields) * 0.6;
+  }
+  if (tech === 'sailing') v += 5;
+  if (tech === 'currency' || tech === 'compass' || tech === 'economics') v += 6 * manner.trade * scale;
+  // Every discovery adds to the score, and older ones are cheap.
+  return (v + 4) * (era < view.you.era ? 1.15 : 1);
+}
+const known = (m: Mind, tech: TechId | undefined): boolean => !tech || m.view.you.techs.includes(tech);
+
+export function chooseResearch(m: Mind): void {
+  const { you } = m.view;
+  if (you.research || !you.choices.length) return;
+  const memo = new Map<TechId, number>();
+  const value = (t: TechId, depth: number): number => {
+    const own = memo.get(t) ?? techWorth(m, t);
+    memo.set(t, own);
+    if (!depth || !m.skill.foresight) return own;
+    const next = LATER.get(t)!.filter((x) => !known(m, x));
+    return own + 0.45 * Math.max(0, ...next.map((x) => value(x, depth - 1)));
+  };
+  const ranked = you.choices
+    .map((c) => ({
+      tech: c.tech,
+      v: m.guess(value(c.tech, 2)) / Math.max(1, c.cost - (you.progress[c.tech] ?? 0)),
+    }))
+    .sort((a, b) => b.v - a.v);
+  m.add({ type: 'research', tech: ranked[0]!.tech });
+}
