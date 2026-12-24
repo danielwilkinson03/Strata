@@ -1,6 +1,6 @@
 import { applyAction } from './actions.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
-import { CIV_IDS, type CivId } from './content/civs.ts';
+import { CIV_IDS, CIVS, type CivId } from './content/civs.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
@@ -47,11 +47,12 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     tiles,
     players: Array.from({ length: SEATS }, (_, seat) => {
       const s = setup.seats[seat] ?? { kind: 'bot' as const, name: '' };
+      const civ = s.civ ?? free.pop()!;
       return {
         seat,
         kind: s.kind,
-        name: s.name || `Bot ${seat + 1}`,
-        civ: s.civ ?? free.pop()!,
+        name: s.name || CIVS[civ].leader,
+        civ,
         alive: true,
         confirmed: false,
         gold: 20,

@@ -15,7 +15,7 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      "style": { "noNonNullAssertion": "off" },
+      "style": { "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
       "complexity": { "useOptionalChain": "off" }
     }
   }

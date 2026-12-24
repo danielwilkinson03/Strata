@@ -18,6 +18,7 @@
     "dev:app": "npm run dev -w @strata/app",
     "build": "npm run build -w @strata/app",
     "shots": "node tools/screenshots.mjs",
+    "online-check": "node tools/online-check.mjs",
     "simulate": "node tools/simulate.ts"
   },
   "devDependencies": {
