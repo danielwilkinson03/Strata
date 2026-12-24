@@ -2,13 +2,14 @@ import { inRange, routeLimit, tradeRange } from '../cities.ts';
 import { tell } from '../combat.ts';
 import { atWar } from '../rules.ts';
 import { effectsOf } from '../society.ts';
+import { tradeOpen } from '../standing.ts';
 import type { City, GameState } from '../types.ts';
 
-/** War cuts routes at once, so traders do not keep reporting from an enemy city. */
-export function endWarRoutes(state: GameState): void {
+/** War and embargoes cut routes at once, so traders do not keep reporting from an enemy city. */
+export function endClosedRoutes(state: GameState): void {
   for (const c of Object.values(state.cities)) {
     const to = c.route ? state.cities[c.route] : undefined;
-    if (!to || !atWar(state, c.owner, to.owner)) continue;
+    if (!to || (!atWar(state, c.owner, to.owner) && tradeOpen(state, c.owner, to.owner))) continue;
     c.trade = null;
     c.route = null;
     tell(state, c.owner, { type: 'trade-ended', city: c.name, to: to.name, at: c.at } as never);
@@ -25,6 +26,7 @@ export function resolveTrade(state: GameState): void {
       !!to &&
       !!state.players[to.owner] &&
       !atWar(state, p.seat, to.owner) &&
+      tradeOpen(state, p.seat, to.owner) &&
       inRange(state.grid, from.at, to.at, range);
     // Routes already running keep their place when the limit drops.
     const order = [...cities].sort((a, b) => Number(b.route !== null) - Number(a.route !== null));

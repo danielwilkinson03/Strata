@@ -153,6 +153,10 @@ Daniel can change any of these.
 | How do days away work? | A player sets them once for all their matches. The bot also finishes the turn being played when they begin. Friends see until when it plays, but not plans for later. |
 | Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
+| When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
+| What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
+| Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
+| Who hears of what a country did? | Everyone who has met both sides, once the turn has ended. This includes spies who were caught and deals that were not kept. |
 | How do names work? | A country gets a real name from its own list for what it finds, and may choose another one once. Players who have not met it see the place without its name. |
 | Who can search an abandoned settlement? | Any unit, not only a Scout, so losing a Scout early does not cost a country its share. Three of equal worth lie around every start. |
 | What happens to a list that gets stuck? | Something that is not possible yet keeps its place, and the city goes on with what follows it. Lists hold up to 8 things, and give nothing that choosing by hand each turn would not. |
@@ -172,7 +176,7 @@ Daniel can change any of these.
 | 17 ✓ | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
 | 18 ✓ | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
 | 19 | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
-| 20 | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
+| 20 ✓ | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
 | 21 ✓ | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
 | 22 ✓ | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 ✓ | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |

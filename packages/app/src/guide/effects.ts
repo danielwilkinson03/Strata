@@ -123,7 +123,7 @@ export function abilityText(civ: CivId): string {
     prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
     prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
     founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
-    founding?.citizens && `New cities start with ${plural(founding.citizens, 'more citizen')}`,
+    founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
   ]
     .filter(Boolean)
     .join('. ');

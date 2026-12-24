@@ -22,7 +22,11 @@ export interface AbilityDef {
   effects: Effects;
   prowess?: Prowess;
   /** What each new city starts with. */
-  founding?: { building?: BuildingId; citizens?: number };
+  founding?: {
+    building?: BuildingId;
+    /** Percentage of the food for its second citizen. */
+    food?: number;
+  };
   sources: readonly string[];
 }
 
@@ -95,7 +99,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Imperial Examinations',
     story:
       'China chose officials by examination, on merit and not by birth. Under the Tang dynasty the examinations were first held systematically, and became the main path to high office.',
-    effects: { capital: { science: 2 } },
+    effects: { capital: { science: 1, culture: 1 } },
     sources: wiki('Imperial_examination'),
   },
   ethiopia: {
@@ -110,7 +114,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Timar Grants',
     story:
       'From the 14th to the 16th century, Ottoman cavalrymen were given the revenue of a piece of land, called a timar, in return for serving every year. They received no other pay.',
-    effects: { freeUnits: 6 },
+    effects: { freeUnits: 6, making: { unit: 10 } },
     sources: wiki('Timar'),
   },
   france: {
@@ -124,7 +128,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Great Reservoirs',
     story:
       'The Khmer dug vast rectangular reservoirs called barays, some about 8 km long. Historians still debate whether they watered the fields or stood for the Sea of Creation.',
-    effects: { land: [{ on: 'river-farms', yields: { food: 1, culture: 1 } }] },
+    effects: { land: [{ on: 'river-farms', yields: { food: 1, culture: 1 } }], growth: 10 },
     sources: wiki('Baray'),
   },
   maya: {
@@ -168,7 +172,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     story:
       'The Homestead Act, signed by Lincoln in 1862, gave settlers 160 acres of public land if they improved it and stayed five years. By 1934 there had been 1.6 million such grants.',
     effects: {},
-    founding: { citizens: 1 },
+    founding: { food: 50 },
     sources: wiki('Homestead_Acts'),
   },
 };

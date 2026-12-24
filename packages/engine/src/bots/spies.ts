@@ -40,6 +40,7 @@ export function runSpies(m: Mind): void {
       }
       const p = view.players[c.owner]!;
       if (!p.alive || !p.met || p.pacts?.some((x) => x.kind === 'alliance')) continue;
+      if (p.vows?.some((v) => v.mine && v.what === 'no-spies')) continue;
       // Robbing a friend is a poor way to keep one.
       const friend = p.pacts?.some((x) => x.kind === 'research' || x.kind === 'borders') ? 0.5 : 1;
       const ahead = (p.score ?? mine) / Math.max(1, mine);

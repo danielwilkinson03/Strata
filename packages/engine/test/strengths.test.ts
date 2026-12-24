@@ -24,7 +24,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { tileYields } from '../src/rules.ts';
-import { captureCity } from '../src/turn/capture.ts';
+import { captureCity, cedeCity } from '../src/turn/capture.ts';
 import { cityReport, upkeep } from '../src/turn/economy.ts';
 import { perkChoices, resolveUpgrades } from '../src/turn/service.ts';
 import { syncVision } from '../src/vision.ts';
@@ -217,7 +217,7 @@ describe('abilities', () => {
       return Object.values(state.cities).find((c) => c.at === 1000)!;
     };
     expect(found('rome').buildings).toEqual(['monument']);
-    expect(found('america').size).toBe(2);
+    expect(found('america').food).toBeGreaterThan(found('egypt').food + 2);
     expect(found('egypt')).toMatchObject({ size: 1, buildings: [] });
   });
 
@@ -358,5 +358,13 @@ describe('abilities', () => {
     expect(after.length).toBeGreaterThan(0);
     const { later } = viewFor(state, 0).cities.find((c) => c.own)!.own!;
     for (const b of after) expect(later.map((l) => l.item)).toContain(`building:${b}`);
+  });
+
+  it('stay behind when a city is handed over in a peace deal', () => {
+    const { state, a } = realm('rome');
+    a.buildings = ['forum', 'monument'];
+    syncVision(state);
+    cedeCity(state, a, 1);
+    expect(a.buildings).toEqual(['market', 'monument']);
   });
 });

@@ -5,7 +5,7 @@ import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance } from '../hex.ts';
 import { type Rng, randomId, shuffle } from '../rng.ts';
-import { CITY_SPACING, canImprove, scaled } from '../rules.ts';
+import { CITY_SPACING, canImprove, foodNeeded, scaled } from '../rules.ts';
 import type { GameState, Unit } from '../types.ts';
 
 const canFoundAt = (state: GameState, u: Unit): boolean => {
@@ -36,9 +36,9 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       name,
       owner: p.seat,
       at: u.at,
-      size: 1 + (founding?.citizens ?? 0),
+      size: 1,
       hp: 100,
-      food: 0,
+      food: Math.round((foodNeeded(1, state.speed) * (founding?.food ?? 0)) / 100),
       culture: 0,
       claimed: 0,
       making: null,
