@@ -3,6 +3,7 @@
  * empty object: anything not added here on purpose stays secret.
  */
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
+import { coalitionsFor } from './coalitions.ts';
 import { yearOf } from './content/eras.ts';
 import { PERSON_KIND_IDS } from './content/people.ts';
 import { resourceDef } from './content/terrain.ts';
@@ -150,7 +151,7 @@ function raceOf(state: GameState, seat: number, other: number): Race {
           },
           theirs: { have: Math.round(them.society.renown[seat]!), need: Math.round(me.society.total) },
         }),
-    ...(state.wins.includes('diplomacy') ? { votes: votesOf(state, other) } : {}),
+    votes: votesOf(state, other),
   };
 }
 
@@ -354,6 +355,8 @@ export function viewFor(state: GameState, seat: number): View {
           last: structuredClone(state.council.last),
         }
       : null,
+    laws: structuredClone(state.laws),
+    coalitions: coalitionsFor(state, seat),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
     ...(over ? { history: state.history.map((h) => [...h]) } : {}),
   };

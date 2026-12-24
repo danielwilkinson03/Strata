@@ -162,6 +162,11 @@ Daniel can change any of these.
 | What do roads cost? | Only a Worker's time: 2 turns a tile for a road and 3 for a railway, at standard speed. There is no upkeep. |
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
+| When does the World Council vote on rules? | Six times, at 50, 58, 66, 74, 82 and 90% of the match, in every match. Two proposals are drawn by chance and announced at least 3 turns ahead. More votes for than against passes, and a tie changes nothing. A rule in force can come up again to be ended. |
+| Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science and a ban on nuclear weapons. Numbers are in `content/laws.ts`. |
+| How do you bargain for votes? | A vote on a rule, or for a leader, can be promised in a deal. The promise votes for whoever does not vote. Voting the other way breaks it. |
+| When can others join forces? | When someone takes a capital or uses a nuclear weapon. Everyone who has met those involved has 4 turns to sign up at standard speed. With two or more members, all go to war together at no cost in trust. |
+| What does a coalition have to do? | Free the capital, or take any one city after a nuclear attack, within 30 turns at standard speed. Each member then gets gold and 15 trust. A freed capital goes back to its country. |
 | Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
 | Who hears of what a country did? | Everyone who has met both sides, once the turn has ended. This includes spies who were caught and deals that were not kept. |
 | How do names work? | A country gets a real name from its own list for what it finds, and may choose another one once. Players who have not met it see the place without its name. |
@@ -200,7 +205,7 @@ Daniel can change any of these.
 | 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
 | 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
-| 33 | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
+| 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
 | 36 ✓ | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
 | 37 | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |

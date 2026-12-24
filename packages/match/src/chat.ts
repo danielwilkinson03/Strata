@@ -127,7 +127,14 @@ export function topicOf(e: GameEvent, seat: number): string | null {
       return `${e.turn}.project.${e.project}`;
     case 'ship-lost':
     case 'council':
+    case 'agenda':
       return `${e.turn}.${e.type}`;
+    case 'law':
+      return `${e.turn}.law.${e.law}`;
+    case 'call':
+      return `${e.turn}.call.${e.against}`;
+    case 'coalition':
+      return `${e.turn}.coalition.${e.against}`;
     case 'nuke':
       return `${e.turn}.nuke.${e.by}`;
     case 'eliminated':

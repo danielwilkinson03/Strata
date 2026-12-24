@@ -1,8 +1,8 @@
 /**
  * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
  * between countries by tapping: answering a deal, taking a city for peace, condemning a rival, an embargo,
- * offering one, ending a treaty, sending a spy, voting in the
- * World Council and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
+ * offering one, ending a treaty, sending a spy, joining a coalition, voting on rules and for a leader in the
+ * World Council, asking for a vote and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -96,6 +96,15 @@ function stage(): GameState {
     const known = me.known[c.at];
     if (known) known.city = { id: c.id, name: c.name, owner: c.owner, size: c.size, hp: 100, maxHp: 100 };
   }
+  // Two rules to vote on, one in force, and a call to join forces that one country has answered.
+  s.laws = {
+    agenda: { turn: s.turn, laws: ['free-trade', 'luxury-tax'] },
+    active: [{ law: 'luxury-tax', since: s.turn - 20 }],
+    last: null,
+  };
+  s.coalitions = [
+    { against: rival.seat, why: 'nuke', since: s.turn - 2, until: s.turn, formed: false, members: [1, 2] },
+  ];
   enemy.gold = 500;
   me.proposals[enemy.seat] = {
     give: { ...noTerms(), cities: [theirs[0]!.id], vows: ['no-war'] },
@@ -118,6 +127,9 @@ const meta = {
   idleTurns: 0,
 };
 const saved = JSON.stringify({ meta: JSON.stringify(meta), state: serialize(scene) });
+// The same match with the vote on rules still ahead, to bargain for votes.
+scene.laws.agenda!.turn += 3;
+const ahead = JSON.stringify({ meta: JSON.stringify(meta), state: serialize(scene) });
 
 const server = await preview({ root: path('packages/app'), preview: { port: 4197 } });
 const browser = await chromium.launch();
@@ -176,10 +188,13 @@ try {
     .catch(() => {});
 
   const trader = before.players[2]!;
+  // By its heading: a card also names the country's allies and enemies.
+  const card = (name: string) =>
+    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
   await page.getByText(`${trader.name} offers you a deal`).waitFor();
   await shot('50-rivals');
-  await button('See their deal').tap();
+  await card(trader.name).getByRole('button', { name: 'See their deal' }).tap();
   await shot('51-their-deal');
   await button('Accept').tap();
   await until('accepting the deal', (you) => you.plan.accept[2] === 25);
@@ -199,9 +214,6 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
 
   const enemy = before.players[4]!;
-  // By its heading: a card also names the country's allies and enemies.
-  const card = (name: string) =>
-    page.locator('.sheet .rival').filter({ has: page.locator('header', { hasText: name }) });
   await card(enemy.name).locator('.trust').tap();
   await page.getByText('What people remember').waitFor();
   await shot('54b-reputation');
@@ -234,10 +246,23 @@ try {
   await shot('57-where');
   await page.locator('.sheet .rival button.row').first().tap();
   await until('sending the spy', (you) => !!you.spies[0]!.next);
-  await tab(/^Vote/);
-  await page.locator('.sheet .rival button.row').first().tap();
+  await tab(/^Council 4/);
+  await shot('58a-council');
+  await button('Join them').tap();
+  await until('joining the coalition', (you) => you.plan.join[3] === true);
+  await button('Yes: Free trade').tap();
+  await until('voting on a rule', (you) => you.plan.laws['free-trade'] === true);
+  await button('No: End: Tax on luxuries').tap();
+  await until('voting on ending a rule', (you) => you.plan.laws['luxury-tax'] === false);
+  await shot('58b-voted');
+  await page.locator('.sheet .rival button.row[aria-pressed]').first().tap();
   await until('voting', (you) => you.plan.vote === 0);
   await shot('58-vote');
+  await scroll(0.6);
+  await shot('58c-rules');
+  await scroll(1);
+  await shot('58d-votes');
+  await tab(/^Winning/);
   await scroll(0.5);
   await shot('59-winning');
   await close();
@@ -269,6 +294,35 @@ try {
   await shot('63-spy-at-work');
   await tab(/^Winning/);
   await shot('64-winning');
+  await tab(/^Council/);
+  if (after.laws.last?.results.length !== 2) throw new Error('The council never voted on the rules');
+  if (!after.coalitions[0]?.formed || !after.players[3].atWar) throw new Error('No coalition went to war');
+  await shot('64b-coalition');
+  await scroll(0.5);
+  await shot('64c-council-after');
+
+  // Buying a vote.
+  await page.evaluate((all: string) => localStorage.setItem('strata.practice.practice', all), ahead);
+  await page.reload();
+  await button(/^Continue practice/).tap();
+  await button('Close news')
+    .tap({ timeout: 1000 })
+    .catch(() => {});
+  await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
+  await card(trader.name).getByRole('button', { name: 'See their deal' }).tap();
+  const theirVotes = page.getByRole('group', { name: 'Their votes in the World Council' });
+  await theirVotes.getByRole('button', { name: 'No to free trade' }).tap();
+  await theirVotes.getByRole('button', { name: 'Yes to free trade' }).tap();
+  await theirVotes.scrollIntoViewIfNeeded();
+  await shot('64d-ask-for-a-vote');
+  await button('Offer this deal').tap();
+  await until(
+    'asking for one side of a vote',
+    (you) => you.plan.deals[2]?.take.vows.join() === 'yes:free-trade',
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).last().tap();
+  await tab(/^Council/);
+  await shot('64e-vote-ahead');
   // The same screens with the largest text.
   await page.evaluate(() =>
     // biome-ignore lint/suspicious/noExplicitAny: runs in the page
@@ -288,6 +342,8 @@ try {
   await tab(/^Winning/);
   await scroll(0.3);
   await shot('67-winning-largest');
+  await tab(/^Council/);
+  await shot('68-council-largest');
 } catch (error) {
   problems.push(String(error));
   await browser
@@ -303,6 +359,6 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'Deals, treaties, spies, the council vote and space projects all worked. Pictures are in shots/.',
+  'Deals, treaties, spies, council votes, a coalition and space projects all worked. Pictures are in shots/.',
 );
 process.exit(0);
