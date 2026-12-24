@@ -15,7 +15,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Icons, type Picture } from './art/index.ts';
-import { Camera, MARGIN } from './camera.ts';
+import { Camera, MARGIN, POINTS } from './camera.ts';
+import { Effects } from './effects.ts';
 import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
 import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
@@ -80,6 +81,14 @@ interface Spark {
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
+/** How much work each frame is. `test` is for automatic checks, which have no graphics chip. */
+const LEVELS = {
+  best: { detail: 2.1, shadow: 2048, mesh: 200, sharpest: 3 },
+  light: { detail: 1.3, shadow: 1024, mesh: 120, sharpest: 1.5 },
+  test: { detail: 0.7, shadow: 512, mesh: 60, sharpest: 0.8 },
+} as const;
+export type MapQuality = keyof typeof LEVELS;
+
 /** The last turn already shown for each match since the app was opened. */
 const sessionSeen = new Map<string, number>();
 /** How sharp this phone can draw smoothly, learned while playing. */
@@ -108,6 +117,7 @@ export class MapView {
   private actors = new Map<string, Actor>();
   private routes: { points: Point[]; chosen: boolean; attack: boolean }[] = [];
   private sparks: Spark[] = [];
+  private readonly effects = new Effects();
   private missiles: { x: number; y: number; height: number; tail: Point; kind: string }[] = [];
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -121,6 +131,7 @@ export class MapView {
     private readonly host: HTMLElement,
     private readonly onTap: (tile: number) => void,
     private readonly match: string | null = null,
+    private readonly quality: MapQuality = 'best',
   ) {
     host.append(this.canvas, this.signs);
     this.signs.style.cssText = 'position:absolute;inset:0;pointer-events:none';
@@ -138,7 +149,7 @@ export class MapView {
     r.info.autoReset = true;
     this.icons = new Icons(Math.min(window.devicePixelRatio, 3));
 
-    this.land = new Land(r, { detail: 2.1 });
+    this.land = new Land(r, { detail: this.level.detail });
     this.land.shared.uSun.value.copy(SUN);
     this.library = new Library(
       this.land.shared,
@@ -153,7 +164,7 @@ export class MapView {
     this.scene.environment = skyLight(r);
     this.scene.environmentIntensity = 0.4;
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(this.level.shadow);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.06;
     this.sun.shadow.radius = 2.2;
@@ -197,6 +208,7 @@ export class MapView {
     this.scene.environment?.dispose();
     this.sun.shadow.dispose();
     this.renderer.dispose();
+    this.icons.clear();
     // Browsers allow only a few live 3D pictures at once, so this one is given back straight away.
     this.renderer.forceContextLoss();
     this.canvas.remove();
@@ -217,8 +229,7 @@ export class MapView {
 
   /** Tells the map how much of its top and bottom the panels cover, in screen points. */
   setInset(top: number, bottom: number): void {
-    this.camera.inset.top = top;
-    this.camera.inset.bottom = bottom;
+    this.camera.setInset(top, bottom);
     this.wake();
   }
 
@@ -306,6 +317,7 @@ export class MapView {
         fresh: rest.flatMap((s) => s.fresh),
         founded: rest.flatMap((s) => s.founded),
         taken: rest.flatMap((s) => s.taken),
+        blasts: rest.flatMap((s) => s.blasts),
       });
     if (guided && this.pendingCentre === null) this.pendingCentre = this.camera.tileInMiddle();
     this.stage = {
@@ -338,6 +350,7 @@ export class MapView {
     this.stage = null;
     this.sparks = [];
     this.missiles = [];
+    this.effects.clear();
     this.actors.clear();
     this.items.clear();
     const to = this.pendingCentre;
@@ -352,6 +365,16 @@ export class MapView {
     const now = new Map(view.units.map((u) => [u.id, u]));
     const parts: Part[] = [];
     if (s.at !== null) parts.push({ ms: 520, start: () => this.camera.goTo(s.at!) });
+    if (s.blasts.length)
+      parts.push({
+        ms: 3300,
+        start: () => {
+          for (const at of s.blasts) {
+            const p = tilePoint(g, at);
+            this.effects.cloud(p.x, p.y);
+          }
+        },
+      });
     const shots = s.fights.filter((f) => f.ranged);
     if (shots.length) parts.push(this.shots(shots));
 
@@ -376,7 +399,11 @@ export class MapView {
       parts.push({
         ms: falling.size ? 1500 : 320,
         start: () => {
-          for (const id of falling) this.act(id, 'die');
+          for (const id of falling) {
+            this.act(id, 'die');
+            const a = this.actors.get(id);
+            if (a) this.effects.burst('dust', a.x, a.y, 0.4, 0.55);
+          }
         },
         during: (t) => {
           for (const { id, died } of s.gone) {
@@ -412,7 +439,10 @@ export class MapView {
         if (!stage) return;
         for (const id of places) {
           const c = view.cities.find((x) => x.id === id);
-          if (c) stage.cities.set(id, c);
+          if (!c) continue;
+          stage.cities.set(id, c);
+          const p = tilePoint(g, c.at);
+          this.effects.burst('cheer', p.x, p.y, 5);
         }
         this.items.clear();
         this.drawnFrom = null;
@@ -520,7 +550,16 @@ export class MapView {
     });
     return {
       ms: 1700,
-      start: () => this.square(fights),
+      start: () => {
+        this.square(fights);
+        for (const f of flights) {
+          const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
+          // These wait until the shot leaves and lands, as timed below.
+          if (f.kind !== 'arrow')
+            this.effects.burst('smoke', f.from.x + f.dx * 0.14, f.from.y + f.dy * 0.14, 3, 0.37);
+          this.effects.burst(f.kind === 'arrow' ? 'dust' : 'blast', end.x, end.y, 1, 0.8);
+        }
+      },
       during: (t) => {
         const fly = (t - 0.22) / 0.26;
         const at = (f: (typeof flights)[number], u: number, i: number) => ({
@@ -557,7 +596,17 @@ export class MapView {
     const g = this.view!.grid;
     return {
       ms: 1500,
-      start: () => this.square(fights),
+      start: () => {
+        this.square(fights);
+        for (const f of fights) {
+          if (!f.attacker) continue;
+          const from = tilePoint(g, f.attacker.from);
+          const to = tilePoint(g, f.at);
+          const [x, y] = [from.x + wrap(g, to.x - from.x) * 0.62, from.y + (to.y - from.y) * 0.62];
+          this.effects.burst('hit', x, y, 3, 0.46);
+          this.effects.burst('hit', x, y, 3, 0.85);
+        }
+      },
       during: (t) => {
         for (const f of fights) {
           const a = f.attacker && this.actors.get(f.attacker.id);
@@ -686,15 +735,14 @@ export class MapView {
     if (!w || !h) return;
     this.camera.width = w;
     this.camera.height = h;
-    sharpness ??= Math.min(window.devicePixelRatio, 3);
-    this.renderer.setPixelRatio(sharpness);
+    this.renderer.setPixelRatio(this.sharp);
     this.renderer.setSize(w, h);
     const sharp = Math.min(window.devicePixelRatio, 3);
     this.signs.width = Math.round(w * sharp);
     this.signs.height = Math.round(h * sharp);
     this.signs.style.width = `${w}px`;
     this.signs.style.height = `${h}px`;
-    this.land.setMesh(200, 300);
+    this.land.setMesh(this.level.mesh, this.level.mesh * 1.5);
     this.wake();
   }
 
@@ -718,7 +766,7 @@ export class MapView {
       const ms = Math.min(100, Math.max(0, gap));
       this.lastFrame = now;
       this.draw(ms);
-      const quick = !!this.playing || this.camera.busy;
+      const quick = !!this.playing || this.camera.busy || this.effects.busy;
       if (quick) this.learn(gap);
       if (quick) this.ask();
       else if (this.motion && now - this.lastTouch < REST_MS)
@@ -726,6 +774,17 @@ export class MapView {
     });
   }
 
+  private get level() {
+    return LEVELS[this.quality];
+  }
+  private get finest(): number {
+    return Math.min(window.devicePixelRatio, this.level.sharpest);
+  }
+  private get sharp(): number {
+    return Math.min(sharpness ?? 3, this.finest);
+  }
+  /** Frames a second while the map moves, for the speed check in the settings. */
+  onSpeed: ((text: string) => void) | null = null;
   private pace: number[] = [];
   /** Lowers the sharpness a step when frames come too slowly, and raises it when there is room to spare. */
   private learn(gap: number): void {
@@ -734,10 +793,13 @@ export class MapView {
     if (this.pace.length < 24) return;
     const typical = [...this.pace].sort((a, b) => a - b)[12]!;
     this.pace = [];
-    const most = Math.min(window.devicePixelRatio, 3);
-    const next = typical > 23 ? sharpness! * 0.84 : typical < 12 ? sharpness! * 1.08 : sharpness!;
-    const kept = Math.max(0.8, Math.min(most, next));
-    if (Math.abs(kept - sharpness!) < 0.04) return;
+    const { triangles } = this.renderer.info.render;
+    this.onSpeed?.(
+      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round((this.sharp / Math.min(window.devicePixelRatio, 3)) * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
+    );
+    const next = this.sharp * (typical > 23 ? 0.84 : typical < 12 ? 1.08 : 1);
+    const kept = Math.min(this.finest, Math.max(0.8, next));
+    if (Math.abs(kept - this.sharp) < 0.04) return;
     sharpness = kept;
     this.renderer.setPixelRatio(kept);
   }
@@ -748,13 +810,14 @@ export class MapView {
       for (const a of this.actors.values()) a.time += ms / 1000;
     }
     this.advance(ms);
+    this.effects.advance(ms);
     const { camera } = this;
     camera.advance(ms);
     camera.aim();
     const w = camera.window;
     const [width, depth] = [w.right - w.left, w.bottom - w.top];
     this.land.frame(camera.x, (w.top + w.bottom) / 2, width + 12, depth + 24, camera.unit, this.clock);
-    this.light(w);
+    this.shine(w);
     this.stand(w);
     this.muster(w);
     this.renderer.render(this.scene, camera.lens);
@@ -781,12 +844,12 @@ export class MapView {
   }
 
   /** Fits the shadow picture to what is on screen. */
-  private light(w: Camera['window']): void {
+  private shine(w: Camera['window']): void {
     const { sun, camera } = this;
     const reach = Math.max(w.right - w.left, (w.bottom - w.top) * 0.9) * 0.56 + 10;
     const middle = { x: camera.x, y: (w.top + w.bottom) / 2 };
     // Whole steps of the shadow picture, so that edges do not crawl while the map moves.
-    const step = (reach * 2) / 2048;
+    const step = (reach * 2) / this.level.shadow;
     const [x, y] = [Math.round(middle.x / step) * step, Math.round(middle.y / step) * step];
     sun.target.position.set(x, 0, y);
     sun.position.set(x + SUN.x * 300, SUN.y * 300, y + SUN.z * 300);
@@ -980,6 +1043,8 @@ export class MapView {
       pen.fill();
     }
 
+    this.effects.draw(pen, spot, POINTS * camera.zoom);
+
     // Farther signs first, so nearer ones lie on top.
     const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);
     const stacks = Map.groupBy(flags, (a) => a.unit.at);
@@ -993,7 +1058,7 @@ export class MapView {
         const p = tilePoint(view.grid, a.unit.at);
         s = spot(p.x, p.y + 7, 0);
         s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
-      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 7.4) : spot(a.x, a.y, 1);
+      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2) : spot(a.x, a.y, 1);
       if (!onScreen(s)) continue;
       const [main, trim] = coloursOf(view, a.unit.owner);
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
