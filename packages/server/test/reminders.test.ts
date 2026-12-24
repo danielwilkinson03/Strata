@@ -50,7 +50,7 @@ describe('when to remind', () => {
     expect(hours(all)).toEqual([0, 1, 3, 6, 9, 11]);
     expect(all.sent[0]).toMatchObject({
       title: 'Turn 7: your move',
-      body: 'Your match with Ben and Cat has a new turn. You have 12 hours.',
+      body: 'You have 12 hours to play. Your match with Ben and Cat.',
     });
     expect(all.sent.at(-1)!.title).toBe('1 hour left for turn 7');
     expect(hours(follow(match(), { ...ALWAYS, pace: 'last' }, at('09:00')))).toEqual([0, 11]);

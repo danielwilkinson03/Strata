@@ -97,7 +97,7 @@ it('tells everyone about each new turn once, on their own phone', async () => {
   expect(to('ann')[0]).toMatchObject({
     notification: {
       title: 'Turn 1: your move',
-      body: 'Your match with ben has a new turn. You have 12 hours.',
+      body: 'You have 12 hours to play. Your match with ben.',
     },
     data: { match: id },
   });

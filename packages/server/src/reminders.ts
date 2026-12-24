@@ -207,7 +207,7 @@ function write(s: Summary, first: boolean, now: number): Note {
     lasts: left,
     title: first ? `Turn ${s.turn}: your move` : `${time} left for turn ${s.turn}`,
     body: first
-      ? `${match} has a new turn. You have ${time}.`
+      ? `You have ${time} to play. ${match}.`
       : `${match} is waiting for you. When time runs out, a bot finishes your turn.`,
   };
 }
