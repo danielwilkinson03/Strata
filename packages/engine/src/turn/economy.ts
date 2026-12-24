@@ -10,6 +10,7 @@ import {
   canMake,
   canResearch,
   cityMaxHp,
+  cultureNeeded,
   eraOf,
   foodNeeded,
   isMilitary,
@@ -18,7 +19,6 @@ import {
   parseItem,
   researchable,
   researchCost,
-  scaled,
   tileYields,
   unitsAt,
 } from '../rules.ts';
@@ -135,7 +135,7 @@ function build(state: GameState, city: City, production: number, rng: Rng): numb
 }
 
 function expand(state: GameState, city: City): void {
-  const need = scaled(12 + 9 * city.claimed ** 1.25, state.speed);
+  const need = cultureNeeded(city.claimed, state.speed);
   if (city.culture < need) return;
   const techs = state.players[city.owner]!.techs;
   const options = disc(state.grid, city.at, CITY_RADIUS).filter(

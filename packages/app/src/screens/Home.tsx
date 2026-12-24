@@ -3,6 +3,7 @@ import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
+import { HomeHelp } from './HomeHelp.tsx';
 
 interface Props {
   practice: Client;
@@ -66,6 +67,7 @@ export function Home({ practice, online, onOpen }: Props) {
           Join with a code
         </button>
       )}
+      <HomeHelp />
     </main>
   );
 }
