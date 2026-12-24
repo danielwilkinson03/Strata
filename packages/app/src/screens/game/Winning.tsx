@@ -1,5 +1,4 @@
 import {
-  CIVS,
   nextProject,
   PROJECT_IDS,
   PROJECTS,
@@ -14,19 +13,18 @@ import type { ReactNode } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { Progress } from '../../ui/Sheet.tsx';
-import { type Send, turnsLeft, votesNow } from './shared.ts';
-
-interface Shared {
-  view: View;
-  locked: boolean;
-  send: Send;
-  about: (id: EntryId) => void;
-}
+import { Bar } from './Bar.tsx';
 
 /** Every way to win this match, and how close everyone is. */
-export function Winning(props: Shared) {
-  const { view, about } = props;
+export function Winning({
+  view,
+  about,
+  toCouncil,
+}: {
+  view: View;
+  about: (id: EntryId) => void;
+  toCouncil: () => void;
+}) {
   const { wins } = view;
   const known = view.players.filter((p) => p.score !== undefined && p.alive);
   const lead = [...known].sort((a, b) => b.score! - a.score!)[0];
@@ -37,14 +35,11 @@ export function Winning(props: Shared) {
         {body}
       </section>
     );
-  // On a voting turn the vote is what the player came for.
-  const council = part('diplomacy', <Council {...props} />);
   return (
     <>
-      {votesNow(view) && council}
       {part('science', <Science view={view} />)}
       {part('culture', <Culture view={view} />)}
-      {!votesNow(view) && council}
+      {part('diplomacy', <Elections view={view} toCouncil={toCouncil} />)}
       <section className="rival">
         <Head
           name="Score"
@@ -176,74 +171,34 @@ function Culture({ view }: { view: View }) {
   );
 }
 
-function Council({ view, locked, send }: Shared) {
-  const council = view.council!;
-  const { vote } = view.you.plan;
-  const voters = view.players.filter((p) => p.race?.votes !== undefined && p.alive);
-  const name = (seat: number | null) =>
-    seat === null ? 'nobody' : seat === view.seat ? 'you' : view.players[seat]!.name;
+function Elections({ view, toCouncil }: { view: View; toCouncil: () => void }) {
+  const { next, needed, leader } = view.council!;
   return (
     <>
-      {votesNow(view) ? (
-        <>
-          <p data-tone="good">The council votes when this turn ends. Who should lead it?</p>
-          {voters.map((p) => (
-            <button
-              key={p.seat}
-              type="button"
-              className="row"
-              aria-pressed={vote === p.seat}
-              disabled={locked}
-              onClick={() => send({ type: 'vote', seat: vote === p.seat ? null : p.seat })}
-            >
-              <strong>{title(view, p)}</strong>
-              <span>{CIVS[p.civ].name}</span>
-              {p.seat === council.leader && (
-                <em>Leads now. Electing {p.seat === view.seat ? 'you' : 'them'} again ends the match.</em>
-              )}
-            </button>
-          ))}
-        </>
-      ) : (
-        <p className="note">
-          {council.next === null
-            ? 'The council does not vote again.'
-            : `The council ${council.last ? 'next' : 'first'} votes on turn ${council.next}, ${turnsLeft(council.next, view.turn, 1)} from now.`}
-          {council.leader !== null && ` It is led by ${name(council.leader)}.`}
-        </p>
-      )}
       <div className="meters">
-        {voters.map((p) => (
-          <Bar
-            key={p.seat}
-            name={title(view, p)}
-            share={p.race!.votes! / council.needed}
-            note={plural(p.race!.votes!, 'vote')}
-          />
-        ))}
+        {view.players
+          .filter((p) => p.race && p.alive)
+          .map((p) => (
+            <Bar
+              key={p.seat}
+              name={title(view, p)}
+              share={p.race!.votes / needed}
+              note={`${p.race!.votes} of ${plural(needed, 'vote')}`}
+            />
+          ))}
       </div>
       <p className="note">
-        It takes {plural(council.needed, 'vote')} to be elected. Every country has 2, and 2 more for each
-        independent town it is allied with.
+        {next === null
+          ? 'The council does not elect a leader again.'
+          : `The next election is on turn ${next}.`}
+        {leader !== null &&
+          ` ${leader === view.seat ? 'You lead' : `${view.players[leader]!.name} leads`} the council now.`}
       </p>
-      {council.last && (
-        <details>
-          <summary>How everyone voted on turn {council.last.turn}</summary>
-          {council.last.votes.map((v) => (
-            <p key={v.seat} className="note">
-              {v.seat === view.seat ? 'You' : view.players[v.seat]!.name}: {plural(v.count, 'vote')} for{' '}
-              {name(v.to)}
-            </p>
-          ))}
-        </details>
-      )}
+      <div className="actions">
+        <button type="button" onClick={toCouncil}>
+          Open the council
+        </button>
+      </div>
     </>
   );
 }
-
-const Bar = (props: { name: string; share: number; note: string }) => (
-  <>
-    <span>{props.name}</span>
-    <Progress share={props.share} note={props.note} />
-  </>
-);

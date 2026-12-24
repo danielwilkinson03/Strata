@@ -9,6 +9,7 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { TOWN_IDS, TOWNS } from '../content/towns.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { lawOn } from '../laws.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
 import { townFade, trustOf } from '../standing.ts';
@@ -118,6 +119,7 @@ export function planTown(
     return null;
   }
   if (war === (action.type === 'declare-war')) return 'not-allowed';
+  if (action.type === 'declare-war' && lawOn(state, 'free-towns')) return 'law';
   if (action.type === 'offer-peace' && state.turn < peaceFrom(state, seat, owner)) return 'not-allowed';
   if (!list.includes(owner)) list.push(owner);
   if (action.type === 'declare-war') delete p.plan.gifts[owner];

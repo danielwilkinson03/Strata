@@ -1,4 +1,4 @@
-import { type Action, ALLY, FRIEND, ownerLook, TOWNS, type View, type ViewTown } from '@strata/engine';
+import { type Action, ALLY, FRIEND, lawOn, ownerLook, TOWNS, type View, type ViewTown } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../guide/book.ts';
 
@@ -32,6 +32,7 @@ function TownRow({ town, view, locked, send, explain }: Props & { town: ViewTown
   const gift = gifts[town.owner];
   const promised = Object.values(gifts).reduce((a, b) => a + b, 0);
   const war = declare.includes(town.owner);
+  const free = lawOn(view, 'free-towns');
   const offered = peace.includes(town.owner);
   const mine = town.ally === view.seat;
   const wait = (town.peaceFrom ?? 0) - view.turn;
@@ -94,7 +95,7 @@ function TownRow({ town, view, locked, send, explain }: Props & { town: ViewTown
               <button
                 type="button"
                 className={war ? '' : 'danger'}
-                disabled={locked}
+                disabled={locked || (free && !war)}
                 onClick={() => {
                   if (!war && !sure) return setSure(true);
                   setSure(false);
@@ -109,6 +110,9 @@ function TownRow({ town, view, locked, send, explain }: Props & { town: ViewTown
             About {def.name}
           </button>
         </div>
+      )}
+      {free && !town.atWar && (
+        <p className="note">The World Council does not allow war on independent towns.</p>
       )}
       {gift ? <p className="note">They receive your gift when this turn ends.</p> : null}
       {war && <p className="note">War starts when this turn ends. You lose all standing with them.</p>}

@@ -5,6 +5,7 @@ import { shuffle } from '../rng.ts';
 import { promisesAtRisk, START_TRUST } from '../standing.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
 import { powerOfUnit } from './army.ts';
+import { sworn } from './council.ts';
 import { nearlyWon, peaceTerms } from './deals.ts';
 import type { Mind } from './mind.ts';
 
@@ -12,7 +13,7 @@ import type { Mind } from './mind.ts';
  * How strong a rival's army seems. Only part of it is ever in sight, so the bot also reckons with a normal
  * garrison for every city it knows of, armed about as well as its own.
  */
-function rivalPower(m: Mind, seat: number): number {
+export function rivalPower(m: Mind, seat: number): number {
   const { view } = m;
   const seen = view.units.filter((u) => u.owner === seat && UNITS[u.type].domain === 'land');
   const inSight = seen.reduce((sum, u) => sum + powerOfUnit(u), 0);
@@ -62,6 +63,8 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     if (p.atWar) {
       // They are already shaking hands, or thinking it over.
       if (m.talking.has(p.seat) || p.sent) continue;
+      // Those who joined forces see it through, unless their own country is about to fall.
+      if (sworn(m, p.seat) && pressure(m, p) < 0.8) continue;
       // Even a war that goes well ends one day, so nobody is at war for a whole match.
       const weary = rng() < 0.03 / (manner.war * m.pace);
       // Nobody makes peace with a city about to fall.
