@@ -110,7 +110,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Timar Grants',
     story:
       'From the 14th to the 16th century, Ottoman cavalrymen were given the revenue of a piece of land, called a timar, in return for serving every year. They received no other pay.',
-    effects: { freeUnits: 4 },
+    effects: { freeUnits: 6 },
     sources: wiki('Timar'),
   },
   france: {
