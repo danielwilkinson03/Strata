@@ -9,13 +9,26 @@ export function People({ client, onBack }: { client: OnlineClient; onBack: () =>
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const show = (reply: Answer<{ people: Person[] }>) => {
     if (reply.ok) setPeople(reply.people);
     setError(reply.ok ? '' : ERRORS[reply.error]);
-    setAsking(null);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `show` only sets state
-  useEffect(() => void client.people().then(show), [client]);
+  useEffect(() => {
+    let gone = false;
+    void client.people().then((reply) => gone || show(reply));
+    return () => {
+      gone = true;
+    };
+  }, [client]);
+  // One change at a time, so that an answer never closes a question about somebody else.
+  const change = async (person: Person, removed: boolean) => {
+    setBusy(true);
+    show(await client.setRemoved(person.id, removed));
+    setAsking(null);
+    setBusy(false);
+  };
 
   return (
     <main className="home">
@@ -40,7 +53,7 @@ export function People({ client, onBack }: { client: OnlineClient; onBack: () =>
           {!p.you && (
             <div className="actions">
               {p.removed ? (
-                <button type="button" onClick={() => void client.setRemoved(p.id, false).then(show)}>
+                <button type="button" disabled={busy} onClick={() => void change(p, false)}>
                   Let back in
                 </button>
               ) : asking === p.id ? (
@@ -48,16 +61,17 @@ export function People({ client, onBack }: { client: OnlineClient; onBack: () =>
                   <button
                     type="button"
                     className="danger"
-                    onClick={() => void client.setRemoved(p.id, true).then(show)}
+                    disabled={busy}
+                    onClick={() => void change(p, true)}
                   >
                     Remove {p.name}
                   </button>
-                  <button type="button" onClick={() => setAsking(null)}>
+                  <button type="button" disabled={busy} onClick={() => setAsking(null)}>
                     Keep
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => setAsking(p.id)}>
+                <button type="button" disabled={busy} onClick={() => setAsking(p.id)}>
                   Remove
                 </button>
               )}
