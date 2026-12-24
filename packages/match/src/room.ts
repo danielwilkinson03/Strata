@@ -11,6 +11,7 @@ import {
   createMatch,
   deserialize,
   type GameState,
+  NewerSave,
   nextStep,
   parseAction,
   type Rng,
@@ -54,8 +55,7 @@ interface Meta {
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
   const saved = JSON.parse(json) as Omit<Meta, 'seats'> & { seats: (Seat & { away?: boolean })[] };
-  if (saved.version > META_VERSION)
-    throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
+  if (saved.version > META_VERSION) throw new NewerSave(saved.version);
   // Version 1 had no way to leave a running match.
   return {
     ...saved,
@@ -153,6 +153,7 @@ export class Room {
     const state = this.store.read('state');
     this.meta = meta ? readMeta(meta) : null;
     this.game = state ? deserialize(state) : null;
+    if (this.meta?.status === 'playing' && !this.game) throw new Error('This match has lost its state');
   }
 
   /** Runs a change and saves it. If anything goes wrong, neither memory nor storage keeps any part of it. */

@@ -211,33 +211,60 @@ export class BackupObject extends DurableObject<Env> {
 
   /** Looks at every match, in case a change was never reported or the match itself is gone. */
   private async sweep(): Promise<void> {
-    const uids = await this.env.PEOPLE.getByName('everyone').uids();
-    const lists = await Promise.all(uids.map((uid) => this.env.USERS.getByName(uid).matches(100_000)));
+    const ids = new Set([PEOPLE_ID]);
+    let unread = 0;
+    // An account that cannot be read must not hold up the matches that can.
+    try {
+      const uids = await this.env.PEOPLE.getByName('everyone').uids();
+      const lists = await Promise.allSettled(
+        uids.map((uid) => this.env.USERS.getByName(uid).matches(100_000)),
+      );
+      for (const list of lists)
+        if (list.status === 'fulfilled') for (const id of list.value) ids.add(id);
+        else unread++;
+    } catch (error) {
+      console.error('The friends list could not be read', error);
+      unread++;
+    }
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
-      for (const id of new Set([PEOPLE_ID, ...lists.flat()]))
-        this.sql.exec('INSERT OR IGNORE INTO items (id) VALUES (?)', id);
+      for (const id of ids) this.sql.exec('INSERT OR IGNORE INTO items (id) VALUES (?)', id);
       // Already waited long enough, so these are looked at now. Only what really changed is sent.
       this.sql.exec('UPDATE items SET dirty_since = ? WHERE dirty_since IS NULL', now - WAIT);
       this.setNote('swept', now);
+      this.setNote('unread', unread);
     });
   }
 
-  private async save(item: Item, { keys, store }: { keys: Keys; store: Firestore }): Promise<void> {
+  /** Who was on the friends list when it was last filed. */
+  private async friendsBefore(
+    before: Shelf | null,
+    tools: { keys: Keys; store: Firestore },
+  ): Promise<string[]> {
+    const known = this.note('friends');
+    if (known) return JSON.parse(known);
+    if (!before) return [];
+    const { value: copy } = await this.copies(before, tools).next();
+    return copy?.backup.kind === 'people' ? copy.backup.people.map((p: { id: string }) => p.id) : [];
+  }
+
+  private async save(item: Item, tools: { keys: Keys; store: Firestore }): Promise<void> {
+    const { keys, store } = tools;
     const started = Date.now();
-    let backup: Backup | null;
+    let backup: Backup | 'damaged' | null;
     try {
       backup =
         item.id === PEOPLE_ID
           ? await this.env.PEOPLE.getByName('everyone').backup()
           : await this.env.MATCHES.getByName(item.id).backup();
     } catch (error) {
-      console.error('A match could not be read for its backup', error);
-      this.setProblem(item, 'damaged');
+      // Often only a server update in progress. If it lasts, the change is reported as waiting too long.
+      console.error('A match could not be reached for its backup', error);
+      this.setProblem(item, item.problem);
       return;
     }
-    if (!backup) {
-      this.setProblem(item, 'missing');
+    if (backup === null || backup === 'damaged') {
+      this.setProblem(item, backup ?? 'missing');
       return;
     }
     const label = await labelFor(keys, item.id);
@@ -248,9 +275,10 @@ export class BackupObject extends DurableObject<Env> {
       this.sql.exec('DELETE FROM items WHERE id = ? AND mark = ?', item.id, item.mark);
       return;
     }
-    const size = backup.kind === 'people' ? backup.people.length : 0;
-    // The friends list never gets shorter, so a shorter one means something was lost. Keep the longer one.
-    if (before && size < before.size) {
+    // Nobody ever comes off the friends list, so if someone is gone it was damaged. Keep the good copy.
+    const friends: string[] | null =
+      backup.kind === 'people' ? backup.people.map((p: { id: string }) => p.id) : null;
+    if (friends && (await this.friendsBefore(before, tools)).some((id) => !friends.includes(id))) {
       this.setProblem(item, 'shrunk');
       return;
     }
@@ -262,11 +290,12 @@ export class BackupObject extends DurableObject<Env> {
       // The friends list has no turns, so it gets one copy a day.
       const version = backup.kind === 'match' ? backup.turn : Math.floor(started / DAY);
       const { kept, out } = keep(before?.versions ?? [], version, finished);
-      shelf = { label, key: keys.id, versions: kept, size };
+      shelf = { label, key: keys.id, versions: kept };
       const old = known && known.key !== keys.id ? known : null;
       await store.file(shelf, version, await seal(keys, `${label}/${version}`, json), out, old);
       this.setNote('last', Date.now());
     }
+    if (friends) this.setNote('friends', JSON.stringify(friends));
     this.sql.exec(
       `UPDATE items SET saved_at = ?, digest = ?, shelf = ?, problem = NULL, retry_at = 0,
        dirty_since = CASE WHEN mark = ? THEN NULL ELSE ? END WHERE id = ?`,
@@ -294,8 +323,9 @@ export class BackupObject extends DurableObject<Env> {
         console.error('A backup could not be opened', error);
         continue;
       }
-      if (saved.version === BACKUP_VERSION)
-        yield { backup: saved.backup, newest: version === shelf.versions.at(-1) };
+      // Only an older server than the one that made it. An older copy would undo turns.
+      if (saved.version > BACKUP_VERSION) throw new Error('This backup was made by a newer server');
+      yield { backup: saved.backup, newest: version === shelf.versions.at(-1) };
     }
   }
 
@@ -314,6 +344,7 @@ export class BackupObject extends DurableObject<Env> {
     add(count('missing'), 'matches are missing from the live server');
     add(count('damaged'), 'matches cannot be opened');
     add(count('shrunk'), 'friends list has lost people');
+    add(Number(this.note('unread') ?? 0), 'player accounts could not be read');
     add(count('refused'), 'backups were refused by the backup database');
     add(
       waiting.filter((i) => now - i.dirty_since! > LATE).length,
@@ -442,6 +473,7 @@ export class BackupObject extends DurableObject<Env> {
         const match = this.env.MATCHES.getByName(backup.id);
         const outcome = await match.restore(backup);
         if (outcome === 'unusable') continue;
+        if (outcome === 'newer') throw new Error('This match needs a newer server, not a backup');
         for (const uid of seatsOf(backup)) {
           await this.env.USERS.getByName(uid).addMatch(backup.id);
           // They may have been removed after this copy was made.

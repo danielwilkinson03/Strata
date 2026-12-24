@@ -16,8 +16,6 @@ export interface Shelf {
   key: string;
   /** The copies kept, from oldest to newest. */
   versions: number[];
-  /** How many people are on the friends list. */
-  size: number;
 }
 
 /** The backup database has not been created, or was deleted. Only Daniel can fix that. */
@@ -45,13 +43,12 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 function toShelf(doc: Doc): Shelf {
-  const { key, versions, size } = doc.fields ?? {};
+  const { key, versions } = doc.fields ?? {};
   const list = (versions?.arrayValue?.values ?? []) as { integerValue?: string }[];
   return {
     label: doc.name.split('/').at(-1)!,
     key: key?.stringValue ?? '',
     versions: list.map((v) => Number(v.integerValue)),
-    size: Number(size?.integerValue ?? 0),
   };
 }
 
@@ -145,7 +142,6 @@ export class Firestore {
               at,
               key: { stringValue: shelf.key },
               versions: { arrayValue: { values } },
-              size: { integerValue: String(shelf.size) },
             },
           },
         },

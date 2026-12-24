@@ -457,6 +457,84 @@ describe('when something is wrong with a backup', () => {
     expect(await people.standing('dev:ida2')).toBe('friend');
   });
 
+  it('leaves a match alone that a newer server saved', async () => {
+    const id = await newMatch('jon2');
+    await settled();
+    await later();
+    await nextTurn('jon2', id, 1);
+    const stub = bindings.MATCHES.getByName(id);
+    const state = () =>
+      runInDurableObject(
+        stub,
+        (_, s) =>
+          s.storage.sql.exec<{ value: string }>("SELECT value FROM saved WHERE key = 'state'").one().value,
+      );
+    await runInDurableObject(stub, (_, s) => {
+      s.storage.sql.exec("UPDATE saved SET value = json_set(value, '$.version', 999) WHERE key = 'state'");
+    });
+    await evictDurableObject(stub);
+    const newer = await state();
+    expect(await automation('restore')).toMatchObject({ restored: 0, kept: 0, failed: 1 });
+    expect(await state()).toBe(newer);
+  });
+
+  it('repairs a running match that lost only its state', async () => {
+    const id = await newMatch('kit2');
+    await settled();
+    await later();
+    const stub = bindings.MATCHES.getByName(id);
+    await runInDurableObject(stub, (_, s) => {
+      s.storage.sql.exec("DELETE FROM saved WHERE key = 'state'");
+    });
+    await evictDurableObject(stub);
+    await later(7 * 3_600_000);
+    expect((await automation('status')).problems).toEqual(['1 matches cannot be opened']);
+    expect(await automation('restore')).toMatchObject({ restored: 1, failed: 0 });
+    expect(viewOf(await call('dev.kit2', `/matches/${id}`)).turn).toBe(1);
+  });
+
+  it('notices a lost friends list even after everyone has joined again', async () => {
+    const people = bindings.PEOPLE.getByName('everyone');
+    for (const who of ['lea2', 'mia2']) await people.admit(`dev:${who}`, who);
+    const mia = (await people.list('')).find((p) => p.name === 'mia2')!;
+    await people.setRemoved(mia.id, true, '');
+    await settled();
+    await later();
+    await wipe(people);
+    for (const who of ['lea2', 'mia2', 'new2']) await people.admit(`dev:${who}`, who);
+    await settled();
+    await later();
+    expect((await automation('status')).problems).toEqual(['1 friends list has lost people']);
+    expect(await automation('restore')).toMatchObject({ people: 2 });
+    expect(await people.standing('dev:mia2')).toBe('removed');
+    await later(11 * 60_000);
+    expect((await automation('status')).state).toBe('ok');
+  });
+
+  it('goes on when one player account cannot be read', async () => {
+    let restoreUsers = (): unknown => null;
+    const id = await newMatch('nan2', 'oli2');
+    await wipe(keeper());
+    await runInDurableObject(keeper(), (object) => {
+      const { env: own } = object as unknown as { env: Env };
+      const real = own.USERS;
+      restoreUsers = () => Object.assign(own, { USERS: real });
+      const USERS = {
+        getByName: (uid: string) =>
+          uid === 'dev:oli2' ? { matches: () => Promise.reject(new Error('broken')) } : real.getByName(uid),
+      };
+      Object.assign(own, { BACKUP_KEY: KEY, FIREBASE_SERVICE_ACCOUNT: account, USERS });
+    });
+    await keeper().status();
+    await later();
+    expect(await automation('status')).toMatchObject({
+      matches: 1,
+      problems: ['1 player accounts could not be read'],
+    });
+    expect(id).toHaveLength(12);
+    restoreUsers();
+  });
+
   it('is content with a server nobody plays on yet', async () => {
     await later();
     expect(await automation('check')).toMatchObject({ state: 'ok', problems: [] });

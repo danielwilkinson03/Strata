@@ -79,14 +79,15 @@ export class PeopleObject extends DurableObject<Env> {
    * people, someone may have slipped back in since, so whoever was removed in either list stays removed.
    */
   restore({ people }: PeopleBackup): number {
-    const here = new Set(this.uids());
-    const before = here.size;
-    if (people.every((p) => here.has(p.uid))) return 0;
+    // A person keeps their id for good, so someone who had to join again after a loss has another one.
+    const here = new Set(this.backup().people.map((p) => p.id));
+    const missing = people.filter((p) => !here.has(p.id));
+    if (missing.length === 0) return 0;
     this.ctx.storage.transactionSync(() => {
       for (const p of people)
         this.ctx.storage.sql.exec(
           `INSERT INTO people (uid, id, name, joined, removed) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (uid) DO UPDATE SET removed = max(removed, excluded.removed)`,
+           ON CONFLICT (uid) DO UPDATE SET id = excluded.id, joined = excluded.joined, removed = max(removed, excluded.removed)`,
           p.uid,
           p.id,
           p.name,
@@ -95,7 +96,7 @@ export class PeopleObject extends DurableObject<Env> {
         );
     });
     this.tellBackups();
-    return this.uids().length - before;
+    return missing.length;
   }
 
   list(asking: string): Person[] {

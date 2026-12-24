@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type CivId, type SpeedId, secureRng } from '@strata/engine';
+import { type CivId, NewerSave, type SpeedId, secureRng } from '@strata/engine';
 import {
   Room,
   type RoomResult,
@@ -181,20 +181,27 @@ export class MatchObject extends DurableObject<Env> {
   }
 
   /** The whole match for the backups, secrets included. Never reachable from an app. */
-  async backup(): Promise<MatchBackup | null> {
+  async backup(): Promise<MatchBackup | 'damaged' | null> {
     // Opened afresh from the database, so that a damaged save fails here instead of becoming the newest backup.
-    const saved = openRoom(this.store).backup();
+    let saved: SavedMatch | null;
+    try {
+      saved = openRoom(this.store).backup();
+    } catch (error) {
+      console.error('This match cannot be opened', error);
+      return 'damaged';
+    }
     return saved && { kind: 'match', ...saved, actions: this.store.actionsOf(saved.turn) };
   }
 
   /**
    * Puts this match back from a backup if it is gone or too damaged to open. A match that still works is left
-   * alone, whatever the backup says, because results are final.
+   * alone, whatever the backup says, because results are final. So is one that only needs a newer server.
    */
-  async restore(saved: MatchBackup): Promise<'restored' | 'kept' | 'unusable'> {
+  async restore(saved: MatchBackup): Promise<'restored' | 'kept' | 'newer' | 'unusable'> {
     try {
       if (this.room.exists) return 'kept';
     } catch (error) {
+      if (error instanceof NewerSave) return 'newer';
       console.error('This match is damaged and will be replaced by its backup', error);
     }
     try {
@@ -203,6 +210,7 @@ export class MatchObject extends DurableObject<Env> {
         return putBack(this.store, saved);
       });
     } catch (error) {
+      if (error instanceof NewerSave) return 'newer';
       console.error('This backup could not be put back', error);
       return 'unusable';
     }
