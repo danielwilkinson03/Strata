@@ -9,6 +9,7 @@ import {
   MEDAL_SCORE,
   type MedalId,
   MOST_HELP,
+  partyTurns,
   type View,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
@@ -18,10 +19,13 @@ import { Sheet } from '../../ui/Sheet.tsx';
 import { Bar } from './Bar.tsx';
 import type { Place, Send } from './shared.ts';
 
+/** Early in a match, every tenth counts. */
+const short = (n: number): number => (n < 20 ? Math.round(n * 10) / 10 : Math.round(n));
+
 type Now = NonNullable<View['fairs']['now']>;
 
 const prize = (fair: FairId, medal: MedalId): string =>
-  `${effectText(FAIR_PRIZES[FAIRS[fair].kind][medal])}, and ${MEDAL_SCORE[medal]} points`;
+  `${effectText(FAIR_PRIZES[FAIRS[fair].kind][medal])}. ${MEDAL_SCORE[medal]} points for your score`;
 
 /** World's Fairs and Olympic Games: the one going on, medals won, and when the next one is. */
 export function FairSheet({
@@ -107,7 +111,7 @@ function Open({ view, now, locked, send }: { view: View; now: Now; locked: boole
             onClick={() => void send({ type: 'give', share })}
           >
             <strong>{share ? `${share}%` : 'Nothing'}</strong>
-            <small>{share ? `+${Math.round(gain(share))} work` : 'for now'}</small>
+            <small>{share ? `+${short(gain(share))} work` : 'for now'}</small>
           </button>
         ))}
       </div>
@@ -126,7 +130,7 @@ function Open({ view, now, locked, send }: { view: View; now: Now; locked: boole
             key={w.seat}
             name={w.seat === view.seat ? 'You' : view.players[w.seat]!.name}
             share={w.work / most}
-            note={`${Math.round(w.work)}`}
+            note={`${short(w.work)}`}
           />
         ))}
       </div>
@@ -145,13 +149,13 @@ function Open({ view, now, locked, send }: { view: View; now: Now; locked: boole
           </span>
           <em>
             {prize(now.fair, m)}
-            {m === 'gold' && ', and a vote in the World Council'}
+            {m === 'gold' && ', and one more vote in the World Council'}
           </em>
         </div>
       ))}
       <p className="note">
-        What you need for silver and bronze depends on the size of your own country. The effects last for a
-        while, and the points are for good.
+        What you need for silver and bronze depends on the size of your own country. The effects last{' '}
+        {plural(partyTurns(view.speed), 'turn')} after the end, and the points are for good.
       </p>
     </>
   );
