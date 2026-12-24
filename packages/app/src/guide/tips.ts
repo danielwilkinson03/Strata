@@ -198,6 +198,20 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.spies.some((s) => s.next || s.city),
   },
   {
+    id: 'coalition',
+    text: 'Someone went too far, and others can join forces against them. Open Rivals, then Council, to see the aim and the reward.',
+    hint: 'rivals',
+    when: (m) => m.view.coalitions.some((c) => c.open),
+    done: (m) => Object.keys(m.view.you.plan.join).length > 0,
+  },
+  {
+    id: 'laws',
+    text: 'The World Council will vote on rules that count for everyone. Open Rivals, then Council, to read them. Until the vote, you can bargain for votes under Treaties and trade.',
+    hint: 'rivals',
+    when: (m) => !!m.view.laws.agenda,
+    done: (m) => Object.keys(m.view.you.plan.laws).length > 0,
+  },
+  {
     id: 'winning',
     text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
     hint: 'rivals',
@@ -234,6 +248,20 @@ export const TIPS: readonly Tip[] = [
     hint: 'research',
     when: (m) => m.view.turn > 12,
     done: (m) => m.view.you.goal !== null,
+  },
+  {
+    id: 'aim',
+    text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
+    hint: 'country',
+    when: (m) => m.view.you.feats.offer.length > 0,
+    done: (m) => !!m.view.you.feats.aim,
+  },
+  {
+    id: 'head-start',
+    text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
+    hint: 'research',
+    when: (m) => m.view.turn > 6,
+    done: (m) => m.view.you.feats.starts.length > 3,
   },
   {
     id: 'hurt',

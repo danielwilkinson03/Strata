@@ -7,6 +7,7 @@ import { untilText } from '../online/days.ts';
 import { Lobby } from '../online/Lobby.tsx';
 import { nightNews } from '../online/Night.tsx';
 import { ERRORS } from '../text.ts';
+import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
 
@@ -64,7 +65,10 @@ export function Match(props: {
       // One at a time, so quick taps reach the server in the order they were made.
       const sent = queue.current.then(async () => {
         const reply = await client.act(id, turn, action);
-        if (!reply.ok) setMessage(ERRORS[reply.error]);
+        if (!reply.ok) {
+          setMessage(ERRORS[reply.error]);
+          feel('refused');
+        }
         return reply.ok;
       });
       queue.current = sent.catch(() => {});

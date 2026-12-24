@@ -5,6 +5,7 @@ import { disc, distance } from '../hex.ts';
 import { type Preview, previewFight } from '../preview.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { ViewCity, ViewUnit } from '../types.ts';
+import { sworn } from './council.ts';
 import { bestShot, expectDamage, goodAttack, shoot } from './forces.ts';
 import { closest, type Mind } from './mind.ts';
 import { explore } from './scouting.ts';
@@ -64,6 +65,11 @@ export function assignGuards(m: Mind): Map<string, ViewCity> {
 export function chooseTarget(m: Mind): ViewCity | undefined {
   const { grid } = m.view;
   if (!m.myCities.length) return undefined;
+  /** What the coalition this country is in is after comes first. */
+  const aimOf = (c: ViewCity) => {
+    const pact = sworn(m, c.owner);
+    return !pact ? 0 : pact.city === c.id ? 10 : pact.city ? 0 : 3;
+  };
   const value = (c: ViewCity) => {
     const d = Math.min(...m.myCities.map((o) => distance(grid, o.at, c.at)));
     if (!m.skill.teamwork) return -d;
@@ -74,6 +80,7 @@ export function chooseTarget(m: Mind): ViewCity | undefined {
     return (
       c.size * 0.4 +
       (c.capital ? 3 : 0) +
+      aimOf(c) +
       (c.wonders?.length ?? 0) * 2 +
       // A city already worn down is worth finishing.
       (1 - c.hp / c.maxHp) * 6 +

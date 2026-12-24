@@ -1,7 +1,9 @@
 import {
+  AIMS,
   applyAction,
   BELIEFS,
   BUILDINGS,
+  CALLS,
   CIVS,
   createMatch,
   ERAS,
@@ -9,6 +11,8 @@ import {
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
+  LAWS,
+  type LawId,
   MISSIONS,
   NATURAL_WONDERS,
   nextStep,
@@ -21,8 +25,10 @@ import {
   RESOURCES,
   runStep,
   seededRng,
+  TASKS,
   TECH_IDS,
   TECHS,
+  type TechId,
   TOWNS,
   TREASURES,
   techDef,
@@ -37,10 +43,10 @@ import { buildBook, search } from '../src/guide/book.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import { aimNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { newsFor } from '../src/text.ts';
+import { featText, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -73,6 +79,8 @@ describe('the encyclopedia', () => {
       treasure: TREASURES,
       pact: PACTS,
       promise: VOWS,
+      law: LAWS,
+      call: CALLS,
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
@@ -189,6 +197,29 @@ describe('tips', () => {
   });
 });
 
+describe('feats and goals', () => {
+  it('says what every feat takes, for one and for many', () => {
+    for (const [feat] of [...Object.values(TASKS), ...Object.values(AIMS).map((a) => [a.feat] as const)])
+      for (const n of [1, 3]) {
+        const text = featText(feat, n);
+        expect(text, feat).toMatch(n === 1 ? /^[A-Z]/ : /^[A-Z].*3/);
+        expect(text, feat).not.toMatch(/undefined|#/);
+      }
+    expect(featText('coasts', 1)).toBe('Have a city beside the sea');
+    expect(featText('building:armoury', 2)).toBe('Have an Armoury in 2 cities');
+    expect(featText('unit:spearman', 1)).toBe('Have a Spearman or better');
+    expect(featText('land:farm', 4)).toBe('Have 4 farms');
+  });
+  it('points at goals on offer until one is chosen', () => {
+    const s = newMatch();
+    expect(aimNeeds(viewFor(s, 0))).toBe(false);
+    Object.assign(s.players[0]!.feats, { stage: 0, offer: ['realm', 'laws', 'victories'] });
+    expect(aimNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 1, { type: 'aim', aim: 'laws' });
+    expect(aimNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
 describe('small things', () => {
   it('ignores settings it does not understand', () => {
     expect(cleanSettings(null)).toEqual(DEFAULTS);
@@ -236,7 +267,32 @@ describe('small things', () => {
     expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
   });
-  it('has news for everything that can happen between countries', () => {
+  it('points at votes on rules and calls to join forces, and not at a vote that was promised', () => {
+    const s = newMatch();
+    for (const p of s.players) p.met = [0, 1, 2, 3, 4].filter((o) => o !== p.seat);
+    s.turn = 150;
+    s.laws.agenda = { turn: 150, laws: ['free-trade', 'heritage'] };
+    s.coalitions = [{ against: 3, why: 'nuke', since: 149, until: 150, formed: false, members: [2] }];
+    expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('laws');
+    expect(rivalNeeds(viewFor(s, 0), ['laws'])!.key).toBe('call:3');
+    expect(rivalNeeds(viewFor(s, 0), ['laws', 'call:3'])).toBeNull();
+    expect(undecided(viewFor(s, 0)).join(' ')).toMatch(
+      /Free trade.*World heritage.*last turn to join forces/,
+    );
+    // A vote sold this turn is already promised.
+    s.players[0]!.proposals = {
+      1: { give: { ...noTerms(), gold: 9 }, take: { ...noTerms(), vows: ['no:heritage'] }, pacts: [] },
+    };
+    expect(applyAction(s, 0, 150, { type: 'accept', seat: 1, on: true }).ok).toBe(true);
+    expect(lawsOpen(viewFor(s, 0))).toEqual(['free-trade']);
+    s.players[0]!.plan.accept = {};
+    s.players[0]!.proposals = {};
+    s.vows = [{ by: 0, to: 1, what: 'yes:free-trade', since: 140, until: 150 }];
+    applyAction(s, 0, 150, { type: 'law-vote', law: 'heritage', yes: false });
+    applyAction(s, 0, 150, { type: 'coalition', against: 3, on: true });
+    expect(rivalNeeds(viewFor(s, 0), [])).toBeNull();
+  });
+  it('has news for feats, goals and everything that can happen between countries', () => {
     const seat = 1;
     const place = { city: 'Rome', at: 5 };
     const events = [
@@ -262,6 +318,24 @@ describe('small things', () => {
       { type: 'favourite', by: 0, of: 1, on: true },
       { type: 'council', leader: null, again: false },
       { type: 'council', leader: 1, again: true },
+      { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
+      { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
+      { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },
+      { type: 'aim-offer' },
+      { type: 'aim-missed', aim: 'shores' },
+      { type: 'agenda', laws: ['free-trade', 'no-nukes'] as LawId[], on: 90 },
+      { type: 'law', law: 'relief', repeal: false, passed: true },
+      { type: 'law', law: 'relief', repeal: true, passed: false },
+      { type: 'call', against: 1, why: 'capital', until: 90, victim: 0, city: 'Rome' },
+      { type: 'call', against: 0, why: 'nuke', until: 90 },
+      { type: 'joined', seat: 1, against: 0, on: true },
+      { type: 'joined', seat: 0, against: 1, on: false },
+      ...(['formed', 'lapsed', 'won', 'failed'] as const).flatMap((end) => [
+        { type: 'coalition' as const, against: 1, end, mine: true, gold: 300 },
+        { type: 'coalition' as const, against: 0, end, mine: false },
+      ]),
+      { type: 'promise', by: 1, to: 0, what: 'yes:free-trade', kept: true },
+      { type: 'promise', by: 0, to: 1, what: 'elect:1', kept: false },
     ] as const;
     const view = viewFor(newMatch(), 0);
     for (const e of events) {

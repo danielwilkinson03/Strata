@@ -3,7 +3,7 @@
 import { tell } from '../combat.ts';
 import { PACTS, type PactId } from '../content/pacts.ts';
 import type { ResourceId } from '../content/terrain.ts';
-import { parseVow } from '../content/vows.ts';
+import { parseVow, sameVote, type VowKey } from '../content/vows.ts';
 import {
   allied,
   type Deal,
@@ -25,11 +25,12 @@ import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { isSeat, townOf } from '../world/owners.ts';
 import { cedeCity } from './capture.ts';
+import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
 import { cityReport, goBroke, upkeep, WEALTH_RATE } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
-import { canPromise, makeVow, recordDeed, settleScores } from './standing.ts';
+import { canPromise, makeVow, recordDeed, settleScores, voteTurn } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -72,10 +73,15 @@ function canSign(state: GameState, seat: number, other: number, pacts: readonly 
   });
 }
 
+/** Whether someone would have to promise the same vote to both sides of a question. */
+const clash = (vows: readonly VowKey[]): boolean =>
+  vows.some((a, i) => vows.slice(i + 1).some((b) => sameVote(a, b)));
+
 /** Whether the terms make sense between these two at all. Both sides know everything this asks about. */
 function fits(state: GameState, a: number, b: number, deal: Deal): boolean {
   const { give, take } = deal;
   if (atWar(state, a, b) !== deal.pacts.includes('peace')) return false;
+  if (clash(give.vows) || clash(take.vows)) return false;
   if ((give.cities.length || take.cities.length) && !deal.pacts.includes('peace')) return false;
   return tradeOpen(state, a, b) || !(give.resources.length || take.resources.length);
 }
@@ -119,9 +125,13 @@ export function checkProposal(state: GameState, seat: number, to: number, deal: 
   if (!deal.give.vows.every((v) => canPromise(state, seat, to, v))) return 'not-allowed';
   for (const v of deal.take.vows) {
     // Whether they could keep it is for them to say. Anyone may ask about a country they have met.
-    const { on } = parseVow(v);
-    if (vowBetween(state, to, seat, v)) return 'not-allowed';
+    const { kind, on } = parseVow(v);
+    if (vowBetween(state, to, seat, v) || voteTurn(state, v) === null) return 'not-allowed';
     if (on === undefined) continue;
+    if (kind === 'elect') {
+      if ((on !== seat && !p.met.includes(on)) || !state.players[on]!.alive) return 'not-allowed';
+      continue;
+    }
     if (on === seat || on === to || !p.met.includes(on) || !state.players[on]!.alive) return 'not-allowed';
   }
   // Cities are judged by what the player last saw of them.
@@ -179,7 +189,11 @@ export function resolveDeals(state: GameState, rng: Rng): Agreed[] {
   for (const a of shuffle(rng, agreed)) {
     const [giver, taker] = [state.players[a.from]!, state.players[a.to]!];
     // Nobody can take payment and attack in the same breath.
-    const attack = giver.plan.declare.includes(a.to) || taker.plan.declare.includes(a.from);
+    const attack =
+      giver.plan.declare.includes(a.to) ||
+      taker.plan.declare.includes(a.from) ||
+      marches(state, a.from, a.to) ||
+      marches(state, a.to, a.from);
     const poor = giver.gold < a.deal.give.gold || taker.gold < a.deal.take.gold;
     if (attack || poor || !ready(state, a)) {
       report(state, a, 'deal-failed');

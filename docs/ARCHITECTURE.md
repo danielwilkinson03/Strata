@@ -37,6 +37,13 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
 - Bots use none of this: they choose again every turn.
 
+## Feats and goals
+- `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
+- `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.
+- `content/aims.ts` holds the goals. The code calls them aims, because `Player.goal` is the technology to work towards. Three are offered in each of four stages of the match. Reaching one adds an entry to `society.honours`, which `effectsOf` reads like a policy.
+- `turn/feats.ts` settles all of it as the turn ends, after everything a feat could come from.
+- To add a feat: name it in `content/feats.ts` and count it in `featCounter`. If only news tells of it, count it in `featIn` in `turn/feats.ts`.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
@@ -47,6 +54,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
+- Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - A road is part of the land: whoever sees the tile sees the road, and otherwise remembers it as it last was. Whether a trade route follows a road all the way, and so earns more, goes by the roads its owner knows of. Going by the real ones would reveal a road, or a gap in one, out of sight.
@@ -55,6 +63,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
+- World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
+- Deals are settled before the council votes, so a vote promised on the last turn still counts. The rules are in `laws.ts` and `coalitions.ts`, and what happens at the end of a turn in the files of the same names in `turn/`.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
 
@@ -79,6 +89,10 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
+- `film.ts`: the film of a finished wonder as a function of time: the camera's circle, how much stands and the hour. `MapView.ts` draws it over the same land, and models named `wonders/` and `film/` can be drawn half built. `screens/game/WonderFilm.tsx` adds the story and keeps the music in time. It only ever films the player's own city.
+
+## Vibration
+`packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
@@ -93,6 +107,8 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
+- Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.
+- A feat should be done in time for about half the technologies. Counts are for Standard, and `feats` in `content/speeds.ts` scales them.
 - `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.
 
 ## Who may play
@@ -109,6 +125,14 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 A notification shows on a locked phone and passes through Google, so it only says what everyone in the match knows: the turn, the time left and the players' names. Everyone hears about a new turn at the same moment.
 
 Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
+
+## Home screen widget
+The widget shows whose turn it is in each match and the time left. The phone draws it while the app is closed, so it is written in the phone's own language: `TurnWidget` and `WidgetJob` for Android, `ios/App/StrataWidget` for the iPhone app. The web version has none.
+
+- `server/src/widget.ts` decides what it shows and in which words. Installed apps read its answer without knowing the rules, so only ever add to it. It is the one request that works for an app with other rules.
+- A signed-in app fetches a key for its phone (`POST /api/widget`) and hands it to the widget. The key can only read that list. The server keeps a hash of it, for at most 10 phones a player. Signing out empties the widget and cancels the key. Losing a key is harmless: the app fetches another.
+- The clock runs by itself. The widget asks again when a notification arrives (Android only), when the player leaves the app, when a turn runs out, and every half hour. So with notifications off, or on an iPhone, a turn that ended early can show up to half an hour late, or later if the phone is saving power.
+- On Android, `npm run widget-check` tries it on a virtual phone, and `WidgetGallery` (test builds only) shows every size. For the iPhone app, `tools/iphone/picture` draws them.
 
 ## Chat
 `match/src/chat.ts` holds what a message is and what counts as a valid request, for the server and the app. `server/src/chat.ts` keeps the messages, and `app/src/chat` shows them.
@@ -148,6 +172,7 @@ There are two ways onto an iPhone, both made from the same code as the Android a
 **The iPhone app** is in `packages/app/ios`. It runs in the simulator now. Putting it on a real phone needs the paid Apple Developer Program. After joining:
 1. Create a push key in the Apple account and upload it to Firebase, under Cloud Messaging. Without it, everything but notifications works.
 2. Add the team's signing certificate as a GitHub secret and a job that signs the app and sends it to TestFlight.
+3. Register the app group `group.io.github.danielwilkinson03.strata`, through which the app hands the widget its key, for both the app and `io.github.danielwilkinson03.strata.widget`.
 
 Google's settings file and the address Google hands the player back to are added by `iphone.yml` while building, because they belong to the Firebase project and not to this repository.
 

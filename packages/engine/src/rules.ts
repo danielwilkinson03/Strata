@@ -1,5 +1,6 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
+import { AIM_SCORE } from './content/aims.ts';
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
@@ -21,6 +22,7 @@ import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './co
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
+import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
 import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
@@ -132,6 +134,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
   if (unit) {
     const def = UNITS[unit];
+    if (def.nuke && lawOn(state, 'no-nukes')) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
     if (def.domain === 'sea' && !coastal()) return false;
@@ -400,6 +403,7 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     wonders: 0,
     culture: 0,
     land: 0,
+    goals: 0,
   };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
@@ -410,7 +414,8 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
-  const { policies, beliefs, met } = p.society;
+  const { policies, beliefs, met, honours } = p.society;
+  parts.goals = honours.length * AIM_SCORE;
   parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
   // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
   for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;

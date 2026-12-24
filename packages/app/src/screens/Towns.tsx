@@ -5,6 +5,7 @@ import {
   FRIEND,
   giftScale,
   giftWorth,
+  lawOn,
   ownerLook,
   resourceDef,
   TOWNS,
@@ -49,6 +50,7 @@ function TownRow({ town, view, locked, send, explain, go }: Props & { town: View
   const gift = gifts[town.owner];
   const promised = Object.values(gifts).reduce((a, b) => a + b, 0);
   const war = declare.includes(town.owner);
+  const free = lawOn(view, 'free-towns');
   const offered = peace.includes(town.owner);
   const mine = town.ally === view.seat;
   const wait = (town.peaceFrom ?? 0) - view.turn;
@@ -127,7 +129,7 @@ function TownRow({ town, view, locked, send, explain, go }: Props & { town: View
               <button
                 type="button"
                 className={war ? '' : 'danger'}
-                disabled={locked}
+                disabled={locked || (free && !war)}
                 onClick={() => {
                   if (!war && !sure) return setSure(true);
                   setSure(false);
@@ -142,6 +144,9 @@ function TownRow({ town, view, locked, send, explain, go }: Props & { town: View
             About {def.name}
           </button>
         </div>
+      )}
+      {free && !town.atWar && (
+        <p className="note">The World Council does not allow war on independent towns.</p>
       )}
       {gift ? <p className="note">They receive your gift when this turn ends.</p> : null}
       {war && <p className="note">War starts when this turn ends. You lose all standing with them.</p>}

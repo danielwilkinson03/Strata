@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 15;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -156,8 +156,28 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   },
   // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
   11: (old) => old,
-  // Independent towns ask for things. The first requests come a few turns apart.
+  // The World Council's votes on rules, and coalitions. A match past its middle joins in from the next vote.
   12: (old) => ({
+    ...old,
+    laws: { agenda: null, active: [], last: null },
+    coalitions: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, join: {}, laws: {} },
+    })),
+  }),
+  // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
+  // have counts when the next turn ends.
+  13: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, honours: [] },
+      feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
+  }),
+  // Independent towns ask for things. The first requests come a few turns apart.
+  14: (old) => ({
     ...old,
     towns: (old.towns as object[]).map((t, n) => ({
       ...t,

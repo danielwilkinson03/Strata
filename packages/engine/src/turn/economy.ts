@@ -12,6 +12,7 @@ import {
 } from '../cities.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
+import { LAW_NUMBERS } from '../content/laws.ts';
 import { PERSON_KIND_IDS, PERSON_KINDS } from '../content/people.ts';
 import { SPECIALIST_IDS, specialistYields } from '../content/specialists.ts';
 import { type TechId, techDef } from '../content/techs.ts';
@@ -19,7 +20,9 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
+import { useHeadStarts } from '../feats.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { lawDues, lawOn, lawScience } from '../laws.ts';
 import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import {
@@ -125,6 +128,11 @@ export function cityReport(
     addYields(total, BUILDINGS[b].yields);
     addYields(percent, BUILDINGS[b].percent);
   }
+  if (lawOn(state, 'heritage'))
+    addYields(total, {
+      culture: city.wonders.length * LAW_NUMBERS.wonderCulture,
+      gold: city.wonders.length * LAW_NUMBERS.wonderGold,
+    });
   for (const w of city.wonders) {
     addYields(total, WONDERS[w].yields);
     addYields(percent, WONDERS[w].percent);
@@ -142,6 +150,7 @@ export function cityReport(
   }
   // Help from friendly towns arrives whole: moods and buildings do not change it.
   if (city.id === home) addYields(total, townGifts(state, city.owner));
+  if (city.id === home && isSeat(city.owner)) total.science += lawScience(state);
   for (const k of YIELD_KEYS) total[k] = round1(total[k]);
   const spare = total.food - city.size * 2;
   const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
@@ -159,6 +168,8 @@ export function upkeep(state: GameState, seat: number): number {
   const free =
     FREE_UNITS + effectsOf(state.players[seat]!.society, state.turn, allyEffects(state, seat)).freeUnits;
   let cost = Math.max(0, army.length - free) * (1 + eraOf(state.players[seat]!.techs) * 0.5);
+  if (lawOn(state, 'arms-limits')) cost *= 1 + LAW_NUMBERS.arms / 100;
+  cost += lawDues(state, seat);
   for (const c of Object.values(state.cities))
     if (c.owner === seat) for (const b of c.buildings) cost += BUILDINGS[b].upkeep;
   return cost;
@@ -226,7 +237,7 @@ function grow(state: GameState, city: City, surplus: number): void {
     city.size += 1;
   } else if (city.food < 0) {
     city.food = 0;
-    if (city.size > 1) city.size -= 1;
+    if (city.size > 1 && !lawOn(state, 'relief')) city.size -= 1;
   }
 }
 
@@ -363,6 +374,7 @@ function learn(state: GameState, p: Player, tech: TechId): void {
   p.techs.push(tech);
   delete p.progress[tech];
   if (p.goal === tech) p.goal = null;
+  useHeadStarts(p, state.speed);
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }

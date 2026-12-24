@@ -1,9 +1,11 @@
 import {
+  AIMS,
   autoTask,
   BELIEFS,
   type Bond,
   BUILDINGS,
   ERAS,
+  type Feat,
   type GameEvent,
   GOVERNMENTS,
   GUARD_NEAR,
@@ -11,6 +13,11 @@ import {
   IMPROVEMENTS,
   type ImprovementId,
   type Item,
+  LAW_NUMBERS,
+  LAWS,
+  type LawId,
+  lawOn,
+  lawScale,
   loanTurns,
   MISSIONS,
   type MissionId,
@@ -19,13 +26,16 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  PLAIN_FEATS,
   type PlaceKind,
+  type PlainFeat,
   POLICIES,
   PROJECTS,
   parseItem,
   parseVow,
   placeTitle,
   RAIDERS,
+  type ResourceId,
   ROADS,
   type RoadId,
   resourceDef,
@@ -34,7 +44,9 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  taskOf,
   UNITS,
+  type UnitDef,
   type UnitTypeId,
   type View,
   type ViewUnit,
@@ -56,6 +68,13 @@ export const workName = (id: ImprovementId | RoadId): string =>
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+export const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+/** "Ann, Ben and Cat" */
+export const listText = (all: readonly string[]): string =>
+  all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+/** A country in the middle of a sentence. */
+export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
+  seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** What a town asks for, and how to do it. */
@@ -76,6 +95,39 @@ export function wishText(wish: Wish, speed: SpeedId): string {
     case 'guard':
       return `It feels unsafe. Keep a soldier within ${GUARD_NEAR} tiles of the town for ${plural(guardTurns(speed), 'turn')} in a row.`;
   }
+}
+
+/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". */
+export function featText(feat: Feat, n: number): string {
+  const [kind, id] = feat.split(':');
+  if (kind === 'building')
+    return `Have ${article(BUILDINGS[id as keyof typeof BUILDINGS].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
+  if (kind === 'unit') {
+    const { name, upgrade }: UnitDef = UNITS[id as UnitTypeId];
+    return `Have ${n === 1 ? article(name) : `${n} units: ${name}`}${upgrade ? ' or better' : ''}`;
+  }
+  if (kind === 'land') {
+    const { name } = IMPROVEMENTS[id as ImprovementId];
+    return n === 1 ? `Build ${article(name)}` : `Have ${n} ${name.toLowerCase()}s`;
+  }
+  const { one, many } = PLAIN_FEATS[feat as PlainFeat];
+  return n === 1 ? one : many.replace('#', `${n}`);
+}
+/** What a feat counts, in a word or two. */
+export function featName(feat: Feat): string {
+  const [kind, id] = feat.split(':');
+  if (kind === 'land') return `${IMPROVEMENTS[id as ImprovementId].name.toLowerCase()}s`;
+  if (kind === 'building') return BUILDINGS[id as keyof typeof BUILDINGS].name;
+  return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_FEATS[feat as PlainFeat].short;
+}
+const article = (name: string): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+/** "Build 2 libraries: 1 of 2", for a technology whose feat is still to be done. */
+export function taskText(view: View, tech: TechId): string | null {
+  const have = view.you.feats.tasks[tech];
+  const task = taskOf(tech, view.speed);
+  return task && have !== undefined
+    ? `${featText(task.feat, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    : null;
 }
 
 export function orderText(order: Order | null | undefined): string {
@@ -123,9 +175,29 @@ export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
 export const TRUCE = 'Truce';
 export const bondName = (kind: Bond): string => (kind === 'truce' ? TRUCE : PACTS[kind].name);
 
+/** What a proposal would do. A rule that is in force comes up again only to be ended. */
+export const proposalName = (view: View, law: LawId): string =>
+  lawOn(view, law) ? `End: ${LAWS[law].name}` : LAWS[law].name;
+
+/** What a rule costs and gives this country each turn, where that depends on the match. */
+export function lawPrice(view: View, law: LawId): string | null {
+  const scale = lawScale(view);
+  const gold = (n: number) => `${Math.round(n * scale * 10) / 10} gold a turn`;
+  if (law === 'relief') return gold(LAW_NUMBERS.reliefDues);
+  if (law === 'open-science')
+    return `${gold(LAW_NUMBERS.scienceDues)} for ${Math.round(LAW_NUMBERS.scienceGift * scale)} science`;
+  if (law !== 'luxury-tax') return null;
+  const kinds = Object.entries(view.you.sources).filter(
+    ([r, n]) => n > 0 && resourceDef(r as ResourceId).kind === 'luxury',
+  ).length;
+  return `${gold(kinds * LAW_NUMBERS.luxuryTax)} for you`;
+}
+
 /** A promise by name. An embargo also names the country it is against. */
 export function vowName(view: View, key: VowKey): string {
-  const { kind, on } = parseVow(key);
+  const { kind, on, law, yes } = parseVow(key);
+  if (law) return `Vote ${yes ? 'yes' : 'no'} on ${lowerFirst(LAWS[law].name)}`;
+  if (kind === 'elect') return `Vote for ${nameOf(view, on!)} as leader`;
   return on === undefined
     ? VOWS[kind].name
     : `Embargo on ${on === view.seat ? 'you' : view.players[on]!.name}`;
@@ -522,6 +594,64 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: mine ? 'good' : 'bad',
       };
     }
+    case 'head-start': {
+      const names = e.techs.map((t) => TECHS[t].name);
+      const last = names.length > 1 && names.length < 4 ? names.pop() : undefined;
+      const list = names.length > 3 ? `${names.length} technologies` : names.join(', ');
+      return {
+        text: `What your people did gives them a head start on ${list}${last ? ` and ${last}` : ''}.`,
+        tone: 'good',
+      };
+    }
+    case 'aim-offer':
+      return { text: 'Your people suggest new goals. Choose one under Country, Goals.', tone: 'plain' };
+    case 'aim-reached':
+      return { text: `You reached your goal: ${AIMS[e.aim].name}!`, tone: 'good' };
+    case 'aim-missed':
+      return { text: `Time ran out for your goal: ${AIMS[e.aim].name}.`, tone: 'bad' };
+    case 'agenda':
+      return {
+        text: `The World Council will vote on turn ${e.on}: ${listText(e.laws.map((l) => lowerFirst(LAWS[l].name)))}. Open Rivals, then Council, to read more.`,
+        tone: 'plain',
+      };
+    case 'law': {
+      const name = lowerFirst(LAWS[e.law].name);
+      const now = e.repeal ? `ended a rule: ${name}` : `agreed on a new rule: ${name}. ${LAWS[e.law].blurb}`;
+      const not = e.repeal ? `kept a rule: ${name}` : `turned down a rule: ${name}`;
+      return { text: `The World Council ${(e.passed ? now : not).replace(/\.$/, '')}.`, tone: 'plain' };
+    }
+    case 'call': {
+      const mine = e.against === view.seat;
+      const by = mine ? 'You' : who(e.against);
+      const did =
+        e.why === 'nuke'
+          ? 'used a nuclear weapon'
+          : `took ${e.city}, the capital of ${nameOf(view, e.victim!)}`;
+      return {
+        text: `${by} ${did}. Others can join forces against ${mine ? 'you' : 'them'} until turn ${e.until} ends.${mine ? '' : ' Open Rivals, then Council.'}`,
+        tone: mine ? 'bad' : 'plain',
+      };
+    }
+    case 'joined': {
+      const me = e.seat === view.seat;
+      return {
+        text: `${me ? 'You' : who(e.seat)} ${e.on ? 'signed up to join' : 'will not join'} forces against ${nameOf(view, e.against)}${e.on ? '' : ' after all'}.`,
+        tone: e.against === view.seat ? (e.on ? 'bad' : 'good') : 'plain',
+      };
+    }
+    case 'coalition': {
+      const on = nameOf(view, e.against);
+      const mine = e.against === view.seat;
+      const text = {
+        formed: `A coalition ${e.mine ? 'you belong to ' : ''}went to war with ${on}.`,
+        lapsed: `The call to join forces against ${on} has ended, and there is no coalition.`,
+        won: `The coalition against ${on} reached its aim.${e.gold ? ` You got ${e.gold} gold.` : ''}`,
+        failed: `The coalition against ${on} has ended without reaching its aim.`,
+      }[e.end];
+      const good = e.end === 'won' ? e.mine : e.end === 'formed' ? false : mine;
+      const bad = mine ? !good : e.mine && e.end === 'failed';
+      return { text, tone: good ? 'good' : bad ? 'bad' : 'plain' };
+    }
     case 'road': {
       const { name } = ROADS[e.what];
       return {
@@ -551,6 +681,7 @@ export const ERRORS: Record<ClientError, string> = {
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
   embargo: 'There is an embargo between you.',
+  law: 'A rule of the World Council forbids that.',
   treaty: 'A treaty with them does not allow that.',
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',

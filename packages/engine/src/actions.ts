@@ -4,9 +4,12 @@
  * against what that player may do and see. A rejected request changes nothing.
  */
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
+import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
+import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
 import { PACT_IDS, PACTS } from './content/pacts.ts';
 import { PEOPLE } from './content/people.ts';
@@ -19,10 +22,12 @@ import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './conte
 import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
-import type { VowKey } from './content/vows.ts';
+import { parseVow, type VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
+import { aimTarget, featCounter } from './feats.ts';
 import { disc, distance, inGrid } from './hex.ts';
+import { lawOn } from './laws.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
 import {
@@ -136,11 +141,14 @@ function parseTerms(v: unknown): Terms | null {
   if (!goods || !works || !isSet(cities, MOST_CEDED, isId) || !isSet(vows, MOST_VOWS, isVow)) return null;
   return { gold, income, resources: goods, treasures: works, cities: [...cities], vows: [...vows] };
 }
-const MOST_VOWS = 2 + SEATS;
+const MOST_VOWS = 12;
 const isVow = (v: unknown): v is VowKey =>
   v === 'no-war' ||
   v === 'no-spies' ||
-  Array.from({ length: SEATS }, (_, seat) => `embargo:${seat}`).includes(v as string);
+  Array.from({ length: SEATS }, (_, seat) => [`embargo:${seat}`, `elect:${seat}`])
+    .flat()
+    .includes(v as string) ||
+  LAW_IDS.some((id) => v === `yes:${id}` || v === `no:${id}`);
 const isSet = <T>(v: unknown, most: number, is: (x: unknown) => x is T): v is T[] =>
   Array.isArray(v) && v.length <= most && new Set(v).size === v.length && v.every(is);
 function parseDeal(v: unknown): Deal | null {
@@ -227,6 +235,13 @@ export function parseAction(a: unknown): Action | null {
     }
     case 'vote':
       return a.seat === null || isCount(a.seat) ? { type: 'vote', seat: a.seat } : null;
+    case 'law-vote':
+      if (!isKey(LAWS, a.law) || !(a.yes === null || typeof a.yes === 'boolean')) return null;
+      return { type: 'law-vote', law: a.law, yes: a.yes };
+    case 'coalition':
+      return isCount(a.against) && typeof a.on === 'boolean'
+        ? { type: 'coalition', against: a.against, on: a.on }
+        : null;
     case 'spy': {
       if (!isId(a.spy)) return null;
       if (a.to === null || a.to === 'home') return { type: 'spy', spy: a.spy, to: a.to };
@@ -262,6 +277,8 @@ export function parseAction(a: unknown): Action | null {
     case 'display':
       if (!isKey(TREASURES, a.treasure) || !(a.city === null || isId(a.city))) return null;
       return { type: 'display', treasure: a.treasure, city: a.city };
+    case 'aim':
+      return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
@@ -298,6 +315,20 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       // Anything already being studied for this goal is as good a start as any.
       if (tech && !(p.research && pathTo(tech, p.techs).includes(p.research)))
         p.research = firstStep(tech, p.techs, state.speed) ?? p.research;
+      return OK;
+    }
+    case 'aim': {
+      const { feats } = p;
+      const { aim } = action;
+      // The offer is withdrawn when the turn ends, so a goal cannot be swapped once things have happened.
+      if (aim ? !feats.offer.includes(aim) : !feats.offer.length) return no('not-allowed');
+      const have = aim && featCounter(state, seat)(AIMS[aim].feat);
+      feats.aim = aim && {
+        id: aim,
+        since: state.turn,
+        from: have!,
+        to: aimTarget(aim, feats.stage, have!, state.speed),
+      };
       return OK;
     }
     case 'produce': {
@@ -396,6 +427,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'embargo':
     case 'statement':
     case 'vote':
+    case 'law-vote':
+    case 'coalition':
     case 'spy': {
       const error = planTalks(state, p, action);
       return error ? no(error) : OK;
@@ -430,7 +463,18 @@ export function applyAction(state: GameState, seat: number, turn: number, action
 
 type TalkAction = Extract<
   Action,
-  { type: 'propose' | 'accept' | 'end-pact' | 'embargo' | 'statement' | 'vote' | 'spy' }
+  {
+    type:
+      | 'propose'
+      | 'accept'
+      | 'end-pact'
+      | 'embargo'
+      | 'statement'
+      | 'vote'
+      | 'law-vote'
+      | 'coalition'
+      | 'spy';
+  }
 >;
 
 /** Deals, treaties, votes and spies. All of it stays secret until the turn ends. */
@@ -452,8 +496,15 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
         return null;
       }
       const error = checkAccept(state, p.seat, action.seat);
-      if (!error) plan.accept[action.seat] = p.proposals[action.seat]!.take.gold;
-      return error;
+      if (error) return error;
+      const { take } = p.proposals[action.seat]!;
+      plan.accept[action.seat] = take.gold;
+      // A vote chosen earlier this turn would break the promise at once, so the promise replaces it.
+      for (const { law, kind } of take.vows.map(parseVow)) {
+        if (law) delete plan.laws[law];
+        if (kind === 'elect') plan.vote = null;
+      }
+      return null;
     }
     case 'end-pact': {
       const { seat, pact } = action;
@@ -488,6 +539,24 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
         if (nextCouncil(state) !== state.turn || !known || !state.players[seat]!.alive) return 'not-allowed';
       }
       plan.vote = seat;
+      return null;
+    }
+    case 'law-vote': {
+      const { agenda } = state.laws;
+      if (agenda?.turn !== state.turn || !agenda.laws.includes(action.law)) return 'not-allowed';
+      if (action.yes === null) delete plan.laws[action.law];
+      else plan.laws[action.law] = action.yes;
+      return null;
+    }
+    case 'coalition': {
+      const { against, on } = action;
+      const c = callAgainst(state, against);
+      // One they have not heard of gets the same answer as one that does not exist.
+      if (!c || c.formed || !hearsCall(state, p.seat, c)) return 'not-allowed';
+      const now = c.members.includes(p.seat);
+      if (on && !now && !canJoin(state, p.seat, c)) return against === p.seat ? 'not-allowed' : 'treaty';
+      if (on === now) delete plan.join[against];
+      else plan.join[against] = on;
       return null;
     }
     case 'spy': {
@@ -688,6 +757,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
 function checkNuke(state: GameState, u: Unit, to: number): ActionError | null {
   const { nuke } = UNITS[u.type];
   if (!nuke) return 'not-allowed';
+  if (lawOn(state, 'no-nukes')) return 'law';
   if (!inGrid(state.grid, to) || distance(state.grid, u.at, to) > nuke.range) return 'cannot-reach';
   const p = state.players[u.owner]!;
   if (!p.known[to]) return 'no-target';
