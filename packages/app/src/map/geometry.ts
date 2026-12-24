@@ -1,7 +1,7 @@
 import { colOf, type Grid, rowOf } from '@strata/engine';
 
-/** Distance from a hex's centre to its corner, in world units. */
-export const HEX = 36;
+/** Distance from a hex's centre to its corner, in world units. Scenery is modelled at this size. */
+export const HEX = 10;
 export const HEX_W = Math.sqrt(3) * HEX;
 export const ROW_H = HEX * 1.5;
 

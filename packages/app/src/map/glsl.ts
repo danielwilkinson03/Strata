@@ -1,0 +1,122 @@
+/** Pieces of graphics code shared by the land, the sea and everything standing on them. */
+import { HEX, HEX_W, ROW_H } from './geometry.ts';
+
+/** What the world pictures hold, and how to find a place in them. */
+export const WORLD = /* glsl */ `
+uniform highp sampler2D uShape;
+uniform sampler2D uSight;
+uniform vec2 uWorld;
+vec2 worldUv(vec2 p) { return vec2(p.x / uWorld.x, (p.y + ${ROW_H.toFixed(1)}) / uWorld.y); }
+/** Height of the ground. */
+float groundAt(vec2 p) { return texture2D(uShape, worldUv(p)).r; }
+`;
+
+/** Country that is remembered but out of sight turns cool and quiet. */
+export const MEMORY = /* glsl */ `
+vec3 remembered(vec3 c, vec2 p) {
+  float seen = texture2D(uSight, worldUv(p)).r;
+  float grey = dot(c, vec3(0.3, 0.59, 0.11));
+  vec3 faded = mix(vec3(grey), c, 0.38) * vec3(0.40, 0.46, 0.56) + vec3(0.012, 0.018, 0.03);
+  return mix(faded, c, smoothstep(0.3, 0.7, seen));
+}
+`;
+
+export const HEXES = /* glsl */ `
+const float W = ${HEX_W.toFixed(6)};
+const float R = ${ROW_H.toFixed(6)};
+const float SIDE = ${HEX.toFixed(6)};
+const float APOTHEM = W * 0.5;
+uniform sampler2D uTiles;
+uniform vec2 uGrid;
+vec2 around(int i) {
+  if (i == 0) return vec2(0.0);
+  if (i == 1) return vec2(W, 0.0);
+  if (i == 2) return vec2(W * 0.5, -R);
+  if (i == 3) return vec2(-W * 0.5, -R);
+  if (i == 4) return vec2(-W, 0.0);
+  if (i == 5) return vec2(-W * 0.5, R);
+  return vec2(W * 0.5, R);
+}
+vec2 nearest(vec2 p) {
+  vec2 best = vec2(0.0);
+  float far = 1e9;
+  float near = floor(p.y / R + 0.5);
+  for (int i = -1; i <= 1; i++) {
+    float row = near + float(i);
+    float shift = mod(row, 2.0) * 0.5;
+    vec2 c = vec2((floor(p.x / W - shift + 0.5) + shift) * W, row * R);
+    float d = dot(p - c, p - c);
+    if (d < far) { far = d; best = c; }
+  }
+  return best;
+}
+/** Kind of ground, owner's place in the list (from 1), flags, rivers. All zero where nothing is known. */
+ivec4 dotAt(sampler2D from, vec2 c) {
+  int row = int(floor(c.y / R + 0.5));
+  if (row < 0 || row >= int(uGrid.y)) return ivec4(0);
+  int col = int(floor(c.x / W - float(row & 1) * 0.5 + 0.5));
+  int w = int(uGrid.x);
+  col = ((col % w) + w) % w;
+  return ivec4(texelFetch(from, ivec2(col, row), 0) * 255.0 + 0.5);
+}
+ivec4 tileAt(vec2 c) { return dotAt(uTiles, c); }
+bool has(ivec4 t, int flag) { return (t.z & flag) != 0; }
+`;
+
+/** Borders, the tile grid and the blank chart, drawn over land and sea alike. */
+export const CHART = /* glsl */ `
+#define OWNERS 32
+uniform vec3 uOwners[OWNERS];
+uniform vec3 uTrims[OWNERS];
+uniform sampler2D uNoise;
+uniform sampler2D uMarks;
+uniform float uPixel;
+vec3 blankChart(vec2 p) {
+  vec4 n = texture2D(uNoise, vec2(p.x / uWorld.x * 6.0, p.y / uWorld.x * 6.0));
+  vec3 c = mix(vec3(0.030, 0.052, 0.078), vec3(0.062, 0.100, 0.138), n.r);
+  vec2 cell = vec2(uWorld.x / 14.0, R * 4.0);
+  vec2 to = abs(fract(p / cell + 0.5) - 0.5) * cell;
+  float w = max(uPixel, 0.1);
+  c += vec3(0.85, 0.66, 0.32) * 0.11 * (1.0 - smoothstep(w * 0.4, w * 1.4, min(to.x, to.y)));
+  c += vec3(0.85, 0.66, 0.32) * 0.20 * (1.0 - smoothstep(w * 0.6, w * 1.6, abs(length(to) - 1.7)));
+  return c;
+}
+/** p: place on the ground. strength: how clearly the grid shows. */
+vec3 drawBorders(vec3 c, vec2 p, float strength) {
+  vec2 middle = nearest(p);
+  ivec4 own = tileAt(middle);
+  vec2 from = p - middle;
+  float edge = APOTHEM, border = 1e3;
+  for (int i = 1; i < 7; i++) {
+    float d = APOTHEM - dot(from, around(i) / W);
+    edge = min(edge, d);
+    if (own.y > 0 && d < 5.0 && tileAt(middle + around(i)).y != own.y) border = min(border, d);
+  }
+  float line = 1.0 - smoothstep(0.05, 0.05 + max(uPixel * 1.2, 0.12), edge);
+  c *= 1.0 - line * strength * (1.0 - smoothstep(0.2, 0.45, uPixel));
+  if (border < 1e3) {
+    int who = own.y - 1;
+    float wide = max(0.62, uPixel * 2.0);
+    c = mix(c, uOwners[who], 0.40 * (1.0 - smoothstep(wide, 4.4, border)));
+    c = mix(c, uTrims[who], 0.85 * (1.0 - smoothstep(wide * 1.45, wide * 1.45 + uPixel, border)));
+    c = mix(c, uOwners[who], 1.0 - smoothstep(wide, wide + uPixel, border));
+  }
+  int mark = dotAt(uMarks, middle).x;
+  if (mark != 0) {
+    float rim = 1e3;
+    for (int i = 1; i < 7; i++) {
+      int next = dotAt(uMarks, middle + around(i)).x;
+      // One line round everywhere a unit can go, but a line of its own round each target.
+      if ((mark & 5) == 1 && (next & 5) != 0) continue;
+      rim = min(rim, APOTHEM - dot(from, around(i) / W));
+    }
+    float thick = max(0.42, uPixel * 1.6);
+    float rimLine = 1.0 - smoothstep(thick, thick + uPixel, rim);
+    float glow = 1.0 - smoothstep(0.0, 4.5, rim);
+    if ((mark & 1) != 0) c = mix(c, vec3(1.0), 0.13 + 0.18 * glow + 0.7 * rimLine);
+    if ((mark & 2) != 0) c = mix(c, vec3(0.95, 0.12, 0.05), 0.30 + 0.30 * glow + 0.6 * rimLine);
+    if ((mark & 4) != 0) c = mix(c, vec3(1.0, 0.70, 0.22), 0.30 * glow + 0.9 * rimLine);
+  }
+  return c;
+}
+`;

@@ -606,19 +606,21 @@ function submarine(p: Pen, m: Colour, c: number): void {
   p.curve(-20, 10, 0, 13, 20, 9, 1.4, 0xe8f6f6, false);
 }
 
-/** Something sensible for a unit nobody has drawn yet, chosen by what it does and its era. */
-function standIn(id: string): Draw {
+/** Units like this one, closest first, for when it has no picture or model of its own. */
+export function standInFor(id: string): string[] {
   const def = UNITS[id as keyof typeof UNITS] as (Omit<UnitDef, 'domain'> & { domain: string }) | undefined;
   const era = def?.tech ? (TECHS[def.tech]?.era ?? 0) : 0;
-  const pick = (names: string[]) =>
-    FIGURES[names[Math.min(names.length - 1, Math.floor((era / 9) * names.length))]!]!;
-  if (!def || def.kind === 'civilian') return FIGURES.worker!;
-  if (def.domain === 'air') return pick(['fighter', 'jet-fighter']);
+  const from = (names: string[]) => {
+    const best = Math.min(names.length - 1, Math.floor((era / 9) * names.length));
+    return [...names].sort((a, b) => Math.abs(names.indexOf(a) - best) - Math.abs(names.indexOf(b) - best));
+  };
+  if (!def || def.kind === 'civilian') return ['worker', 'settler'];
+  if (def.domain === 'air') return from(['fighter', 'jet-fighter']);
   if (def.domain === 'sea')
-    return pick(['galley', 'cog', 'galleon', 'ironclad', 'destroyer', 'missile-cruiser']);
+    return from(['galley', 'cog', 'galleon', 'ironclad', 'destroyer', 'missile-cruiser']);
   if (def.ranged)
-    return pick(['archer', 'crossbowman', 'cannon', 'artillery', 'rocket-artillery', 'railgun-battery']);
-  return pick([
+    return from(['archer', 'crossbowman', 'cannon', 'artillery', 'rocket-artillery', 'railgun-battery']);
+  return from([
     'warrior',
     'swordsman',
     'pikeman',
@@ -628,6 +630,6 @@ function standIn(id: string): Draw {
     'exosuit-infantry',
   ]);
 }
-export const figure = (id: string): Draw => FIGURES[id] ?? standIn(id);
+export const figure = (id: string): Draw => FIGURES[id] ?? FIGURES[standInFor(id)[0]!]!;
 
 export const isCivilian = (id: string): boolean => UNITS[id as keyof typeof UNITS]?.kind === 'civilian';

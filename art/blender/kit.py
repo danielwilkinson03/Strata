@@ -353,12 +353,12 @@ def _bake(o, size, samples):
     return images
 
 
-OUT = os.path.join(os.path.dirname(__file__), "../../packages/app/public/models")
+OUT = os.path.join(os.path.dirname(__file__), "../../packages/app/src/map/models")
 PREVIEW = os.path.join(os.path.dirname(__file__), "../../shots/models")
 
 
 def save(name, rig=None, clips=None, texture=512, limit=None, samples=24, info=None):
-    """Joins everything made since reset(), bakes it and writes public/models/<name>.glb.
+    """Joins everything made since reset(), bakes it and writes packages/app/src/map/models/<name>.glb.
 
     clips: name to (seconds, function from 0..1 to {bone: matrix}). info: extra facts for the game,
     see art/README.md. limit: the most triangles allowed.
