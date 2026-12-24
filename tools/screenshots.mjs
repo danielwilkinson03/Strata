@@ -400,13 +400,14 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  // A wonder finished in those turns is announced first, on top.
+  // A new era or a wonder finished in those turns is announced first, on top.
   const away = page.getByText('While you were away');
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  while (!(await away.isVisible()) && (await wonder.isVisible())) {
-    await button('Close').last().tap();
+  const era = page.locator('.moment');
+  while (!(await away.isVisible()) && ((await era.isVisible()) || (await wonder.isVisible()))) {
+    await ((await era.isVisible()) ? button('Continue') : button('Close').last()).tap();
     await page.waitForTimeout(600);
   }
   await away.waitFor();
@@ -474,6 +475,8 @@ try {
     if (busy.has(tile) || now.tiles[tile]?.o !== now.seat) continue;
     const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
     if (at.x < 20 || at.x > 400 || at.y < 330 || at.y > 700) continue;
+    // News and buttons may lie on top of the map.
+    if (await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.matches('canvas'), at)) continue;
     await tapTile(tile);
     await page.getByText('Your land').waitFor();
     break;
