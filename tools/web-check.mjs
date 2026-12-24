@@ -80,19 +80,23 @@ try {
   await new Promise((done) => site.listen(PORT, done));
   // The lighter Chromium that Playwright normally starts cannot show notifications.
   browser = await playwright[kind].launch(kind === 'chromium' ? { channel: 'chromium' } : {});
-  const context = await browser.newContext({
+  const phone = {
     ...playwright.devices['iPhone 15 Pro'],
     ...(kind === 'chromium' ? { permissions: ['notifications'] } : {}),
-  });
+  };
+  const context = await browser.newContext(phone);
   page = await context.newPage();
-  page.setDefaultTimeout(30_000);
-  page.on('pageerror', (e) => problems.push(e.message));
   let online = true;
-  // Anything the browser rules above forbid is always a fault. Other trouble is, except where it is on purpose.
-  page.on('console', (m) => {
-    if (m.type() === 'error' && (online || /Content Security Policy/.test(m.text())))
-      problems.push(`${m.text()} (${m.location().url})`);
-  });
+  const watch = () => {
+    page.setDefaultTimeout(30_000);
+    page.on('pageerror', (e) => problems.push(e.message));
+    // Anything the browser rules above forbid is always a fault. Other trouble is, except where it is on purpose.
+    page.on('console', (m) => {
+      if (m.type() === 'error' && (online || /Content Security Policy/.test(m.text())))
+        problems.push(`${m.text()} (${m.location().url})`);
+    });
+  };
+  watch();
   const button = (name) => page.getByRole('button', { name, exact: true });
   const HOME = `http://localhost:${PORT}/`;
 
@@ -129,26 +133,42 @@ try {
   await new Promise((done) => site.listen(PORT, done));
 
   // The way to Google and back. Google itself is not part of this.
+  // It gets a phone without the helper, which in some browsers hides requests from the stand-ins below.
   online = false;
-  await context.route('https://identitytoolkit.googleapis.com/**', (route) =>
-    route.fulfill({ json: { authorizedDomains: ['localhost'] } }),
+  const visitor = await browser.newContext({ ...phone, serviceWorkers: 'block' });
+  const first = page;
+  page = await visitor.newPage();
+  watch();
+  await visitor.route('https://identitytoolkit.googleapis.com/**', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' },
+      json: { authorizedDomains: ['localhost'] },
+    }),
   );
   let asked;
-  await context.route(`https://${SIGN_IN}/**`, (route) => {
+  await visitor.route(`https://${SIGN_IN}/**`, (route) => {
     asked = new URL(route.request().url());
     return route.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' });
   });
-  await context.route('https://apis.google.com/**', (route) => route.abort());
+  await visitor.route('https://apis.google.com/**', (route) => route.abort());
   await page.goto(HOME);
   await page.getByRole('button', { name: /^Play with friends/ }).tap();
   await button('Sign in with Google').tap();
-  await page.getByRole('heading', { name: 'Google' }).waitFor();
+  await Promise.race([
+    page.getByRole('heading', { name: 'Google' }).waitFor(),
+    page
+      .locator('.error')
+      .textContent()
+      .then((text) => Promise.reject(new Error(text))),
+  ]);
   if (asked.pathname !== '/__/auth/handler' || asked.searchParams.get('providerId') !== 'google.com')
     throw new Error('Signing in did not lead to Google');
   step('"Sign in with Google" leads to Google');
   await page.goto(HOME);
   await page.getByRole('heading', { name: 'Play with friends' }).waitFor();
   step('coming back from Google opens "Play with friends"');
+  await visitor.close();
+  page = first;
 
   if (kind === 'chromium') {
     // Exactly what Google hands to a browser.
