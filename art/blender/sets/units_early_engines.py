@@ -43,14 +43,14 @@ def disc_wheel(at, radius, bones, wide=0.05):
     lathe([(0, wide * 2), (radius * 0.2, wide * 1.8), (radius * 0.24, 0), (radius * 0.2, -wide * 1.8), (0, -wide * 2)], M.iron(), bones, 9, at, OUT)
 
 
-def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42):
+def engine(name, cast, spots, poses, machine):
     """Saves a machine with its crew.
 
     spots: {tag: (where at work, where when pushing)}. poses: {tag: (idle pose, attack keys)}.
     machine(frame, clip, t) poses the machine itself.
     """
     calm = {k: P.wave(p, {"chest": (1.6, 0, 2), "head": (0, 0, 7), "hand_R": (0, 0, 0.01)}) for k, (p, _) in poses.items()}
-    work = {k: P.keyed(keys, p) for k, (p, keys) in poses.items()}
+    work = {k: E.strike(keys, p) for k, (p, keys) in poses.items()}
     push = {k: P.march({**p, **PUSH}, swing=0, stride=0.3, lean=8) for k, (p, _) in poses.items()}
     fall = {k: P.fall(p) for k, (p, _) in poses.items()}
 
@@ -66,8 +66,8 @@ def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42):
         return at
 
     save(
-        f"units/{name}", cast.rig, {"idle": (2.8, clip("idle")), "walk": (1.0, clip("walk")), "attack": (seconds, clip("attack")), "die": (1.5, clip("die"))},
-        texture=768, limit=8000, info={"count": 1, "hit": hit},
+        f"units/{name}", cast.rig, {"idle": (2.8, clip("idle")), "walk": (1.0, clip("walk")), "attack": (1.5, clip("attack")), "die": (1.5, clip("die"))},
+        texture=768, limit=8000, info={"count": 1, "hit": 0.42},
     )
 
 
@@ -77,7 +77,7 @@ def engine(name, cast, spots, poses, machine, seconds=1.6, hit=0.42):
 def roman_crew(helmet):
     def make():
         P.body(2 if helmet else 0, legs=M.linen("#8a7452"), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), girth=1.05, hair="#3a2618")
-        P.tunic(M.main_cloth(), 0.6, 1.25, M.leather("#4b2f1c"), 1.02)
+        E.tunic(M.main_cloth(), 0.6, 1.25, M.leather("#4b2f1c"), 1.02)
         E.collar(M.trim_cloth(), 0.19)
         if helmet:
             E.bowl(M.bronze(), 1.78)
@@ -150,7 +150,7 @@ def catapult():
         go = smooth(t, (0.4, 0), (0.46, 0.06), (0.8, 0), (1, 0)) if clip == "attack" else 0
         k = smooth(t, (0, 0), (0.2, 0), (0.7, 1), (1, 1)) if clip == "die" else 0
         f.set("frame", (3 * k + 40 * go * smooth(t, (0.42, 1), (0.6, 0)), 11 * k, 0), (0.05 * k, go, -0.1 * k))
-        spin = 360 * t / 8 * 3 if clip == "walk" else 0
+        spin = 360 * t if clip == "walk" else 0
         for w, lean in (("wheelF", 1), ("wheelB", -0.4)):
             f.set(w, (spin, 14 * k * lean, 0))
         arm = -74
@@ -245,7 +245,7 @@ def trebuchet():
     def crew(cap):
         def make():
             P.body(2 if cap else 0, legs=M.linen("#5d5345"), boots=M.leather("#4a3020"), sleeves=E.quilt() if cap else M.linen("#d8caa4"), girth=1.04, hair="#4a2f1b")
-            P.tunic(M.main_cloth(), 0.64, 1.3, M.leather("#3f2616"), 1.03)
+            E.tunic(M.main_cloth(), 0.64, 1.3, M.leather("#3f2616"), 1.03)
             # Shoulder cape and hood, as worn in the 13th century.
             loft([((0, 0, 1.36), 0.27, 0.185), ((0, 0, 1.46), 0.235, 0.16), ((0, 0, 1.53), 0.12, 0.12), ((0, 0, 1.575), 0.066, 0.07)], M.trim_cloth(), "chest", 14, caps=False)
             if cap:
@@ -265,7 +265,7 @@ def trebuchet():
         k = smooth(t, (0, 0), (0.2, 0), (0.75, 1), (1, 1)) if clip == "die" else 0
         rock = 0.05 * math.sin((t - 0.42) * 30) * smooth(t, (0.4, 0), (0.44, 1), (0.7, 0), (1, 0)) if clip == "attack" else 0
         f.set("frame", (rock * 30, 16 * k, 0), (0.08 * k, rock, -0.12 * k))
-        spin = 135 * t if clip == "walk" else 0
+        spin = 360 * t if clip == "walk" else 0
         f.set("wheelF", (spin, 16 * k, 0))
         f.set("wheelB", (spin, -8 * k, 0))
         low, arm, sling = -146, -146, -272
@@ -304,7 +304,7 @@ def trebuchet():
                 (1, lean),
             ]),
         },
-        machine, seconds=1.9,
+        machine,
     )
 
 
@@ -313,7 +313,7 @@ def cannon():
     hub = V((0, -0.05, 0.56))
     trunnion = V((0, -0.12, 0.86))
     muzzle = trunnion + V((0, -1.3, 0))
-    cast.add("gun", None, (0, 0, 0.5))
+    cast.add("gun", None, hub)
     cast.add("barrel", "gun", trunnion, muzzle)
     cast.add("wheels", "gun", hub, hub + V((0.4, 0, 0)))
     cast.add("flash", "barrel", muzzle, muzzle + V((0, -0.4, 0)))
@@ -364,7 +364,7 @@ def cannon():
     def gunner(match):
         def make():
             P.body(2 if match else 0, legs=M.linen("#d8ceb6"), boots=M.leather("#3f2616"), sleeves=M.main_cloth() if match else M.linen("#e8e0cc"), girth=1.05, hair="#4a2c18")
-            P.tunic(M.main_cloth(), 0.72, 1.35, None, 1.05)
+            E.tunic(M.main_cloth(), 0.72, 1.35, None, 1.05)
             E.collar(M.linen("#f1ecdf"), 0.22, 1.45, 1.57)
             E.cuffs(M.leather("#3f2616"))
             loft([((0, 0, 1.03), 0.2, 0.158), ((0, 0, 1.12), 0.19, 0.148)], M.trim_cloth(), "hips", 14, power=2.4)
@@ -392,7 +392,7 @@ def cannon():
         k = smooth(t, (0, 0), (0.2, 0), (0.7, 1), (1, 1)) if clip == "die" else 0
         jump = 5 * smooth(t, (0.42, 0), (0.45, 1), (0.54, 0), (1, 0)) if clip == "attack" else 0
         shake = 0.8 * math.sin(4 * math.pi * t) if clip == "walk" else 0
-        fr.set("gun", (-jump + shake + (-7 if clip == "walk" else 0), 13 * k, 0), (0, 0.42 * kick, 0.02 * jump + (0.1 if clip == "walk" else 0) - 0.16 * k))
+        fr.set("gun", (-jump + shake + (7 if clip == "walk" else 0), 13 * k, 0), (0, 0.42 * kick, 0.02 * jump - 0.16 * k))
         fr.set("barrel", (-4 + 18 * k, 0, 0))
         fr.set("wheels", (-42 * kick + (108 * t if clip == "walk" else 0), 22 * k, 0))
         fr.put("stores", E.UNSEEN if clip == "walk" else Matrix())
@@ -422,7 +422,7 @@ def cannon():
                 (1, ram),
             ]),
         },
-        machine, seconds=1.7,
+        machine,
     )
 
 
@@ -488,7 +488,7 @@ def settler():
 
     def walker():
         P.body(2, legs=M.linen("#7d6a4c"), boots=M.leather("#5a3a22"), sleeves=M.linen("#d8caa4"), hair="#4a2f1b")
-        P.tunic(cloth, 0.62, 1.2, M.leather("#4b2f1c"))
+        E.tunic(cloth, 0.62, 1.2, M.leather("#4b2f1c"))
         E.collar(trim, 0.18)
         lathe([(0, 0.18), (0.08, 0.17), (0.14, 0.11), (0.156, 0.03), (0.3, -0.03), (0.3, -0.045), (0.15, 0.01)], E.straw(), "head", 16, (0, 0.004, 1.8))
         # Pack with a rolled blanket, and a long staff.
@@ -501,7 +501,7 @@ def settler():
     def driver():
         with group() as g:
             P.body(0, legs=M.linen("#8a6a4a"), boots=M.leather("#5a3a22"), sleeves=M.linen("#e3d8bd"), hair="#2c1d14")
-            P.tunic(M.linen("#a8794e"), 0.56, 1.3, trim)
+            E.tunic(M.linen("#a8794e"), 0.56, 1.3, trim)
         E.sit(g.parts)
         # A headscarf and shawl.
         loft([((0, 0.02, 1.36), 0.26, 0.19), ((0, 0.01, 1.47), 0.23, 0.165), ((0, 0, 1.55), 0.09, 0.1), ((0, 0, 1.58), 0.066, 0.07)], cloth, "chest", 13, caps=False)
@@ -518,8 +518,8 @@ def settler():
     stroll = P.march(ready, stride=0.3)
     ride = P.wave(sitting, {"chest": (2, 1.5, 2), "head": (0, 0, 8)})
     # Settlers do not fight. If attacked they shout and wave the staff.
-    alarm = P.keyed([(0, {}), (0.3, {"hand_R": (-0.3, -0.1, 0.42), "tool_R": (0.3, -0.5, 0.8), "chest": (-6, 0, -14)}), (0.45, {"hand_R": (-0.2, -0.46, 0.2), "tool_R": (0.1, -1, 0.3), "chest": (12, 0, 10), "foot_L": (0.15, -0.3, 0)}), (1, ready)], ready)
-    fright = P.keyed([(0, {}), (0.35, {"hand_R": (-0.2, -0.2, 0.34), "hand_L": (0.2, -0.2, 0.34), "chest": (-10, 0, 0), "elbow_R": (-1, 0, 0), "elbow_L": (1, 0, 0)}), (0.6, {}), (1, sitting)], sitting)
+    alarm = E.strike([(0, {}), (0.3, {"hand_R": (-0.3, -0.1, 0.42), "tool_R": (0.3, -0.5, 0.8), "chest": (-6, 0, -14)}), (0.45, {"hand_R": (-0.2, -0.46, 0.2), "tool_R": (0.1, -1, 0.3), "chest": (12, 0, 10), "foot_L": (0.15, -0.3, 0)}), (1, ready)], ready)
+    fright = E.strike([(0, {}), (0.35, {"hand_R": (-0.2, -0.2, 0.34), "hand_L": (0.2, -0.2, 0.34), "chest": (-10, 0, 0), "elbow_R": (-1, 0, 0), "elbow_L": (1, 0, 0)}), (0.6, {}), (1, sitting)], sitting)
     falls = P.fall(ready)
     beside = place(-0.98, -1.2)
     bench = Matrix.Translation((0, 0.42, 0.2))
@@ -676,7 +676,7 @@ def embarked():
 
     def lookout():
         P.body(0, legs=M.linen("#8a7452"), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), girth=1.05, hair="#3a2618")
-        P.tunic(M.main_cloth(), 0.62, 1.25, M.leather("#4b2f1c"))
+        E.tunic(M.main_cloth(), 0.62, 1.25, M.leather("#4b2f1c"))
         E.collar(M.trim_cloth(), 0.18)
         E.bowl(M.iron("#8d949b"), 1.79)
         E.brim(M.iron("#8d949b"), 1.81, 0.14, 0.18, 0.02)
@@ -684,7 +684,7 @@ def embarked():
 
     def helmsman():
         P.body(2, legs=M.linen("#7d6a4c"), boots=M.leather("#5a3a22"), sleeves=M.linen("#e3d8bd"), hair="#4a2f1b")
-        P.tunic(M.linen("#d8caa4"), 0.62, 1.2, M.leather("#4b2f1c"))
+        E.tunic(M.linen("#d8caa4"), 0.62, 1.2, M.leather("#4b2f1c"))
         E.collar(M.main_cloth(), 0.2, 1.42)
         E.bowl(M.main_cloth(), 1.79, 0.15, 0.166, 1.95)
         # The steering oar moves with the hand that holds it.
@@ -698,7 +698,7 @@ def embarked():
     steer = {"hand_R": (-0.38, -0.3, -0.26), "tool_R": (0, 0, 1), "hand_L": (0.2, -0.36, -0.3), "chest": (6, 0, -8)}
     lookout_ = P.wave(look, {"chest": (1.5, 0, 2), "head": (0, 0, 14)})
     helm = P.wave(steer, {"chest": (3, 0, 3), "hand_R": (0.04, 0, 0)})
-    point = P.keyed([(0, {}), (0.35, {"hand_R": (-0.2, -0.5, 0.12), "tool_R": (0, -1, 0.15), "chest": (12, 0, 10)}), (0.6, {}), (1, look)], look)
+    point = E.strike([(0, {}), (0.35, {"hand_R": (-0.2, -0.5, 0.12), "tool_R": (0, -1, 0.15), "chest": (12, 0, 10)}), (0.6, {}), (1, look)], look)
 
     def clip(kind):
         def at(t):

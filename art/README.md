@@ -86,7 +86,7 @@ One model has one material and at most 32 bones. No see-through parts: glass is 
 ## Movement
 Units need four clips, which `save` takes as name to (seconds, pose function):
 - `idle` and `walk` loop, so the last pose equals the first. `attack` ends as it began. `die` stays as it ends.
-- Lengths: idle 2 to 3 seconds, walk 0.8 to 1.1, attack 0.9 to 1.3, die 1.2 to 1.5.
+- Lengths: idle 2 to 3 seconds, walk 0.8 to 1.1, attack 0.9 to 1.3 (1.5 for siege engines), die 1.2 to 1.5.
 - `info={"count": 4, "hit": 0.42, "space": 1.25}`: figures in the unit, how far into the attack the blow or shot
   lands, and metres between figures.
 - People use `people.py` (`body`, clothes, `keyed`, `wave`, `march`, `fall`). `warrior` is the example.

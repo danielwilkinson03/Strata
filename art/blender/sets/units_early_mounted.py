@@ -47,7 +47,7 @@ def ridden(name, make_horse, make_rider, sit, strike, count, space, hit=0.42):
     sit = {**H.ASTRIDE, **sit}
     calm = P.wave(sit, {"chest": (1.6, 0, 1.5), "hand_R": (0, 0, 0.012)})
     going = P.wave({**sit, "chest": tuple(V(sit.get("chest", (0, 0, 0))) + V((10, 0, 0)))}, {"chest": (4, 0, 0), "hips": (0, 0, 0.025), "hand_L": (0, -0.04, 0)})
-    hitting = P.keyed(strike, sit)
+    hitting = E.strike(strike, sit)
     base = dict(sit)
     slump = P.keyed(
         [(0, {}), (0.2, {"chest": (-20, 0, 12), "head": (-16, 0, 0)}), (0.7, {"chest": (24, 0, 20), "head": (20, 0, 10), "hand_R": (-0.4, -0.3, -0.3), "tool_R": (-0.1, -1, 0.1), "foot_L": (0.34, -0.2, 0.2)}), (1, {})],
@@ -112,7 +112,7 @@ def horseman():
     def rider():
         bronze = M.bronze()
         P.body(0, legs=M.linen("#8a7452"), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), hair="#3a2618")
-        P.tunic(M.main_cloth(), 0.7, 1.3)
+        E.tunic(M.main_cloth(), 0.7, 1.3)
         P.cuirass(bronze, girth=1.2)
         E.collar(M.trim_cloth(), 0.17, 1.47, 1.57)
         loft([((0, 0, 1.07), 0.215, 0.165), ((0, 0, 1.13), 0.213, 0.163)], M.trim_cloth(), "hips", 16, power=2.4)
@@ -146,9 +146,8 @@ def knight():
         cloth, trim = M.main_cloth(), M.trim_cloth()
         # The long cloth coat: over the back, round the sides and up the neck.
         blanket(cloth, -0.62, 0.74, 88, 0.04, rows=8, steps=12)
-        loft([((0, 0, 0.62), 0.41, 0.94), ((0, 0, 0.8), 0.385, 0.91), ((0, 0, 1.06), 0.35, 0.87), ((0, 0, 1.24), 0.3, 0.8), ((0, 0, 1.36), 0.21, 0.66)], cloth, "body", 22, caps=False, power=3)
-        loft([((0, 0, 0.54), 0.425, 0.96), ((0, 0, 0.64), 0.41, 0.945)], trim, "body", 22, caps=False, power=3)
-        loft([((0, 0, 0.54), 0.418, 0.95), ((0, 0, 0.72), 0.39, 0.91), ((0, 0, 1.0), 0.34, 0.85)], M.linen("#8b8172"), "body", 18, caps=False, power=3)
+        E.lined(loft([((0, 0, 0.62), 0.41, 0.94), ((0, 0, 0.8), 0.385, 0.91), ((0, 0, 1.06), 0.35, 0.87), ((0, 0, 1.24), 0.3, 0.8), ((0, 0, 1.36), 0.21, 0.66)], cloth, "body", 22, caps=False, power=3))
+        E.lined(loft([((0, 0, 0.54), 0.425, 0.96), ((0, 0, 0.64), 0.41, 0.945)], trim, "body", 22, caps=False, power=3))
         loft([((0, -0.48, 1.2), 0.21, 0.37, (0, -0.8, 0.6)), ((0, -0.68, 1.42), 0.17, 0.29, (0, -0.65, 0.75)), ((0, -0.82, 1.62), 0.145, 0.225, (0, -0.6, 0.8)), ((0, -0.92, 1.79), 0.12, 0.17, (0, -0.6, 0.8))], cloth, ["neck", "body"], 12, caps=False)
         loft([((0, -0.9, 1.76), 0.127, 0.18, (0, -0.6, 0.8)), ((0, -0.935, 1.81), 0.12, 0.168, (0, -0.6, 0.8))], trim, "neck", 12, caps=False)
         # A steel plate on the horse's face, and a high saddle.
@@ -160,7 +159,7 @@ def knight():
     def rider():
         mail = E.mail()
         P.body(2, legs=mail, boots=steel, sleeves=mail, girth=1.08, hair="#3a2618", beard="hood", face=False)
-        P.tunic(M.main_cloth(), 0.72, 1.35, M.leather("#4b2f1c"), 1.1)
+        E.tunic(M.main_cloth(), 0.72, 1.35, M.leather("#4b2f1c"), 1.1)
         P.shoulders(steel, 1.15)
         P.bracers(steel)
         for s in "RL":
@@ -260,7 +259,7 @@ def chariot():
 
     def fighter():
         P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c", girth=1.05)
-        P.tunic(M.main_cloth(), 0.6, 1.2, M.leather("#4b2f1c"), 1.02)
+        E.tunic(M.main_cloth(), 0.6, 1.2, M.leather("#4b2f1c"), 1.02)
         E.collar(gold, 0.21, 1.42)
         lathe([(0.15, 0), (0.16, 0.004), (0.156, 0.05), (0.146, 0.055)], M.trim_cloth(), "head", 16, (0, 0.008, 1.8))
         P.bracers(gold)
@@ -268,7 +267,7 @@ def chariot():
 
     def driver():
         P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c")
-        P.tunic(M.linen("#e5dcc4"), 0.6, 1.2, M.leather("#4b2f1c"))
+        E.tunic(M.linen("#e5dcc4"), 0.6, 1.2, M.leather("#4b2f1c"))
         E.collar(M.trim_cloth(), 0.21, 1.42)
         # A striped headcloth.
         E.bowl(M.main_cloth(), 1.79, 0.15, 0.166, 1.945)
@@ -280,7 +279,7 @@ def chariot():
     ready = {"hand_R": (-0.36, -0.2, -0.16), "tool_R": (0.0, -0.25, 1), "hand_L": (0.24, -0.38, -0.22), "chest": (6, 0, -6), "head": (-2, 0, 6)}
     driving = {"hand_R": (-0.12, -0.46, -0.16), "hand_L": (0.12, -0.46, -0.16), "chest": (8, 0, 0), "head": (-4, 0, 0)}
     spots = {"a.": V((-0.22, 1.12, 0.64)), "b.": V((0.23, 1.0, 0.64))}
-    fight = P.keyed(
+    fight = E.strike(
         [
             (0, {}),
             (0.26, {"hand_R": (-0.36, 0.14, 0.22), "tool_R": (0.0, -1, -0.05), "elbow_R": (-1, 0.5, 0.4), "chest": (-4, 0, -26), "head": (0, 0, 22)}),
@@ -325,7 +324,7 @@ def chariot():
         H.pose(f, root=(0, -0.5 * go, 0.03 * k), pitch=smooth(t, (0, 0), (0.2, -5), (0.42, 3), (1, 0)), neck=5 + 5 * k, legs=legs_)
         cab = f.set("cab", (0, 0, 0), (0, -0.5 * go, 0))
         f.set("wheels", (55 * go, 0, 0))
-        crew(f, {"a.": fight, "b.": sway["b."]}, t if t < 0.99 else 0, cab)
+        crew(f, {"a.": fight, "b.": sway["b."]}, t, cab)
         return f.out
 
     def die(t):

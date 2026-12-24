@@ -30,7 +30,7 @@ def soldier(name, idle, attack, hit, count=4, space=1.25, walk=None, step=None, 
     clips = {
         "idle": (2.6, P.wave(idle, BREATHE, rig)),
         "walk": (0.9, P.march(walk or idle, rig=rig, **(step or {}))),
-        "attack": (seconds, P.keyed(attack, idle, rig)),
+        "attack": (seconds, E.strike(attack, idle, rig)),
         "die": (1.3, P.fall(idle, rig)),
     }
     if wrap:
@@ -43,7 +43,7 @@ def soldier(name, idle, attack, hit, count=4, space=1.25, walk=None, step=None, 
 
 def scout():
     P.body(2, legs=M.linen("#7d6a4c"), boots=M.leather("#5f3d22"), sleeves=M.linen("#c9b78e"), hair="#4a2f1b")
-    P.tunic(M.linen("#c2ab7c"), 0.62, 1.2, M.leather("#4b2f1c"))
+    E.tunic(M.linen("#c2ab7c"), 0.62, 1.2, M.leather("#4b2f1c"))
     P.cloak(M.main_cloth(), 0.5)
     # The cloak runs over the shoulders and is pinned at the front.
     loft([((0, 0.0, 1.37), 0.29, 0.21), ((0, 0.0, 1.46), 0.25, 0.185), ((0, 0.01, 1.52), 0.14, 0.13), ((0, 0.0, 1.565), 0.068, 0.072)], M.main_cloth(), ["chest"], 14, caps=False)
@@ -78,7 +78,7 @@ def scout():
 def spearman():
     bronze = M.bronze()
     P.body(0, legs=M.skin(0), boots=M.leather("#6a4527"), bare_arms=True, girth=1.05, hair="#2c1d14", beard="hood", face=False)
-    P.tunic(M.main_cloth(), 0.66, 1.25)
+    E.tunic(M.main_cloth(), 0.66, 1.25)
     P.cuirass(M.linen("#e0d6bd"), girth=1.2)
     E.collar(M.main_cloth(), 0.16)
     # Hanging strips below the armour, and its shoulder pieces.
@@ -125,7 +125,7 @@ def spearman():
 def swordsman():
     steel, bronze = M.steel(), M.bronze()
     P.body(2, legs=M.skin(2), boots=M.leather("#5a3a22"), sleeves=M.main_cloth(), girth=1.06, hair="#3a2618")
-    P.tunic(M.main_cloth(), 0.6, 1.3)
+    E.tunic(M.main_cloth(), 0.6, 1.3)
     # Overlapping iron hoops round the body.
     for i in range(5):
         z = 1.08 + i * 0.062
@@ -231,7 +231,7 @@ def with_bow(move, drawn, loaded):
 
 def archer():
     P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), sleeves=M.main_cloth(), hair="#17100c")
-    P.tunic(M.main_cloth(), 0.58, 1.25, M.leather("#4b2f1c"))
+    E.tunic(M.main_cloth(), 0.58, 1.25, M.leather("#4b2f1c"))
     lathe([(0.15, 0), (0.158, 0.004), (0.156, 0.045), (0.148, 0.05)], M.trim_cloth(), "head", 16, (0, 0.008, 1.8))
     for x in (-0.03, 0.03):
         plate([(-0.02, 0), (0.02, 0), (0.03, -0.24), (-0.012, -0.22)], 0.014, M.trim_cloth(), "head", (x, 0.165, 1.83), up=(0, -0.25, 1), bevel=0)
@@ -275,7 +275,7 @@ def archer():
 
 def worker():
     P.body(2, legs=M.linen("#7f6b4b"), boots=M.leather("#5a3a22"), sleeves=M.linen("#d8caa4"), hair="#4a2f1b")
-    P.tunic(M.main_cloth(), 0.7, 1.15, M.leather("#4b2f1c"), 1.03)
+    E.tunic(M.main_cloth(), 0.7, 1.15, M.leather("#4b2f1c"), 1.03)
     # Apron, neckerchief and a wide straw hat.
     E.bent([(0.72, -0.17, 0.17, 0.2), (0.95, -0.17, 0.17, 0.19), (1.1, -0.15, 0.15, 0.19), (1.25, -0.13, 0.13, 0.205), (1.36, -0.11, 0.11, 0.2)], M.leather("#9a6a3c"), (0, 0, 0), ["chest", "hips"], 1.3, 0.022, steps=4)
     E.collar(M.trim_cloth(), 0.18)
@@ -316,7 +316,7 @@ def kettle_hat(mat):
 def pikeman():
     steel = M.steel("#a3abb3")
     P.body(2, legs=M.trim_cloth(), boots=M.leather("#3f2a1a"), sleeves=M.main_cloth(), girth=1.08, hair="#5a3a20")
-    P.tunic(M.main_cloth(), 0.72, 1.25, None, 1.04)
+    E.tunic(M.main_cloth(), 0.72, 1.25, None, 1.04)
     P.cuirass(steel, girth=1.22)
     E.cuffs(M.leather("#3f2a1a"))
     loft([((0, 0, 1.05), 0.208, 0.162), ((0, 0, 1.1), 0.196, 0.15)], M.leather("#3f2616"), "hips", 16, power=2.4)
@@ -357,6 +357,7 @@ CROSS_RIG = {
     **P.RIG,
     "bow": ("tool.R", tuple(R + V((-0.4, -0.035, 0.3))), tuple(R + V((0.4, -0.035, 0.3)))),
     "string": ("tool.R", tuple(R + V((0, -0.05, 0.02))), tuple(R + V((0, -0.05, 0.08)))),
+    "bolt": ("tool.R", tuple(R + V((0, -0.055, 0.03))), tuple(R + V((0, -0.055, 0.44)))),
 }
 
 
@@ -369,16 +370,15 @@ def crossbow():
     tube([R + V((-0.075, -0.02, 0.42)), R + V((-0.06, -0.02, 0.56)), R + V((0.06, -0.02, 0.56)), R + V((0.075, -0.02, 0.42))], 0.012, M.iron(), "tool.R", 5)
     for k in (-1, 1):
         tube([R + V((0.4 * k, -0.035, 0.3)), R + V((0, -0.05, 0.02))], 0.01, M.linen("#efe6cc"), ["bow", "string"], 4)
-    # The bolt rides with the string, so that both can be seen to go.
-    tube([R + V((0, -0.055, 0.03)), R + V((0, -0.055, 0.44))], 0.013, M.wood("#c39a62"), "string", 5)
-    lathe([(0.026, 0), (0.0, 0.09)], M.iron(), "string", 5, R + V((0, -0.055, 0.44)))
+    tube([R + V((0, -0.055, 0.03)), R + V((0, -0.055, 0.44))], 0.013, M.wood("#c39a62"), "bolt", 5)
+    lathe([(0.026, 0), (0.0, 0.09)], M.iron(), "bolt", 5, R + V((0, -0.055, 0.44)))
 
 
 def crossbowman():
     P.body(0, legs=M.linen("#4f4a44"), boots=M.leather("#4a3020"), sleeves=E.quilt(), girth=1.06, hair="#3a2618")
-    P.tunic(E.quilt(), 0.6, 1.25, None, 1.03)
+    E.tunic(E.quilt(), 0.6, 1.25, None, 1.03)
     # A coloured sleeveless coat over the padding.
-    P.tunic(M.main_cloth(), 0.72, 1.32, M.leather("#3f2616"), 1.1)
+    E.tunic(M.main_cloth(), 0.72, 1.32, M.leather("#3f2616"), 1.1)
     loft([((0, 0, 1.44), 0.2, 0.15), ((0, -0.01, 1.52), 0.13, 0.13), ((0, -0.01, 1.57), 0.115, 0.125), ((0, -0.01, 1.6), 0.07, 0.075)], E.mail(), "chest", 12, caps=False)
     kettle_hat(M.steel("#99a1a9"))
     # The tall shield archers sheltered behind, carried on the back.
@@ -404,8 +404,9 @@ def crossbowman():
             out = move(t)
             if clip == "attack" and 0.42 < t < 0.93:
                 lift = out["tool.R"] @ P._rest("tool.R", CROSS_RIG).inverted()
-                # The string snaps forward. The bolt goes with it for a moment and is then gone.
+                # The string snaps forward and the bolt is gone. The game draws it in flight.
                 out["string"] = lift @ Matrix.Translation((0, 0, 0.28)) @ P._rest("string", CROSS_RIG)
+                out["bolt"] = E.UNSEEN @ P._rest("bolt", CROSS_RIG)
             return out
 
         return at
@@ -448,7 +449,7 @@ def musket():
 
 def musketeer():
     P.body(2, legs=M.linen("#d8ceb6"), boots=M.leather("#4a2e1c"), sleeves=M.main_cloth(), girth=1.06, hair="#4a2c18")
-    P.tunic(M.main_cloth(), 0.74, 1.35, None, 1.05)
+    E.tunic(M.main_cloth(), 0.74, 1.35, None, 1.05)
     E.cuffs(M.leather("#4a2e1c"))
     # Wide breeches, a lace collar and a sash.
     for s, k in (("R", -1), ("L", 1)):

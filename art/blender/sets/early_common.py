@@ -12,7 +12,7 @@ from mathutils import Matrix
 
 R, L = P.PALM_R, P.PALM_L
 UP = V((0, 0, 1))
-UNSEEN = Matrix.Translation((0, 0, -5))  # Below the ground, for things that come and go, such as an arrow.
+UNSEEN = Matrix.Translation((0, 0, -20))  # Below the ground, for things that come and go, such as an arrow.
 
 
 # ---- Surfaces ----
@@ -69,6 +69,19 @@ def collar(mat, wide=0.2, low=1.45, high=1.56):
         [((0, 0, low), wide, wide * 0.83), ((0, 0, low + h * 0.45), wide * 0.77, wide * 0.68), ((0, 0, low + h * 0.85), 0.098, 0.1), ((0, 0, high), 0.066, 0.07)],
         mat, ["chest"], 14, caps=False,
     )
+
+
+def lined(o, thick=0.015):
+    """Gives an open shape an inside. The game draws only the front of a surface."""
+    o.modifiers.new("thick", "SOLIDIFY").thickness = thick
+    return o
+
+
+def tunic(*args, **options):
+    """people.py's tunic, with a skirt that can be seen into when its wearer falls."""
+    with group() as g:
+        P.tunic(*args, **options)
+    lined(g.parts[1])
 
 
 def cuffs(mat):
@@ -269,6 +282,12 @@ def smooth(t, *keys):
             u = max(0.0, min(1.0, (t - t0) / max(1e-6, t1 - t0)))
             return a + (b - a) * u * u * (3 - 2 * u)
     return keys[-1][1]
+
+
+def strike(keys, base, rig=P.RIG):
+    """people.py's keyed, but the last pose is always exactly the first, whatever the poses between them moved."""
+    names = {n for _, pose in keys for n in pose}
+    return P.keyed([*keys[:-1], (1, {n: base.get(n, P.REST[n]) for n in names})], base, rig)
 
 
 def held(pose, reach):
