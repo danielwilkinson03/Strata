@@ -76,6 +76,9 @@ def act(keys, base):
     for t, pose in keys:
         carry = {**carry, **pose}
         full.append((t, carry))
+    if full[-1][0] == 1 and keys[-1][1] is base:
+        # Everything a movement changed on the way goes back too, or the figure jumps when it ends.
+        full[-1] = (1, dict(base))
 
     def at(t):
         i = max(0, min(len(full) - 2, sum(1 for k, _ in full if k <= t) - 1))
@@ -190,8 +193,11 @@ def flashing(anim, rig, holder, muzzle, bursts, bone="flash", at=FLASH, along=(0
 class Team:
     """A machine and the people who work it, on one skeleton. men: name to (x, y, degrees turned, height of what they stand on)."""
 
+    _kept = []  # people.py remembers skeletons by identity, so they must outlive the model.
+
     def __init__(self, bones, men):
-        self.rig = {k: v for k, v in bones.items()}
+        self.rig = dict(bones)
+        Team._kept.append(self.rig)
         self.at = {}
         for name, (x, y, turn, *height) in men.items():
             m = self.at[name] = Matrix.Translation(V((x, y, *(height or [0])))) @ Matrix.Rotation(math.radians(turn), 4, "Z")

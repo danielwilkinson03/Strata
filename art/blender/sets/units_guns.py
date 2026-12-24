@@ -61,8 +61,10 @@ def technician(skin):
     return make
 
 
-KNEEL = {"hips": (0, 0.02, -0.42), "foot_R": (-0.15, 0.42, 0.05), "toe_R": (55, 0, 0), "foot_L": (0.16, -0.24, 0), "chest": (8, 0, 0)}
-STAND = {"foot_R": (-0.16, 0.12, 0), "foot_L": (0.15, -0.14, 0), "hips": (0, 0, -0.05), "chest": (8, 0, 0)}
+# Elbows hang down and out. Straight behind the hands, they would flip over when a hand comes up past the shoulder.
+ELBOWS = {"elbow_R": (-0.75, 0.2, -1), "elbow_L": (0.75, 0.2, -1)}
+KNEEL = {**ELBOWS, "hips": (0, 0.02, -0.42), "foot_R": (-0.15, 0.42, 0.05), "toe_R": (55, 0, 0), "foot_L": (0.16, -0.24, 0), "chest": (8, 0, 0)}
+STAND = {**ELBOWS, "foot_R": (-0.16, 0.12, 0), "foot_L": (0.15, -0.14, 0), "hips": (0, 0, -0.05), "chest": (8, 0, 0)}
 
 
 # ---- Parts of guns ----
@@ -343,7 +345,7 @@ def artillery():
         "a": {
             "ready": ready_a,
             "push": {**STAND, "right": team.near("a", (-0.42, 0.28, 0.98)), "left": team.near("a", (-0.16, 0.36, 0.98)), "chest": (20, 0, 0), "look": (0, 0, 0)},
-            "fire": [(0, {}), (0.36, {"look": (0, 0, -10)}), (0.42, {}), (0.5, {"chest": (2, 0, 10), "look": (18, 0, 24), "left": (0.13, -0.16, 1.36), "right": (-0.13, -0.16, 1.36)}), (0.75, {}), (1, ready_a)],
+            "fire": [(0, {}), (0.36, {"look": (0, 0, -10)}), (0.42, {}), (0.5, {"chest": (2, 0, 10), "look": (18, 0, 24), "left": (0.32, -0.3, 1.3), "right": (-0.32, -0.3, 1.3)}), (0.75, {}), (1, ready_a)],
         },
         "b": {
             "ready": ready_b,
@@ -412,12 +414,12 @@ def howitzer():
         "a": {
             "ready": ready_a,
             "push": {**ready_a, "right": team.near("a", (-0.6, 0.34, 1.0)), "left": team.near("a", (-0.34, 0.4, 1.05)), "chest": (20, 0, 0)},
-            "fire": [(0, {}), (0.34, {}), (0.42, {"look": (10, 0, 20)}), (0.52, {"chest": (4, 0, 12), "look": (24, 0, 26), "left": (0.14, -0.14, 1.52), "right": (-0.14, -0.14, 1.52)}), (0.76, {}), (1, ready_a)],
+            "fire": [(0, {}), (0.34, {}), (0.42, {"look": (10, 0, 20)}), (0.52, {"chest": (4, 0, 12), "look": (24, 0, 26), "left": (0.32, -0.3, 1.6), "right": (-0.32, -0.3, 1.6)}), (0.76, {}), (1, ready_a)],
         },
         "b": {
             "ready": ready_b,
             "push": {**ready_b, "root": (0.75, -0.5, 0)},
-            "fire": [(0, {}), (0.2, {"right": load + V((-0.08, 0.12, 0.0)), "left": load + V((0.12, 0.12, 0.0)), "hips": (0, -0.16, -0.08), "foot_L": (0.15, -0.34, 0), "chest": (24, 0, 0)}), (0.36, {**ready_b, "right": (-0.2, -0.08, 1.45), "left": (0.18, -0.08, 1.5), "chest": (0, 0, 8), "look": (14, 0, 10)}), (0.62, {}), (1, ready_b)],
+            "fire": [(0, {}), (0.2, {"right": load + V((-0.08, 0.12, 0.0)), "left": load + V((0.12, 0.12, 0.0)), "hips": (0, -0.16, -0.08), "foot_L": (0.15, -0.34, 0), "chest": (24, 0, 0)}), (0.36, {**ready_b, "right": (-0.17, -0.36, 1.36), "left": (0.17, -0.36, 1.42), "chest": (0, 0, 8), "look": (14, 0, 10)}), (0.62, {}), (1, ready_b)],
         },
     }
     # On the move the trails are closed and lifted, and the shells stay behind.
@@ -484,7 +486,7 @@ def anti_air_gun():
         return {"cradle": d, "barrel.R": d @ shift(y=right), "barrel.L": d @ shift(y=left)}
 
     wheel = team.near("a", (-0.42, 0.0, 1.42))
-    ready_a = {"hips": (0, 0.06, -0.5), "foot_R": (-0.14, -0.4, 0.0), "foot_L": (0.14, -0.4, 0.0), "chest": (10, 0, 0), "right": wheel + V((-0.1, 0.02, 0)), "left": wheel + V((0.1, 0.02, 0)), "look": (-10, 0, -4)}
+    ready_a = {**ELBOWS, "hips": (0, 0.06, -0.5), "foot_R": (-0.14, -0.4, 0.0), "foot_L": (0.14, -0.4, 0.0), "chest": (10, 0, 0), "right": wheel + V((-0.1, 0.02, 0)), "left": wheel + V((0.1, 0.02, 0)), "look": (-10, 0, -4)}
     ready_b = {**STAND, "right": (-0.13, -0.34, 1.1), "left": (0.13, -0.34, 1.1), "look": (-6, 0, 6)}
     top = team.near("b", spin(-14, "X", pivot) @ (pivot + V((0.15, 0.42, 0.34))))
     load = {"right": top, "left": top + V((0.14, 0.08, 0)), "chest": (14, 0, 0)}
@@ -568,7 +570,7 @@ def railgun_battery():
     high, fire = 13, 0.46
     rest = {**STAND, "left": (0.12, -0.34, 1.18), "right": (-0.06, -0.38, 1.24), "look": (14, 0, 0)}
     ready_a, ready_b = {**rest}, {**rest, "foot_R": (-0.15, -0.1, 0), "foot_L": (0.15, 0.1, 0)}
-    cover = {"chest": (22, 0, 0), "hips": (0, 0.04, -0.2), "look": (26, 0, 10), "right": (-0.12, -0.3, 1.52)}
+    cover = {"chest": (22, 0, 0), "hips": (0, 0.04, -0.2), "look": (26, 0, 10), "right": (-0.36, -0.42, 1.42)}
     tap = {"right": (0.02, -0.39, 1.22)}
     roll = 72 * 3
     settle_ = lambda t: 0.09 * curve(t, (0, 0), (fire, 0), (fire + 0.05, 1), (0.8, 0), (1, 0))  # noqa: E731

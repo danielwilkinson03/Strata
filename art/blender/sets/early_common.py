@@ -38,10 +38,6 @@ def flame():
     return M.surface("flame", "#ffd257", 0.9, pattern="plain", vary=0.1, wear=0)
 
 
-def smoke():
-    return M.surface("smoke", "#e9e6df", 1.0, scale=3, vary=0.12, bump=0.4, wear=0)
-
-
 # ---- Heads ----
 
 
@@ -73,6 +69,12 @@ def collar(mat, wide=0.2, low=1.45, high=1.56):
         [((0, 0, low), wide, wide * 0.83), ((0, 0, low + h * 0.45), wide * 0.77, wide * 0.68), ((0, 0, low + h * 0.85), 0.098, 0.1), ((0, 0, high), 0.066, 0.07)],
         mat, ["chest"], 14, caps=False,
     )
+
+
+def cuffs(mat):
+    """Turned-down boot tops."""
+    for s, x in (("R", -0.14), ("L", 0.14)):
+        loft([((x, 0.012, 0.29), 0.08, 0.086), ((x, 0.012, 0.38), 0.088, 0.094), ((x, 0.012, 0.395), 0.06, 0.066)], mat, f"shin.{s}", 9)
 
 
 def cheeks(mat, low=1.6, bones="head"):
