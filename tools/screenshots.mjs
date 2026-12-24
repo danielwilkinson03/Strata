@@ -354,17 +354,11 @@ try {
       state.treasures[id] = { owner: 0, city: home.id };
     state.treasures['lewis-chessmen'] = { owner: 0, city: null };
     state.sites = state.sites.filter((x) => !state.treasures[x.treasure]);
-    // One place to dig close to home, where the map shows it.
-    const near = home.at + 2;
-    state.sites = [...state.sites.filter((x) => x.at !== near), { at: near, treasure: 'phaistos-disc' }];
-    me.known[near].s = 3;
     localStorage.setItem(
       'strata.practice.practice',
       JSON.stringify({ ...save, state: JSON.stringify(state) }),
     );
   });
-  await page.waitForTimeout(600);
-  await shot('44-dig-site');
   await page
     .locator('.dock')
     .getByRole('button', { name: /^Culture/ })
@@ -391,6 +385,8 @@ try {
   await shot('43-treasure-entry');
   await page.keyboard.press('Escape');
   await close();
+  while (await button('Close').first().isVisible()) await button('Close').first().tap();
+  await shot('44-dig-site');
   // Tapping land with nothing on it explains it.
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   const now = await view();

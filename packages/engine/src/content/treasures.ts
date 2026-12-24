@@ -203,86 +203,112 @@ const DEFS = {
     name: 'Golden Rhinoceros of Mapungubwe',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO golden-rhinoceros',
+    story:
+      'This small rhinoceros of wood and gold comes from the kingdom of Mapungubwe (1220 to 1300) in southern Africa. It was found on a royal grave in 1932 and is kept in Pretoria.',
     sources: wiki('Golden_Rhinoceros_of_Mapungubwe'),
   },
   'muisca-raft': {
     name: 'Muisca Raft',
     age: 'medieval',
     kind: 'artifact',
-    story: 'TODO muisca-raft',
+    story:
+      'This raft of gold, silver and copper was made between 1295 and 1410 and found in a cave in Colombia in 1969. It is often linked to the ceremony behind the legend of El Dorado.',
     sources: wiki('Muisca_raft'),
   },
   'exaltation-of-inanna': {
     name: 'The Exaltation of Inanna',
     age: 'ancient',
     kind: 'work',
-    story: 'TODO exaltation-of-inanna',
-    sources: wiki('Nin-me-%C5%A1ara'),
+    story:
+      'This Sumerian poem to the goddess Inanna is told by Enheduanna in exile. The copies we have were made about six centuries after her time, and scholars debate whether she wrote it.',
+    sources: wiki('Enheduanna'),
   },
-  aeneid: { name: 'Aeneid', age: 'classical', kind: 'work', story: 'TODO aeneid', sources: wiki('Aeneid') },
+  aeneid: {
+    name: 'Aeneid',
+    age: 'classical',
+    kind: 'work',
+    story:
+      'This Latin epic of 9,896 lines in twelve books was written from 29 to 19 BC. Aeneas flees the fall of Troy and reaches Italy, where he becomes an ancestor of the Romans.',
+    sources: wiki('Aeneid'),
+  },
   'tale-of-genji': {
     name: 'The Tale of Genji',
     age: 'medieval',
     kind: 'work',
-    story: 'TODO tale-of-genji',
+    story:
+      'Finished by about 1021, this story of 54 chapters is often called one of the first novels. It became a model for later Japanese literature.',
     sources: wiki('The_Tale_of_Genji'),
   },
   'travelers-among-mountains': {
     name: 'Travelers Among Mountains and Streams',
     age: 'medieval',
     kind: 'work',
-    story: 'TODO travelers-among-mountains',
-    sources: wiki('Travelers_among_Mountains_and_Streams'),
+    story:
+      'This hanging scroll of ink on silk, about two metres tall, shows how small people are beside a mountain. It is in the National Palace Museum in Taipei.',
+    sources: wiki('Fan_Kuan'),
   },
   'mona-lisa': {
     name: 'Mona Lisa',
     age: 'modern',
     kind: 'work',
-    story: 'TODO mona-lisa',
+    story:
+      'Leonardo began this portrait, traditionally said to be of Lisa del Giocondo, around 1503. It was stolen from the Louvre in Paris in 1911, recovered, and hangs there today.',
     sources: wiki('Mona_Lisa'),
   },
-  hamlet: { name: 'Hamlet', age: 'modern', kind: 'work', story: 'TODO hamlet', sources: wiki('Hamlet') },
+  hamlet: {
+    name: 'Hamlet',
+    age: 'modern',
+    kind: 'work',
+    story:
+      'Shakespeare wrote Hamlet between 1599 and 1601. A prince seeks revenge on the uncle who murdered his father. It is his longest play and can take more than four hours to stage.',
+    sources: wiki('Hamlet'),
+  },
   'great-wave': {
     name: 'The Great Wave off Kanagawa',
     age: 'modern',
     kind: 'work',
-    story: 'TODO great-wave',
+    story:
+      'This woodblock print of 1831 shows three boats under a towering wave, with Mount Fuji far behind. About 113 of the first prints are known to survive.',
     sources: wiki('The_Great_Wave_off_Kanagawa'),
   },
   'ninth-symphony': {
     name: 'Symphony No. 9',
     age: 'modern',
     kind: 'work',
-    story: 'TODO ninth-symphony',
+    story:
+      'First played in Vienna on 7 May 1824, this symphony ends with a choir singing Schiller’s Ode to Joy. That tune became the Anthem of Europe in 1972.',
     sources: wiki('Symphony_No._9_(Beethoven)'),
   },
   'starry-night': {
     name: 'The Starry Night',
     age: 'modern',
     kind: 'work',
-    story: 'TODO starry-night',
+    story:
+      'Van Gogh painted this in June 1889 at an asylum near Saint-Rémy in France. It shows the view from his window before sunrise, with a village he imagined. It hangs in New York.',
     sources: wiki('The_Starry_Night'),
   },
   'two-fridas': {
     name: 'The Two Fridas',
     age: 'modern',
     kind: 'work',
-    story: 'TODO two-fridas',
+    story:
+      'In this double self-portrait of 1939, two Fridas sit side by side, one in a European dress and one in a Tehuana dress from Mexico. It hangs in Mexico City.',
     sources: wiki('The_Two_Fridas'),
   },
   'seven-samurai': {
     name: 'Seven Samurai',
     age: 'modern',
     kind: 'work',
-    story: 'TODO seven-samurai',
+    story:
+      'In Kurosawa’s film of 1954, a village of peasants hires seven samurai to fight off bandits. It is often called one of the greatest films ever made and inspired The Magnificent Seven.',
     sources: wiki('Seven_Samurai'),
   },
   'pata-pata': {
     name: 'Pata Pata',
     age: 'modern',
     kind: 'work',
-    story: 'TODO pata-pata',
+    story:
+      'Makeba first recorded this dance song in the 1950s with her group, the Skylarks. Her new version of 1967 reached number 12 in the United States. The title means touch touch in Xhosa.',
     sources: wiki('Pata_Pata'),
   },
 } as const satisfies Record<string, TreasureDef>;
