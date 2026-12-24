@@ -22,6 +22,8 @@ export interface Shelf {
 
 /** The backup database has not been created, or was deleted. Only Daniel can fix that. */
 export class NoDatabase extends Error {}
+/** Nothing can be filed for now. Any other error is about the one backup that was being handled. */
+export class Unreachable extends Error {}
 
 interface Doc {
   name: string;
@@ -60,19 +62,27 @@ export class Firestore {
   }
 
   private async ask(path: string, body?: unknown): Promise<unknown> {
-    const response = await fetch(`${HOST}/${this.root}${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { Authorization: `Bearer ${await googleToken(this.account, SCOPE)}` },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (response.ok) return response.json();
-    const answer = await response.text();
+    let response: Response;
+    let answer: string;
+    try {
+      response = await fetch(`${HOST}/${this.root}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: `Bearer ${await googleToken(this.account, SCOPE)}` },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(20_000),
+      });
+      answer = await response.text();
+    } catch (error) {
+      throw new Unreachable('Google did not answer', { cause: error });
+    }
+    if (response.ok) return JSON.parse(answer);
     if (/SERVICE_DISABLED|database \S+ does not exist/i.test(answer))
       throw new NoDatabase('The backup database does not exist');
     if (response.status === 404 && !body) return null;
     // Google's message can name the project, so only its status is passed on.
-    throw new Error(`Firestore answered ${response.status} ${/"status": *"(\w+)"/.exec(answer)?.[1] ?? ''}`);
+    const text = `Firestore answered ${response.status} ${/"status": *"(\w+)"/.exec(answer)?.[1] ?? ''}`;
+    const general = response.status >= 500 || [401, 403, 429].includes(response.status);
+    throw general ? new Unreachable(text) : new Error(text);
   }
 
   async shelf(label: string): Promise<Shelf | null> {
@@ -98,8 +108,27 @@ export class Firestore {
     return data === undefined ? null : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   }
 
-  /** Files a copy, updates the list of copies and throws out old ones: all of it, or none of it. */
-  async file(shelf: Shelf, version: number, data: Uint8Array, thrownOut: number[]): Promise<void> {
+  private clearing({ label, versions }: Shelf): { delete: string }[] {
+    const name = `${this.root}/shelves/${label}`;
+    return [...versions.map((v) => ({ delete: `${name}/copies/${v}` })), { delete: name }];
+  }
+
+  /** Throws out a shelf and everything on it. */
+  async clear(shelf: Shelf): Promise<void> {
+    await this.ask(':commit', { writes: this.clearing(shelf) });
+  }
+
+  /**
+   * Files a copy, updates the list of copies and throws out old ones, along with the shelf this one replaces:
+   * all of it, or none of it.
+   */
+  async file(
+    shelf: Shelf,
+    version: number,
+    data: Uint8Array,
+    thrownOut: number[],
+    replaces: Shelf | null,
+  ): Promise<void> {
     if (data.length > MAX_BYTES) throw new Error(`This backup is too big to file (${data.length} bytes)`);
     const name = `${this.root}/shelves/${shelf.label}`;
     const at = { timestampValue: new Date().toISOString() };
@@ -121,6 +150,7 @@ export class Firestore {
           },
         },
         ...thrownOut.map((v) => ({ delete: `${name}/copies/${v}` })),
+        ...(replaces ? this.clearing(replaces) : []),
       ],
     });
   }

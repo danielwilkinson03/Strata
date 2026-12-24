@@ -74,9 +74,14 @@ export class PeopleObject extends DurableObject<Env> {
     return { kind: 'people', people };
   }
 
-  /** Adds back whoever is missing. Someone removed in either list stays removed. */
+  /**
+   * Adds back whoever is missing. If nobody is, this list is the newer one and stays as it is. If it did lose
+   * people, someone may have slipped back in since, so whoever was removed in either list stays removed.
+   */
   restore({ people }: PeopleBackup): number {
-    const before = this.uids().length;
+    const here = new Set(this.uids());
+    const before = here.size;
+    if (people.every((p) => here.has(p.uid))) return 0;
     this.ctx.storage.transactionSync(() => {
       for (const p of people)
         this.ctx.storage.sql.exec(

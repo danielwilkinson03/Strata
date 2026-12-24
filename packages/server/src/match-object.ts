@@ -30,6 +30,11 @@ class SqlStore implements Store {
     this.ready =
       storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved'").toArray()
         .length > 0;
+    if (this.ready) this.setUpIndex();
+  }
+  /** Without it, every backup would read every action ever made. Matches from before it get it when opened. */
+  private setUpIndex(): void {
+    this.storage.sql.exec('CREATE INDEX IF NOT EXISTS actions_by_turn ON actions (turn)');
   }
   private setUp(): void {
     if (this.ready) return;
@@ -41,6 +46,7 @@ class SqlStore implements Store {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS snapshots (turn INTEGER PRIMARY KEY, state TEXT NOT NULL);
     `);
+    this.setUpIndex();
     this.ready = true;
   }
   atomically<T>(work: () => T): T {
@@ -176,7 +182,8 @@ export class MatchObject extends DurableObject<Env> {
 
   /** The whole match for the backups, secrets included. Never reachable from an app. */
   async backup(): Promise<MatchBackup | null> {
-    const saved = this.room.backup();
+    // Opened afresh from the database, so that a damaged save fails here instead of becoming the newest backup.
+    const saved = openRoom(this.store).backup();
     return saved && { kind: 'match', ...saved, actions: this.store.actionsOf(saved.turn) };
   }
 
@@ -184,16 +191,21 @@ export class MatchObject extends DurableObject<Env> {
    * Puts this match back from a backup if it is gone or too damaged to open. A match that still works is left
    * alone, whatever the backup says, because results are final.
    */
-  async restore(saved: MatchBackup): Promise<'restored' | 'kept'> {
+  async restore(saved: MatchBackup): Promise<'restored' | 'kept' | 'unusable'> {
     try {
       if (this.room.exists) return 'kept';
     } catch (error) {
       console.error('This match is damaged and will be replaced by its backup', error);
     }
-    this.opened = this.store.atomically(() => {
-      this.store.setAside();
-      return putBack(this.store, saved);
-    });
+    try {
+      this.opened = this.store.atomically(() => {
+        this.store.setAside();
+        return putBack(this.store, saved);
+      });
+    } catch (error) {
+      console.error('This backup could not be put back', error);
+      return 'unusable';
+    }
     this.bookAlarm();
     this.settle();
     this.tellBackups();

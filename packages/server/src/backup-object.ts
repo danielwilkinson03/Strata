@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { type Keys, labelFor, openKeys, PEOPLE_ID, seal, unseal } from './backup-key.ts';
 import type { Env } from './env.ts';
-import { Firestore, NoDatabase, type Shelf } from './firestore.ts';
+import { Firestore, NoDatabase, type Shelf, Unreachable } from './firestore.ts';
 import type { MatchBackup } from './match-object.ts';
 import type { PeopleBackup } from './people-object.ts';
 
@@ -42,8 +42,7 @@ type Item = {
   digest: string | null;
   /** The shelf as last filed. */
   shelf: string | null;
-  finished: number;
-  problem: 'missing' | 'shrunk' | 'damaged' | null;
+  problem: 'missing' | 'shrunk' | 'damaged' | 'refused' | null;
 };
 
 export interface Status {
@@ -56,6 +55,25 @@ export interface Status {
   /** Minutes since the last backup was made, or null if there has never been one. */
   lastMinutes: number | null;
 }
+
+/** Counts only, because our automation prints them in public. */
+export interface Restored {
+  restored: number;
+  kept: number;
+  /** Friends added back to the list. */
+  people: number;
+  /** Matches put back from an older copy, because the newest was damaged. */
+  older: number;
+  failed: number;
+  /** Backups that need another key. */
+  locked: number;
+  next: string | null;
+}
+
+const seatsOf = (backup: MatchBackup): string[] =>
+  (JSON.parse(backup.meta) as { seats: { uid: string }[] }).seats.map((s) => s.uid);
+/** A lobby that everyone left. Nobody can ever join it again. */
+const isAbandoned = (backup: Backup): boolean => backup.kind === 'match' && seatsOf(backup).length === 0;
 
 /** Decides which copies to keep. `versions` runs from oldest to newest. */
 export function keep(
@@ -88,7 +106,7 @@ export class BackupObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS items (
         id TEXT PRIMARY KEY, mark INTEGER NOT NULL DEFAULT 0, dirty_since INTEGER, retry_at INTEGER NOT NULL DEFAULT 0,
         saved_at INTEGER, checked_at INTEGER NOT NULL DEFAULT 0, digest TEXT, shelf TEXT,
-        finished INTEGER NOT NULL DEFAULT 0, problem TEXT
+        problem TEXT
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS notes (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
     `);
@@ -162,7 +180,7 @@ export class BackupObject extends DurableObject<Env> {
     if (!tools) return;
     // After trouble, first make sure the database answers again.
     if (this.note('error')) await tools.store.shelves(1);
-    if (Date.now() >= Number(this.note('swept') ?? 0) + SWEEP_EVERY) await this.sweep(tools.keys);
+    if (Date.now() >= Number(this.note('swept') ?? 0) + SWEEP_EVERY) await this.sweep();
     const due = this.sql
       .exec<Item>(
         `SELECT * FROM items WHERE dirty_since <= ? AND retry_at <= ? ORDER BY dirty_since LIMIT ${SAVES_PER_RUN}`,
@@ -170,38 +188,43 @@ export class BackupObject extends DurableObject<Env> {
         Date.now(),
       )
       .toArray();
-    for (const item of due) await this.save(item, tools);
+    for (const item of due)
+      try {
+        await this.save(item, tools);
+      } catch (error) {
+        if (error instanceof NoDatabase || error instanceof Unreachable) throw error;
+        console.error('One backup could not be filed', error);
+        this.setProblem(item, 'refused');
+      }
     this.sql.exec("DELETE FROM notes WHERE key IN ('error', 'failures', 'blocked-until')");
   }
 
-  /** Looks at every match that is still being played, in case a change was never reported. */
-  private async sweep(keys: Keys): Promise<void> {
+  /** Only this item waits. Its last good backup stays where it is. */
+  private setProblem(item: Item, problem: Item['problem']): void {
+    this.sql.exec(
+      'UPDATE items SET problem = ?, retry_at = ? WHERE id = ?',
+      problem,
+      Date.now() + ITEM_RETRY,
+      item.id,
+    );
+  }
+
+  /** Looks at every match, in case a change was never reported or the match itself is gone. */
+  private async sweep(): Promise<void> {
     const uids = await this.env.PEOPLE.getByName('everyone').uids();
     const lists = await Promise.all(uids.map((uid) => this.env.USERS.getByName(uid).matches(100_000)));
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       for (const id of new Set([PEOPLE_ID, ...lists.flat()]))
         this.sql.exec('INSERT OR IGNORE INTO items (id) VALUES (?)', id);
-      // Already waited long enough, so these go out at once. A finished match only needs a copy with a new key.
-      this.sql.exec(
-        `UPDATE items SET dirty_since = ? WHERE dirty_since IS NULL
-         AND (finished = 0 OR shelf IS NULL OR json_extract(shelf, '$.key') <> ?)`,
-        now - WAIT,
-        keys.id,
-      );
+      // Already waited long enough, so these are looked at now. Only what really changed is sent.
+      this.sql.exec('UPDATE items SET dirty_since = ? WHERE dirty_since IS NULL', now - WAIT);
       this.setNote('swept', now);
     });
   }
 
   private async save(item: Item, { keys, store }: { keys: Keys; store: Firestore }): Promise<void> {
     const started = Date.now();
-    const problem = (problem: Item['problem']) =>
-      this.sql.exec(
-        'UPDATE items SET problem = ?, retry_at = ? WHERE id = ?',
-        problem,
-        started + ITEM_RETRY,
-        item.id,
-      );
     let backup: Backup | null;
     try {
       backup =
@@ -209,22 +232,26 @@ export class BackupObject extends DurableObject<Env> {
           ? await this.env.PEOPLE.getByName('everyone').backup()
           : await this.env.MATCHES.getByName(item.id).backup();
     } catch (error) {
-      // Only this match is affected. Its last good backup stays where it is.
       console.error('A match could not be read for its backup', error);
-      problem('damaged');
+      this.setProblem(item, 'damaged');
       return;
     }
     if (!backup) {
-      problem('missing');
+      this.setProblem(item, 'missing');
       return;
     }
     const label = await labelFor(keys, item.id);
     const known: Shelf | null = item.shelf ? JSON.parse(item.shelf) : null;
     const before = known?.key === keys.id ? known : await store.shelf(label);
+    if (isAbandoned(backup)) {
+      if (before) await store.clear(before);
+      this.sql.exec('DELETE FROM items WHERE id = ? AND mark = ?', item.id, item.mark);
+      return;
+    }
     const size = backup.kind === 'people' ? backup.people.length : 0;
     // The friends list never gets shorter, so a shorter one means something was lost. Keep the longer one.
     if (before && size < before.size) {
-      problem('shrunk');
+      this.setProblem(item, 'shrunk');
       return;
     }
     const json = JSON.stringify({ version: BACKUP_VERSION, backup });
@@ -236,38 +263,40 @@ export class BackupObject extends DurableObject<Env> {
       const version = backup.kind === 'match' ? backup.turn : Math.floor(started / DAY);
       const { kept, out } = keep(before?.versions ?? [], version, finished);
       shelf = { label, key: keys.id, versions: kept, size };
-      await store.file(shelf, version, await seal(keys, `${label}/${version}`, json), out);
+      const old = known && known.key !== keys.id ? known : null;
+      await store.file(shelf, version, await seal(keys, `${label}/${version}`, json), out, old);
       this.setNote('last', Date.now());
     }
     this.sql.exec(
-      `UPDATE items SET saved_at = ?, digest = ?, shelf = ?, finished = ?, problem = NULL, retry_at = 0,
+      `UPDATE items SET saved_at = ?, digest = ?, shelf = ?, problem = NULL, retry_at = 0,
        dirty_since = CASE WHEN mark = ? THEN NULL ELSE ? END WHERE id = ?`,
       Date.now(),
       digest,
       JSON.stringify(shelf),
-      finished ? 1 : 0,
       item.mark,
       started,
       item.id,
     );
   }
 
-  /** Opens the newest copy that can be opened. */
-  private async newest(
+  /** The copies that can be opened, from newest to oldest. */
+  private async *copies(
     shelf: Shelf,
     { keys, store }: { keys: Keys; store: Firestore },
-  ): Promise<Backup | null> {
+  ): AsyncGenerator<{ backup: Backup; newest: boolean }> {
     for (const version of shelf.versions.slice(-TRIES).reverse()) {
       const sealed = await store.copy(shelf.label, version);
       if (!sealed) continue;
+      let saved: { version: number; backup: Backup };
       try {
-        const saved = JSON.parse(await unseal(keys, `${shelf.label}/${version}`, sealed));
-        if (saved.version === BACKUP_VERSION) return saved.backup;
+        saved = JSON.parse(await unseal(keys, `${shelf.label}/${version}`, sealed));
       } catch (error) {
         console.error('A backup could not be opened', error);
+        continue;
       }
+      if (saved.version === BACKUP_VERSION)
+        yield { backup: saved.backup, newest: version === shelf.versions.at(-1) };
     }
-    return null;
   }
 
   async status(): Promise<Status> {
@@ -285,6 +314,7 @@ export class BackupObject extends DurableObject<Env> {
     add(count('missing'), 'matches are missing from the live server');
     add(count('damaged'), 'matches cannot be opened');
     add(count('shrunk'), 'friends list has lost people');
+    add(count('refused'), 'backups were refused by the backup database');
     add(
       waiting.filter((i) => now - i.dirty_since! > LATE).length,
       'changes are waiting too long for a backup',
@@ -317,28 +347,37 @@ export class BackupObject extends DurableObject<Env> {
         for (const item of items) {
           const shelf: Shelf = JSON.parse(item.shelf!);
           if (shelf.key !== tools.keys.id) continue;
-          const backup = await this.newest(shelf, tools);
+          const { value: copy } = await this.copies(shelf, tools).next();
           const works =
-            backup?.kind === 'match'
-              ? await this.env.MATCHES.getByName('restore-rehearsal').rehearse(backup)
-              : !!backup?.people.length;
-          if (works) rehearsed++;
-          else problems.push('A backup could not be restored');
+            !!copy?.newest &&
+            (copy.backup.kind === 'people' ||
+              (await this.env.MATCHES.getByName('restore-rehearsal').rehearse(copy.backup)));
           this.sql.exec('UPDATE items SET checked_at = ? WHERE id = ?', Date.now(), item.id);
+          if (works) rehearsed++;
+          else {
+            problems.push('A backup could not be restored, so a new one is being made');
+            this.fileAgain(item.id);
+          }
         }
-        const known = new Set(
-          this.sql
-            .exec<{ shelf: string }>('SELECT shelf FROM items WHERE shelf IS NOT NULL')
-            .toArray()
-            .map((i) => (JSON.parse(i.shelf) as Shelf).label),
-        );
-        let lost = 0;
+        const remote = new Map<string, Shelf>();
         let page: string | undefined;
         do {
           const { shelves, next } = await tools.store.shelves(300, page);
-          lost += shelves.filter((s) => s.key === tools.keys.id && !known.has(s.label)).length;
+          for (const s of shelves) remote.set(s.label, s);
           page = next;
         } while (page);
+        let gone = 0;
+        for (const { id, shelf } of this.sql
+          .exec<{ id: string; shelf: string }>('SELECT id, shelf FROM items WHERE shelf IS NOT NULL')
+          .toArray()) {
+          if (remote.delete((JSON.parse(shelf) as Shelf).label)) continue;
+          gone++;
+          this.fileAgain(id);
+        }
+        if (gone) problems.push(`${gone} backups were gone, so new ones are being made`);
+        const locked = [...remote.values()].filter((s) => s.key !== tools.keys.id).length;
+        if (locked) problems.push(`${locked} backups were made with another key`);
+        const lost = remote.size - locked;
         if (lost) problems.push(`${lost} backups belong to matches the live server does not know`);
         if (!(await tools.store.isPrivate())) problems.push('The backup database is open to strangers');
       } catch (error) {
@@ -354,38 +393,69 @@ export class BackupObject extends DurableObject<Env> {
     };
   }
 
+  /** Forgets what was filed for this one, so that the next run files it whether it changed or not. */
+  private fileAgain(id: string): void {
+    this.sql.exec(
+      `UPDATE items SET digest = NULL, shelf = NULL, mark = mark + 1, dirty_since = coalesce(dirty_since, ?)
+       WHERE id = ?`,
+      Date.now(),
+      id,
+    );
+  }
+
   /**
    * Puts back whatever the live server has lost, a few at a time. Matches that still work are left alone, so this
    * is always safe to run. Call it again with `next` until there is none.
    */
-  async restoreMissing(
-    page?: string,
-  ): Promise<{ restored: number; kept: number; people: number; failed: number; next: string | null }> {
+  async restoreMissing(page?: string): Promise<Restored> {
     const tools = await this.tools();
     if (!tools) throw new Error('Backups are not set up');
+    const done: Restored = { restored: 0, kept: 0, people: 0, older: 0, failed: 0, locked: 0, next: null };
+    const friends = await labelFor(tools.keys, PEOPLE_ID);
+    // The friends list comes first, because it says who was removed.
+    const list = page ? null : await tools.store.shelf(friends);
+    if (list) await this.putBack(list, tools, done);
     const { shelves, next } = await tools.store.shelves(RESTORES_PER_RUN, page);
-    const done = { restored: 0, kept: 0, people: 0, failed: 0, next: next ?? null };
-    for (const shelf of shelves) {
-      if (shelf.key !== tools.keys.id) continue;
-      const backup = await this.newest(shelf, tools);
-      try {
-        if (!backup) throw new Error('No copy of this backup could be opened');
-        if (backup.kind === 'people') {
-          done.people += await this.env.PEOPLE.getByName('everyone').restore(backup);
-          continue;
-        }
-        const { seats } = JSON.parse(backup.meta) as { seats: { uid: string }[] };
-        // A lobby that everyone left is gone for good.
-        if (seats.length === 0) continue;
-        done[await this.env.MATCHES.getByName(backup.id).restore(backup)]++;
-        for (const { uid } of seats) await this.env.USERS.getByName(uid).addMatch(backup.id);
-        this.sql.exec('UPDATE items SET retry_at = 0 WHERE id = ?', backup.id);
-      } catch (error) {
-        console.error('A backup could not be put back', error);
-        done.failed++;
-      }
-    }
+    for (const shelf of shelves) if (shelf.label !== friends) await this.putBack(shelf, tools, done);
     await this.book();
-    return done;
+    return { ...done, next: next ?? null };
+  }
+
+  private async putBack(
+    shelf: Shelf,
+    tools: { keys: Keys; store: Firestore },
+    done: Restored,
+  ): Promise<void> {
+    if (shelf.key !== tools.keys.id) {
+      done.locked++;
+      return;
+    }
+    const people = this.env.PEOPLE.getByName('everyone');
+    try {
+      for await (const { backup, newest } of this.copies(shelf, tools)) {
+        if (backup.kind === 'people') {
+          done.people += await people.restore(backup);
+          return;
+        }
+        // A lobby that everyone left is gone for good.
+        if (isAbandoned(backup)) return await tools.store.clear(shelf);
+        const match = this.env.MATCHES.getByName(backup.id);
+        const outcome = await match.restore(backup);
+        if (outcome === 'unusable') continue;
+        for (const uid of seatsOf(backup)) {
+          await this.env.USERS.getByName(uid).addMatch(backup.id);
+          // They may have been removed after this copy was made.
+          if ((await people.standing(uid)) === 'removed') await match.drop(uid);
+        }
+        done[outcome]++;
+        if (outcome === 'restored' && !newest) done.older++;
+        this.sql.exec('UPDATE items SET retry_at = 0 WHERE id = ?', backup.id);
+        return;
+      }
+      throw new Error('No copy of this backup could be put back');
+    } catch (error) {
+      console.error('A backup could not be put back', error);
+      done.failed++;
+    }
   }
 }

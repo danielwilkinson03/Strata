@@ -35,7 +35,7 @@ async function check(server) {
 }
 
 async function restore(server) {
-  const total = { restored: 0, kept: 0, people: 0, failed: 0 };
+  const total = { restored: 0, kept: 0, people: 0, older: 0, failed: 0, locked: 0 };
   let page;
   do {
     const { next, ...some } = await askBackups(server, 'restore', page ? { page } : {});
@@ -45,6 +45,14 @@ async function restore(server) {
   console.log(
     `::notice title=Restore finished::Put back ${total.restored} matches and ${total.people} friends. ${total.kept} matches were fine and left alone.`,
   );
+  if (total.older)
+    console.log(
+      `::warning::${total.older} matches lost a turn or more, because their newest backup was damaged`,
+    );
+  if (total.locked)
+    throw new Error(
+      `${total.locked} backups were made with another key. Set TEST_SIGNING_KEY to the old one`,
+    );
   if (total.failed) throw new Error(`${total.failed} backups could not be put back`);
 }
 

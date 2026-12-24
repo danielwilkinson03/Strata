@@ -7,14 +7,43 @@ export interface SpeedDef {
   turns: number;
   /** Multiplies every cost and threshold. */
   cost: number;
+  /**
+   * Multiplies research costs again. Short matches spend a larger share of their turns getting started, so
+   * without this their science comes too late to reach the last era.
+   */
+  research: number;
   blurb: string;
 }
 
 export const SPEEDS = {
-  blitz: { name: 'Blitz', turns: 100, cost: 1 / 3, blurb: 'One long sitting, about 3 to 5 hours together' },
-  quick: { name: 'Quick', turns: 160, cost: 160 / 300, blurb: 'A weekend, or a week of short visits' },
-  standard: { name: 'Standard', turns: 300, cost: 1, blurb: 'Two to four weeks at 10 or more turns a day' },
-  epic: { name: 'Epic', turns: 450, cost: 1.5, blurb: 'A month or more, with the most room to build' },
+  blitz: {
+    name: 'Blitz',
+    turns: 100,
+    cost: 1 / 3,
+    research: 0.8,
+    blurb: 'One long sitting, about 3 to 5 hours together',
+  },
+  quick: {
+    name: 'Quick',
+    turns: 160,
+    cost: 160 / 300,
+    research: 0.85,
+    blurb: 'A weekend, or a week of short visits',
+  },
+  standard: {
+    name: 'Standard',
+    turns: 300,
+    cost: 1,
+    research: 1,
+    blurb: 'Two to four weeks at 10 or more turns a day',
+  },
+  epic: {
+    name: 'Epic',
+    turns: 450,
+    cost: 1.5,
+    research: 1,
+    blurb: 'A month or more, with the most room to build',
+  },
 } as const satisfies Record<string, SpeedDef>;
 
 export type SpeedId = keyof typeof SPEEDS;

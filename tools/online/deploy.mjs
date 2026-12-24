@@ -64,7 +64,10 @@ console.log('The new server is live.');
 
 // Also starts the first round of backups after an update. Trouble with backups does not undo the release: the
 // daily check fails until it is solved.
-const backups = await askBackups(SERVER, 'status');
+const backups = await askBackups(SERVER, 'status').catch((error) => ({
+  state: 'unknown',
+  problems: [error.message],
+}));
 console.log(`Backups: ${JSON.stringify(backups)}`);
 if (backups.state !== 'ok')
   console.log(`::warning title=Backups::${backups.problems.join('. ') || 'Switched off'}`);

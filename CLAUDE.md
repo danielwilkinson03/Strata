@@ -12,6 +12,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - Run it by hand: `npm run dev:server`, and in another terminal `VITE_SERVER_URL=http://localhost:8787 npm run dev:app`. Then open `http://localhost:5173/?as=ann` (the owner) or `?as=ben` (a friend, who needs a match code first).
 - Bot matches with statistics, for balance work: `npm run simulate -- standard 3`
 - Backups of the live matches: the "Check match backups" workflow on GitHub checks them daily and can put back lost matches. See "Backups" in `docs/ARCHITECTURE.md`.
+- Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes two minutes. Name pieces to redo only those: `npm run audio -- marble tap`. What to install is at the top of `tools/audio/build.ts`.
 - Android: `npm run build:android`, then `./gradlew assembleDebug` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
 
 ## Layout
@@ -19,6 +20,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - `docs/ARCHITECTURE.md`: how a turn works and what keeps it fair. Read before changing the engine, match or server.
 - `docs/PLAN.md`: the remaining pieces, their order and the choices made. Tick a piece off in the pull request that finishes it.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
+- `docs/CREDITS.md`: the source and licence of every asset. Add to it when adding one.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
 ## Rules

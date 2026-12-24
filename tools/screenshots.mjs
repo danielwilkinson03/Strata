@@ -64,6 +64,12 @@ try {
   await tip('Everything starts with a city');
   await shot('03-tip');
 
+  // Music must be coming out of the mixer, and it must be the music of the first era.
+  const heard = () => page.evaluate(() => window.strataSound());
+  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
+  console.log(`Playing "${(await heard()).track}"`);
+
   await button('Choose research').tap();
   await shot('04-research');
   await page.locator('.sheet .row', { hasText: 'Mining' }).tap();

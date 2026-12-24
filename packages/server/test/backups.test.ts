@@ -3,7 +3,7 @@ import { exports } from 'cloudflare:workers';
 import type { MatchUpdate, Update } from '@strata/match';
 import { exportPKCS8, generateKeyPair } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminToken, backupKey, openKeys, seal, unseal } from '../src/backup-key.ts';
+import { adminToken, backupKey, labelFor, openKeys, seal, unseal } from '../src/backup-key.ts';
 import { keep, type Status } from '../src/backup-object.ts';
 import type { Env } from '../src/env.ts';
 
@@ -14,6 +14,8 @@ const KEY = await backupKey('test signing key');
 class FakeGoogle {
   docs = new Map<string, Record<string, never>>();
   mode: 'working' | 'no-database' | 'down' | 'open' = 'working';
+  /** Turns down writes to this shelf, as for a backup that is too big. */
+  refuse: string | null = null;
   commits = 0;
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
@@ -28,6 +30,8 @@ class FakeGoogle {
       return new Response('{}', { status: 403 });
     const path = decodeURIComponent(url.pathname).replace('/v1/', '');
     if (path.endsWith(':commit')) {
+      if (this.refuse && (await request.clone().text()).includes(this.refuse))
+        return new Response('{"error":{"status": "INVALID_ARGUMENT"}}', { status: 400 });
       this.commits++;
       const { writes } = await request.json<{ writes: { update?: never; delete?: string }[] }>();
       for (const w of writes) {
@@ -311,7 +315,9 @@ describe('backups', () => {
       const at = data.bytesValue.length - 8;
       data.bytesValue = `${data.bytesValue.slice(0, at)}${data.bytesValue[at] === 'A' ? 'B' : 'A'}${data.bytesValue.slice(at + 1)}`;
     }
-    expect((await automation('check')).problems).toContain('A backup could not be restored');
+    expect((await automation('check')).problems).toContain(
+      'A backup could not be restored, so a new one is being made',
+    );
     google.mode = 'open';
     expect((await automation('check')).problems).toContain('The backup database is open to strangers');
   });
@@ -326,6 +332,134 @@ describe('backups', () => {
     expect((await call(await adminToken(KEY), '/backups/status')).status).toBe(404);
     for (const chore of ['status', 'check', 'restore'])
       expect(JSON.stringify(await automation(chore))).not.toMatch(new RegExp(`${id}|mia|dev:`));
+  });
+});
+
+describe('when something is wrong with a backup', () => {
+  type Sealed = { fields: { data: { bytesValue: string } } };
+  const spoil = (path: string) => {
+    const { data } = (google.docs.get(path) as unknown as Sealed).fields;
+    data.bytesValue = `${data.bytesValue.slice(0, 40)}${data.bytesValue[40] === 'A' ? 'B' : 'A'}${data.bytesValue.slice(41)}`;
+  };
+  const labelOf = (id: string) => openKeys(KEY).then((keys) => labelFor(keys, id));
+  const nextTurn = async (who: string, id: string, turn: number) => {
+    await confirm(who, id, turn);
+    await settled();
+    await later();
+  };
+
+  it('files the other matches when one is refused', async () => {
+    const bad = await newMatch('ann2');
+    await settled();
+    clock += 1000;
+    await newMatch('ben2');
+    await settled();
+    google.refuse = await labelOf(bad);
+    await later();
+    expect(await automation('status')).toMatchObject({
+      matches: 1,
+      problems: ['1 backups were refused by the backup database'],
+    });
+    google.refuse = null;
+    await later(11 * 60_000);
+    expect(await automation('status')).toMatchObject({ state: 'ok', matches: 2 });
+  });
+
+  it('makes a damaged or vanished backup again by itself, even for a match nobody plays', async () => {
+    const id = await newMatch('cat2');
+    await nextTurn('cat2', id, 1);
+    // Turn 1 went out together with turn 2, so there is one copy.
+    spoil(google.copies.find((k) => k.endsWith('/copies/2'))!);
+    expect((await automation('check')).state).toBe('problem');
+    await later();
+    expect((await automation('check')).state).toBe('ok');
+    google.docs.clear();
+    expect((await automation('check')).state).toBe('problem');
+    await later();
+    expect((await automation('check')).state).toBe('ok');
+    expect(google.copies).toHaveLength(2);
+  });
+
+  it('reports a damaged newest copy, and falls back on the one before it to put a match back', async () => {
+    const id = await newMatch('dan2');
+    await settled();
+    await later();
+    await nextTurn('dan2', id, 1);
+    spoil(google.copies.find((k) => k.endsWith('/copies/2'))!);
+    await wipe(bindings.MATCHES.getByName(id));
+    expect(await automation('restore')).toMatchObject({ restored: 1, older: 1, failed: 0 });
+    expect(viewOf(await call('dev.dan2', `/matches/${id}`)).turn).toBe(1);
+  });
+
+  it('files everything again under a new key and clears out the old, and says when a key is missing', async () => {
+    const id = await newMatch('eve2');
+    await settled();
+    await later();
+    const old = [...google.docs.keys()];
+    const useKey = async (key: string) => {
+      bindings.BACKUP_KEY = key;
+      await runInDurableObject(keeper(), (object) => {
+        (object as unknown as { env: Env }).env.BACKUP_KEY = key;
+      });
+    };
+    const ask = async (key: string, chore: string) => call(await adminToken(key), `/backups/${chore}`, {});
+    const next = await backupKey('next');
+    await useKey(next);
+    expect(await ask(next, 'restore')).toMatchObject({ locked: 2, restored: 0 });
+    await later(7 * 3_600_000);
+    expect(old.filter((k) => google.docs.has(k))).toEqual([]);
+    expect(google.copies).toHaveLength(2);
+    expect((await ask(next, 'check')).state).toBe('ok');
+    await useKey(KEY);
+    await wipe(keeper());
+    await useKey(KEY);
+    expect((await automation('check')).problems.join()).toContain('made with another key');
+    expect(id).toHaveLength(12);
+  });
+
+  it('notices when a finished match is gone', async () => {
+    const id = await newMatch('fay2');
+    await settled();
+    await later();
+    await wipe(bindings.MATCHES.getByName(id));
+    await later(7 * 3_600_000);
+    expect((await automation('status')).problems).toEqual(['1 matches are missing from the live server']);
+  });
+
+  it('forgets a lobby once everyone has left it', async () => {
+    await bindings.PEOPLE.getByName('everyone').admit('dev:gus2', 'gus2');
+    const { update } = await call('dev.gus2', '/matches', { name: 'gus2', speed: 'quick' });
+    await settled();
+    await later();
+    expect(google.copies).toHaveLength(2);
+    await call('dev.gus2', `/matches/${update.id}/leave`, {});
+    await settled();
+    await later();
+    expect(google.copies).toHaveLength(1);
+    expect((await automation('check')).state).toBe('ok');
+  });
+
+  it('gives the seat of someone removed since the backup to a bot', async () => {
+    const id = await newMatch('hal2', 'ida2');
+    await settled();
+    await later();
+    await wipe(bindings.MATCHES.getByName(id));
+    const people = bindings.PEOPLE.getByName('everyone');
+    const ida = (await people.list('')).find((p) => p.name === 'ida2')!;
+    await people.setRemoved(ida.id, true, '');
+    expect(await automation('restore')).toMatchObject({ restored: 1 });
+    expect((await call('dev.hal2', `/matches/${id}`)).update).toMatchObject({ away: [1] });
+    // Letting them back in is not undone by an older backup.
+    await settled();
+    await later();
+    await people.setRemoved(ida.id, false, '');
+    await automation('restore');
+    expect(await people.standing('dev:ida2')).toBe('friend');
+  });
+
+  it('is content with a server nobody plays on yet', async () => {
+    await later();
+    expect(await automation('check')).toMatchObject({ state: 'ok', problems: [] });
   });
 });
 
