@@ -7,7 +7,7 @@ appId: io.github.danielwilkinson03.strata
 - extendedWaitUntil:
     visible: "New practice match.*"
     timeout: 60000
-- takeScreenshot: shots/iphone-1-home
+- takeScreenshot: iphone-1-home
 - tapOn: "New practice match.*"
 - extendedWaitUntil:
     visible: "How long.*|Blitz.*"
@@ -16,15 +16,16 @@ appId: io.github.danielwilkinson03.strata
     element: "Start"
     direction: DOWN
 - tapOn: "Start"
+# The date says which turn it is: an iPhone hands "Turn 1/300" to the tool in pieces.
 - extendedWaitUntil:
-    visible: "Turn 1/.*"
+    visible: "(?s).*4000 BCE.*"
     timeout: 60000
 - extendedWaitUntil:
     visible: "Got it"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
-- takeScreenshot: shots/iphone-2-first-turn
+- takeScreenshot: iphone-2-first-turn
 - repeat:
     while:
       visible: "Got it"
@@ -34,9 +35,9 @@ appId: io.github.danielwilkinson03.strata
 - tapOn: "End turn now"
 - tapOn: "End turn anyway"
 - extendedWaitUntil:
-    visible: "Turn 2/.*"
+    visible: "(?s).*3900 BCE.*"
     timeout: 60000
-- takeScreenshot: shots/iphone-3-second-turn
+- takeScreenshot: iphone-3-second-turn
 # The match must still be there after the app is closed and opened again.
 - stopApp
 - launchApp
@@ -45,5 +46,5 @@ appId: io.github.danielwilkinson03.strata
     timeout: 60000
 - tapOn: "Continue practice.*"
 - extendedWaitUntil:
-    visible: "Turn 2/.*"
+    visible: "(?s).*3900 BCE.*"
     timeout: 60000

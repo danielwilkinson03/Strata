@@ -71,14 +71,17 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
       - name: Play
         run: |
-          mkdir -p shots
           xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
           "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/practice.yaml
           if [ -n "$ONLINE" ]; then "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test tools/iphone/sign-in.yaml; fi
-      - name: Take a last picture if it got stuck
-        if: failure() && env.PHONE != ''
-        run: mkdir -p shots && xcrun simctl io "$PHONE" screenshot shots/stuck.png
+      - name: Collect the pictures
+        if: always() && env.PHONE != ''
+        run: |
+          mkdir -p shots
+          find "$HOME/.maestro/tests" . -name 'iphone-*.png' -not -path './shots/*' -not -path './node_modules/*' -exec cp {} shots/ \;
+          xcrun simctl io "$PHONE" screenshot shots/last.png
+          test -f shots/iphone-1-home.png
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: iphone-screenshots, path: shots, retention-days: 14 }
