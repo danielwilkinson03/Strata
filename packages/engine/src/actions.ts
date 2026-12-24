@@ -47,6 +47,7 @@ import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
+import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
@@ -63,10 +64,12 @@ import type {
 } from './types.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
 import { isTown } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
+import { inTruce, isPaidCamp } from './world/truces.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
 const isCount = (v: unknown): v is number =>
@@ -238,6 +241,17 @@ export function parseAction(a: unknown): Action | null {
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
+    case 'pay-raiders':
+      if (!isCount(a.camp) || !(a.against === null || isCount(a.against)) || typeof a.on !== 'boolean')
+        return null;
+      return { type: 'pay-raiders', camp: a.camp, against: a.against, on: a.on };
+    case 'hire':
+      if (!isId(a.city) || !isKey(UNITS, a.unit) || typeof a.on !== 'boolean') return null;
+      return { type: 'hire', city: a.city, unit: a.unit, on: a.on };
+    case 'keep-hired':
+      return isId(a.unit) && typeof a.on === 'boolean'
+        ? { type: 'keep-hired', unit: a.unit, on: a.on }
+        : null;
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -369,6 +383,18 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'vote':
     case 'spy': {
       const error = planTalks(state, p, action);
+      return error ? no(error) : OK;
+    }
+    case 'pay-raiders': {
+      const error = planBargain(state, seat, action.camp, action.against, action.on);
+      return error ? no(error) : OK;
+    }
+    case 'hire': {
+      const error = planHire(state, seat, action);
+      return error ? no(error) : OK;
+    }
+    case 'keep-hired': {
+      const error = planStay(state, seat, action.unit, action.on);
       return error ? no(error) : OK;
     }
     case 'name':
@@ -556,6 +582,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order): ActionError
         if (def.kind === 'civilian') return 'not-allowed';
       }
       if (owners.some((o) => !atWar(state, u.owner, o.owner))) return 'at-peace';
+      if (owners.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
+      if (known && known.camp && isPaidCamp(state, order.to, u.owner)) return 'paid-off';
       if (owners.length && def.kind === 'civilian') return 'not-allowed';
       return planPath(state, u, order.to, seen)?.length ? null : 'cannot-reach';
     }
@@ -565,6 +593,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order): ActionError
         return 'cannot-reach';
       const seen = visibleTo(state, u.owner);
       if (!seen[order.to]) return 'no-target';
+      const there = Object.values(state.units).filter((o) => o.at === order.to);
+      if (there.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       const enemy =
         Object.values(state.units).some(
           (o) =>
@@ -606,6 +636,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order): ActionError
     case 'pillage':
       return canPillage(state, u) ? null : 'not-allowed';
     case 'upgrade': {
+      // Soldiers for rent look after their own arms.
+      if (u.until !== undefined) return 'not-allowed';
       // Gold and resources already promised elsewhere this turn are spoken for.
       const others = ownUnits(state, u.owner).filter((o) => o !== u);
       const supply = supplyLeft(others, supplyOf(state, u.owner));

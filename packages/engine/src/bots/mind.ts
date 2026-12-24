@@ -94,6 +94,8 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   );
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
+  // Camps it has paid are closed to it for as long as that lasts.
+  for (const c of view.camps) if (c.truce !== undefined || c.job) occupied.add(c.at);
   const plan: Action[] = [];
   const busy = new Set<string>();
   const claimed = new Set(
@@ -121,7 +123,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     myCities: view.cities.filter((c) => c.own),
     atWar,
     enemies,
-    foes: view.units.filter((u) => u.owner !== me && enemies.has(u.owner)),
+    foes: view.units.filter((u) => u.owner !== me && enemies.has(u.owner) && !u.truce),
     foeCities: view.cities.filter((c) => atWar.has(c.owner)),
     target: undefined,
     // Gold in last turn's offers may be taken up as this turn ends.
@@ -233,10 +235,16 @@ function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
     for (const i of disc(view.grid, at, steps)) out.add(i);
   };
   for (const u of view.units)
-    if (enemies.has(u.owner) && UNITS[u.type].kind === 'military' && UNITS[u.type].domain !== 'air')
+    if (
+      enemies.has(u.owner) &&
+      !u.truce &&
+      UNITS[u.type].kind === 'military' &&
+      UNITS[u.type].domain !== 'air'
+    )
       near(u.at, Math.max(2, rangeOf(u)));
+  const paid = new Set(view.camps.filter((c) => c.truce !== undefined || c.job).map((c) => c.at));
   view.tiles.forEach((t, i) => {
-    if (t?.camp) near(i, 3);
+    if (t?.camp && !paid.has(i)) near(i, 3);
     if (fallout && t?.x) out.add(i);
   });
   for (const e of view.you.events)

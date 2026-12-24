@@ -2,6 +2,7 @@ import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { resolveBargains } from '../world/bargains.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { resolveFinds } from '../world/finds.ts';
@@ -15,6 +16,7 @@ import { resolveDeals } from './deals.ts';
 import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
+import { payHired, resolveHired } from './hire.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
@@ -49,6 +51,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   deliverGifts(state);
   const peace = resolveDeals(state, rng);
+  resolveBargains(state, rng);
+  payHired(state);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
@@ -70,6 +74,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   usePeople(state);
   resolveSpies(state, rng);
   const harvest = resolveEconomy(state, rng);
+  resolveHired(state, rng);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

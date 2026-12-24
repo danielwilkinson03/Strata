@@ -18,6 +18,9 @@ export const newPlan = (): Plan => ({
   pledged: 0,
   vote: null,
   names: {},
+  camps: {},
+  hire: [],
+  stay: {},
 });
 
 /** Starts a treaty, or keeps one that was about to end. */

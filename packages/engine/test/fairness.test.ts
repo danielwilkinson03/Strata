@@ -68,6 +68,8 @@ describe('hidden information', () => {
         };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
+        Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
+        p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
@@ -76,7 +78,10 @@ describe('hidden information', () => {
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
     s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
-    for (const c of s.camps) c.ready = 1;
+    // What others agreed with raiders, even at a camp in plain sight.
+    for (const c of s.camps)
+      Object.assign(c, { ready: 1, truces: { 1: 99 }, job: { by: 2, against: 0, until: 99 } });
+    for (const u of Object.values(s.units)) if (u.owner === 1) u.until = 99;
     for (const c of Object.values(s.cities)) if (c.owner !== 0) c.stock = { 'unit:warrior': 5 };
     // Scores of met rivals are public and depend on land and buildings, so compare everything else.
     const strip = (json: string) => json.replace(/"score":\d+/g, '');
@@ -227,6 +232,10 @@ describe('turn rules', () => {
       { type: 'promote', unit: 'abc', perk: 'constructor' },
       { type: 'promote', unit: '__proto__', perk: null },
       { type: 'declare-war', seat: '1', on: true },
+      { type: 'pay-raiders', camp: -1, against: null, on: true },
+      { type: 'pay-raiders', camp: 5, on: true },
+      { type: 'hire', city: 'abc', unit: 'constructor', on: true },
+      { type: 'keep-hired', unit: '__proto__', on: true },
     ])
       expect(parseAction(bad)).toBeNull();
     expect(parseAction({ type: 'confirm', extra: 1 })).toEqual({ type: 'confirm' });

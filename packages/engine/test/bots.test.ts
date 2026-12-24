@@ -269,7 +269,7 @@ describe('bots running their country', () => {
     p.civ = civ;
     p.techs = [...TECH_IDS];
     p.society.policies = ['corvee', 'scribes', 'coinage', 'open-fields', 'press-freedom', 'free-trade'];
-    Object.assign(p.society, { chosen: [], goal: null });
+    Object.assign(p.society, { chosen: [], goal: null, government: 'absolute-monarchy', settled: 0 });
     return s;
   };
 

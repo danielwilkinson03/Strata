@@ -32,6 +32,7 @@ import { citiesByTile, reveal, seesUnit, visibleTo } from '../vision.ts';
 import { isSeat, RAIDERS, techsOf } from '../world/owners.ts';
 import { sackCity, spared } from '../world/raiders.ts';
 import { crossing, wadeCost } from '../world/rivers.ts';
+import { inTruce, isPaidCamp, mayFight } from '../world/truces.ts';
 import { captureCity } from './capture.ts';
 
 interface Mover {
@@ -54,19 +55,26 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
       .filter((o) => o.owner !== u.owner && seesUnit(state, u.owner, o, sight))
       .map((o) => o.at),
   );
-  if (!isSeat(u.owner))
-    // Raiders know the lie of the land, but not how to build boats or bridges.
+  if (!isSeat(u.owner)) {
+    // They go around each other, or whoever guards a camp would keep the rest in.
+    if (u.owner === RAIDERS)
+      for (const o of Object.values(state.units))
+        if (o.owner === u.owner && o !== u && slotOf(o) === slotOf(u)) occupied.add(o.at);
+    // Raiders know the lie of the land and the sea, but their soldiers build no boats or bridges.
     return findPath({
       grid: state.grid,
       tile: (i) => state.tiles[i]!,
-      mover: { def, techs: [] },
+      mover: { def, techs: sailTechs(state, u) },
       from: u.at,
       to,
       blocked: (i) => {
         const { o } = state.tiles[i]!;
-        return occupied.has(i) || (o !== undefined && !borderOpen(state, u, o));
+        if (occupied.has(i) || (o !== undefined && !borderOpen(state, u, o))) return true;
+        // Whoever paid to be left alone does not find them on their land either.
+        return o !== undefined && state.tiles[u.at]!.o !== o && inTruce(state, u, o);
       },
     });
+  }
   const p = state.players[u.owner]!;
   // Go around friends who are staying put, unless there is no other way.
   const parked = new Set(
@@ -100,10 +108,15 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
   const closed = (i: number): boolean => {
     const k = p.known[i];
     if (occupied.has(i) || (k && k.city && k.city.owner !== u.owner)) return true;
+    if (k && k.camp && isPaidCamp(state, i, u.owner)) return true;
     return !!k && k.o !== undefined && !borderOpen(state, u, k.o);
   };
   return route((i) => parked.has(i) || closed(i)) ?? route(closed);
 }
+
+/** What the owner's movers know. Raiders and towns only know how to sail, and only in ships. */
+const sailTechs = (state: GameState, u: Unit) =>
+  isSeat(u.owner) || UNITS[u.type].domain === 'sea' ? techsOf(state, u.owner) : [];
 
 /** Whether a unit may stand on land that belongs to `owner`. */
 function borderOpen(state: GameState, u: Unit, owner: number): boolean {
@@ -128,7 +141,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     const tile = state.tiles[next]!;
     const owner = m.unit.owner;
     const def = UNITS[m.unit.type];
-    const who = { def, techs: isSeat(owner) ? techsOf(state, owner) : [] };
+    const who = { def, techs: sailTechs(state, m.unit) };
     const port = cities.get(next)?.owner;
     const enter = enterCost(tile, who, port !== undefined && (port === owner || atWar(state, port, owner)));
     const cost =
@@ -200,6 +213,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         other.owner = u.owner;
         other.order = null;
         delete other.auto;
+        delete other.camp;
         tell(state, u.owner, { type: 'captured', unit: other.type, at: u.at } as never);
         tell(state, from, { type: 'lost-unit', unit: other.type, at: u.at } as never);
       }
@@ -215,11 +229,13 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     if (enemyCity(m.unit, at)) return atWar(state, m.unit.owner, cities.get(at)!.owner) ? 'enemy' : 'foreign';
     // Checked before anything else, because beating an escort would leave its settler to be taken.
     if (m.unit.owner === RAIDERS && unitsAt(state, at).some((o) => spared(state, o))) return 'foreign';
+    // A camp this country has paid is as closed to it as a city at peace.
+    if (isPaidCamp(state, at, m.unit.owner)) return 'foreign';
     let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
     for (const o of unitsAt(state, at)) {
       if (o.owner === m.unit.owner) {
         if (slotOf(o) === slotOf(m.unit)) result = 'friend';
-      } else if (!atWar(state, o.owner, m.unit.owner)) return 'foreign';
+      } else if (!mayFight(state, o, m.unit)) return 'foreign';
       else if (isMilitary(o) || !isMilitary(m.unit)) return 'enemy';
     }
     return result;
@@ -235,7 +251,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
       if (blockedByOthers(state, m, other) || blockedByOthers(state, other, m)) continue;
       step(m);
       step(other);
-    } else if (atWar(state, m.unit.owner, other.unit.owner) && isMilitary(m.unit) && isMilitary(other.unit)) {
+    } else if (mayFight(state, m.unit, other.unit) && isMilitary(m.unit) && isMilitary(other.unit)) {
       duel(state, m.unit, other.unit, to(m), rng);
       for (const x of [m, other]) if (!live(x) || (live(m) && live(other))) stop(x, false);
     }
@@ -335,6 +351,10 @@ function contest(state: GameState, open: Mover[], at: number, rng: Rng): number 
   for (const seat of seats.slice(1)) {
     if (holder === null) break;
     if (!atWar(state, holder, seat)) continue;
+    // Raiders and whoever paid them do not fight over it: chance decides, as between friends.
+    const rivals: number[] = [holder, seat];
+    const paid = (m: Mover) => rivals.includes(m.unit.owner) && rivals.some((s) => inTruce(state, m.unit, s));
+    if (open.some(paid)) continue;
     const [a, b] = [champion(holder), champion(seat)];
     if (!a || !b) {
       if (b) holder = seat;
@@ -400,7 +420,6 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
   )[0]!.u;
   const stillHeld = unitsAt(state, at).some((o) => o.owner !== taker.owner && isMilitary(o));
   if (!target.city && stillHeld) return null;
-  if (unitsAt(state, at).some((o) => o.owner !== taker.owner && !atWar(state, o.owner, taker.owner)))
-    return null;
+  if (unitsAt(state, at).some((o) => o.owner !== taker.owner && !mayFight(state, o, taker))) return null;
   return taker;
 }

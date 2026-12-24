@@ -151,7 +151,10 @@ function homeOf(state: GameState, seat: number): string | undefined {
 }
 
 export function upkeep(state: GameState, seat: number): number {
-  const army = Object.values(state.units).filter((u) => u.owner === seat && isMilitary(u));
+  // Soldiers for rent were paid in advance.
+  const army = Object.values(state.units).filter(
+    (u) => u.owner === seat && isMilitary(u) && u.until === undefined,
+  );
   const free = FREE_UNITS + effectsOf(state.players[seat]!.society, state.turn).freeUnits;
   let cost = Math.max(0, army.length - free) * (1 + eraOf(state.players[seat]!.techs) * 0.5);
   for (const c of Object.values(state.cities))
@@ -315,7 +318,9 @@ function expand(state: GameState, city: City): void {
 
 function goBroke(state: GameState, p: Player): void {
   p.gold = 0;
-  const army = Object.values(state.units).filter((u) => u.owner === p.seat && isMilitary(u));
+  const army = Object.values(state.units).filter(
+    (u) => u.owner === p.seat && isMilitary(u) && u.until === undefined,
+  );
   if (army.length <= FREE_UNITS + effectsOf(p.society, state.turn).freeUnits) return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
   bury(state, weakest);
