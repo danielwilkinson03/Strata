@@ -1,0 +1,46 @@
+# Strata
+A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. It must be built to run on Android and iPhone; Android is tested and released first.
+
+## Status
+No game code yet. The framework, server and hosting have not been chosen. The first build must fill in Commands and Layout below.
+
+## Commands
+- Install, build, test, run: none yet. Add the exact commands with the first build.
+- Tests must be runnable with one command, and run before every commit.
+- See it working: no way yet. The first build must include a way for Claude to open the app and take pictures of it without Daniel's phone.
+
+## Layout
+- `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
+- `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
+
+## Rules
+### Matches
+- A match has 5 seats. Seats not taken by real players when it starts are filled by bots.
+- Never lose match progress. Save every accepted action on the server before showing its result to the player.
+- Any change to the saved-match format must include a migration and a test that loads a match saved in the old format.
+- The game must support matches of several hundred turns. Keep an automated test that plays a full-length match with bots.
+
+### Fairness
+- The server decides every result. The app only sends requests and shows what the server returns.
+- Do all random rolls on the server. Never send the app a random seed or a result that has not happened yet.
+- Send each player only what that player is allowed to see. Hiding it on screen is not enough.
+- Results are final. No undo, reload or restart may reverse an action once its result is known, and an ended turn cannot be reopened.
+- Bots follow the same rules and see the same limited information as a player.
+- Every new action or screen that uses match data needs a test that a player cannot act out of turn or receive another player's hidden information.
+
+### Content and platform
+- No ads, purchases or paid mechanics.
+- Base eras, landmarks, artifacts, leaders and technologies on real history. Record a source for each historical fact used in the game.
+- Do not copy names, art, text, music or code from Civilization or any other game. Record the licence of every third-party asset.
+- Do not add an Android-only dependency to shared code unless there is an iPhone equivalent.
+
+### Repository
+- This repository is public on purpose. Anything committed can be read by anyone.
+- Never commit secrets, API keys, signing keys, passwords or players' personal details. Use environment variables or GitHub secrets.
+
+## Keeping this file current
+- When a change alters commands, layout or rules, update this file in the same commit.
+- Delete lines that reference files or commands that no longer exist.
+
+## Owner
+- Daniel is not a developer. After any build or test, summarize in plain English: what ran, whether it passed, and anything he must check on a real phone.
