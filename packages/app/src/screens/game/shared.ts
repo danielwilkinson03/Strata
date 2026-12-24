@@ -65,7 +65,7 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
 }
 /** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
 export const aimNeeds = (view: View): boolean =>
-  view.you.deeds.offer.length > 0 && !view.you.deeds.aim && view.players[view.seat]!.alive;
+  view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /**

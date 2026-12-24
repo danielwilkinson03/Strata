@@ -1,6 +1,6 @@
 /**
- * What a country can do that counts for something: the deeds, and the one that gives a head start on each
- * technology. A deed never needs the technology it helps with, which `deeds.test.ts` checks.
+ * What a country can do that counts for something: the feats, and the one that gives a head start on each
+ * technology. A feat never needs the technology it helps with, which `feats.test.ts` checks.
  */
 import type { BuildingId } from './buildings.ts';
 import type { TechId } from './techs.ts';
@@ -8,7 +8,7 @@ import type { ImprovementId } from './terrain.ts';
 import type { UnitTypeId } from './units.ts';
 
 /** `one` is for doing it once. `many` has the number where it says #. `short` names what is counted. */
-interface DeedDef {
+interface FeatDef {
   one: string;
   many: string;
   short: string;
@@ -37,7 +37,7 @@ const HELD = {
   aircraft: { one: 'Have an aircraft', many: 'Have # aircraft', short: 'aircraft' },
   wonders: { one: 'Have a world wonder', many: 'Have # world wonders', short: 'world wonders' },
   treasures: { one: 'Own a treasure', many: 'Own # treasures', short: 'treasures' },
-} as const satisfies Record<string, DeedDef>;
+} as const satisfies Record<string, FeatDef>;
 
 /** What a country has done since the match began. These only go up. */
 const DONE = {
@@ -49,7 +49,7 @@ const DONE = {
   },
   policies: { one: 'Learn a policy', many: 'Learn # policies', short: 'policies' },
   people: { one: 'Attract a great person', many: 'Attract # great people', short: 'great people' },
-} as const satisfies Record<string, DeedDef>;
+} as const satisfies Record<string, FeatDef>;
 
 /** Counted turn by turn from the news, because nothing else remembers them. */
 const COUNTED = {
@@ -58,27 +58,27 @@ const COUNTED = {
   conquests: { one: 'Capture a city', many: 'Capture # cities', short: 'cities captured' },
   missions: { one: 'Complete a spy mission', many: 'Complete # spy missions', short: 'spy missions' },
   deals: { one: 'Make a deal', many: 'Make # deals', short: 'deals' },
-} as const satisfies Record<string, DeedDef>;
+} as const satisfies Record<string, FeatDef>;
 
-export type CountedDeed = keyof typeof COUNTED;
-export type PlainDeed = keyof typeof HELD | keyof typeof DONE | CountedDeed;
-export const PLAIN_DEEDS: Record<PlainDeed, DeedDef> = { ...HELD, ...DONE, ...COUNTED };
-export const COUNTED_DEEDS = Object.keys(COUNTED) as CountedDeed[];
+export type CountedFeat = keyof typeof COUNTED;
+export type PlainFeat = keyof typeof HELD | keyof typeof DONE | CountedFeat;
+export const PLAIN_FEATS: Record<PlainFeat, FeatDef> = { ...HELD, ...DONE, ...COUNTED };
+export const COUNTED_FEATS = Object.keys(COUNTED) as CountedFeat[];
 
 /**
- * `unit:` counts units of a kind and everything they can become, so an upgrade never undoes a deed.
+ * `unit:` counts units of a kind and everything they can become, so an upgrade never undoes a feat.
  * `building:` counts cities with that building, and `land:` improvements on a country's own land.
  */
-export type Deed = PlainDeed | `unit:${UnitTypeId}` | `building:${BuildingId}` | `land:${ImprovementId}`;
+export type Feat = PlainFeat | `unit:${UnitTypeId}` | `building:${BuildingId}` | `land:${ImprovementId}`;
 
-/** The part of a technology's cost that its deed is worth. */
+/** The part of a technology's cost that its feat is worth. */
 export const HEAD_START = 0.3;
 
 /**
- * The deed that helps with each technology, and how many it takes at standard speed (see `taskOf`). In matches
- * between Hard bots, about half of all deeds are done before the technology is learned.
+ * The feat that helps with each technology, and how many it takes at standard speed (see `taskOf`). In matches
+ * between Hard bots, about half of all feats are done before the technology is learned.
  */
-export const TASKS: Partial<Record<TechId, readonly [deed: Deed, n: number]>> = {
+export const TASKS: Partial<Record<TechId, readonly [feat: Feat, n: number]>> = {
   pottery: ['metropolis', 3],
   mining: ['explored', 200],
   'animal-husbandry': ['neighbours', 1],

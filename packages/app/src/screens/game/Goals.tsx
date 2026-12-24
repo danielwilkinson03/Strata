@@ -1,16 +1,16 @@
 import { AIM_SCORE, AIMS, type AimId, aimReward, countsUp, type View } from '@strata/engine';
 import { effectText } from '../../guide/effects.ts';
-import { deedText, plural } from '../../text.ts';
+import { featText, plural } from '../../text.ts';
 import { Progress } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
 
 /** What a goal takes. Those counted from the moment they are chosen say so. */
 const aimText = (id: AimId, from: number, to: number): string =>
-  countsUp(id) ? `${deedText(AIMS[id].deed, to - from)} from now on` : deedText(AIMS[id].deed, to);
+  countsUp(id) ? `${featText(AIMS[id].feat, to - from)} from now on` : featText(AIMS[id].feat, to);
 
 /** Personal goals: those on offer, the one being worked on, and those reached. */
 export function Goals({ view, locked, send }: { view: View; locked: boolean; send: Send }) {
-  const { offer, aim, stage, ends, next } = view.you.deeds;
+  const { offer, aim, stage, ends, next } = view.you.feats;
   const { honours } = view.you.society;
   const left = ends - view.turn + 1;
   const time = `${plural(left, 'turn')} left, until turn ${ends} ends`;

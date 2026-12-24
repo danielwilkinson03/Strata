@@ -1,11 +1,11 @@
 /**
  * What a country has done, and what that brings: a head start on technologies, and personal goals. These rules
- * only read the match, so the server, the bots and the app all get the same answers. `turn/deeds.ts` changes
+ * only read the match, so the server, the bots and the app all get the same answers. `turn/feats.ts` changes
  * things as the turn ends.
  */
 import { AIM_IDS, AIMS, type AimDef, type AimId, aimDef, STAGES } from './content/aims.ts';
-import { COUNTED_DEEDS, type CountedDeed, type Deed, HEAD_START, TASKS } from './content/deeds.ts';
 import { ERAS } from './content/eras.ts';
+import { COUNTED_FEATS, type CountedFeat, type Feat, HEAD_START, TASKS } from './content/feats.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { TECH_IDS, type TechId } from './content/techs.ts';
 import { type ResourceId, resourceDef, terrainDef } from './content/terrain.ts';
@@ -17,9 +17,9 @@ import type { GameState, Player } from './types.ts';
 import { FRIEND } from './world/towns.ts';
 
 /** A country's own record. Rivals never see any of it. */
-export interface Deeds {
+export interface Feats {
   /** What it has done since the match began, for whatever nothing else remembers. */
-  tally: Partial<Record<CountedDeed, number>>;
+  tally: Partial<Record<CountedFeat, number>>;
   /** Technologies it earned a head start on, and the turn on which it did. */
   starts: Partial<Record<TechId, number>>;
   /** Head starts on technologies that cannot be studied yet. They count once they can. */
@@ -39,7 +39,7 @@ export interface Aim {
   from: number;
   to: number;
 }
-export const newDeeds = (): Deeds => ({
+export const newFeats = (): Feats => ({
   tally: {},
   starts: {},
   waiting: [],
@@ -48,8 +48,8 @@ export const newDeeds = (): Deeds => ({
   aim: null,
 });
 
-/** Looks up how far a country is with any deed. Work it out once and use it for every deed. */
-export function deedCounter(state: GameState, seat: number): (deed: Deed) => number {
+/** Looks up how far a country is with any feat. Work it out once and use it for every feat. */
+export function featCounter(state: GameState, seat: number): (feat: Feat) => number {
   const p = state.players[seat]!;
   const cities = Object.values(state.cities).filter((c) => c.owner === seat);
   const units = Object.values(state.units).filter((u) => u.owner === seat);
@@ -59,15 +59,15 @@ export function deedCounter(state: GameState, seat: number): (deed: Deed) => num
     units.filter((u) => isMilitary(u) && UNITS[u.type].domain === domain && !UNITS[u.type].nuke).length;
   const byWater = (at: number) => neighbours(state.grid, at).some((n) => terrainDef(state.tiles[n]!.t).water);
 
-  return (deed) => {
-    const [kind, id] = deed.split(':');
+  return (feat) => {
+    const [kind, id] = feat.split(':');
     if (kind === 'land') return land.get(id!) ?? 0;
     if (kind === 'building') return cities.filter((c) => (c.buildings as string[]).includes(id!)).length;
     if (kind === 'unit') {
       const kinds = [id as UnitTypeId, ...upgradesOf(id as UnitTypeId)];
       return units.filter((u) => kinds.includes(u.type)).length;
     }
-    switch (deed) {
+    switch (feat) {
       case 'cities':
         return cities.length;
       case 'coasts':
@@ -109,40 +109,40 @@ export function deedCounter(state: GameState, seat: number): (deed: Deed) => num
       case 'people':
         return p.society.met;
       default:
-        return p.deeds.tally[deed as CountedDeed] ?? 0;
+        return p.feats.tally[feat as CountedFeat] ?? 0;
     }
   };
 }
 
 /** How many of something it takes at this speed. */
-const scaledCount = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].deeds));
+const scaledCount = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].feats));
 
 // ---- Head starts ----
 
-/** The deed that gives a head start on a technology, and how many it takes. Undefined if it has none. */
-export function taskOf(tech: TechId, speed: SpeedId): { deed: Deed; n: number } | undefined {
+/** The feat that gives a head start on a technology, and how many it takes. Undefined if it has none. */
+export function taskOf(tech: TechId, speed: SpeedId): { feat: Feat; n: number } | undefined {
   const task = TASKS[tech];
-  return task && { deed: task[0], n: scaledCount(task[1], speed) };
+  return task && { feat: task[0], n: scaledCount(task[1], speed) };
 }
 
-/** Science that a deed is worth. */
+/** Science that a feat is worth. */
 export const headStart = (tech: TechId, speed: SpeedId): number =>
   Math.round(researchCost(tech, speed) * HEAD_START);
 
-/** Technologies whose deed is still to be done. */
-export const openTasks = (p: Pick<Player, 'techs' | 'deeds'>): TechId[] =>
-  TECH_IDS.filter((t) => TASKS[t] && !p.techs.includes(t) && p.deeds.starts[t] === undefined);
+/** Technologies whose feat is still to be done. */
+export const openTasks = (p: Pick<Player, 'techs' | 'feats'>): TechId[] =>
+  TECH_IDS.filter((t) => TASKS[t] && !p.techs.includes(t) && p.feats.starts[t] === undefined);
 
 /**
  * Adds head starts to the work on every technology that can now be studied. Until then they wait, because
  * work already done on a technology opens it for study.
  */
 export function useHeadStarts(p: Player, speed: SpeedId): void {
-  const { deeds } = p;
-  for (const tech of deeds.waiting)
+  const { feats } = p;
+  for (const tech of feats.waiting)
     if (canResearch(p.techs, tech))
       p.progress[tech] = Math.round(((p.progress[tech] ?? 0) + headStart(tech, speed)) * 10) / 10;
-  deeds.waiting = deeds.waiting.filter((t) => !p.techs.includes(t) && !canResearch(p.techs, t));
+  feats.waiting = feats.waiting.filter((t) => !p.techs.includes(t) && !canResearch(p.techs, t));
 }
 
 // ---- Personal goals ----
@@ -162,7 +162,7 @@ export function stageAt(turn: number, turnLimit: number): number | null {
  * before there were goals, or a country without a city, may join a stage late. With less than half of it left,
  * it waits for the next one.
  */
-export function stageToOffer(d: Deeds, turn: number, turnLimit: number): number | null {
+export function stageToOffer(d: Feats, turn: number, turnLimit: number): number | null {
   const stage = stageAt(turn + 1, turnLimit);
   if (stage === null || stage <= d.stage) return null;
   const start = stage ? stageEnd(stage - 1, turnLimit) : 0;
@@ -170,7 +170,7 @@ export function stageToOffer(d: Deeds, turn: number, turnLimit: number): number 
   return end - turn < (end - start) / 2 ? null : stage;
 }
 /** The next turn on which goals are offered to a country that has a city and is not working on a goal. */
-export function nextOffer(d: Deeds, turn: number, turnLimit: number): number | null {
+export function nextOffer(d: Feats, turn: number, turnLimit: number): number | null {
   if (stageToOffer(d, turn, turnLimit) !== null) return turn + 1;
   const stage = STAGES.findIndex((_, i) => i > d.stage && lastBefore(STAGES[i]!.from, turnLimit) >= turn);
   return stage < 0 ? null : lastBefore(STAGES[stage]!.from, turnLimit) + 1;
@@ -183,14 +183,14 @@ export function aimTarget(id: AimId, stage: number, have: number, speed: SpeedId
 }
 
 /** Goals counted from the moment they are chosen, instead of by what the country has. */
-export const countsUp = (id: AimId): boolean => (COUNTED_DEEDS as Deed[]).includes(aimDef(id).deed);
+export const countsUp = (id: AimId): boolean => (COUNTED_FEATS as Feat[]).includes(aimDef(id).feat);
 
 /** Goals that suit a country now. It only depends on what that country knows. */
 export function fittingAims(
   state: GameState,
   seat: number,
   stage: number,
-  count: (d: Deed) => number,
+  count: (d: Feat) => number,
 ): AimId[] {
   const p = state.players[seat]!;
   const done = p.society.honours.map((h) => h.aim);

@@ -13,16 +13,16 @@ import {
   BUILDINGS,
   canResearch,
   coverSeat,
-  type Deed,
-  deedCounter,
   deserialize,
   effectsOf,
+  type Feat,
+  featCounter,
   fittingAims,
   type GameState,
   HEAD_START,
   headStart,
   IMPROVEMENTS,
-  newDeeds,
+  newFeats,
   nextOffer,
   openTasks,
   parseAction,
@@ -59,16 +59,16 @@ const next = (s: GameState) => resolveTurn(s, seededRng(2));
 const news = (s: GameState, type: string, seat = 0) => s.players[seat]!.events.filter((e) => e.type === type);
 /** Puts these goals on offer now. */
 const suggest = (s: GameState, ...offer: (typeof AIM_IDS)[number][]) =>
-  Object.assign(s.players[0]!.deeds, { stage: 0, offer });
+  Object.assign(s.players[0]!.feats, { stage: 0, offer });
 
-describe('the deeds that help with technologies', () => {
+describe('the feats that help with technologies', () => {
   it('has one for every technology that is not known from the start', () => {
     expect(TECH_IDS.filter((t) => !TASKS[t])).toEqual([...STARTING_TECHS]);
   });
 
   it('never asks for something that needs the technology itself', () => {
-    const needs = (deed: Deed): TechId | undefined => {
-      const [kind, id] = deed.split(':');
+    const needs = (feat: Feat): TechId | undefined => {
+      const [kind, id] = feat.split(':');
       const def =
         kind === 'unit'
           ? UNITS[id as keyof typeof UNITS]
@@ -122,7 +122,7 @@ describe('head starts', () => {
     const p = s.players[0]!;
     s.tiles[AT + 1]!.t = 'coast';
     next(s);
-    expect(viewFor(s, 0).you.deeds.starts).toContain('sailing');
+    expect(viewFor(s, 0).you.feats.starts).toContain('sailing');
     expect(viewFor(s, 0).you.choices.map((c) => c.tech)).not.toContain('sailing');
     expect(act(s, 0, { type: 'research', tech: 'sailing' }).ok).toBe(false);
     p.techs.push('weaving');
@@ -131,7 +131,7 @@ describe('head starts', () => {
     next(s);
     expect(p.techs).toContain('pottery');
     expect(p.progress.sailing).toBe(headStart('sailing', s.speed));
-    expect(p.deeds.waiting).not.toContain('sailing');
+    expect(p.feats.waiting).not.toContain('sailing');
   });
 
   it('lose nothing when most of the work was already done', () => {
@@ -164,24 +164,24 @@ describe('head starts', () => {
     );
     next(s);
     next(s);
-    expect(p.deeds.tally).toEqual({ battles: 1 });
-    expect(p.deeds.starts.archery).toBe(s.turn - 2);
+    expect(p.feats.tally).toEqual({ battles: 1 });
+    expect(p.feats.starts.archery).toBe(s.turn - 2);
   });
 
-  it('do not take a deed back when a unit is upgraded', () => {
+  it('do not take a feat back when a unit is upgraded', () => {
     const { state } = arena([
       { type: 'pikeman', owner: 0, at: AT },
       { type: 'spearman', owner: 0, at: AT + 3 },
     ]);
-    expect(deedCounter(state, 0)('unit:spearman')).toBe(2);
-    expect(deedCounter(state, 0)('unit:pikeman')).toBe(1);
+    expect(featCounter(state, 0)('unit:spearman')).toBe(2);
+    expect(featCounter(state, 0)('unit:pikeman')).toBe(1);
   });
 });
 
 describe('personal goals', () => {
   it('says when the next goals come', () => {
     const { turns } = SPEEDS.standard;
-    const fresh = newDeeds();
+    const fresh = newFeats();
     expect(nextOffer(fresh, 1, turns)).toBe(2);
     // Too late to join the first stage, so it waits for the second.
     expect(nextOffer(fresh, 60, turns)).toBe(stageEnd(0, turns) + 1);
@@ -229,9 +229,9 @@ describe('personal goals', () => {
   it('are offered once a country has a city, and to nobody else', () => {
     const s = town();
     next(s);
-    expect(s.players[0]!.deeds.offer.map((id) => AIMS[id].kind)).toEqual(['land', 'mind', 'world']);
+    expect(s.players[0]!.feats.offer.map((id) => AIMS[id].kind)).toEqual(['land', 'mind', 'world']);
     expect(news(s, 'aim-offer')).toHaveLength(1);
-    expect(s.players[1]!.deeds).toMatchObject({ stage: -1, offer: [] });
+    expect(s.players[1]!.feats).toMatchObject({ stage: -1, offer: [] });
   });
 
   it('can be swapped until the turn ends, and never after', () => {
@@ -240,11 +240,11 @@ describe('personal goals', () => {
     expect(act(s, 0, { type: 'aim', aim: 'minds' })).toEqual({ ok: false, error: 'not-allowed' });
     expect(act(s, 0, { type: 'aim', aim: 'realm' }).ok).toBe(true);
     expect(act(s, 0, { type: 'aim', aim: null }).ok).toBe(true);
-    expect(s.players[0]!.deeds.aim).toBeNull();
+    expect(s.players[0]!.feats.aim).toBeNull();
     expect(act(s, 0, { type: 'aim', aim: 'laws' }).ok).toBe(true);
-    expect(viewFor(s, 0).you.deeds.aim).toMatchObject({ aim: 'laws', open: true });
+    expect(viewFor(s, 0).you.feats.aim).toMatchObject({ aim: 'laws', open: true });
     next(s);
-    expect(viewFor(s, 0).you.deeds).toMatchObject({ aim: { aim: 'laws', open: false }, offer: [] });
+    expect(viewFor(s, 0).you.feats).toMatchObject({ aim: { aim: 'laws', open: false }, offer: [] });
     for (const aim of ['realm', 'laws', null] as const)
       expect(act(s, 0, { type: 'aim', aim })).toEqual({ ok: false, error: 'not-allowed' });
   });
@@ -266,7 +266,7 @@ describe('personal goals', () => {
     next(s);
     expect(p.society.honours).toEqual([]);
     const before = viewFor(s, 0).you.income.culture;
-    s.cities.a!.size = p.deeds.aim!.to + 2;
+    s.cities.a!.size = p.feats.aim!.to + 2;
     next(s);
     expect(p.society.honours).toEqual([{ aim: 'metropolis', stage: 0, turn: s.turn - 1 }]);
     expect(news(s, 'aim-reached')).toHaveLength(1);
@@ -275,7 +275,7 @@ describe('personal goals', () => {
     expect(effectsOf(p.society, s.turn).capital.culture).toBe(aimReward('metropolis', 0).capital!.culture);
     next(s);
     expect(p.society.honours).toHaveLength(1);
-    expect(p.deeds.aim).toBeNull();
+    expect(p.feats.aim).toBeNull();
   });
 
   it('run out at the end of their stage, and make way for new ones', () => {
@@ -285,26 +285,26 @@ describe('personal goals', () => {
     suggest(s, 'realm', 'laws', 'victories');
     act(s, 0, { type: 'aim', aim: 'realm' });
     next(s);
-    expect(p.deeds.aim?.id).toBe('realm');
+    expect(p.feats.aim?.id).toBe('realm');
     next(s);
     expect(news(s, 'aim-missed')).toHaveLength(1);
-    expect(p.deeds).toMatchObject({ aim: null, stage: 1 });
-    expect(p.deeds.offer).toHaveLength(3);
+    expect(p.feats).toMatchObject({ aim: null, stage: 1 });
+    expect(p.feats.offer).toHaveLength(3);
   });
 
   it('are not chosen for a player by the bot that finishes their turn', () => {
     const s = town();
     suggest(s, 'realm', 'laws', 'victories');
     coverSeat(s, 0, seededRng(1));
-    expect(s.players[0]!.deeds.aim).toBeNull();
+    expect(s.players[0]!.feats.aim).toBeNull();
     s.players[0]!.confirmed = false;
     s.players[0]!.kind = 'bot';
     coverSeat(s, 0, seededRng(1));
-    expect(s.players[0]!.deeds.aim).not.toBeNull();
+    expect(s.players[0]!.feats.aim).not.toBeNull();
   });
 });
 
-describe('fairness of deeds and goals', () => {
+describe('fairness of feats and goals', () => {
   it('refuses a goal after confirming, on another turn, and one that is only offered to someone else', () => {
     const s = town();
     suggest(s, 'realm', 'laws', 'victories');
@@ -313,7 +313,7 @@ describe('fairness of deeds and goals', () => {
     expect(applyAction(s, 0, s.turn + 1, aim)).toEqual({ ok: false, error: 'wrong-turn' });
     act(s, 0, { type: 'confirm' });
     expect(act(s, 0, aim)).toEqual({ ok: false, error: 'already-confirmed' });
-    expect(s.players[0]!.deeds.aim).toBeNull();
+    expect(s.players[0]!.feats.aim).toBeNull();
     for (const bad of ['constructor', '__proto__', 1, undefined])
       expect(parseAction({ type: 'aim', aim: bad })).toBeNull();
   });
@@ -324,7 +324,7 @@ describe('fairness of deeds and goals', () => {
     const before = JSON.stringify(viewFor(s, 0));
     for (const p of s.players)
       if (p.seat)
-        p.deeds = {
+        p.feats = {
           tally: { battles: 99 },
           starts: { sailing: 3 },
           waiting: ['mars-settlement'],
@@ -345,39 +345,39 @@ describe('fairness of deeds and goals', () => {
     const s = newMatch(5);
     playTo(s, 40);
     const v = viewFor(s, 0);
-    const deeds = JSON.stringify(v.you.deeds);
+    const feats = JSON.stringify(v.you.feats);
     s.tiles.forEach((t, i) => {
       if (!v.tiles[i]?.v) t.i = 'farm';
     });
     for (const u of Object.values(s.units)) if (u.owner !== 0) delete s.units[u.id];
-    expect(JSON.stringify(viewFor(s, 0).you.deeds)).toBe(deeds);
+    expect(JSON.stringify(viewFor(s, 0).you.feats)).toBe(feats);
   });
 });
 
-describe('matches that began before deeds existed', () => {
+describe('matches that began before feats existed', () => {
   it('get head starts and goals from the next turn on', () => {
     const file = new URL('./fixtures/match-v10.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     for (const p of s.players) {
-      expect(p.deeds).toEqual({ tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null });
+      expect(p.feats).toEqual({ tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null });
       expect(p.society.honours).toEqual([]);
     }
     const known = s.players.map((p) => p.techs.length);
     endTurn(s);
     for (const p of s.players) {
       // Everything already done counts at once, and nothing else does.
-      const count = deedCounter(s, p.seat);
+      const count = featCounter(s, p.seat);
       const due = openTasks(p).filter((t) => count(TASKS[t]![0]) >= taskOf(t, s.speed)!.n);
       expect(due).toEqual([]);
-      for (const t of p.deeds.waiting) expect(canResearch(p.techs, t)).toBe(false);
+      for (const t of p.feats.waiting) expect(canResearch(p.techs, t)).toBe(false);
       expect(p.techs.length).toBeLessThan(known[p.seat]! + 4);
     }
-    expect(s.players.filter((p) => Object.keys(p.deeds.starts).length).length).toBeGreaterThan(2);
+    expect(s.players.filter((p) => Object.keys(p.feats.starts).length).length).toBeGreaterThan(2);
     // Turn 140 is early in the third stage, so everyone still gets goals for it.
     const from = s.turn;
     for (let n = 0; n < 4; n++) endTurn(s);
     expect(s.turn).toBe(from + 4);
-    expect(s.players.filter((p) => p.alive).every((p) => p.deeds.stage === 2)).toBe(true);
+    expect(s.players.filter((p) => p.alive).every((p) => p.feats.stage === 2)).toBe(true);
     expect(deserialize(serialize(s))).toEqual(s);
   });
 });

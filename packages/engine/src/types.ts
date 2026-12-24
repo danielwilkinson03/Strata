@@ -21,8 +21,8 @@ import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
-import type { Deeds } from './deeds.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
+import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Council } from './victory.ts';
@@ -308,7 +308,7 @@ export type GameEvent = { turn: number } & (
   /** `by` became the favourite in `of`, or stopped being it. Told to both. */
   | { type: 'favourite'; by: number; of: number; on: boolean }
   | { type: 'council'; leader: number | null; again: boolean }
-  /** Deeds that gave a head start on technologies. */
+  /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
   | { type: 'aim-offer' }
   | { type: 'aim-reached'; aim: AimId; stage: number }
@@ -370,7 +370,7 @@ export interface Player {
   projects: ProjectId[];
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
-  deeds: Deeds;
+  feats: Feats;
   events: GameEvent[];
 }
 
@@ -613,11 +613,11 @@ export interface ViewSpy extends Omit<Spy, 'report'> {
   /** The city's name and place, as last known. */
   where?: { name: string; at: number };
 }
-/** A player's own deeds, and what they can still bring. */
-export interface ViewDeeds {
+/** A player's own feats, and what they can still bring. */
+export interface ViewFeats {
   /** Technologies with a head start. */
   starts: TechId[];
-  /** How far along the deed for every other technology is, for those not learned yet. */
+  /** How far along the feat for every other technology is, for those not learned yet. */
   tasks: Partial<Record<TechId, number>>;
   /** Goals that can be chosen now: what the country has, and what each would take. */
   offer: { aim: AimId; have: number; to: number }[];
@@ -714,7 +714,7 @@ export interface View {
       /** Treasures with no place in any city. */
       storage: TreasureId[];
     };
-    deeds: ViewDeeds;
+    feats: ViewFeats;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];

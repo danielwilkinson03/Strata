@@ -130,14 +130,14 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     finds: [],
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, names: {} } })),
   }),
-  // Deeds, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
+  // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
   // have counts when the next turn ends.
   10: (old) => ({
     ...old,
     players: (old.players as { society: object }[]).map((p) => ({
       ...p,
       society: { ...p.society, honours: [] },
-      deeds: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+      feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
     })),
   }),
 };

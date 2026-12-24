@@ -119,7 +119,7 @@ export function Research({
 
 /** What would give a head start on a technology, or that there is one already. */
 function TaskLine({ view, tech }: { view: View; tech: TechId }) {
-  if (view.you.deeds.starts.includes(tech))
+  if (view.you.feats.starts.includes(tech))
     return <span className="start">Head start earned: {HEAD_START * 100}% done</span>;
   const task = taskText(view, tech);
   return task && <span>For a head start: {task}</span>;
@@ -195,12 +195,12 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
               data-tech={tech}
               data-state={state}
               data-way={way.has(tech) || undefined}
-              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}${state !== 'known' && view.you.deeds.starts.includes(tech) ? ', with a head start' : ''}${tech === goal ? ', your goal' : way.has(tech) ? ', on the way to your goal' : ''}`}
+              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}${state !== 'known' && view.you.feats.starts.includes(tech) ? ', with a head start' : ''}${tech === goal ? ', your goal' : way.has(tech) ? ', on the way to your goal' : ''}`}
               style={{ left: `${x(col)}rem`, top: `${y(row)}rem`, width: `${W}rem`, height: `${H}rem` }}
               onClick={() => open(`tech:${tech}`)}
             >
               {TECHS[tech].name}
-              {state !== 'known' && view.you.deeds.starts.includes(tech) && <Icon name="up" size={14} />}
+              {state !== 'known' && view.you.feats.starts.includes(tech) && <Icon name="up" size={14} />}
               {state === 'known' && <Icon name="done" size={14} />}
               {state === 'studying' && <Icon name="science" size={14} />}
               {tech === goal && state !== 'studying' && <Icon name="rivals" size={14} />}
@@ -216,9 +216,9 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
 function distanceTo(view: View, tech: TechId): string {
   const { science } = view.you.income;
   const path = pathTo(tech, view.you.techs);
-  const { progress, deeds } = view.you;
+  const { progress, feats } = view.you;
   // A head start counts from when the technology can be studied, and is already part of the work after that.
-  const waiting = (t: TechId) => deeds.starts.includes(t) && !canResearch(view.you.techs, t);
+  const waiting = (t: TechId) => feats.starts.includes(t) && !canResearch(view.you.techs, t);
   const total = path.reduce(
     (sum, t) =>
       sum + researchCost(t, view.speed) - (progress[t] ?? 0) - (waiting(t) ? headStart(t, view.speed) : 0),

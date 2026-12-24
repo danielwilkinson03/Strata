@@ -20,8 +20,8 @@ import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
 import { WONDERS } from './content/wonders.ts';
-import { aimTarget, deedCounter } from './deeds.ts';
 import { type Deal, pactBetween, type Terms } from './diplomacy.ts';
+import { aimTarget, featCounter } from './feats.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import {
@@ -278,16 +278,16 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       return OK;
     }
     case 'aim': {
-      const { deeds } = p;
+      const { feats } = p;
       const { aim } = action;
       // The offer is withdrawn when the turn ends, so a goal cannot be swapped once things have happened.
-      if (aim ? !deeds.offer.includes(aim) : !deeds.offer.length) return no('not-allowed');
-      const have = aim && deedCounter(state, seat)(AIMS[aim].deed);
-      deeds.aim = aim && {
+      if (aim ? !feats.offer.includes(aim) : !feats.offer.length) return no('not-allowed');
+      const have = aim && featCounter(state, seat)(AIMS[aim].feat);
+      feats.aim = aim && {
         id: aim,
         since: state.turn,
         from: have!,
-        to: aimTarget(aim, deeds.stage, have!, state.speed),
+        to: aimTarget(aim, feats.stage, have!, state.speed),
       };
       return OK;
     }

@@ -19,7 +19,7 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
-import { useHeadStarts } from '../deeds.ts';
+import { useHeadStarts } from '../feats.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';

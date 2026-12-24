@@ -4,8 +4,8 @@ import {
   BELIEFS,
   type Bond,
   BUILDINGS,
-  type Deed,
   ERAS,
+  type Feat,
   type GameEvent,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -18,9 +18,9 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
-  PLAIN_DEEDS,
+  PLAIN_FEATS,
   type PlaceKind,
-  type PlainDeed,
+  type PlainFeat,
   POLICIES,
   PROJECTS,
   parseItem,
@@ -51,9 +51,9 @@ export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** What a deed asks for, as an instruction: "Have 3 cities beside the sea". */
-export function deedText(deed: Deed, n: number): string {
-  const [kind, id] = deed.split(':');
+/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". */
+export function featText(feat: Feat, n: number): string {
+  const [kind, id] = feat.split(':');
   if (kind === 'building')
     return `Have ${article(BUILDINGS[id as keyof typeof BUILDINGS].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
   if (kind === 'unit') {
@@ -64,23 +64,23 @@ export function deedText(deed: Deed, n: number): string {
     const { name } = IMPROVEMENTS[id as ImprovementId];
     return n === 1 ? `Build ${article(name)}` : `Have ${n} ${name.toLowerCase()}s`;
   }
-  const { one, many } = PLAIN_DEEDS[deed as PlainDeed];
+  const { one, many } = PLAIN_FEATS[feat as PlainFeat];
   return n === 1 ? one : many.replace('#', `${n}`);
 }
-/** What a deed counts, in a word or two. */
-export function deedName(deed: Deed): string {
-  const [kind, id] = deed.split(':');
+/** What a feat counts, in a word or two. */
+export function featName(feat: Feat): string {
+  const [kind, id] = feat.split(':');
   if (kind === 'land') return `${IMPROVEMENTS[id as ImprovementId].name.toLowerCase()}s`;
   if (kind === 'building') return BUILDINGS[id as keyof typeof BUILDINGS].name;
-  return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_DEEDS[deed as PlainDeed].short;
+  return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_FEATS[feat as PlainFeat].short;
 }
 const article = (name: string): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
-/** "Build 2 libraries: 1 of 2", for a technology whose deed is still to be done. */
+/** "Build 2 libraries: 1 of 2", for a technology whose feat is still to be done. */
 export function taskText(view: View, tech: TechId): string | null {
-  const have = view.you.deeds.tasks[tech];
+  const have = view.you.feats.tasks[tech];
   const task = taskOf(tech, view.speed);
   return task && have !== undefined
-    ? `${deedText(task.deed, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    ? `${featText(task.feat, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
     : null;
 }
 

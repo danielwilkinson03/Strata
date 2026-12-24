@@ -202,15 +202,15 @@ export const TIPS: readonly Tip[] = [
     id: 'aim',
     text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
     hint: 'country',
-    when: (m) => m.view.you.deeds.offer.length > 0,
-    done: (m) => !!m.view.you.deeds.aim,
+    when: (m) => m.view.you.feats.offer.length > 0,
+    done: (m) => !!m.view.you.feats.aim,
   },
   {
     id: 'head-start',
     text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
     hint: 'research',
     when: (m) => m.view.turn > 6,
-    done: (m) => m.view.you.deeds.starts.length > 3,
+    done: (m) => m.view.you.feats.starts.length > 3,
   },
   {
     id: 'hurt',

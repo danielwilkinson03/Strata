@@ -82,7 +82,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, deedName, deedText, strengthText } from '../text.ts';
+import { capital, featName, featText, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
@@ -316,7 +316,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
-    'deeds',
+    'feats',
     'Learning by doing',
     [
       `Every technology has a small task that fits it. Do it before you learn the technology, and ${HEAD_START * 100}% of the work is done for you. Have a city beside the sea, for example, and Sailing comes sooner.`,
@@ -332,7 +332,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       `Each goal has to be reached within its part of the match. If you do, you get a lasting reward and ${AIM_SCORE} points. If you do not, you lose nothing, and new goals come with the next part.`,
       'What a goal takes depends on what you have when you choose it, so waiting does not make it easier. Other countries do not see your goals.',
       `All the goals there are: ${Object.values(AIMS)
-        .map((a) => `${a.name} (${deedName(a.deed)})`)
+        .map((a) => `${a.name} (${featName(a.feat)})`)
         .join(', ')}.`,
     ],
   ],
@@ -572,7 +572,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [
         ['Era', ERAS[d.era]!.name],
         ['Cost', `${researchCost(id, speed)} science`],
-        ...(task ? [['Head start', deedText(task.deed, task.n)] as const] : []),
+        ...(task ? [['Head start', featText(task.feat, task.n)] as const] : []),
       ],
       links: some([
         ['Unlocks', unlockedBy(id)],

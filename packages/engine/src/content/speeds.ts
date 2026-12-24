@@ -13,10 +13,10 @@ export interface SpeedDef {
    */
   research: number;
   /**
-   * Multiplies how many of something a deed or a personal goal takes. Units walk no faster in a short match,
+   * Multiplies how many of something a feat or a personal goal takes. Units walk no faster in a short match,
    * so there is less time for each city, farm and battle.
    */
-  deeds: number;
+  feats: number;
   blurb: string;
 }
 
@@ -26,7 +26,7 @@ export const SPEEDS = {
     turns: 100,
     cost: 1 / 3,
     research: 0.75,
-    deeds: 0.5,
+    feats: 0.5,
     blurb: 'One long sitting, about 3 to 5 hours together',
   },
   quick: {
@@ -34,7 +34,7 @@ export const SPEEDS = {
     turns: 160,
     cost: 160 / 300,
     research: 0.9,
-    deeds: 0.7,
+    feats: 0.7,
     blurb: 'A weekend, or a week of short visits',
   },
   standard: {
@@ -42,7 +42,7 @@ export const SPEEDS = {
     turns: 300,
     cost: 1,
     research: 1.15,
-    deeds: 1,
+    feats: 1,
     blurb: 'Two to four weeks at 10 or more turns a day',
   },
   epic: {
@@ -50,7 +50,7 @@ export const SPEEDS = {
     turns: 450,
     cost: 1.5,
     research: 1.3,
-    deeds: 1.1,
+    feats: 1.1,
     blurb: 'A month or more, with the most room to build',
   },
 } as const satisfies Record<string, SpeedDef>;

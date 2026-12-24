@@ -1,23 +1,23 @@
-/** What each country's deeds bring as the turn ends: head starts, and goals reached, missed and offered. */
+/** What each country's feats bring as the turn ends: head starts, and goals reached, missed and offered. */
 import { tell } from '../combat.ts';
 import { AIMS, type AimDef } from '../content/aims.ts';
-import type { CountedDeed } from '../content/deeds.ts';
+import type { CountedFeat } from '../content/feats.ts';
 import {
-  deedCounter,
+  featCounter,
   fittingAims,
   openTasks,
   stageEnd,
   stageToOffer,
   taskOf,
   useHeadStarts,
-} from '../deeds.ts';
+} from '../feats.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import type { GameEvent, GameState, Player } from '../types.ts';
 
-/** The deed that a piece of news stands for, if any. */
-function deedIn(e: GameEvent): CountedDeed | null {
+/** The feat that a piece of news stands for, if any. */
+function featIn(e: GameEvent): CountedFeat | null {
   switch (e.type) {
-    // Wearing down a city is not a battle won. Taking one is a deed of its own.
+    // Wearing down a city is not a battle won. Taking one is a feat of its own.
     case 'fight':
       return e.won && !e.lost && e.theirs ? 'battles' : null;
     case 'camp-cleared':
@@ -35,51 +35,51 @@ function deedIn(e: GameEvent): CountedDeed | null {
 
 const KINDS: readonly AimDef['kind'][] = ['land', 'mind', 'world'];
 
-export function resolveDeeds(state: GameState, rng: Rng): void {
+export function resolveFeats(state: GameState, rng: Rng): void {
   for (const p of state.players) if (p.alive) resolvePlayer(state, p, rng);
 }
 
 function resolvePlayer(state: GameState, p: Player, rng: Rng): void {
-  const { deeds, seat } = p;
+  const { feats, seat } = p;
   // However many units join in, it is one battle.
   const fields = new Set<number>();
   for (const e of p.events) {
-    const deed = e.turn === state.turn && deedIn(e);
-    if (e.type === 'fight' && deed) {
+    const feat = e.turn === state.turn && featIn(e);
+    if (e.type === 'fight' && feat) {
       if (fields.has(e.at)) continue;
       fields.add(e.at);
     }
-    if (deed) deeds.tally[deed] = (deeds.tally[deed] ?? 0) + 1;
+    if (feat) feats.tally[feat] = (feats.tally[feat] ?? 0) + 1;
   }
-  const count = deedCounter(state, seat);
+  const count = featCounter(state, seat);
 
   const earned = openTasks(p).filter((t) => {
-    const { deed, n } = taskOf(t, state.speed)!;
-    return count(deed) >= n;
+    const { feat, n } = taskOf(t, state.speed)!;
+    return count(feat) >= n;
   });
   if (earned.length) {
-    for (const t of earned) deeds.starts[t] = state.turn;
-    deeds.waiting.push(...earned);
+    for (const t of earned) feats.starts[t] = state.turn;
+    feats.waiting.push(...earned);
     useHeadStarts(p, state.speed);
     tell(state, seat, { type: 'head-start', techs: earned } as never);
   }
 
-  const { aim, stage } = deeds;
+  const { aim, stage } = feats;
   const over = stage >= 0 && state.turn >= stageEnd(stage, state.turnLimit);
-  if (aim || over) deeds.offer = [];
-  if (aim && count(AIMS[aim.id].deed) >= aim.to) {
+  if (aim || over) feats.offer = [];
+  if (aim && count(AIMS[aim.id].feat) >= aim.to) {
     p.society.honours.push({ aim: aim.id, stage, turn: state.turn });
-    deeds.aim = null;
+    feats.aim = null;
     tell(state, seat, { type: 'aim-reached', aim: aim.id, stage } as never);
   } else if (aim && over) {
-    deeds.aim = null;
+    feats.aim = null;
     tell(state, seat, { type: 'aim-missed', aim: aim.id } as never);
   }
 
-  const next = stageToOffer(deeds, state.turn, state.turnLimit);
-  if (next === null || deeds.aim || !count('cities')) return;
+  const next = stageToOffer(feats, state.turn, state.turnLimit);
+  if (next === null || feats.aim || !count('cities')) return;
   const fitting = shuffle(rng, fittingAims(state, seat, next, count));
-  deeds.stage = next;
-  deeds.offer = KINDS.flatMap((kind) => fitting.find((id) => AIMS[id].kind === kind) ?? []);
+  feats.stage = next;
+  feats.offer = KINDS.flatMap((kind) => fitting.find((id) => AIMS[id].kind === kind) ?? []);
   tell(state, seat, { type: 'aim-offer' } as never);
 }

@@ -9,7 +9,7 @@ import { WONDERS, type WonderDef } from '../content/wonders.ts';
 import { distance } from '../hex.ts';
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
-import { deedWorth } from './deeds.ts';
+import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
 
 const WEIGHT: Yields = { food: 1.6, production: 2, gold: 0.8, science: 1.7, culture: 1.1 };
@@ -98,7 +98,7 @@ export function bestProject(
   const patience = Math.max(10, view.turnLimit * 0.11);
   /** Nobody counts on more than this many turns of use. */
   const horizon = view.turnLimit * 0.22;
-  const deeds = deedWorth(m);
+  const feats = featWorth(m);
   let best: { item: Item; value: number } | null = null;
   for (const { item, cost } of city.own!.options) {
     const { building, wonder } = parseItem(item);
@@ -109,10 +109,10 @@ export function bestProject(
     if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
-    // A deed pays once, however late in the match it is.
-    const deed = deeds(building ? `building:${building}` : 'wonders');
+    // A feat pays once, however late in the match it is.
+    const feat = feats(building ? `building:${building}` : 'wonders');
     const gain =
-      itemWorth(m, city, item) * use + deed + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
+      itemWorth(m, city, item) * use + feat + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));
     if (value > 0 && (!best || value > best.value)) best = { item, value };
   }

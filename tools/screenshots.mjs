@@ -157,7 +157,7 @@ try {
         await page.locator('.next').tap();
         if (!goals++) await shot('50-goals');
         await page.locator('.sheet button.row').first().tap();
-        await page.waitForFunction(() => window.strataTest.view().you.deeds.aim);
+        await page.waitForFunction(() => window.strataTest.view().you.feats.aim);
         if (goals === 1) await shot('51-goal-chosen');
         await close();
         continue;
@@ -261,7 +261,7 @@ try {
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!goals) throw new Error('No goal was ever offered');
-  if (!(await view()).you.deeds.starts.length) throw new Error('Nothing gave a head start');
+  if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
 

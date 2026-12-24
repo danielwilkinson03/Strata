@@ -127,7 +127,7 @@ const plans = (view: View): string =>
   JSON.stringify([
     view.you.research,
     view.you.goal,
-    view.you.deeds.aim?.aim,
+    view.you.feats.aim?.aim,
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     [view.you.society.guests, view.you.society.storage],

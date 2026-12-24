@@ -42,7 +42,7 @@ import { layoutTree } from '../src/guide/tree.ts';
 import { aimNeeds, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { deedText, newsFor } from '../src/text.ts';
+import { featText, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -190,23 +190,23 @@ describe('tips', () => {
   });
 });
 
-describe('deeds and goals', () => {
-  it('says what every deed takes, for one and for many', () => {
-    for (const [deed] of [...Object.values(TASKS), ...Object.values(AIMS).map((a) => [a.deed] as const)])
+describe('feats and goals', () => {
+  it('says what every feat takes, for one and for many', () => {
+    for (const [feat] of [...Object.values(TASKS), ...Object.values(AIMS).map((a) => [a.feat] as const)])
       for (const n of [1, 3]) {
-        const text = deedText(deed, n);
-        expect(text, deed).toMatch(n === 1 ? /^[A-Z]/ : /^[A-Z].*3/);
-        expect(text, deed).not.toMatch(/undefined|#/);
+        const text = featText(feat, n);
+        expect(text, feat).toMatch(n === 1 ? /^[A-Z]/ : /^[A-Z].*3/);
+        expect(text, feat).not.toMatch(/undefined|#/);
       }
-    expect(deedText('coasts', 1)).toBe('Have a city beside the sea');
-    expect(deedText('building:armoury', 2)).toBe('Have an Armoury in 2 cities');
-    expect(deedText('unit:spearman', 1)).toBe('Have a Spearman or better');
-    expect(deedText('land:farm', 4)).toBe('Have 4 farms');
+    expect(featText('coasts', 1)).toBe('Have a city beside the sea');
+    expect(featText('building:armoury', 2)).toBe('Have an Armoury in 2 cities');
+    expect(featText('unit:spearman', 1)).toBe('Have a Spearman or better');
+    expect(featText('land:farm', 4)).toBe('Have 4 farms');
   });
   it('points at goals on offer until one is chosen', () => {
     const s = newMatch();
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
-    Object.assign(s.players[0]!.deeds, { stage: 0, offer: ['realm', 'laws', 'victories'] });
+    Object.assign(s.players[0]!.feats, { stage: 0, offer: ['realm', 'laws', 'victories'] });
     expect(aimNeeds(viewFor(s, 0))).toBe(true);
     applyAction(s, 0, 1, { type: 'aim', aim: 'laws' });
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
@@ -260,7 +260,7 @@ describe('small things', () => {
     expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
   });
-  it('has news for deeds, goals and everything that can happen between countries', () => {
+  it('has news for feats, goals and everything that can happen between countries', () => {
     const seat = 1;
     const place = { city: 'Rome', at: 5 };
     const events = [
