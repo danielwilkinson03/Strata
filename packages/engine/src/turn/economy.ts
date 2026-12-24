@@ -20,6 +20,7 @@ import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { followList } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import {
   CITY_RADIUS,
@@ -27,6 +28,7 @@ import {
   canStudy,
   cultureNeeded,
   eraOf,
+  firstStep,
   foodNeeded,
   isMilitary,
   itemCost,
@@ -206,6 +208,8 @@ export function resolveEconomy(state: GameState, rng: Rng): Harvest[] {
     if (p.gold < 0) goBroke(state, p);
     study(state, p, totals[p.seat]!.science);
   }
+  // Last of all, so that lists can use what was finished and learned this turn.
+  for (const { city } of all) followList(state, city);
   return harvest;
 }
 
@@ -318,13 +322,14 @@ function goBroke(state: GameState, p: Player): void {
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 
-/** The player chooses what comes next. Only science that would otherwise pile up is spent for them. */
+/** The player chooses what comes next, or a goal to work towards. Only science that would otherwise pile up is spent for them. */
 function study(state: GameState, p: Player, science: number): void {
   const left = (t: TechId) => researchCost(t, state.speed) - (p.progress[t] ?? 0);
   const quickest = (): TechId | null =>
     studyOptions(p).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
   // Nobody loses science by forgetting to choose: the option closest to done is studied until they do.
-  if (!p.research || !canStudy(p, p.research)) p.research = quickest();
+  const next = (): TechId | null => (p.goal ? (firstStep(p.goal, p.techs, state.speed) ?? null) : quickest());
+  if (!p.research || !canStudy(p, p.research)) p.research = next();
   const tech = p.research;
   if (!tech) return;
   const pool = p.spareScience + science;
@@ -337,16 +342,19 @@ function study(state: GameState, p: Player, science: number): void {
   p.research = null;
   // One discovery a turn would keep the fastest speed from ever reaching the last era, so a country also
   // learns whatever else its spare science can finish. Work past the full cost goes back to the spare.
-  for (let t: TechId | null = tech; t && left(t) <= p.spareScience; t = quickest()) {
+  for (let t: TechId | null = tech; t && left(t) <= p.spareScience; t = next()) {
     p.spareScience = round1(p.spareScience - left(t));
     learn(state, p, t);
   }
+  // A country with a goal goes straight on. One without is asked what to study.
+  if (p.goal) p.research = next();
 }
 
 function learn(state: GameState, p: Player, tech: TechId): void {
   const before = eraOf(p.techs);
   p.techs.push(tech);
   delete p.progress[tech];
+  if (p.goal === tech) p.goal = null;
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }

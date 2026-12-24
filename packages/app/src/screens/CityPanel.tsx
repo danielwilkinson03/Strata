@@ -7,6 +7,7 @@ import {
   isSeat,
   itemCost,
   type Jobs,
+  LIST_LIMIT,
   MOODS,
   ownerLook,
   PEOPLE,
@@ -110,6 +111,9 @@ export function CityCard(props: {
           <span className="note">Spare production becomes gold</span>
         )}
       </div>
+      {own.queue.length > 0 && (
+        <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
+      )}
       <div className="actions">
         <button type="button" className="gold" disabled={locked} onClick={() => onOpen('build')}>
           {own.making ? 'Change' : 'Choose production'}
@@ -181,6 +185,7 @@ export function CitySheet({
             void send({ type: 'produce', city: city.id, item });
             (place.onBack ?? place.onClose)();
           }}
+          list={(items) => send({ type: 'queue', city: city.id, items })}
         />
       )}
       {tab === 'people' && <People {...shared} />}
@@ -211,9 +216,33 @@ function Build(props: {
   own: Own;
   locked: boolean;
   pick: (i: Item) => void;
+  list: (items: Item[]) => Promise<boolean>;
   about: (id: EntryId) => void;
 }) {
-  const { view, own, locked, pick, about } = props;
+  const { view, own, pick, about } = props;
+  // Each request holds the whole list, so the next one waits for the answer to this one.
+  const [busy, setBusy] = useState(false);
+  const locked = props.locked || busy;
+  const list = async (items: Item[]) => {
+    setBusy(true);
+    await props.list(items);
+    setBusy(false);
+  };
+  /** A city makes one of everything except units. */
+  const listed = (item: Item) =>
+    !item.startsWith('unit:') && (own.making === item || own.queue.includes(item));
+  const full = own.queue.length >= LIST_LIMIT;
+  const add = (item: Item) => (
+    <button
+      type="button"
+      className="icon"
+      aria-label={`Add ${itemName(item)} to the list`}
+      disabled={locked || full || listed(item)}
+      onClick={() => void list([...own.queue, item])}
+    >
+      <Icon name="add" />
+    </button>
+  );
   const built = new Map(view.wonders.map((w) => [w.id, w]));
   const offered = new Set(own.options.map((o) => o.item));
   const elsewhere = WONDER_IDS.filter(
@@ -221,6 +250,34 @@ function Build(props: {
   );
   return (
     <>
+      {own.queue.length > 0 ? (
+        <Queue {...{ view, own, locked, list }} />
+      ) : (
+        <p className="note">Tap an item to make it now, or + to line it up for later.</p>
+      )}
+      {full && <p className="note">The list is full.</p>}
+      {own.later.length > 0 && (
+        <div>
+          <h4>After the list</h4>
+          <p className="note">These can be lined up, but not started yet.</p>
+          {own.later.map(({ item, cost }) => (
+            <div key={item} className="pick">
+              <div className="row">
+                <strong>{itemName(item)}</strong>
+                <span>
+                  {turnsLeft(
+                    cost,
+                    own.stock[item] ?? 0,
+                    paceOf(own.yields.production, item, view.you.making),
+                  )}
+                </span>
+                <em>{itemBlurb(item)}</em>
+              </div>
+              {add(item)}
+            </div>
+          ))}
+        </div>
+      )}
       {KINDS.map(([kind, title]) => {
         const rows = own.options.filter((o) => o.item.startsWith(`${kind}:`));
         if (!rows.length) return null;
@@ -255,6 +312,7 @@ function Build(props: {
                   </span>
                   <em>{itemBlurb(item)}</em>
                 </button>
+                {add(item)}
                 <button
                   type="button"
                   className="icon"
@@ -288,6 +346,56 @@ function Build(props: {
         </details>
       )}
     </>
+  );
+}
+
+/** What the city makes next, in order. */
+function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Item[]) => Promise<void> }) {
+  const { view, own, locked, list } = props;
+  const { queue, making } = own;
+  const ready = new Set(own.options.map((o) => o.item));
+  return (
+    <div>
+      <h4>Lined up</h4>
+      <p className="note">{making ? `After ${itemName(making)}, this city makes:` : 'This city makes:'}</p>
+      <ol className="queue">
+        {queue.map((item, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the same unit can be on the list twice
+          <li key={n}>
+            <strong>{itemName(item)}</strong>
+            <span>
+              {ready.has(item)
+                ? turnsLeft(
+                    itemCost(item, view.speed),
+                    own.stock[item] ?? 0,
+                    paceOf(own.yields.production, item, view.you.making),
+                  )
+                : 'waits until it is possible'}
+            </span>
+            {n > 0 && (
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Move ${itemName(item)} up`}
+                disabled={locked}
+                onClick={() => void list(queue.with(n - 1, item).with(n, queue[n - 1]!))}
+              >
+                <Icon name="up" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon"
+              aria-label={`Take ${itemName(item)} off the list`}
+              disabled={locked}
+              onClick={() => void list(queue.filter((_, i) => i !== n))}
+            >
+              <Icon name="remove" />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
