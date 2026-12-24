@@ -530,7 +530,7 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
       {partners.length === 0 && (
         <p className="note">No known city at peace with you is within {tradeRange(view.you.techs)} tiles.</p>
       )}
-      {partners.map(({ city: to, foreign, yields }) => {
+      {partners.map(({ city: to, foreign, road, yields }) => {
         const chosen = own.trade === to.id;
         return (
           <button
@@ -548,6 +548,7 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
                   ? CIVS[view.players[to.owner]!.civ].name
                   : 'Independent town'
                 : 'Your own city'}
+              {road > 0 && `, by ${road === 2 ? 'railway' : 'road'}`}
             </span>
             <em>
               {bonus(yields).join(', ')}

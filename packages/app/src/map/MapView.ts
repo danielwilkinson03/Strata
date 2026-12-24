@@ -834,7 +834,7 @@ export class MapView {
     for (const u of view.units) {
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
-      const moving = u.order?.do === 'move';
+      const moving = u.order?.do === 'move' || u.order?.do === 'road';
       const route = moving ? routeOf(view, u) : [to];
       if (route.length)
         this.routes.push({

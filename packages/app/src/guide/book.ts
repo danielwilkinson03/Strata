@@ -40,6 +40,7 @@ import {
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_GOOD,
+  MOVE_PARTS,
   merchantRate,
   missionTurns,
   NATURAL_WONDERS,
@@ -59,6 +60,7 @@ import {
   RENOWN_TIES,
   RENOWN_WIN_TECH,
   RESOURCES,
+  ROADS,
   reasonTurns,
   researchCost,
   resourceDef,
@@ -68,6 +70,7 @@ import {
   SPY_TECHS,
   type SpeedId,
   START_TRUST,
+  scaled,
   TECHS,
   TERRAIN,
   TOWN_WAR_TURNS,
@@ -165,6 +168,10 @@ const ROLE_NAMES = {
   fighter: 'fighters',
   bomber: 'bombers',
   missile: 'missiles',
+};
+const turnsText = (turns: number, speed: SpeedId): string => {
+  const n = scaled(turns, speed);
+  return `${n} turn${n === 1 ? '' : 's'}`;
 };
 const HOURS = TURN_LIMIT_MS / 3_600_000;
 const DEAL_TURNS = dealTurns('standard');
@@ -269,7 +276,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Each city can send one trade route to a city you know, up to a limit for your country. Technologies such as Currency raise the limit, and so do some buildings and wonders.',
       `Trade with another country brings gold and science, and gives them ${HOST_GOLD} gold a turn. Trade between your own cities brings food and production. Traders also tell you what is happening in the city they visit.`,
-      'Routes start and stop when the turn ends. War and embargoes end every route between the two sides.',
+      'Traders on land leave a road behind, and earn more once it is complete. Routes start and stop when the turn ends. War and embargoes end every route between the two sides.',
     ],
   ],
   [
@@ -302,7 +309,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'alone',
     'Units that work alone',
     [
-      'A Scout can explore alone, and a Worker can improve your land alone. Select one and tap the button on its card. Each turn it plans its next step, and you see that plan before the turn ends.',
+      'A Scout can explore alone, and a Worker can improve your land and join your cities by road alone. Select one and tap the button on its card. Each turn it plans its next step, and you see that plan before the turn ends.',
       'They keep away from enemies and raider camps they can see, and a hurt Scout rests first. They know only what you know, so they can still be surprised.',
       'Tap Call back, or give the unit any order yourself, and it is yours to command again. A Scout asks for orders when there is nowhere left to explore safely. Workers stay ready for new land and new resources, and dig for artifacts nearby.',
     ],
@@ -328,8 +335,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Moving units',
     [
       'Select a unit and tap where it should go. Bright tiles can be reached this turn. For anywhere further away, it keeps walking on later turns.',
-      'Hills, forests, rainforest and marsh take twice as long to enter. Sailing lets land units cross coasts, and Navigation opens the oceans.',
+      'Hills, forests, rainforest and marsh take twice as long to enter, unless there is a road. Sailing lets land units cross coasts, and Navigation opens the oceans.',
       'At peace you cannot cross another country’s borders, except with a Scout. If two countries at peace send units to the same tile, chance decides who gets it.',
+    ],
+  ],
+  [
+    'roads',
+    'Roads and railways',
+    [
+      `With ${techDef(ROADS.road.tech).name}, roads let land units go ${MOVE_PARTS / ROADS.road.parts} times as far, even through hills and forest and over rivers. With ${techDef(ROADS.railway.tech).name}, railways take them ${MOVE_PARTS / ROADS.railway.parts} times as far.`,
+      'Trade routes over land leave a road by themselves, one tile at a time. A Worker is quicker. Choose one of your cities on its card, or tap a place to send it to and then choose to build a road on the way. It builds on your own land and on land nobody owns.',
+      `A trade route that can follow a road all the way earns ${ROADS.road.trade}% more, and along a railway ${ROADS.railway.trade}% more.`,
+      'Anyone may use a road, except on the land of a country they are at war with. So your roads help you defend, and do not help an invader. Enemy soldiers can wreck them, once whatever else stands there is gone.',
     ],
   ],
   [
@@ -559,6 +576,11 @@ const builds = [
     tech: d.tech,
     later: d.later?.tech,
   })),
+  ...listOf(ROADS).map(([id, d]) => ({
+    id: `improvement:${id}` as EntryId,
+    tech: d.tech,
+    later: undefined,
+  })),
   ...listOf(RESOURCES).map(([id]) => ({
     id: `resource:${id}` as EntryId,
     tech: resourceDef(id).revealedBy,
@@ -705,6 +727,24 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .map(([r]) => `resource:${r}` as const),
         ],
       ]),
+    });
+
+  for (const [id, d] of listOf(ROADS))
+    add({
+      id: `improvement:${id}`,
+      name: d.name,
+      brief: `Units go ${MOVE_PARTS / d.parts} times as fast`,
+      body: [d.story],
+      facts: [
+        ['Movement', `${MOVE_PARTS / d.parts} tiles for each move, over any kind of land`],
+        ['Trade', `+${d.trade}% for routes that follow one all the way`],
+        ['Building time', `${turnsText(d.turns, speed)} a tile`],
+      ],
+      links: [
+        ['Needs', tech(d.tech)],
+        ['Read more', ['guide:roads']],
+      ],
+      sources: d.sources,
     });
 
   for (const [id] of listOf(RESOURCES)) {

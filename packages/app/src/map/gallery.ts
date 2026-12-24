@@ -2,7 +2,16 @@
  * Development only: shows the map of a bot match without playing it, and any model on it.
  * Open /gallery.html?turn=60&seat=0&zoom=1. art/README.md lists what else can go in the address.
  */
-import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
+import {
+  createMatch,
+  distance,
+  neighbourIn,
+  nextStep,
+  runStep,
+  seededRng,
+  type View,
+  viewFor,
+} from '@strata/engine';
 import { type MapQuality, MapView } from './MapView.ts';
 import { modelNames } from './models.ts';
 import { extras } from './scenery.ts';
@@ -82,6 +91,18 @@ if (unit) {
   const t = land[0]!.t!;
   Object.assign(t, { f: undefined, i: undefined, h: undefined, v: 1 });
 }
+
+// Roads (1) or railways (2) from the city in three directions, across whatever is in the way.
+const rd = num('roads', 0);
+if (rd)
+  for (const d of [0, 2, 4])
+    for (let i: number | undefined = home.at, n = 0; i !== undefined && n < 6; n++) {
+      const t = view.tiles[i];
+      if (!t || ['ocean', 'coast', 'mountain'].includes(t.t)) break;
+      Object.assign(t, { rd: rd === 3 ? 1 + (d % 4) / 2 : rd });
+      // A bend now and then.
+      i = neighbourIn(view.grid, i, n % 3 === 2 ? (d + 1) % 6 : d);
+    }
 
 const map = new MapView(
   document.getElementById('map')!,

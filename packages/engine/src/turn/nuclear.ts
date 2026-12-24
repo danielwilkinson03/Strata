@@ -87,6 +87,7 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     if (tile.o !== undefined && !city) loss(tile.o).land += 1;
     delete tile.w;
     delete tile.i;
+    if (!city) delete tile.rd;
     delete tile.f;
     if (!city && !tile.n && tile.t !== 'ocean' && tile.t !== 'coast' && tile.t !== 'mountain')
       tile.x = FALLOUT_TURNS;

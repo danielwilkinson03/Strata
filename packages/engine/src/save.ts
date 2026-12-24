@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -154,8 +154,10 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
+  11: (old) => old,
   // Independent towns ask for things. The first requests come a few turns apart.
-  11: (old) => ({
+  12: (old) => ({
     ...old,
     towns: (old.towns as object[]).map((t, n) => ({
       ...t,
