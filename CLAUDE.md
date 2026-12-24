@@ -31,9 +31,10 @@ Needs Node 24 (22 works for everything except the Android step).
 ## Rules
 ### Matches
 - A match has 5 seats. Seats not taken by real players when it starts are filled by bots.
-- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. That counts as confirming, so the server then rejects anything more from that player for that turn. The server keeps this deadline, and it must survive a restart.
+- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. That counts as confirming, so the server then rejects anything more from that player for that turn. The server keeps this deadline, and it must survive a restart. The one exception to the 12 hours is a match night: a shorter time that every real player taking part has agreed to, and that any of them can end.
 - Anything that affects or could clash with another player is stored as an order and resolved together with everyone else's when the turn ends. Actions that affect only the player's own country may resolve at once. The order in which requests arrive must never decide a clash.
 - Ending a turn is saved completely or not at all, happens exactly once per turn, and finishes by itself after a server restart. Test a crash during it and two last confirmations arriving together.
+- On days a player has marked as away, a bot plays for them, as it does for someone who left. No other person can take over a seat.
 - Match speed is chosen per match. Keep speed-dependent numbers in data, not scattered through the code.
 - Never lose match progress. Save every accepted action on the server before showing its result to the player.
 - Any change to the saved-match format must include a migration and a test that loads a match saved in the old format.

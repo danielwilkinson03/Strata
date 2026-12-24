@@ -137,7 +137,10 @@ describe('playing online', () => {
 
 describe('the friends list', () => {
   it('lets people in with a match code, and only then', async () => {
-    expect(await call('ivy', '/matches')).toMatchObject({ me: { member: false, owner: false }, matches: [] });
+    expect(await call('ivy', '/matches')).toMatchObject({
+      me: { member: false, owner: false, holiday: null },
+      matches: [],
+    });
     expect((await call('ivy', '/matches', { name: 'Ivy', speed: 'quick' })).error).toBe('not-invited');
     expect((await call('ivy', '/matches/zzzzzzzzzzzz/join', { name: 'Ivy' })).error).toBe('not-found');
     expect((await call('ivy', '/matches')).me.member).toBe(false);
@@ -213,6 +216,59 @@ describe('the friends list', () => {
     await call('owner', '/matches', { name: 'Owner', speed: 'quick' });
     const me = (await call('owner', '/people')).people.find((p) => p.you)!;
     expect((await call('owner', `/people/${me.id}`, { removed: true })).status).toBe(404);
+  });
+});
+
+describe('match nights and days away', () => {
+  it('starts a match night when both agree, and books the shorter time', async () => {
+    const id = await newMatch('nia', 'oli');
+    expect((await call('nia', `/matches/${id}/night`, { minutes: 4 })).error).toBe('bad-request');
+    expect((await call('nia', `/matches/${id}/night`, {})).error).toBe('bad-request');
+    await admit('eve');
+    expect((await call('eve', `/matches/${id}/night`, { minutes: 5 })).status).toBe(404);
+    expect((await call('nia', `/matches/${id}/night`, { minutes: 5 })).update).toMatchObject({
+      night: { on: false, agreed: [0], asked: [1] },
+    });
+    const begun = (await call('oli', `/matches/${id}/night`, { minutes: 5 })).update as MatchUpdate;
+    expect(begun).toMatchObject({ night: { on: true } });
+    expect(begun.deadline! - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+    await told(bindings, id);
+    await runInDurableObject(bindings.MATCHES.getByName(id), async (_, state) =>
+      expect(await state.storage.getAlarm()).toBeLessThanOrEqual(begun.deadline!),
+    );
+    expect((await call('nia', `/matches/${id}/night`, { minutes: null })).update).toMatchObject({
+      night: null,
+      deadline: begun.deadline,
+    });
+  });
+
+  it('plays for someone in all their matches, also ones they join later, until they are back', async () => {
+    const day = 24 * 60 * 60_000;
+    const one = await newMatch('pat', 'rae');
+    const two = await newMatch('sam', 'rae');
+    const days = { from: Date.now() - day, to: Date.now() + day };
+    expect((await call('zoe', '/holiday', { holiday: days })).error).toBe('not-invited');
+    for (const bad of [{}, { holiday: { from: 1, to: 2 } }, { holiday: 'soon' }])
+      expect((await call('rae', '/holiday', bad)).error).toBe('bad-request');
+    expect((await call('rae', '/holiday', { holiday: days })).status).toBe(200);
+    expect((await call('rae', '/matches')).me).toMatchObject({ holiday: days });
+    const three = await newMatch('tom', 'rae');
+    for (const [id, friend] of [
+      [one, 'pat'],
+      [two, 'sam'],
+      [three, 'tom'],
+    ] as const) {
+      expect((await call(friend, `/matches/${id}`)).update).toMatchObject({
+        waitingFor: [0],
+        holidays: [{ seat: 1, until: days.to }],
+      });
+      expect((await confirm('rae', id, 1)).error).toBe('away');
+    }
+    expect((await call('pat', '/matches')).me).toMatchObject({ holiday: null });
+    expect((await call('rae', '/holiday', { holiday: null })).status).toBe(200);
+    await confirm('pat', one, 1);
+    expect((await call('pat', `/matches/${one}`)).update).toMatchObject({ away: [], waitingFor: [0, 1] });
+    expect((await call('rae', '/matches')).me).toMatchObject({ holiday: null });
   });
 });
 

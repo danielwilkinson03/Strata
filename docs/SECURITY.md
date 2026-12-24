@@ -17,6 +17,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | A player sees hidden information | The server removes it before sending. This also covers other players' actions and orders in the current turn, notifications, error messages and logs a player can see. |
 | A player replays a turn for a better result | The server records each result as it happens. Closing, reinstalling or going offline never rolls it back. |
 | One app floods the server and holds up every match | Limit how much one player can send in a turn, and write nothing for a refused request. |
+| Someone is rushed or locked out by a short turn | A match night needs a yes from every real player taking part, to that exact number of minutes, within an hour. Any of them can end it, and it ends by itself when one of them stops playing. |
 | The same action arrives twice | Give each action a unique ID and apply it only once. |
 | A delayed action or confirmation lands on the wrong turn | Every action and confirmation carries its turn number. The server rejects any that is not for the current open turn. |
 | A crash leaves a turn half-ended | Save the change of turn completely or not at all, exactly once, and finish it automatically after a restart. |

@@ -9,6 +9,7 @@ import {
   type World,
 } from '@strata/engine';
 import {
+  type Holiday,
   Room,
   type RoomResult,
   type SavedMatch,
@@ -199,6 +200,12 @@ export class MatchObject extends DurableObject<Env> {
   }
   async leave(uid: string): Promise<Reply> {
     return this.run(uid, () => this.room.leave(uid));
+  }
+  async setNight(uid: string, minutes: number | null): Promise<Reply> {
+    return this.run(uid, () => this.room.setNight(uid, minutes));
+  }
+  async setHoliday(uid: string, holiday: Holiday | null): Promise<void> {
+    this.run(uid, () => this.room.setHoliday(uid, holiday));
   }
   /** For someone the owner removed: they leave, and stop receiving anything at once. */
   async drop(uid: string): Promise<void> {

@@ -1308,3 +1308,23 @@ summary {
 .rival .row {
   background: var(--raised);
 }
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+.when .countdown {
+  display: inline;
+}
+.when .countdown[data-soon] {
+  color: var(--bad);
+  font-weight: 700;
+}
+.news.offer {
+  padding: 10px 14px;
+  display: grid;
+  gap: 10px;
+}
+.night {
+  display: grid;
+  gap: 10px;
+}

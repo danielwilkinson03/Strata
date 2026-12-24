@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import type { Holiday } from '@strata/match';
 import type { Env } from './env.ts';
 import { canPush, push } from './push.ts';
 import {
@@ -93,6 +94,15 @@ export class UserObject extends DurableObject<Env> {
   }
   private choices(): SavedChoices {
     return readChoices(this.read('alerts'));
+  }
+
+  /** Days on which a bot plays for this player, in all their matches. */
+  holiday(): Holiday | null {
+    const saved = this.read<Holiday>('holiday');
+    return saved && saved.to > Date.now() ? saved : null;
+  }
+  setHoliday(holiday: Holiday | null): void {
+    this.write('holiday', holiday);
   }
 
   alerts(): Alerts {

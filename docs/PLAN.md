@@ -9,7 +9,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Question | Choice |
 | --- | --- |
 | How long is a match? | Blitz: 100 turns, one long sitting. Quick: 160, a weekend. Standard: 300, two to four weeks. Epic: 450, a month or more. Costs shrink or grow with the turn count, so every speed passes through every era. |
-| Time limit per turn | 12 hours, set by Daniel, then a bot finishes the turn. If no real player shows up for 3 turns in a row, the match pauses until someone returns. |
+| Time limit per turn | 12 hours, set by Daniel, except on a match night. After that, a bot finishes the turn. If no real player shows up for 3 turns in a row, the match pauses until someone returns. |
 | Two players at peace want the same empty tile | Chance decides, evenly. The other unit stops beside it. |
 | Two enemies want the same tile, or try to swap places | They fight. If both survive, neither gets the tile. |
 | Several units attack one target | All hits land together. The strongest surviving attacker moves in. |
@@ -145,7 +145,8 @@ Daniel can change any of these.
 | Question | Choice |
 | --- | --- |
 | When do rulers change? | About three times, at moments known beforehand and the same for everyone, so luck gives nobody an edge. Successors are real people. |
-| How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. |
+| How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. A proposal lapses after an hour. The night also ends when someone misses 3 turns in a row or comes back without having agreed, or when fewer than two players are left. |
+| How do days away work? | A player sets them once for all their matches. The bot also finishes the turn being played when they begin. Friends see until when it plays, but not plans for later. |
 | Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
@@ -158,7 +159,7 @@ Daniel can change any of these.
 | 18 | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
 | 19 | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
 | 20 | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
-| 21 | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
+| 21 ✓ | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
 | 22 | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
 | 23 | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
 | 24 | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
