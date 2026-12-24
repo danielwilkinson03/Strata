@@ -16,7 +16,7 @@ No game code yet. The framework, server and hosting have not been chosen. The fi
 ## Rules
 ### Matches
 - A match has 5 seats. Seats not taken by real players when it starts are filled by bots.
-- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. The server keeps this deadline, and it must survive a restart.
+- All players play the same turn at once. The next turn starts when every seat has confirmed. A bot finishes the turn for any player who has not confirmed 12 hours after it started. That counts as confirming, so the server then rejects anything more from that player for that turn. The server keeps this deadline, and it must survive a restart.
 - Anything that affects or could clash with another player is stored as an order and resolved together with everyone else's when the turn ends. Actions that affect only the player's own country may resolve at once. The order in which requests arrive must never decide a clash.
 - Ending a turn is saved completely or not at all, happens exactly once per turn, and finishes by itself after a server restart. Test a crash during it and two last confirmations arriving together.
 - Match speed is chosen per match. Keep speed-dependent numbers in data, not scattered through the code.
