@@ -150,6 +150,8 @@ Daniel can change any of these.
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
 | What happens to a list that gets stuck? | Something that is not possible yet keeps its place, and the city goes on with what follows it. Lists hold up to 8 things, and give nothing that choosing by hand each turn would not. |
 | What may units do alone? | Scouts explore and Workers improve the land. They avoid danger they can see, never attack, and obey again as soon as they get an order. |
+| When does a wonder get a film? | When you finish one yourself, after the battles of that turn. It lasts 16 seconds, can be skipped, and can be watched again from the city's overview. A rival's wonder is only news, because its place may be secret. With "Less movement" on, the story appears without a film. |
+| What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
 
 ### Wave 4: can start now, side by side
@@ -170,7 +172,7 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 26 | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
+| 26 ✓ | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
 | 28 | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | new `deeds.ts`, `Research` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
