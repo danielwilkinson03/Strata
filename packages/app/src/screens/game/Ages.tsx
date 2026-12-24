@@ -141,7 +141,10 @@ export function AgeMoment({
       aria-label={def.name}
       data-kind={view.you.society.age.kind}
     >
-      <p>Your country begins</p>
+      <p>
+        For your country, the {ERAS[view.you.society.age.era]!.name} is{' '}
+        {view.you.society.age.kind === 'renewal' ? 'an' : 'a'}
+      </p>
       <h2>{def.name}</h2>
       <p className="story">{def.blurb}</p>
       <p className="story">{effectText(def.effects)}</p>

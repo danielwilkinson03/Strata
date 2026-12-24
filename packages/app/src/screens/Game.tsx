@@ -296,8 +296,6 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           only({ at: 'production', city: idleCity.id });
         },
       };
-    if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
-    if (talks) return { text: talks.text, go: answer };
     if (age)
       return {
         text: 'Choose a strength',
@@ -306,6 +304,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           only({ at: 'country', tab: 'age' });
         },
       };
+    if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
+    if (talks) return { text: talks.text, go: answer };
     if (aims)
       return {
         text: 'Choose a goal',
