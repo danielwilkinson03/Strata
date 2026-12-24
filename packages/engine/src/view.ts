@@ -143,6 +143,7 @@ export function viewFor(state: GameState, seat: number): View {
     year: yearOf(state.turn, state.turnLimit),
     speed: state.speed,
     world: { ...state.world },
+    bots: state.bots,
     grid: { ...state.grid },
     tiles,
     units: Object.values(state.units)

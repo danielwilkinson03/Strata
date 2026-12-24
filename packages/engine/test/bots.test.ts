@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest';
+import { planTurn } from '../src/bots/index.ts';
+import { createMind } from '../src/bots/mind.ts';
+import { findSites } from '../src/bots/settling.ts';
+import { countryValues, runCountry } from '../src/bots/society.ts';
+import {
+  type Action,
+  applyAction,
+  CIV_IDS,
+  createMatch,
+  DIFFICULTY_IDS,
+  type Difficulty,
+  distance,
+  type GameState,
+  GOVERNMENTS,
+  type Item,
+  LEADERS,
+  MANNERS,
+  nextStep,
+  type Order,
+  PEOPLE,
+  PERSON_IDS,
+  parseAction,
+  runStep,
+  scoreOf,
+  seededRng,
+  TECH_IDS,
+  TREASURE_IDS,
+  viewFor,
+  WONDER_IDS,
+} from '../src/index.ts';
+import { syncVision } from '../src/vision.ts';
+import { arena, city, newMatch, playTo, war } from './helpers.ts';
+
+const plan = (s: GameState, seat: number, seed = 1): Action[] =>
+  planTurn(viewFor(s, seat), seededRng(seed), 'play');
+const ordersIn = (actions: readonly Action[]): Record<string, Order | null> =>
+  Object.fromEntries(actions.flatMap((a) => (a.type === 'order' ? [[a.unit, a.order]] : [])));
+
+describe('bots play fair', () => {
+  it('plan the same whatever happens out of their sight', () => {
+    const s = newMatch(5);
+    playTo(s, 90);
+    const view = viewFor(s, 0);
+    const before = plan(s, 0);
+    const shown = new Set(view.units.map((u) => u.id));
+    for (const u of Object.values(s.units)) if (!shown.has(u.id)) u.hp = 3;
+    for (const p of s.players)
+      if (p.seat) Object.assign(p, { gold: 9999, research: 'masonry', plan: { ...p.plan, declare: [0] } });
+    // So is how they run their country, and what lies buried.
+    for (const p of s.players)
+      if (p.seat) Object.assign(p.society, { culture: 500, policies: ['corvee'], goal: 'scribes' });
+    for (const site of s.sites ?? []) site.treasure = TREASURE_IDS[0]!;
+    // What rivals ordered this turn is hidden too.
+    for (const u of Object.values(s.units)) if (u.owner && u.owner < 5) u.order = { do: 'fortify' };
+    expect(plan(s, 0)).toEqual(before);
+    expect(before.length).toBeGreaterThan(5);
+  });
+
+  it('do not care whether a rival is a person or a bot', () => {
+    for (const turn of [40, 120]) {
+      const s = newMatch(5);
+      playTo(s, turn);
+      const people = plan(s, 0);
+      for (const p of s.players) if (p.seat) Object.assign(p, { kind: 'bot', name: `Bot ${p.seat}` });
+      expect(plan(s, 0)).toEqual(people);
+    }
+  });
+
+  it('send only requests the server understands, and leave the view they were given alone', () => {
+    const s = newMatch(0, 4);
+    playTo(s, 200);
+    for (const bots of DIFFICULTY_IDS) {
+      const view = viewFor({ ...s, bots }, 1);
+      const before = structuredClone(view);
+      for (const a of planTurn(view, seededRng(2), 'play')) expect(parseAction(a)).toEqual(a);
+      expect(view).toEqual(before);
+    }
+  });
+
+  it('start with exactly the same at every level', () => {
+    const start = (bots: Difficulty) => {
+      const { bots: _, ...rest } = createMatch({ speed: 'quick', seats: [], bots }, seededRng(3));
+      return rest;
+    };
+    expect(start('hard')).toEqual(start('easy'));
+  });
+});
+
+describe('difficulty', () => {
+  it('makes hard bots beat easy ones in the same matches', () => {
+    const total = { hard: 0, easy: 0 };
+    for (const seed of [1, 2, 3]) {
+      const rng = seededRng(seed * 7919);
+      const s = createMatch({ speed: 'blitz', seats: [], world: { type: 'pangaea', size: 'small' } }, rng);
+      // Two of each. The fifth seat plays at the normal level and is not counted.
+      const level = (seat: number): Difficulty =>
+        seat === 4 ? 'normal' : (seat + seed) % 2 ? 'hard' : 'easy';
+      for (let step = nextStep(s); step; step = nextStep(s)) {
+        if (step.do === 'bot') s.bots = level(step.seat);
+        runStep(s, step, rng);
+      }
+      for (const p of s.players.slice(0, 4)) total[level(p.seat) as 'hard' | 'easy'] += scoreOf(s, p);
+    }
+    expect(total.hard).toBeGreaterThan(total.easy * 1.25);
+  });
+
+  it('gives every country a manner of its own', () => {
+    for (const c of CIV_IDS) expect(MANNERS).toHaveProperty(LEADERS[c]);
+  });
+});
+
+describe('bots in the field', () => {
+  /** Two countries at war on open grassland, with the bot in seat 0 at its best. */
+  const field = (units: Parameters<typeof arena>[0]) => {
+    const made = arena(units);
+    // The independent towns of the original map would only get in the way.
+    Object.assign(made.state, { bots: 'hard', towns: [], cities: {} });
+    syncVision(made.state);
+    for (const p of made.state.players) for (const k of p.known) if (k) delete k.city;
+    return made;
+  };
+  const found = (s: GameState, id: string, owner: number, at: number, more = {}) => {
+    s.cities[id] = { ...city(id, owner, at), size: 5, ...more };
+    s.tiles[at] = { t: 'grassland', o: owner, c: id };
+  };
+
+  it('storm a weakened city together', () => {
+    const { state } = field(
+      [-1, 1, 2, -2].map((d) => ({ type: 'swordsman', owner: 0, at: 1000 + d }) as const),
+    );
+    const { width } = state.grid;
+    state.units.u2!.at = 1000 - width;
+    state.units.u3!.at = 1000 + width;
+    found(state, 'home', 0, 1006);
+    found(state, 'prey', 1, 1000, { hp: 60 });
+    war(state, 0, 1);
+    syncVision(state);
+    const orders = ordersIn(plan(state, 0));
+    const attackers = Object.values(orders).filter((o) => o?.do === 'move' && o.to === 1000);
+    expect(attackers.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('still shoot when they are in the middle of a long march', () => {
+    const { state } = field([
+      { type: 'machine-gun', owner: 0, at: 1000, order: { do: 'move', to: 1007 } },
+      { type: 'warrior', owner: 1, at: 1002 },
+    ]);
+    war(state, 0, 1);
+    syncVision(state);
+    expect(ordersIn(plan(state, 0)).u0).toEqual({ do: 'shoot', to: 1002 });
+  });
+
+  it('leave an escorted settler alone when the escort is too strong', () => {
+    const { state } = field([
+      { type: 'warrior', owner: 0, at: 1000, hp: 60 },
+      { type: 'settler', owner: 1, at: 1001 },
+      { type: 'scout', owner: 0, at: 1002 },
+    ]);
+    war(state, 0, 1);
+    syncVision(state);
+    expect(ordersIn(plan(state, 0)).u0).toEqual({ do: 'move', to: 1001 });
+    state.units.escort = { ...state.units.u1!, id: 'escort', type: 'infantry' };
+    syncVision(state);
+    const orders = ordersIn(plan(state, 0));
+    expect(orders.u0).not.toEqual({ do: 'move', to: 1001 });
+    expect(orders.u2).not.toEqual({ do: 'move', to: 1001 });
+  });
+
+  it('do not all shoot at an enemy that one of them will finish', () => {
+    const { state } = field([
+      { type: 'machine-gun', owner: 0, at: 1000 },
+      { type: 'machine-gun', owner: 0, at: 1001 },
+      { type: 'warrior', owner: 1, at: 1002, hp: 5 },
+      { type: 'archer', owner: 1, at: 1000 - 2 + 1, hp: 100 },
+    ]);
+    war(state, 0, 1);
+    syncVision(state);
+    const orders = ordersIn(plan(state, 0));
+    const shots = [orders.u0, orders.u1].map((o) => (o?.do === 'shoot' ? o.to : null));
+    expect(new Set(shots)).toEqual(new Set([1002, 999]));
+  });
+
+  it('keep settlers away from raiders, and from places where a city was refused', () => {
+    const { state } = field([{ type: 'settler', owner: 0, at: 1010 }]);
+    found(state, 'home', 0, 1004);
+    syncVision(state);
+    const sites = () => findSites(createMind(viewFor(state, 0), seededRng(1), 'play'));
+    expect(sites().has(1010)).toBe(true);
+    state.players[0]!.events = [{ turn: state.turn, type: 'found-failed', at: 1010 }];
+    expect(sites().has(1010)).toBe(false);
+
+    state.players[0]!.events = [];
+    state.units.raider = { ...state.units.u0!, id: 'raider', type: 'warrior', owner: 100, at: 1012 };
+    syncVision(state);
+    const order = ordersIn(plan(state, 0)).u0;
+    expect(order).toMatchObject({ do: 'move' });
+    expect(distance(state.grid, (order as { to: number }).to, 1012)).toBeGreaterThan(2);
+  });
+
+  it('build a carrier for their aircraft, base them on it and keep it clear of the enemy', () => {
+    const { state } = field([
+      { type: 'jet-fighter', owner: 0, at: 1000 },
+      { type: 'bomber', owner: 0, at: 1000 },
+      { type: 'destroyer', owner: 0, at: 1001 },
+      { type: 'infantry', owner: 0, at: 1000 },
+      { type: 'infantry', owner: 0, at: 999 },
+    ]);
+    for (let i = 1001; i < 1016; i++)
+      for (const row of [-2, -1, 0, 1, 2]) state.tiles[i + row * state.grid.width] = { t: 'coast' };
+    found(state, 'home', 0, 1000, { size: 10 });
+    state.tiles[999] = { t: 'grassland', o: 0, c: 'home', r: 'oil', i: 'mine' };
+    found(state, 'prey', 1, 1016);
+    Object.assign(state.players[0]!, { techs: [...TECH_IDS], gold: 1000 });
+    war(state, 0, 1);
+    syncVision(state);
+    // The bot has to know where the enemy is.
+    state.units.eye = { ...state.units.u2!, id: 'eye', at: 1014 };
+    syncVision(state);
+    delete state.units.eye;
+    const chosen = new Set<unknown>();
+    for (let seed = 1; seed < 80; seed++)
+      for (const a of plan(state, 0, seed)) if (a.type === 'produce') chosen.add(a.item);
+    expect([...chosen]).toContain('unit:carrier');
+
+    state.units.ship = { ...state.units.u2!, id: 'ship', type: 'carrier', at: 1004 };
+    syncVision(state);
+    const orders = ordersIn(plan(state, 0));
+    const sail = orders.ship;
+    expect(sail).toMatchObject({ do: 'move' });
+    state.units.ship.at = 1011;
+    syncVision(state);
+    const actions = plan(state, 0);
+    expect(ordersIn(actions).ship).toEqual({ do: 'fortify' });
+    expect(ordersIn(actions).u1).toEqual({ do: 'move', to: 1011 });
+    for (const action of actions.filter((a) => a.type === 'order'))
+      expect(applyAction(state, 0, state.turn, action).ok).toBe(true);
+  });
+});
+
+describe('bots running their country', () => {
+  /** Seat 0 well into a match, knowing everything, with a country that likes what `civ` likes. */
+  const realm = (civ: 'mali' | 'china') => {
+    const s = newMatch(0);
+    playTo(s, 120);
+    Object.assign(s, { bots: 'hard' });
+    const p = s.players[0]!;
+    p.civ = civ;
+    p.techs = [...TECH_IDS];
+    p.society.policies = ['corvee', 'scribes', 'coinage', 'open-fields', 'press-freedom', 'free-trade'];
+    Object.assign(p.society, { chosen: [], goal: null });
+    return s;
+  };
+
+  it('choose a better government, fill its places and set a goal', () => {
+    const actions = plan(realm('china'), 0);
+    const change = actions.find((a) => a.type === 'government');
+    const { slots } = GOVERNMENTS[change!.government!];
+    expect(slots).toBeGreaterThanOrEqual(5);
+    expect(actions.find((a) => a.type === 'policies')?.active).toHaveLength(Math.min(slots, 6));
+    expect(actions.some((a) => a.type === 'learn-policy')).toBe(true);
+  });
+
+  it('value the same policy by their own taste', () => {
+    const price = (civ: 'mali' | 'china') => {
+      const m = createMind(viewFor(realm(civ), 0), seededRng(1), 'play');
+      const value = countryValues(m);
+      return value({ everywhere: { gold: 2 } }) / value({ everywhere: { science: 2 } });
+    };
+    expect(price('mali')).toBeGreaterThan(price('china') * 1.4);
+  });
+
+  it('keep a policy that has just solved their problem', () => {
+    const view = viewFor(realm('china'), 0);
+    const price = (inForce: boolean) => {
+      const limit = view.you.routes.used + (inForce ? 1 : 0);
+      const you = { ...view.you, routes: { used: view.you.routes.used, limit } };
+      return countryValues(createMind({ ...view, you }, seededRng(1), 'play'))({ routes: 1 }, inForce);
+    };
+    expect(price(true)).toBe(price(false));
+  });
+
+  it('do not spend a great engineer on a city that has just turned to soldiers', () => {
+    const s = realm('china');
+    const site = Object.values(s.cities).find((c) => c.owner === 0)!;
+    site.making = `wonder:${WONDER_IDS.findLast((w) => !s.wonders[w])!}`;
+    s.players[0]!.society.guests = [
+      { id: PERSON_IDS.find((p) => PEOPLE[p].kind === 'engineer')!, use: null },
+    ];
+    const use = (started: Map<string, Item>) => {
+      const m = createMind(viewFor(s, 0), seededRng(1), 'play');
+      for (const c of m.myCities) if (c.id !== site.id) c.own!.making = null;
+      runCountry(m, started);
+      return m.plan.find((a) => a.type === 'person')?.use;
+    };
+    expect(use(new Map())).toEqual({ do: 'gift', city: site.id });
+    expect(use(new Map([[site.id, 'unit:infantry']]))).toMatchObject({ do: 'settle' });
+  });
+
+  it('leave the country of an absent player as they arranged it', () => {
+    const s = realm('china');
+    const actions = planTurn(viewFor(s, 0), seededRng(1), 'cover');
+    for (const type of ['government', 'policies', 'learn-policy', 'belief', 'person'])
+      expect(actions.some((a) => a.type === type)).toBe(false);
+  });
+
+  it('send a worker to dig up what is buried at home', () => {
+    const { state, unit } = arena([{ type: 'worker', owner: 0, at: 101 }]);
+    state.players[0]!.techs = [...TECH_IDS];
+    state.cities = { home: city('home', 0, 100) };
+    state.tiles[101]!.o = 0;
+    state.sites = [{ at: 101, treasure: TREASURE_IDS[0]! }];
+    syncVision(state);
+    expect(ordersIn(plan(state, 0))[unit[0]!.id]).toEqual({ do: 'dig' });
+  });
+});

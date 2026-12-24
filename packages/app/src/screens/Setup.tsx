@@ -1,4 +1,16 @@
-import { CIV_IDS, CIVS, type CivId, DEFAULT_WORLD, SPEEDS, type SpeedId, type World } from '@strata/engine';
+import {
+  CIV_IDS,
+  CIVS,
+  type CivId,
+  DEFAULT_DIFFICULTY,
+  DEFAULT_WORLD,
+  DIFFICULTIES,
+  DIFFICULTY_IDS,
+  type Difficulty,
+  SPEEDS,
+  type SpeedId,
+  type World,
+} from '@strata/engine';
 import { useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
@@ -24,6 +36,7 @@ export function Setup(props: {
   const [code, setCode] = useState('');
   const [world, setWorld] = useState<World>(DEFAULT_WORLD);
   const [speed, setSpeed] = useState<SpeedId>('standard');
+  const [bots, setBots] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [civ, setCiv] = useState<CivId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +47,9 @@ export function Setup(props: {
     if (name.trim()) localStorage.setItem(NAME, name.trim());
     const options = { name: name.trim() || 'Player', civ };
     let reply: Reply =
-      kind === 'join' ? await client.join(code, options) : await client.create({ ...options, speed, world });
+      kind === 'join'
+        ? await client.join(code, options)
+        : await client.create({ ...options, speed, world, bots });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -80,6 +95,23 @@ export function Setup(props: {
                 {SPEEDS[s].name} · {SPEEDS[s].turns} turns
               </strong>
               <span>{SPEEDS[s].blurb}</span>
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {kind !== 'join' && (
+        <fieldset>
+          <legend>Computer opponents</legend>
+          {DIFFICULTY_IDS.map((d) => (
+            <button
+              type="button"
+              key={d}
+              className="row"
+              aria-pressed={bots === d}
+              onClick={() => setBots(d)}
+            >
+              <strong>{DIFFICULTIES[d].name}</strong>
+              <span>{DIFFICULTIES[d].blurb}</span>
             </button>
           ))}
         </fieldset>

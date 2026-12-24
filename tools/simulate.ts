@@ -1,6 +1,8 @@
-/** Plays bot-only matches and prints how they went. Usage: npm run simulate -- [speed] [matches] [map] [size] */
+/** Plays bot-only matches and prints how they went. Usage: npm run simulate -- [speed] [matches] [map] [size] [difficulty] */
 import {
   createMatch,
+  DEFAULT_DIFFICULTY,
+  type Difficulty,
   eraOf,
   nextStep,
   runStep,
@@ -23,13 +25,15 @@ const world = {
   type: process.argv[4] ?? 'continents',
   size: process.argv[5] ?? 'standard',
 } as World;
+const bots = (process.argv[6] ?? DEFAULT_DIFFICULTY) as Difficulty;
 const matches = Number(process.argv[3] ?? 1);
 for (const speed of speeds)
   for (let n = 1; n <= matches; n++) {
     const rng = seededRng(n * 7919);
-    const s = createMatch({ speed, seats: [], world }, rng);
+    const s = createMatch({ speed, seats: [], world, bots }, rng);
     const started = performance.now();
     const eras: string[] = [];
+    const spread: string[] = [];
     let slowest = 0;
     let wars = 0;
     let captures = 0;
@@ -55,7 +59,12 @@ for (const speed of speeds)
         captures += s.players
           .flatMap((p) => p.events)
           .filter((e) => e.type === 'took-city' && e.turn === at).length;
-        if (at % Math.round(s.turnLimit / 10) === 0) eras.push(s.players.map((p) => eraOf(p.techs)).join(''));
+        if (at % Math.round(s.turnLimit / 10) === 0) {
+          eras.push(s.players.map((p) => eraOf(p.techs)).join(''));
+          spread.push(
+            s.players.map((p) => Object.values(s.cities).filter((c) => c.owner === p.seat).length).join('/'),
+          );
+        }
       }
     }
     const allies = s.towns.map((t) => t.ally ?? '-').join('');
@@ -64,6 +73,7 @@ for (const speed of speeds)
       `${speed} #${n}: ${s.turn} turns, ${s.ending?.reason}, scores ${s.players.map((p) => scoreOf(s, p)).join(' ')}`,
       `\n  cities ${cities.map((c) => c.length).join(' ')}, people ${cities.map((c) => c.reduce((a, x) => a + x.size, 0)).join(' ')}, units ${Object.keys(s.units).length}, techs ${s.players.map((p) => p.techs.length).join(' ')}`,
       `\n  eras every tenth of the match ${eras.join(' ')}, wars ${wars}, captures ${captures}`,
+      `\n  cities every tenth of the match ${spread.join(' ')}`,
       `\n  units made: ${list(made)}`,
       `\n  news: ${list(news)}`,
       `\n  wonders ${s.players.map((p) => Object.values(s.wonders).filter((w) => w.seat === p.seat).length).join(' ')}, buildings per city ${cities.map((c) => Math.round(c.reduce((a, x) => a + x.buildings.length, 0) / (c.length || 1))).join(' ')}, routes ${cities.map((c) => c.filter((x) => x.route).length).join(' ')}, gold ${s.players.map((p) => Math.round(p.gold)).join(' ')}, moods ${JSON.stringify(moods)}`,

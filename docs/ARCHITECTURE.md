@@ -27,7 +27,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
 - `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
-- Bots get a `View` and return actions, like a player's app.
+- Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
@@ -48,6 +48,13 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. It lowers the sharpness by itself when frames come too slowly, draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
+
+## Bots
+- `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
+- `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
+- Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
+- A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
+- Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
 ## Who may play
 - Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
@@ -119,5 +126,5 @@ GitHub stops daily workflows after 60 days without a change to the repository. B
 Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.
 
 ## Limits of the free plan
-- Measured on Cloudflare on 2026-12-24 with a 150-turn match of five bots: ending a turn took up to 31 milliseconds of computing time and nothing was cut off, so the 10-millisecond limit in some of Cloudflare's pages does not apply to a match. The player waited 0.12 seconds for a typical new turn and 0.33 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier.
+- Measured on Cloudflare on 2026-12-24 with a 150-turn Quick match of five Hard bots: every turn finished and nothing was cut off. Ending a turn took up to 0.23 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.21 seconds for a typical new turn and 0.48 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

@@ -24,7 +24,8 @@
     "web-check": "node tools/web-check.mjs",
     "combat-check": "node tools/combat-check.ts",
     "audio": "node tools/audio/build.ts",
-    "simulate": "node tools/simulate.ts"
+    "simulate": "node tools/simulate.ts",
+    "duel": "node tools/duel.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
