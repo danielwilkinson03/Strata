@@ -173,7 +173,10 @@ try {
       const jobs = rows.filter({ hasText: 'room for' }).first();
       // Enough soldiers that no rival can simply walk in.
       const soldiers = now.units.filter((u) => u.owner === now.seat && u.type !== 'settler').length;
-      const soldier = rows.filter({ hasText: /strength \d/ }).last();
+      const soldier = rows.filter({ hasText: /strength \d/i }).last();
+      // One of these is sent to work alone later on.
+      const helper = now.units.some((u) => u.owner === now.seat && ['worker', 'scout'].includes(u.type));
+      const worker = rows.filter({ hasText: 'Worker' }).first();
       // The one that takes the fewest turns, because rivals race for the same wonders.
       const offered = page.locator('.sheet [data-kind=wonder]');
       const waits = (await offered.allTextContents()).map((t) =>
@@ -191,16 +194,18 @@ try {
           : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
             ? wonder
             : next === 'Choose production'
-              ? soldiers < city * 3 && (await soldier.count())
-                ? soldier
-                : (await jobs.count())
-                  ? jobs
-                  : rows.first()
+              ? turn > 50 && !helper && (await worker.count())
+                ? worker
+                : soldiers < city * 3 && (await soldier.count())
+                  ? soldier
+                  : (await jobs.count())
+                    ? jobs
+                    : rows.first()
               : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
-    // Send settlers to the nearest free land, and found a city there.
+    // Soldiers dig in. Settlers go to the nearest free land, and found a city there.
     await page.evaluate(async () => {
       const { view, send } = window.strataTest;
       const v = view();
@@ -219,7 +224,10 @@ try {
         .filter(({ i }) => [1, -1, width, -width].some((d) => v.tiles[i + d] === null))
         .sort((a, b) => gap(a.i, scout?.at ?? 0) - gap(b.i, scout?.at ?? 0))[0];
       if (scout && edge) await send({ type: 'order', unit: scout.id, order: { do: 'move', to: edge.i } });
-      for (const u of v.units.filter((x) => x.owner === v.seat && x.type === 'settler' && !x.order)) {
+      const idle = v.units.filter((x) => x.owner === v.seat && !x.order);
+      for (const u of idle.filter((x) => x.type !== 'settler' && x.type !== 'scout'))
+        await send({ type: 'order', unit: u.id, order: { do: 'fortify' } });
+      for (const u of idle.filter((x) => x.type === 'settler')) {
         const near = v.cities.some((c) => gap(c.at, u.at) < 5);
         if (!near && (await send({ type: 'order', unit: u.id, order: { do: 'found' } }))) continue;
         const free = v.tiles
