@@ -22,7 +22,7 @@ import units_later as S
 import units_later_mounted as LQ
 from dress_common import show  # noqa: F401 (used by build.py)
 from early_common import R, UP
-from kit import V, ball, blob, box, lathe, loft, plate, tube
+from kit import V, ball, blob, box, custom, lathe, loft, plate, tube
 from later_common import coat, flash_shape
 
 BLACK = "#17100c"
@@ -35,7 +35,20 @@ def dhoti(mat=None, low=0.42):
     mat = mat or M.linen(WHITE)
     D.baggy(mat, 0.13, 0.15)
     D.kilt(mat, 0.72, 1.1)
-    plate([(-0.05, 0), (0.05, 0), (0.09, -0.3), (0.06, low - 1.08), (-0.06, low - 1.08), (-0.09, -0.3)], 0.024, mat, "hips", (0, -0.165, 1.08), up=(0, 0.12, 1), bevel=0)
+    # The gathered end hangs over the front, and straight down below the wrap.
+    n, rows = 5, 8
+    across = [i / (n - 1) * 2 - 1 for i in range(n)]
+    heights = [1.08 + (low - 1.08) * j / (rows - 1) for j in range(rows)]
+    front = custom(
+        [(u * (0.05 + 0.04 * min(1, (1.08 - z) / 0.3)), -0.15, z) for z in heights for u in across],
+        [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(rows - 1) for i in range(n - 1)],
+        mat, "hips", True, facing=(0, -1, 0),
+    )
+    D.over(front, (0, -1, 0), 0.03)
+    corners = front.data.vertices
+    for i in range(n, n * rows):
+        corners[i].co.y = min(corners[i].co.y, corners[i - n].co.y)
+    E.lined(front)
 
 
 def ornaments():
@@ -80,9 +93,9 @@ def worker(name):
     box((0.05, 0.09, 0.06), top, M.iron("#7d8288"), "tool.R", 0.01)
     plate([(-0.09, 0), (0.09, 0), (0.1, 0.25), (-0.1, 0.25)], 0.02, M.iron("#7d8288"), "tool.R", top + V((0, -0.04, 0)), up=(0, -1, -0.42), bevel=0.005)
     basket = M.surface("basket", "#a87f45", 0.9, pattern="weave", scale=5, bump=0.9)
+    D.strap([(0.12, 0.13, 1.4), (0.15, 0.0, 1.5), (0.1, -0.14, 1.42), (-0.05, -0.16, 1.26), (-0.17, -0.03, 1.13), (-0.1, 0.13, 1.14)], 0.018, basket)
     lathe([(0, 0), (0.12, 0.01), (0.19, 0.2), (0.2, 0.2), (0.2, 0.23), (0.16, 0.23), (0.13, 0.14), (0, 0.14)], basket, "chest", 12, (0, 0.28, 1.14))
     blob((0.15, 0.15, 0.09), (0, 0.28, 1.35), M.surface("earth", "#7d5234", 0.95, scale=4), "chest", 2, 0.35, 2.2, 3)
-    tube([(0.17, 0.12, 1.46), (0.15, -0.05, 1.52), (0.02, -0.19, 1.32), (-0.15, -0.02, 1.16), (-0.12, 0.16, 1.18)], 0.016, basket, "chest", 5)
     F.worker_moves(name)
 
 

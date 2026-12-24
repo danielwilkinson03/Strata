@@ -56,7 +56,7 @@ def scout(name):
     D.beard(BLACK)
     E.tunic(M.linen("#e8dcc0"), 0.5, 1.2, None)
     # A striped cloak open at the front, a headcloth held by a cord, and a sash.
-    P.cloak(M.main_cloth(), 0.42)
+    D.cloak(M.main_cloth(), 0.42)
     for k in (-1, 1):
         plate([(-0.075, 0), (0.075, 0), (0.1, -0.75), (-0.09, -0.75)], 0.022, M.main_cloth(), ["chest", "hips"], (k * 0.17, -0.125, 1.49), (1, k * 0.7, 0), (0, 0.13, 1), 0)
     D.band(M.trim_cloth(), 1.03, 1.11, 1.12)
@@ -86,9 +86,9 @@ def worker(name):
     plate([(-0.045, 0), (0.045, 0), (0.085, 0.36), (-0.085, 0.36)], 0.028, wood, "tool.R", top, up=(0, -1, -0.5), bevel=0.006)
     tube([top + V((0, -0.16, -0.08)), R + UP * 0.36], 0.012, M.linen("#d2c092"), "tool.R", 5)
     basket = M.surface("basket", "#b48b4a", 0.9, pattern="weave", scale=5, bump=0.9)
+    D.strap([(0.12, 0.13, 1.4), (0.15, 0.0, 1.5), (0.1, -0.14, 1.42), (-0.05, -0.16, 1.26), (-0.17, -0.03, 1.13), (-0.1, 0.13, 1.14)], 0.018, basket)
     lathe([(0, 0), (0.15, 0.02), (0.18, 0.22), (0.19, 0.22), (0.19, 0.25), (0.15, 0.25), (0.13, 0.16), (0, 0.16)], basket, "chest", 12, (0, 0.27, 1.12))
     blob((0.14, 0.14, 0.09), (0, 0.27, 1.36), M.surface("clay", "#9a6a46", 0.9, scale=4), "chest", 2, 0.35, 2.2, 3)
-    tube([(0.17, 0.12, 1.46), (0.15, -0.05, 1.52), (0.02, -0.19, 1.32), (-0.15, -0.02, 1.16), (-0.12, 0.16, 1.18)], 0.016, basket, "chest", 5)
     F.worker_moves(name)
 
 
@@ -234,8 +234,8 @@ def crossbowman(name):
 def musketeer(name):
     P.body(0, legs=M.linen("#c9b98e"), boots=M.leather("#c49a3f"), sleeves=M.main_cloth(), hair=BLACK)
     # A long coat with its front corners tucked up into the sash, over wide trousers.
-    E.tunic(M.main_cloth(), 0.42, 1.3, None, 1.04)
-    D.baggy(M.linen("#5a78a0"), 0.155, 0.35)
+    E.tunic(M.main_cloth(), 0.42, 1.5, None, 1.04)
+    D.baggy(M.linen("#5a78a0"), 0.12, 0.35)
     for k in (-1, 1):
         plate([(0, 0), (k * 0.17, 0), (k * 0.2, -0.3), (k * 0.1, -0.48)], 0.022, M.linen("#e8d9b0"), "hips", (k * 0.02, -0.19, 1.06), (1, k * 0.35, 0), (0, 0.2, 1), 0)
     for i in range(5):
@@ -274,7 +274,7 @@ def rifleman(name):
         loft([((k * 0.13, -0.035, 1.17), 0.075, 0.135), ((k * 0.135, -0.03, 1.32), 0.09, 0.152), ((k * 0.13, -0.01, 1.45), 0.105, 0.135), ((k * 0.09, 0, 1.52), 0.06, 0.09)], M.main_cloth(), "chest", 10)
         tube([(k * 0.06, -0.1, 1.51), (k * 0.055, -0.175, 1.38), (k * 0.07, -0.17, 1.18), (k * 0.16, -0.14, 1.165)], 0.014, M.gold(), "chest", 5)
         ball((0.085, 0.09, 0.08), (k * 0.225, 0, 1.445), M.main_cloth(), f"upper.{'R' if k < 0 else 'L'}", 1)
-    P.cloak(M.main_cloth(), 1.16)
+    D.cloak(M.main_cloth(), 1.16)
     D.band(M.surface("red sash", "#a32a20", 0.9, pattern="weave", scale=8), 1.02, 1.15, 1.16)
     for x in (-0.11, 0.11):
         S.pouch((0.1, 0.06, 0.1), (x, -0.175, 1.04), M.leather("#33211a"))
@@ -337,7 +337,7 @@ def horseman(name):
         D.baggy(M.linen("#c98f4a"), 0.12, 0.5)
         P.cuirass(D.scale_armour("#b08a3e", 0.85, 0.4, "#5a3a22", 8), girth=1.14)
         persian_cap(M.linen("#d8b878"))
-        P.cloak(M.main_cloth(), 0.85)
+        D.cloak(M.main_cloth(), 0.85)
         E.quiver()
         E.spear(-0.85, 1.35, 0.3, thick=0.022)
 
@@ -379,7 +379,7 @@ def cavalry(name):
             tube([(-0.13 + i * 0.01, -0.135, z), (0, -0.172, z - 0.01), (0.13 - i * 0.01, -0.135, z)], 0.013, M.trim_cloth(), "chest", 4)
         fez()
         D.moustache(BLACK, 0.09, -0.01, 0.018)
-        P.cloak(M.trim_cloth(), 0.95)
+        D.cloak(M.trim_cloth(), 0.95)
         D.band(M.trim_cloth(), 1.03, 1.12, 1.16)
         tube([(0.21, 0.0, 1.06), (0.27, 0.16, 0.8), (0.29, 0.36, 0.62)], [0.03, 0.028, 0.02], M.leather("#3f2616"), "hips", 6)
         D.sabre(0.8, 0.2, 0.034)

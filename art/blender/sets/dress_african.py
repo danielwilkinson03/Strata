@@ -85,9 +85,9 @@ def worker(name):
     # A short-handled hoe with a broad iron blade, and a basket.
     tube([R - UP * 0.2, R + UP * 0.5, R + UP * 0.62 + V((0, -0.06, 0))], [0.024, 0.026, 0.03], M.wood("#8a6238"), "tool.R", 7)
     plate([(-0.04, 0), (0.04, 0), (0.12, 0.16), (0.07, 0.3), (-0.07, 0.3), (-0.12, 0.16)], 0.02, M.iron("#7d8288"), "tool.R", R + UP * 0.61 + V((0, -0.05, 0)), up=(0, -1, -0.6), bevel=0.005)
+    D.strap([(0.12, 0.13, 1.4), (0.15, 0.0, 1.5), (0.1, -0.14, 1.42), (-0.05, -0.16, 1.26), (-0.17, -0.03, 1.13), (-0.1, 0.13, 1.14)], 0.018, M.leather("#6a4527"))
     lathe([(0, 0), (0.13, 0.02), (0.19, 0.26), (0.2, 0.26), (0.2, 0.29), (0.16, 0.29), (0.14, 0.19), (0, 0.19)], reeds(), "chest", 12, (0, 0.29, 1.1))
     ball((0.15, 0.15, 0.07), (0, 0.29, 1.34), M.surface("grain", "#d9b24c", 0.9, pattern="hammered", scale=9), "chest", 2)
-    tube([(0.17, 0.12, 1.46), (0.15, -0.05, 1.53), (0.02, -0.17, 1.33), (-0.16, -0.02, 1.16), (-0.12, 0.16, 1.18)], 0.016, M.leather("#6a4527"), "chest", 5)
     F.worker_moves(name)
 
 
@@ -310,7 +310,7 @@ def horseman(name):
         D.band(M.leather("#6a3a20"), 1.05, 1.11, 1.2)
         D.turban(M.linen(WHITE), M.trim_cloth(), 1.1)
         D.curtain(M.linen(WHITE), 1.56, 60, 0.17, 1.8)
-        P.cloak(M.trim_cloth(), 0.8)
+        D.cloak(M.trim_cloth(), 0.8)
         for z in (0.95, 0.6):
             tube([R + UP * z, R + UP * (z + 0.03)], 0.035, M.bronze(), "tool.R", 7)
         E.spear(-0.85, 1.35, 0.4, thick=0.022)
@@ -355,7 +355,7 @@ def cavalry(name):
         # A cape cut into points, over the shoulders.
         velvet = M.main_cloth()
         loft([((0, 0, 1.27), 0.32, 0.225), ((0, 0, 1.41), 0.27, 0.19), ((0, 0, 1.5), 0.17, 0.14), ((0, 0, 1.55), 0.08, 0.085)], velvet, "chest", 16)
-        P.cloak(velvet, 0.85)
+        D.cloak(velvet, 0.85)
         for x, y in D.spin(9):
             plate([(-0.05, 0), (0.05, 0), (0, -0.17)], 0.02, M.trim_cloth(), "chest", (x * 0.305, y * 0.215, 1.3), (-y, x, 0), (-x * 0.2, -y * 0.2, 1), 0)
         D.band(M.leather("#5a3018"), 1.04, 1.12, 1.16)

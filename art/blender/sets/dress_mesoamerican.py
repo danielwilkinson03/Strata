@@ -149,7 +149,7 @@ def warrior(name):
     D.sandals(M.leather("#8a5a30"))
     D.band(M.trim_cloth(), 1.04, 1.11, 1.17)
     # A cloak tied at the shoulder, jade beads and a crown of feathers.
-    P.cloak(M.main_cloth(), 0.62)
+    D.cloak(M.main_cloth(), 0.62)
     tube([(0.18, 0.08, 1.5), (0.08, -0.1, 1.5), (-0.08, -0.1, 1.5), (-0.18, 0.08, 1.5)], 0.035, M.main_cloth(), "chest", 6)
     D.necklace(M.surface("jade", "#3f9a78", 0.35), 0.11, 9, 1.47)
     D.armlets(M.gold(), 0.45, 0.55)
@@ -258,7 +258,7 @@ def pikeman(name):
     D.sandals(M.leather("#8a5a30"))
     D.band(M.trim_cloth(), 1.05, 1.12, 1.2)
     lathe([(0, 0.025), (0.075, 0.018), (0.08, 0)], M.bronze("#c99a55"), "chest", 16, (0, -0.175, 1.33), (0, -1, 0))
-    P.cloak(M.main_cloth(), 0.7)
+    D.cloak(M.main_cloth(), 0.7)
     P.bracers(M.leather("#8a5a30"))
     for s, _ in D.SIDES:
         x = P.RIG[f"shin.{s}"][2][0]
@@ -296,7 +296,6 @@ def musketeer(name):
     P.body(SKIN, legs=M.skin(SKIN), boots=M.skin(SKIN), bare_arms=True, hair=BLACK)
     checked_tunic(0.64)
     D.sandals(M.leather("#8a5a30"))
-    P.cloak(M.main_cloth(), 0.6)
     D.band(M.trim_cloth(), 1.05, 1.12, 1.2)
     # A headband wound many times, with a fringe and two upright feathers.
     for i in range(3):
@@ -306,6 +305,7 @@ def musketeer(name):
         D.feather((k * 0.02, -0.12, 1.89), (k * 0.25, 0.1, 1), 0.2, 0.026, (M.linen(WHITE), E.dark())[k > 0])
         lathe([(0, 0.03), (0.04, 0.024), (0.042, 0)], M.gold(), "head", 12, (k * 0.125, -0.02, 1.69), (k, 0, 0))
     D.bandolier(M.leather("#5a3018"), M.wood("#b08a55"), 1, 6, (0.04, 0.04, 0.08), 1.1)
+    D.cloak(M.main_cloth(), 0.6)
     tube([(0.2, 0.0, 1.05), (0.27, 0.2, 0.75)], [0.03, 0.02], M.leather("#3f2616"), "hips", 6)
     F.musket()
     F.burst(R + V((0, -0.035, 0.98)), "flash")
@@ -386,7 +386,7 @@ def horseman(name):
         loincloth()
         cotton_armour(0.86, 1.08)
         D.band(M.trim_cloth(), 1.04, 1.12, 1.18)
-        P.cloak(M.main_cloth(), 0.8)
+        D.cloak(M.main_cloth(), 0.8)
         tube([(0.18, 0.08, 1.5), (0.08, -0.12, 1.5), (-0.08, -0.12, 1.5), (-0.18, 0.08, 1.5)], 0.038, M.main_cloth(), "chest", 6)
         D.headband(M.trim_cloth(), 1.8, 0.045)
         D.feather_fan([M.main_cloth(), M.trim_cloth()], 5, 40, 0.26, 0.038, 1.85, 0.07)
@@ -409,7 +409,7 @@ def knight(name):
         lathe([(0, 0.025), (0.07, 0.018), (0.075, 0)], M.gold(), "chest", 16, (0, -0.19, 1.33), (0, -1, 0))
         D.band(M.trim_cloth(), 1.04, 1.12, 1.27)
         E.collar(M.trim_cloth(), 0.2, 1.45)
-        P.cloak(M.main_cloth(), 0.8)
+        D.cloak(M.main_cloth(), 0.8)
         inca_helmet(M.gold())
         P.bracers(M.bronze())
         c, stripe = D.tall_shield([(-0.27, 0.25), (0, 0.255), (0.27, 0.25)], None, 0.35, M.bronze(), at=(0.03, -0.1, 0.0))

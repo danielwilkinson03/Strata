@@ -45,7 +45,7 @@ def long_hair(colour):
 def cloak(mat=None, length=0.5):
     """A thick cloak pinned at the right shoulder."""
     mat = mat or M.main_cloth()
-    P.cloak(mat, length)
+    D.cloak(mat, length)
     loft([((0, 0.01, 1.39), 0.285, 0.2), ((0, 0.01, 1.47), 0.24, 0.175), ((0, 0.01, 1.53), 0.13, 0.125), ((0, 0.0, 1.57), 0.072, 0.078)], mat, ["chest"], 14, caps=False)
     ball((0.034, 0.02, 0.034), (-0.1, -0.185, 1.44), M.gold(), "chest", 1)
 
@@ -155,7 +155,7 @@ def swordsman(name):
     loft([((0, 0, 1.38), 0.262, 0.182), ((0, 0, 1.46), 0.235, 0.165), ((0, 0, 1.53), 0.12, 0.12), ((0, 0, 1.55), 0.09, 0.09)], mail, "chest", 14, power=2.4)
     box((0.12, 0.02, 0.025), (0, -0.182, 1.41), bronze, "chest", 0.005)
     D.band(M.leather("#4b2f1c"), 1.03, 1.1, 1.24)
-    P.cloak(M.main_cloth(), 0.6)
+    D.cloak(M.main_cloth(), 0.6)
     long_hair(FAIR)
     D.moustache(FAIR, 0.09, 0.05, 0.02)
     torc()

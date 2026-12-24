@@ -6,11 +6,13 @@ So a unit moves and fights alike in every country, and only its looks differ.
 import math
 
 import early_common as E
+import kit
 import materials as M
 import people as P
 import units_later as S
 from early_common import L, R, UP
 from kit import V, ball, box, custom, euler, lathe, loft, plate, tube
+from mathutils.bvhtree import BVHTree
 
 SIDES = (("R", -1), ("L", 1))
 
@@ -18,6 +20,57 @@ SIDES = (("R", -1), ("L", 1))
 def spin(n, start=0.0):
     """n directions round the body, as (sideways, forwards) with forwards along -Y."""
     return [(math.sin(a), -math.cos(a)) for a in (start + math.tau * i / n for i in range(n))]
+
+
+# ---- Lying on what is worn beneath ----
+
+
+def _worn(but=None):
+    """Everything made so far that is part of the body, or worn on it. Arms, head and what is held do not count."""
+    trees = []
+    for o in kit._parts:
+        if o is not but and o["bones"] and all(b.split(".")[0] in ("chest", "hips", "thigh") for b in o["bones"].split(",")):
+            trees.append(BVHTree.FromPolygons([v.co for v in o.data.vertices], [p.vertices for p in o.data.polygons]))
+    return trees
+
+
+def _outside(trees, start, way):
+    """The furthest point along a line out of the body that something still covers."""
+    hits = [t.ray_cast(start + way, -way, 1.0)[0] for t in trees]
+    return max((h for h in hits if h), key=lambda h: (h - start).dot(way), default=None)
+
+
+def strap(points, thick, mat, sides=5):
+    """A strap that lies on the clothes. It only needs to know roughly where to go, so make it after the clothes and
+    before anything that is carried on the back."""
+    trees, path = _worn(), []
+    points = [V(p) for p in points]
+    for a, b in zip(points, points[1:]):
+        path += [a.lerp(b, i / 4) for i in range(4)]
+    path.append(points[-1])
+    for i, p in enumerate(path):
+        middle = V((0, 0, min(p.z, 1.4)))
+        way = (p - middle).normalized()
+        on = _outside(trees, middle, way)
+        path[i] = (on or p) + way * thick * 0.4
+    return tube(path, thick, mat, "chest", sides)
+
+
+def over(sheet, way, gap=0.03, reach=0.03):
+    """Moves a hanging cloth outwards wherever something beneath would come through it."""
+    trees, way = _worn(sheet), V(way)
+    for v in sheet.data.vertices:
+        for x in (-reach, 0, reach):
+            for z in (-reach, 0, reach):
+                on = _outside(trees, v.co + V((x, 0, z)), way)
+                if on:
+                    v.co += way * max(0, (on - v.co).dot(way) + gap)
+    return sheet
+
+
+def cloak(mat, length):
+    """A cloak that hangs over whatever is worn. Make it after everything beneath it."""
+    return over(P.cloak(mat, length), (0, 1, 0))
 
 
 # ---- Round the body ----
@@ -130,7 +183,7 @@ def bandolier(belt, load, side=1, n=6, big=(0.05, 0.035, 0.06), g=1.0):
     """A belt over one shoulder, with cartridges, pouches or charges along it."""
     line = [V((side * 0.17, -0.05, 1.5)), V((side * 0.1, -0.155 * g, 1.38)), V((-side * 0.02, -0.178 * g, 1.25)), V((-side * 0.15, -0.13 * g, 1.1))]
     tube(line, 0.026, belt, "chest", 6)
-    tube([(side * 0.17, 0.0, 1.52), (side * 0.06, 0.15 * g, 1.36), (-side * 0.13, 0.13 * g, 1.12)], 0.024, belt, "chest", 5)
+    strap([line[0], (side * 0.16, 0.05, 1.5), (side * 0.06, 0.15, 1.36), (-side * 0.1, 0.13, 1.18), (-side * 0.18, 0.02, 1.1), line[-1]], 0.024, belt)
     for i in range(n):
         u = 0.35 + 2.3 * i / (n - 1)
         j = min(2, int(u))
