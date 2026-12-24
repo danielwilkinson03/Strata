@@ -93,6 +93,10 @@ describe('sound effects', () => {
     expect(cuesFor(before, viewFor(state, 1))).toEqual(['defeat']);
     expect(cuesFor(over, viewFor(state, 0))).toEqual([]);
   });
+  it("celebrates your own wonder, not a rival's", () => {
+    expect(news([{ type: 'wonder-built', wonder: 'petra', seat: 0 }])).toEqual(['new-turn', 'triumph']);
+    expect(news([{ type: 'wonder-built', wonder: 'petra', seat: 1 }])).toEqual(['new-turn']);
+  });
   it('makes no sound for what rivals plan or do out of sight', () => {
     const state = newMatch(5, 3);
     playTo(state, 30);

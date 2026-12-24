@@ -1,4 +1,4 @@
-import { BUILDINGS } from './content/buildings.ts';
+import { cityDefence } from './cities.ts';
 import { terrainDef } from './content/terrain.ts';
 import { UNITS } from './content/units.ts';
 import type { Rng } from './rng.ts';
@@ -37,8 +37,7 @@ export function cityStrength(state: GameState, c: City): number {
       .filter(isMilitary)
       .map((u) => unitStrength(state, u, false)),
   );
-  const walls = c.buildings.reduce((sum, b) => sum + (BUILDINGS[b].defence ?? 0), 0);
-  return 12 + 6 * eraOf(techsOf(state, c.owner)) + c.size + walls + garrison * 0.5;
+  return 12 + 6 * eraOf(techsOf(state, c.owner)) + c.size + cityDefence(state, c) + garrison * 0.5;
 }
 
 /** The enemy a seat would hit on this tile: a city first, then its best defender. */
