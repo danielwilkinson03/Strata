@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 25
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
+      # Otherwise the two tools below look for the phone in different places.
+      ANDROID_AVD_HOME: /tmp/phones
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,6 +41,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7_pro
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
@@ -55,6 +58,8 @@ jobs:
       - name: Wait for the phone
         timeout-minutes: 6
         run: |
+          sleep 5
+          pgrep -f qemu-system > /dev/null || { cat emulator.log; exit 1; }
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
       - run: npm run widget-check -- packages/app/android/app/build/outputs/apk/debug/app-debug.apk
@@ -62,11 +67,14 @@ jobs:
         # In the log itself, because Claude can read the log but cannot download the pictures.
         if: always()
         run: |
+          shopt -s nullglob
           for picture in shots/widget-*.png; do
             python3 -c 'import PIL' 2>/dev/null || pip install -q --break-system-packages pillow
             python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); i.thumbnail((720, 1600)); i.save("small.jpg", quality=60)' "$picture"
             echo "PICTURE $(basename "$picture")"; xxd -p small.jpg; echo "END PICTURE"
           done
+      - run: tail -40 emulator.log
+        if: failure()
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: widget-screenshots, path: shots, retention-days: 14 }
