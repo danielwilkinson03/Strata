@@ -122,4 +122,14 @@ export class PeopleObject extends DurableObject<Env> {
     if (row) this.tellBackups();
     return row?.uid ?? null;
   }
+
+  /** Notes who uses a phone now. Returns the player it belonged to before, if that was someone else. */
+  claimPhone(phone: string, uid: string): string | null {
+    const { sql } = this.ctx.storage;
+    sql.exec('CREATE TABLE IF NOT EXISTS phones (id TEXT PRIMARY KEY, uid TEXT NOT NULL)');
+    const before = sql.exec<{ uid: string }>('SELECT uid FROM phones WHERE id = ?', phone).toArray()[0]?.uid;
+    if (before === uid) return null;
+    sql.exec('INSERT OR REPLACE INTO phones VALUES (?, ?)', phone, uid);
+    return before ?? null;
+  }
 }
