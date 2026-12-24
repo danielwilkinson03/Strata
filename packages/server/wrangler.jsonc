@@ -6,11 +6,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "MATCHES", "class_name": "MatchObject" },
-      { "name": "USERS", "class_name": "UserObject" }
+      { "name": "USERS", "class_name": "UserObject" },
+      { "name": "PEOPLE", "class_name": "PeopleObject" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject", "PeopleObject"] }],
   "observability": { "enabled": true },
-  // Sign-in stays switched off until FIREBASE_PROJECT_ID is set. DEV_AUTH must never appear in this file.
-  "vars": { "FIREBASE_PROJECT_ID": "" }
+  // The release fills these in. Without FIREBASE_PROJECT_ID nobody can sign in. OWNER_EMAIL is a secret, and
+  // DEV_AUTH must never appear in this file.
+  "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "" }
 }

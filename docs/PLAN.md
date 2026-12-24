@@ -16,6 +16,8 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Two archers shoot each other | Both shots land, even if both units are lost. |
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
+| A player leaves a running match | A bot plays for them from that turn on, so nobody waits 12 hours for them. They can come back from the next turn. If everyone leaves, the match waits. |
+| Who may play online | Anyone who joins a match with its code is added to the friends list. Only Daniel can see the list or remove someone. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
 | More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
@@ -25,8 +27,13 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 
 Rules engine, four speeds, bots, saved matches, server, first playable app, Android build and automatic checks.
 
-## Done since
-- Piece 2, history and technology: 96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source. The stories are in `content/`. Piece 7 shows them on screen. Pieces 3 and 4 give the newer technologies something to unlock.
+## Done: piece 1, going online
+
+Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
+
+## Done: piece 2, history and technology
+
+96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source. Pieces 3 and 4 give the newer technologies something to unlock.
 
 ## Wave 1: can all start now, side by side
 
@@ -34,7 +41,6 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Mostly touches |
 | --- | --- | --- | --- |
-| 1 | Going online | Google sign-in, an invited-friends list, automatic server deployment, create and join screens for online matches, reconnecting | `packages/server`, `packages/app/src/online` |
 | 3 | Cities and wonders | Real landmarks as wonders, more buildings, specialists, buying with gold, happiness, trade routes | `content/buildings.ts`, new `content/wonders.ts`, `turn/economy.ts` |
 | 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
