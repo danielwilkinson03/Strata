@@ -55,13 +55,19 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   },
 };
 
+/** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */
+export class NewerSave extends Error {
+  constructor(version: number) {
+    super(`This match was saved by a newer version of the game (${version})`);
+  }
+}
+
 export const serialize = (state: GameState): string => JSON.stringify(state);
 
 export function deserialize(json: string): GameState {
   let saved = JSON.parse(json) as Saved;
   if (!Number.isInteger(saved?.version)) throw new Error('This is not a saved match');
-  if (saved.version > SAVE_VERSION)
-    throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
+  if (saved.version > SAVE_VERSION) throw new NewerSave(saved.version);
   const upgraded = saved.version < SAVE_VERSION;
   while (saved.version < SAVE_VERSION) {
     const step = MIGRATIONS[saved.version];
