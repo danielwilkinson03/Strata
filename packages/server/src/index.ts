@@ -9,7 +9,7 @@ import {
   secureRng,
   VICTORY_IDS,
 } from '@strata/engine';
-import { cleanName, isCiv, isNightLength, isSpeed, parseHoliday, sameHoliday } from '@strata/match';
+import { cleanName, isCiv, isSpeed, parseHoliday, sameHoliday } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
@@ -171,11 +171,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (result.ok && !update) await user.removeMatch(id);
     return result.ok ? json({ ok: true }) : fail(result.error, STATUS[result.error] ?? 409);
   }
-  if (verb === 'night') {
-    const { minutes } = body;
-    if (minutes !== null && !isNightLength(minutes)) return fail('bad-request', 400);
-    return answer(await match.setNight(uid, minutes));
-  }
+  if (verb === 'night') return answer(await match.setNight(uid, { id: body.id, change: body.change }));
   if (verb === 'act')
     return answer(await match.act(uid, { id: body.id, turn: body.turn, action: body.action }));
   return fail('not-found', 404);

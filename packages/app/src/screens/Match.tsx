@@ -1,5 +1,5 @@
 import type { Action } from '@strata/engine';
-import type { Update } from '@strata/match';
+import type { NightChange, Update } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Client, ClientError, Reply } from '../client/client.ts';
 import { untilText } from '../online/days.ts';
@@ -32,7 +32,8 @@ export function Match(props: { client: Client; id: string; onLeave: () => void; 
     const before = nightBefore.current;
     nightBefore.current = night;
     // Opening a match is not news about it.
-    const news = before === undefined ? null : nightNews(before, night);
+    const over = update.kind === 'match' && !!update.view.ending;
+    const news = before === undefined || over ? null : nightNews(before, night);
     if (news) setMessage(news);
   }, [update, night]);
 
@@ -54,7 +55,7 @@ export function Match(props: { client: Client; id: string; onLeave: () => void; 
     if (!reply.ok) setMessage(ERRORS[reply.error]);
   };
   const setNight = client.night
-    ? (minutes: number | null) => void client.night!(id, minutes).then(report)
+    ? (change: NightChange) => void client.night!(id, change).then(report)
     : undefined;
   const mine = update?.kind === 'match' && !update.view.ending ? update.view.seat : null;
   const holiday =

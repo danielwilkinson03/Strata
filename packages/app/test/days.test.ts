@@ -24,7 +24,7 @@ describe('days away', () => {
 });
 
 it('tells players when a match night begins and ends', () => {
-  const night = { minutes: 5, on: false, agreed: [0], asked: [1], until: 0 };
+  const night = { id: 'x', minutes: 5, on: false, agreed: [0], asked: [1], until: 0 };
   expect(nightNews(null, night)).toBeNull();
   expect(nightNews(night, { ...night, on: true })).toContain('5 minutes');
   expect(nightNews({ ...night, on: true }, null)).toContain('12 hours');

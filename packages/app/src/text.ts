@@ -393,6 +393,7 @@ export const ERRORS: Record<ClientError, string> = {
   'country-taken': 'Someone already picked that country.',
   'too-many': 'That is more than one turn can hold. You can still end your turn.',
   'night-on': 'A match night is already on. End it first to choose another length.',
+  'night-gone': 'That match night is no longer on offer.',
   'sign-in-needed': 'Please sign in again.',
   'not-invited': 'You need a match code from a friend to play online.',
   'update-needed': 'This version of the game is out of date. Please get the newest one.',

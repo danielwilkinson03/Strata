@@ -1,5 +1,5 @@
 import type { Action, CivId, Difficulty, SpeedId, VictoryId, World } from '@strata/engine';
-import type { Holiday, RoomError, Summary, Update } from '@strata/match';
+import type { Holiday, NightChange, RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
   RoomError | 'sign-in-needed' | 'not-invited' | 'update-needed' | 'server-error' | 'offline';
@@ -23,10 +23,9 @@ export interface Client {
   start(id: string): Promise<Reply>;
   act(id: string, turn: number, action: Action): Promise<Reply>;
   /**
-   * Proposes or agrees to a match night with turns of this many minutes. Null turns it down or ends it. Only
-   * matches with friends have this.
+   * Proposes a match night, agrees to one, or turns it down or ends it. Only matches with friends have this.
    */
-  night?(id: string, minutes: number | null): Promise<Reply>;
+  night?(id: string, change: NightChange): Promise<Reply>;
   /** Sets the days on which a bot plays for this player in all their matches, or clears them. */
   holiday?(holiday: Holiday | null): Promise<Answer<{ holiday: Holiday | null }>>;
   /**

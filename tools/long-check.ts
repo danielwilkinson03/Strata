@@ -146,9 +146,15 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       const all = living.length === PLAYERS.length;
       // Part of the match is a match night, which must survive the crashes like everything else.
       if (all && (turn === every - 2 || turn === every * 3 + 2))
-        for (const who of PLAYERS) {
+        // Either of them can end it.
+        for (const who of turn < every ? PLAYERS : ['ben']) {
+          const change =
+            turn < every
+              ? { do: 'propose', minutes: 30 }
+              : { do: 'stop', night: (await look(who)).night?.id ?? '' };
           const { status } = await server.ask(who, `matches/${id}/night`, {
-            minutes: turn < every ? 30 : null,
+            id: `${who}-night-${turn}`,
+            change,
           });
           if (status !== 200) throw problem(`the match night was answered with ${status}`);
           await refresh();

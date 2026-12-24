@@ -1,8 +1,8 @@
-import { DEFAULT_NIGHT, NIGHT_MINUTES, type NightView } from '@strata/match';
+import { DEFAULT_NIGHT, NIGHT_MINUTES, type NightChange, type NightView } from '@strata/match';
 import { useEffect, useState } from 'react';
 import { plural } from '../text.ts';
 
-export type SetNight = (minutes: number | null) => void;
+export type SetNight = (change: NightChange) => void;
 interface Props {
   night: NightView | null;
   /** The player looking at this. */
@@ -31,10 +31,10 @@ export function NightOffer({ night, names, onNight }: Omit<Props, 'you'>) {
         {plural(night!.minutes, 'minute')} a turn. It starts once everyone agrees.
       </p>
       <div className="pair">
-        <button type="button" onClick={() => onNight(null)}>
+        <button type="button" onClick={() => onNight({ do: 'stop', night: night!.id })}>
           Not now
         </button>
-        <button type="button" className="gold" onClick={() => onNight(night!.minutes)}>
+        <button type="button" className="gold" onClick={() => onNight({ do: 'agree', night: night!.id })}>
           Join in
         </button>
       </div>
@@ -68,7 +68,11 @@ export function NightChoice(props: Props) {
               <button type="button" onClick={() => setSure(false)}>
                 Keep playing
               </button>
-              <button type="button" className="danger" onClick={() => onNight(null)}>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => onNight({ do: 'stop', night: night.id })}
+              >
                 End it
               </button>
             </div>
@@ -90,7 +94,7 @@ export function NightChoice(props: Props) {
             ? `Waiting for ${list(night.asked, names)} to agree.`
             : 'It begins with the match.'}
         </p>
-        <button type="button" className="big quiet" onClick={() => onNight(null)}>
+        <button type="button" className="big quiet" onClick={() => onNight({ do: 'stop', night: night.id })}>
           Call it off
         </button>
       </>
@@ -115,7 +119,7 @@ export function NightChoice(props: Props) {
           </button>
         ))}
       </fieldset>
-      <button type="button" className="big quiet" onClick={() => onNight(minutes)}>
+      <button type="button" className="big quiet" onClick={() => onNight({ do: 'propose', minutes })}>
         Suggest a match night
       </button>
     </>

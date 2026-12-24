@@ -75,7 +75,7 @@ export function onlineClient(server: string, rules: string, token: () => Promise
       return reply.ok ? reply.matches : [];
     },
     leave: (id) => get(`/matches/${id}/leave`, {}),
-    night: (id, minutes) => send(`/matches/${id}/night`, { minutes }),
+    night: (id, change) => send(`/matches/${id}/night`, { id: crypto.randomUUID(), change }),
     holiday: (holiday) => get('/holiday', { holiday }),
     alerts: (change) => get('/alerts', change),
     people: () => get('/people'),

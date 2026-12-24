@@ -222,21 +222,24 @@ describe('the friends list', () => {
 describe('match nights and days away', () => {
   it('starts a match night when both agree, and books the shorter time', async () => {
     const id = await newMatch('nia', 'oli');
-    expect((await call('nia', `/matches/${id}/night`, { minutes: 4 })).error).toBe('bad-request');
+    const night = (who: string, change: object, request = `night-${who}-${JSON.stringify(change).length}`) =>
+      call(who, `/matches/${id}/night`, { id: request, change });
+    const five = { do: 'propose', minutes: 5 };
+    expect((await night('nia', { ...five, minutes: 4 })).error).toBe('bad-request');
     expect((await call('nia', `/matches/${id}/night`, {})).error).toBe('bad-request');
     await admit('eve');
-    expect((await call('eve', `/matches/${id}/night`, { minutes: 5 })).status).toBe(404);
-    expect((await call('nia', `/matches/${id}/night`, { minutes: 5 })).update).toMatchObject({
+    expect((await night('eve', five)).status).toBe(404);
+    expect((await night('nia', five, 'proposal-1')).update).toMatchObject({
       night: { on: false, agreed: [0], asked: [1] },
     });
-    const begun = (await call('oli', `/matches/${id}/night`, { minutes: 5 })).update as MatchUpdate;
+    const begun = (await night('oli', { do: 'agree', night: 'proposal-1' })).update as MatchUpdate;
     expect(begun).toMatchObject({ night: { on: true } });
     expect(begun.deadline! - Date.now()).toBeLessThanOrEqual(5 * 60_000);
     await told(bindings, id);
     await runInDurableObject(bindings.MATCHES.getByName(id), async (_, state) =>
       expect(await state.storage.getAlarm()).toBeLessThanOrEqual(begun.deadline!),
     );
-    expect((await call('nia', `/matches/${id}/night`, { minutes: null })).update).toMatchObject({
+    expect((await night('nia', { do: 'stop', night: 'proposal-1' })).update).toMatchObject({
       night: null,
       deadline: begun.deadline,
     });
@@ -265,10 +268,16 @@ describe('match nights and days away', () => {
       expect((await confirm('rae', id, 1)).error).toBe('away');
     }
     expect((await call('pat', '/matches')).me).toMatchObject({ holiday: null });
+    // One damaged match must not get in the way of the others.
+    const broken = bindings.MATCHES.getByName(three);
+    await runInDurableObject(broken, (_, state) => {
+      state.storage.sql.exec("UPDATE saved SET value = '{' WHERE key = 'state'");
+    });
+    await evictDurableObject(broken);
     expect((await call('rae', '/holiday', { holiday: null })).status).toBe(200);
     await confirm('pat', one, 1);
     expect((await call('pat', `/matches/${one}`)).update).toMatchObject({ away: [], waitingFor: [0, 1] });
-    expect((await call('rae', '/matches')).me).toMatchObject({ holiday: null });
+    expect(await bindings.USERS.getByName('dev:rae').holiday()).toBeNull();
   });
 });
 

@@ -32,12 +32,11 @@ import {
 } from '@strata/engine';
 import {
   type Holiday,
-  isNightLength,
   MISSED_BEFORE_END,
-  NIGHT_CHANGES_PER_TURN,
   NIGHT_OFFER_MS,
   type Night,
   type NightView,
+  parseNightChange,
   sameHoliday,
 } from './night.ts';
 import type { Store } from './store.ts';
@@ -80,21 +79,15 @@ interface Meta {
   idleTurns: number;
   /** The match night that is going on or proposed. */
   night: Night | null;
-  /** How often each account changed the match night this turn. */
-  nightChanges: Record<string, number>;
 }
 
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
-  const saved = JSON.parse(json) as Omit<
-    Meta,
-    'seats' | 'world' | 'bots' | 'wins' | 'night' | 'nightChanges'
-  > & {
+  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world' | 'bots' | 'wins' | 'night'> & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
     night?: Night | null;
-    nightChanges?: Record<string, number>;
     seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
   };
   if (saved.version > META_VERSION) throw new NewerSave(saved.version);
@@ -108,7 +101,6 @@ function readMeta(json: string): Meta {
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
     night: saved.night ?? null,
-    nightChanges: saved.nightChanges ?? {},
     seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false, holiday: s.holiday ?? null })),
   };
 }
@@ -124,7 +116,8 @@ export type RoomError =
   | 'match-full'
   | 'country-taken'
   | 'too-many'
-  | 'night-on';
+  | 'night-on'
+  | 'night-gone';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
 
 export interface Lobby {
@@ -186,6 +179,7 @@ export interface Summary {
 
 const no = (error: RoomError): RoomResult => ({ ok: false, error });
 const OK: RoomResult = { ok: true };
+const isRequestId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 
 export const cleanName = (name: unknown): string | null => {
   if (typeof name !== 'string') return null;
@@ -263,7 +257,8 @@ export class Room {
 
   /**
    * Puts back a match that was lost. Players get the full time for the turn again, because they could not
-   * play while it was gone, and a match night is over. Never replaces a match that is still here: that would undo results.
+   * play while it was gone, and a match night is over. Days away may have changed since, so whoever restores the
+   * match sets them again. Never replaces a match that is still here: that would undo results.
    */
   restore(saved: SavedMatch): void {
     if (this.meta) throw new Error('There is already a match here');
@@ -273,6 +268,7 @@ export class Room {
       if (this.meta.deadline !== null && this.limitMs !== null)
         this.meta.deadline = this.now() + this.limitMs;
       this.meta.night = null;
+      for (const s of this.meta.seats) s.holiday = null;
       if (this.game) this.store.addSnapshot(this.game.turn, serialize(this.game));
     });
   }
@@ -304,7 +300,6 @@ export class Room {
         active: false,
         idleTurns: 0,
         night: null,
-        nightChanges: {},
       };
     });
     return OK;
@@ -378,55 +373,60 @@ export class Room {
     const wasAbsent = this.isAbsent(seat);
     this.change(() => {
       mine.holiday = holiday;
-      if (wasAbsent && !this.isAbsent(seat)) this.noteActive();
+      if (wasAbsent && this.present().includes(seat)) this.noteActive();
       this.arrange();
     });
     return OK;
   }
 
   /**
-   * Proposes or agrees to a match night with turns of this many minutes. It starts once every real player who
-   * is here has agreed. Null turns it down or ends it, which anyone can do. The turn being played then keeps
-   * its time, so that nobody gains time by it, and the next one has 12 hours again.
+   * Proposes a match night, agrees to one, or turns it down or ends it, which anyone can do. It starts once every
+   * real player who is here has agreed. When it ends, the turn being played keeps its time, so that nobody gains
+   * time by it, and the next one has 12 hours again.
    */
-  setNight(uid: string, minutes: number | null): RoomResult {
+  setNight(uid: string, request: { id: unknown; change: unknown }): RoomResult {
     const { meta } = this;
     if (!meta) return no('not-found');
     const seat = this.seatOf(uid);
     if (seat < 0) return no('not-a-member');
-    if (minutes !== null && !isNightLength(minutes)) return no('bad-request');
+    const { id } = request;
+    const change = parseNightChange(request.change);
+    if (!change || !isRequestId(id)) return no('bad-request');
     if (this.limitMs === null) return no('not-allowed');
+    if (this.store.hasAction(seat, id)) return OK;
     this.catchUp();
-    if (this.game?.ending) return no('match-over');
-    if (this.game && !this.game.players[seat]!.alive) return no('eliminated');
-    if (this.isAbsent(seat)) return no('away');
+    const { game } = this;
+    if (game?.ending) return no('match-over');
+    if (game && !game.players[seat]!.alive) return no('eliminated');
+    if (game && this.isAbsent(seat)) return no('away');
     const { night } = meta;
-    if (minutes === null) {
-      if (!night) return OK;
-    } else {
-      if (night?.on) return night.minutes === minutes ? OK : no('night-on');
-      if (night?.minutes === minutes && night.agreed.includes(uid)) return OK;
+    if (change.do === 'propose') {
+      if (night?.on) return no('night-on');
       // Alone against bots there is nobody to hurry.
-      if (this.game && this.present().length < 2) return no('not-allowed');
-    }
-    const changes = meta.nightChanges[uid] ?? 0;
-    if (changes >= NIGHT_CHANGES_PER_TURN) return no('too-many');
+      if (game && this.present().length < 2) return no('not-allowed');
+    } else if (night?.id !== change.night) return no('night-gone');
+    const turn = game?.turn ?? 0;
+    const sent = this.sentBy(seat, turn);
+    if (sent >= ACTIONS_PER_TURN) return no('too-many');
     this.change(() => {
-      meta.nightChanges[uid] = changes + 1;
-      if (minutes === null) meta.night = null;
-      // Another length is a new proposal, so nobody is ever held to one they did not see.
-      else if (night?.minutes === minutes) night.agreed.push(uid);
-      else
+      if (change.do === 'stop') meta.night = null;
+      else if (night && (change.do !== 'propose' || change.minutes === night.minutes)) {
+        if (!night.agreed.includes(uid)) night.agreed.push(uid);
+      } else if (change.do === 'propose')
+        // Another length is a new proposal, so nobody is ever held to one they did not see.
         meta.night = {
-          minutes,
+          id,
+          minutes: change.minutes,
           agreed: [uid],
           on: false,
           until: this.now() + NIGHT_OFFER_MS,
           missed: {},
         };
+      this.store.addAction(seat, id, turn, this.now(), JSON.stringify({ type: 'night', ...change }));
       this.noteActive();
       this.arrange();
     });
+    this.sent.counts.set(seat, sent + 1);
     return OK;
   }
 
@@ -443,11 +443,10 @@ export class Room {
   private isAbsent(seat: number): boolean {
     return this.meta!.seats[seat]!.away || this.onHoliday(seat);
   }
-  /** The real players taking part at the moment. */
+  /** The real players taking part at the moment. Before the match starts, that is everyone in the lobby. */
   private present(): number[] {
-    return this.meta!.seats.flatMap((_, i) =>
-      this.isAbsent(i) || (this.game && !this.game.players[i]!.alive) ? [] : [i],
-    );
+    if (!this.game) return this.meta!.seats.map((_, i) => i);
+    return this.meta!.seats.flatMap((_, i) => (this.isAbsent(i) || !this.game!.players[i]!.alive ? [] : [i]));
   }
   /** How long a turn lasts now. */
   private limit(): number | null {
@@ -530,7 +529,6 @@ export class Room {
   private startClock(): void {
     const meta = this.meta!;
     meta.active = false;
-    meta.nightChanges = {};
     const paused = meta.idleTurns >= IDLE_TURNS_BEFORE_PAUSE || !!this.game?.ending;
     if (paused) meta.night = null;
     this.settleNight();
@@ -558,8 +556,7 @@ export class Room {
     // A bot has their seat. They have to come back first, which is what `join` does.
     if (this.isAbsent(seat)) return no('away');
     const { id, turn } = request;
-    if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof turn !== 'number')
-      return no('bad-request');
+    if (!isRequestId(id) || typeof turn !== 'number') return no('bad-request');
     if (this.store.hasAction(seat, id)) return OK;
     this.catchUp();
     const action = parseAction(request.action);
@@ -608,12 +605,12 @@ export class Room {
     // With nobody here the clock is stopped and nothing is covered, so there is nothing left to do.
     if (!over && !(begun && (this.present().length > 0 || meta.deadline !== null))) return;
     this.change(() => {
-      for (const s of meta.seats)
-        if (s.holiday && this.now() >= s.holiday.to) {
-          s.holiday = null;
-          // They planned to be back now, so a match that stopped for lack of players gets going again.
-          if (!s.away) meta.idleTurns = 0;
-        }
+      meta.seats.forEach((s, i) => {
+        if (!s.holiday || this.now() < s.holiday.to) return;
+        s.holiday = null;
+        // They planned to be back now, so a match that stopped for lack of players gets going again.
+        if (this.present().includes(i)) meta.idleTurns = 0;
+      });
       this.arrange();
     });
   }
@@ -685,6 +682,7 @@ export class Room {
     if (!night) return null;
     const agreed = this.present().filter((i) => night.agreed.includes(seats[i]!.uid));
     return {
+      id: night.id,
       minutes: night.minutes,
       on: night.on,
       agreed,

@@ -1,13 +1,14 @@
 import { seededRng, TURN_LIMIT_MS } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import {
+  ACTIONS_PER_TURN,
   HOLIDAY_AHEAD_MS,
   type Holiday,
   IDLE_TURNS_BEFORE_PAUSE,
+  type Lobby,
   type MatchUpdate,
   MemoryStore,
   MISSED_BEFORE_END,
-  NIGHT_CHANGES_PER_TURN,
   NIGHT_OFFER_MS,
   parseHoliday,
   Room,
@@ -32,6 +33,12 @@ function setup(players: string[], lobby = false) {
 const update = (room: Room, uid: string) => room.updateFor(uid) as MatchUpdate;
 const turn = (room: Room, uid: string) => update(room, uid).view.turn;
 let n = 0;
+const change = (room: Room, uid: string, what: unknown, id = `night-${n++}-id`) =>
+  room.setNight(uid, { id, change: what });
+/** Suggests a match night, or agrees if that is the length on offer. */
+const night = (room: Room, uid: string, minutes: number) => change(room, uid, { do: 'propose', minutes });
+const current = (room: Room, uid: string) => (room.updateFor(uid) as MatchUpdate | Lobby).night!.id;
+const stop = (room: Room, uid: string) => change(room, uid, { do: 'stop', night: current(room, uid) });
 const confirm = (room: Room, uid: string, at = turn(room, uid)) =>
   room.act(uid, { id: `request-${n++}`, turn: at, action: { type: 'confirm' } });
 /** Everyone named ends the turn. */
@@ -44,14 +51,14 @@ describe('match nights', () => {
   it('starts once every real player agreed, and shortens the turn being played', () => {
     const { room, clock, open } = setup(['ann', 'ben', 'cat']);
     clock.now += MINUTE;
-    expect(room.setNight('ann', 5)).toEqual(OK);
-    expect(room.setNight('ann', 5)).toEqual(OK);
-    expect(room.setNight('ben', 5)).toEqual(OK);
+    expect(night(room, 'ann', 5)).toEqual(OK);
+    expect(night(room, 'ann', 5)).toEqual(OK);
+    expect(night(room, 'ben', 5)).toEqual(OK);
     expect(update(room, 'cat')).toMatchObject({
       deadline: T0 + TURN_LIMIT_MS,
       night: { minutes: 5, on: false, agreed: [0, 1], asked: [2] },
     });
-    expect(room.setNight('cat', 5)).toEqual(OK);
+    expect(night(room, 'cat', 5)).toEqual(OK);
     const started = clock.now;
     // It must survive a restart.
     const again = open();
@@ -72,11 +79,11 @@ describe('match nights', () => {
   it('never gives anyone more time than they had', () => {
     const { room, clock } = setup(['ann', 'ben']);
     clock.now = T0 + TURN_LIMIT_MS - MINUTE;
-    room.setNight('ann', 5);
-    room.setNight('ben', 5);
+    night(room, 'ann', 5);
+    night(room, 'ben', 5);
     expect(update(room, 'ann').deadline).toBe(T0 + TURN_LIMIT_MS);
     // Ending it keeps the time of this turn as well, and the next one has 12 hours.
-    expect(room.setNight('ben', null)).toEqual(OK);
+    expect(stop(room, 'ben')).toEqual(OK);
     expect(update(room, 'ann')).toMatchObject({ night: null, deadline: T0 + TURN_LIMIT_MS });
     play(room, 'ann', 'ben');
     expect(update(room, 'ann').deadline).toBe(clock.now + TURN_LIMIT_MS);
@@ -84,22 +91,41 @@ describe('match nights', () => {
 
   it('holds nobody to a length they did not agree to', () => {
     const { room } = setup(['ann', 'ben']);
-    room.setNight('ann', 5);
-    room.setNight('ben', 3);
+    night(room, 'ann', 5);
+    night(room, 'ben', 3);
     expect(update(room, 'ann')).toMatchObject({ night: { minutes: 3, on: false, agreed: [1], asked: [0] } });
-    room.setNight('ann', 3);
+    night(room, 'ann', 3);
     expect(update(room, 'ann').night).toMatchObject({ on: true });
-    expect(room.setNight('ann', 10)).toEqual({ ok: false, error: 'night-on' });
-    // A repeated yes is harmless.
-    expect(room.setNight('ann', 3)).toEqual(OK);
+    expect(night(room, 'ann', 10)).toEqual({ ok: false, error: 'night-on' });
+  });
+
+  it('never takes a late or repeated answer for an answer to something else', () => {
+    const { room } = setup(['ann', 'ben']);
+    const first = { do: 'propose', minutes: 5 };
+    change(room, 'ann', first, 'first-proposal');
+    expect(change(room, 'ben', { do: 'agree', night: 'first-proposal' }, 'yes-from-ben')).toEqual(OK);
+    expect(stop(room, 'ann')).toEqual(OK);
+    // The phones never heard back, so they send the same again.
+    expect(change(room, 'ben', { do: 'agree', night: 'first-proposal' }, 'yes-from-ben')).toEqual(OK);
+    expect(change(room, 'ann', first, 'first-proposal')).toEqual(OK);
+    expect(update(room, 'ann').night).toBeNull();
+
+    night(room, 'ann', 5);
+    const gone = { ok: false, error: 'night-gone' };
+    expect(change(room, 'ben', { do: 'agree', night: 'first-proposal' })).toEqual(gone);
+    expect(change(room, 'ben', { do: 'stop', night: 'first-proposal' })).toEqual(gone);
+    expect(update(room, 'ann').night).toMatchObject({ on: false, agreed: [0] });
+    for (const bad of [null, 5, {}, { do: 'agree' }, { do: 'end', night: 'x' }])
+      expect(change(room, 'ben', bad)).toEqual({ ok: false, error: 'bad-request' });
+    expect(change(room, 'ben', first, 'short')).toEqual({ ok: false, error: 'bad-request' });
   });
 
   it('forgets a proposal after an hour, so that an old yes cannot surprise anyone', () => {
     const { room, clock } = setup(['ann', 'ben']);
-    room.setNight('ann', 5);
+    night(room, 'ann', 5);
     expect(room.nextWake()).toBe(T0 + NIGHT_OFFER_MS);
     clock.now += NIGHT_OFFER_MS;
-    expect(room.setNight('ben', 5)).toEqual(OK);
+    expect(night(room, 'ben', 5)).toEqual(OK);
     expect(update(room, 'ann').night).toMatchObject({ on: false, agreed: [1] });
     clock.now += NIGHT_OFFER_MS;
     room.advance();
@@ -109,32 +135,32 @@ describe('match nights', () => {
 
   it('refuses strangers, nonsense, absent players and lone players, and limits changes', () => {
     const { room } = setup(['ann', 'ben', 'cat']);
-    expect(room.setNight('eve', 5)).toEqual({ ok: false, error: 'not-a-member' });
+    expect(night(room, 'eve', 5)).toEqual({ ok: false, error: 'not-a-member' });
     for (const bad of [0, 1, 4, 720, -5, 2.5, Number.NaN])
-      expect(room.setNight('ann', bad)).toEqual({ ok: false, error: 'bad-request' });
+      expect(night(room, 'ann', bad)).toEqual({ ok: false, error: 'bad-request' });
     room.leave('cat');
-    expect(room.setNight('cat', 5)).toEqual({ ok: false, error: 'away' });
-    expect(room.setNight('cat', null)).toEqual({ ok: false, error: 'away' });
-    for (let i = 0; i < NIGHT_CHANGES_PER_TURN; i++)
-      expect(room.setNight('ann', i % 2 ? null : 5)).toEqual(OK);
-    expect(room.setNight('ann', 5)).toEqual({ ok: false, error: 'too-many' });
+    expect(night(room, 'cat', 5)).toEqual({ ok: false, error: 'away' });
+    expect(change(room, 'cat', { do: 'stop', night: 'x' })).toEqual({ ok: false, error: 'away' });
+    for (let i = 0; i < ACTIONS_PER_TURN; i++)
+      expect(i % 2 ? stop(room, 'ann') : night(room, 'ann', 5)).toEqual(OK);
+    expect(night(room, 'ann', 5)).toEqual({ ok: false, error: 'too-many' });
     play(room, 'ann', 'ben');
-    expect(room.setNight('ann', 5)).toEqual(OK);
+    expect(night(room, 'ann', 5)).toEqual(OK);
     room.leave('ben');
     expect(update(room, 'ann').night).toBeNull();
-    expect(room.setNight('ann', 5)).toEqual({ ok: false, error: 'not-allowed' });
+    expect(night(room, 'ann', 5)).toEqual({ ok: false, error: 'not-allowed' });
 
     const alone = new Room(new MemoryStore(), seededRng(1), () => T0, null);
     alone.create('practice', { uid: 'me', name: 'Me', civ: null }, 'blitz');
     alone.start('me');
-    expect(alone.setNight('me', 5)).toEqual({ ok: false, error: 'not-allowed' });
+    expect(night(alone, 'me', 5)).toEqual({ ok: false, error: 'not-allowed' });
   });
 
   it('ends when someone comes back who had not agreed', () => {
     const { room, clock } = setup(['ann', 'ben', 'cat']);
     room.leave('cat');
-    room.setNight('ann', 3);
-    room.setNight('ben', 3);
+    night(room, 'ann', 3);
+    night(room, 'ben', 3);
     expect(update(room, 'ann').night).toMatchObject({ on: true, asked: [] });
     room.join({ uid: 'cat', name: 'cat', civ: null });
     expect(update(room, 'ann').night).toBeNull();
@@ -144,8 +170,8 @@ describe('match nights', () => {
 
   it('ends for the sake of someone who misses three turns in a row', () => {
     const { room, clock } = setup(['ann', 'ben']);
-    room.setNight('ann', 2);
-    room.setNight('ben', 2);
+    night(room, 'ann', 2);
+    night(room, 'ben', 2);
     const miss = () => {
       confirm(room, 'ann');
       clock.now += 2 * MINUTE;
@@ -162,8 +188,8 @@ describe('match nights', () => {
 
   it('ends when everyone has gone, and the match pauses', () => {
     const { room, clock } = setup(['ann', 'ben']);
-    room.setNight('ann', 2);
-    room.setNight('ben', 2);
+    night(room, 'ann', 2);
+    night(room, 'ben', 2);
     for (let i = 0; i < 10; i++) {
       clock.now += 2 * MINUTE;
       room.advance();
@@ -184,43 +210,58 @@ describe('match nights', () => {
 
   it('can be agreed in the lobby, and then begins with the match', () => {
     const { room, clock } = setup(['ann', 'ben'], true);
-    room.setNight('ann', 10);
+    night(room, 'ann', 10);
     expect(room.updateFor('ben')).toMatchObject({ kind: 'lobby', night: { agreed: [0], asked: [1] } });
     // Choosing another country does not take a yes back, and leaving does.
-    room.setNight('ben', 10);
+    night(room, 'ben', 10);
     room.join({ uid: 'ben', name: 'ben', civ: 'mali' });
     expect(room.updateFor('ann')).toMatchObject({ night: { agreed: [0, 1], on: false } });
     room.leave('ben');
     room.join({ uid: 'ben', name: 'ben', civ: null });
     expect(room.updateFor('ann')).toMatchObject({ night: { agreed: [0], asked: [1] } });
-    room.setNight('ben', 10);
+    night(room, 'ben', 10);
     clock.now += MINUTE;
     room.start('ann');
     expect(update(room, 'ann')).toMatchObject({ night: { on: true }, deadline: clock.now + 10 * MINUTE });
   });
 
+  it('can be agreed in the lobby by someone with days away, who then does not hold it up', () => {
+    const { room, clock } = setup(['ann', 'ben', 'cat'], true);
+    room.setHoliday('cat', { from: T0, to: T0 + DAY });
+    for (const uid of ['ann', 'ben', 'cat']) expect(night(room, uid, 5)).toEqual(OK);
+    room.start('ann');
+    expect(update(room, 'ann')).toMatchObject({
+      here: [0, 1],
+      night: { on: true },
+      deadline: clock.now + 5 * MINUTE,
+    });
+  });
+
   it('keeps everything or nothing when saving fails', () => {
     const { room, store } = setup(['ann', 'ben']);
-    room.setNight('ann', 5);
+    night(room, 'ann', 5);
     store.failNextWrite = true;
-    expect(() => room.setNight('ben', 5)).toThrow('Simulated crash');
+    expect(() => night(room, 'ben', 5)).toThrow('Simulated crash');
     expect(update(room, 'ann')).toMatchObject({
       night: { on: false, agreed: [0] },
       deadline: T0 + TURN_LIMIT_MS,
     });
-    expect(room.setNight('ben', 5)).toEqual(OK);
+    expect(night(room, 'ben', 5)).toEqual(OK);
     expect(update(room, 'ann').night).toMatchObject({ on: true });
   });
 
   it('is over after a restored backup, which gives everyone 12 hours', () => {
     const { room, clock } = setup(['ann', 'ben']);
-    room.setNight('ann', 5);
-    room.setNight('ben', 5);
+    night(room, 'ann', 5);
+    night(room, 'ben', 5);
+    room.setHoliday('ben', { from: T0 + DAY, to: T0 + 9 * DAY });
     const saved = room.backup()!;
     clock.now += DAY;
     const put = new Room(new MemoryStore(), seededRng(1), () => clock.now);
     put.restore(saved);
     expect(update(put, 'ann')).toMatchObject({ night: null, deadline: clock.now + TURN_LIMIT_MS });
+    // The days may have changed since, so the server asks each account and sets them again.
+    expect(update(put, 'ann').away).toEqual([]);
   });
 });
 
@@ -315,6 +356,30 @@ describe('days away', () => {
     expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
   });
 
+  it('leaves a paused match alone when the one who returns has already lost', () => {
+    const { room, clock, store, open } = setup(['ann', 'ben', 'cat']);
+    room.setHoliday('cat', away(T0, T0 + 9 * DAY));
+    const state = JSON.parse(store.data.get('state')!);
+    state.players[2].alive = false;
+    store.data.set('state', JSON.stringify(state));
+    for (const back of ['early', 'on time']) {
+      const again = open();
+      for (let i = 0; i < 6 && update(again, 'ann').deadline !== null; i++) {
+        clock.now += TURN_LIMIT_MS;
+        again.advance();
+      }
+      expect(update(again, 'ann').deadline).toBeNull();
+      if (back === 'early') {
+        again.setHoliday('cat', null);
+        again.setHoliday('cat', away(T0, T0 + 9 * DAY));
+      } else {
+        clock.now = T0 + 9 * DAY;
+        again.advance();
+      }
+      expect(update(again, 'ann').deadline).toBeNull();
+    }
+  });
+
   it('counts someone who also left as gone after their days are over', () => {
     const { room, clock } = setup(['ann', 'ben']);
     room.leave('ben');
@@ -327,8 +392,8 @@ describe('days away', () => {
   it('needs no agreement to a match night from someone away', () => {
     const { room } = setup(['ann', 'ben', 'cat']);
     room.setHoliday('cat', away(T0, T0 + DAY));
-    room.setNight('ann', 5);
-    room.setNight('ben', 5);
+    night(room, 'ann', 5);
+    night(room, 'ben', 5);
     expect(update(room, 'ann').night).toMatchObject({ on: true });
     room.setHoliday('cat', null);
     expect(update(room, 'ann').night).toBeNull();
@@ -354,14 +419,14 @@ describe('days away', () => {
 
 it('loads a match saved before there were match nights and days away', () => {
   const { store, open } = setup(['ann', 'ben']);
-  const { night: _, nightChanges: __, ...meta } = JSON.parse(store.data.get('meta')!);
-  const seats = meta.seats.map(({ holiday: ___, ...seat }: Record<string, unknown>) => seat);
+  const { night: _, ...meta } = JSON.parse(store.data.get('meta')!);
+  const seats = meta.seats.map(({ holiday: __, ...seat }: Record<string, unknown>) => seat);
   store.data.set('meta', JSON.stringify({ ...meta, version: 5, seats }));
   const room = open();
   expect(update(room, 'ann')).toMatchObject({ night: null, holidays: [], away: [], here: [0, 1] });
   play(room, 'ann', 'ben');
-  room.setNight('ann', 5);
-  room.setNight('ben', 5);
+  night(room, 'ann', 5);
+  night(room, 'ben', 5);
   room.setHoliday('ben', { from: T0, to: T0 + DAY });
   expect(JSON.parse(store.data.get('meta')!)).toMatchObject({ version: 6, night: null });
 });

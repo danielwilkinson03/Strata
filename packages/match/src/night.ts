@@ -14,11 +14,11 @@ export const DEFAULT_NIGHT = 5;
 export const NIGHT_OFFER_MS = 60 * 60_000;
 /** After missing this many turns in a row, a player has probably gone, and the night ends for their sake. */
 export const MISSED_BEFORE_END = 3;
-/** How often one player can propose, agree to or stop a match night in one turn. */
-export const NIGHT_CHANGES_PER_TURN = 100;
 
 /** A match night that is going on, or that someone has proposed. */
 export interface Night {
+  /** So that a late answer is never taken for an answer to another proposal. */
+  id: string;
   minutes: number;
   /** Accounts that agreed. */
   agreed: string[];
@@ -30,6 +30,7 @@ export interface Night {
 }
 /** What everyone in the match may see of it. */
 export interface NightView {
+  id: string;
   minutes: number;
   on: boolean;
   agreed: number[];
@@ -38,7 +39,17 @@ export interface NightView {
   until: number;
 }
 
-export const isNightLength = (v: unknown): v is number => typeof v === 'number' && NIGHT_MINUTES.includes(v);
+/** What a player can do about a match night. `stop` turns down a proposal, or ends a night that is on. */
+export type NightChange = { do: 'propose'; minutes: number } | { do: 'agree' | 'stop'; night: string };
+
+/** Rebuilds a request from its known parts, or returns null if it makes no sense. */
+export function parseNightChange(v: unknown): NightChange | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { do: what, minutes, night } = v as Record<string, unknown>;
+  if (what === 'propose')
+    return typeof minutes === 'number' && NIGHT_MINUTES.includes(minutes) ? { do: what, minutes } : null;
+  return (what === 'agree' || what === 'stop') && typeof night === 'string' ? { do: what, night } : null;
+}
 
 /** Days on which a bot plays for someone, from one moment up to another, in milliseconds. */
 export interface Holiday {

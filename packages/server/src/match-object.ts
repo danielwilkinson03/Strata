@@ -201,10 +201,17 @@ export class MatchObject extends DurableObject<Env> {
   async leave(uid: string): Promise<Reply> {
     return this.run(uid, () => this.room.leave(uid));
   }
-  async setNight(uid: string, minutes: number | null): Promise<Reply> {
-    return this.run(uid, () => this.room.setNight(uid, minutes));
+  async setNight(uid: string, request: { id: unknown; change: unknown }): Promise<Reply> {
+    return this.run(uid, () => this.room.setNight(uid, request));
   }
   async setHoliday(uid: string, holiday: Holiday | null): Promise<void> {
+    try {
+      if (!this.room.exists) return;
+    } catch (error) {
+      // One damaged match must not keep the days from the others. If it is put back, it asks for them again.
+      console.error('This match cannot be opened, so it did not hear about days away', error);
+      return;
+    }
     this.run(uid, () => this.room.setHoliday(uid, holiday));
   }
   /** For someone the owner removed: they leave, and stop receiving anything at once. */
@@ -258,9 +265,21 @@ export class MatchObject extends DurableObject<Env> {
       return 'unusable';
     }
     this.bookAlarm();
+    await this.askHolidays();
     this.settle();
     this.tellBackups();
     return 'restored';
+  }
+
+  /** Days away may have changed since a backup was made, so each player's account is asked. */
+  private async askHolidays(): Promise<void> {
+    for (const uid of this.room.members())
+      try {
+        const holiday = await this.env.USERS.getByName(uid).holiday();
+        if (holiday) this.room.setHoliday(uid, holiday);
+      } catch (error) {
+        console.error('A player could not be asked about days away', error);
+      }
   }
 
   /** Proves that a backup would work, by restoring it here and then undoing that. Only for an empty match. */
