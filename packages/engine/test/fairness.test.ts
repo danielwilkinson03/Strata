@@ -64,7 +64,9 @@ describe('hidden information', () => {
         // And what they are about to say and do in public.
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
         Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
-        p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
+        // An offer this player sent is no secret to them, so it stays.
+        const sent = p.proposals[0];
+        p.proposals = { ...(sent ? { 0: sent } : {}), [p.seat === 1 ? 2 : 1]: deal };
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
         const spy = {
           skill: 1,
