@@ -7,6 +7,8 @@ struct Board: View {
     let now: Date
     /// How many matches fit. One is shown in large print.
     let room: Int
+    /// Off for the picture, because a Mac cannot draw links into one.
+    var links = true
 
     static let background = Color(red: 0x14 / 255, green: 0x20 / 255, blue: 0x2B / 255)
     static let gold = Color(red: 1, green: 0xCF / 255, blue: 0x5C / 255)
@@ -24,7 +26,11 @@ struct Board: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(matches.prefix(room)) { match in
-                        Link(destination: match.link) { Row(match: match, now: now) }
+                        if links {
+                            Link(destination: match.link) { Row(match: match, now: now) }
+                        } else {
+                            Row(match: match, now: now)
+                        }
                     }
                     if matches.count > room { More(count: matches.count - room) }
                 }

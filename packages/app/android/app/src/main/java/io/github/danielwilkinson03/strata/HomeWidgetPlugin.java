@@ -2,6 +2,8 @@ package io.github.danielwilkinson03.strata;
 
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.os.Bundle;
+import android.widget.RemoteViews;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -48,7 +50,12 @@ public class HomeWidgetPlugin extends Plugin {
     @PluginMethod
     public void add(PluginCall call) {
         ComponentName widget = new ComponentName(getContext(), TurnWidget.class);
-        boolean asked = AppWidgetManager.getInstance(getContext()).requestPinAppWidget(widget, null, null);
+        Bundle question = new Bundle();
+        question.putParcelable(
+            AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+            new RemoteViews(getContext().getPackageName(), R.layout.widget_preview)
+        );
+        boolean asked = AppWidgetManager.getInstance(getContext()).requestPinAppWidget(widget, question, null);
         if (asked) call.resolve();
         else call.reject("The home screen does not take widgets");
     }

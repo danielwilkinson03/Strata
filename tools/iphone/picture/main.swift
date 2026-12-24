@@ -38,7 +38,7 @@ struct Sheet: View {
     }
 
     func widget(_ shown: [WidgetData.Match]?, _ room: Int, _ width: CGFloat, _ height: CGFloat, connected: Bool = true) -> some View {
-        Board(connected: connected, matches: shown, now: now, room: room)
+        Board(connected: connected, matches: shown, now: now, room: room, links: false)
             .padding(16)
             .frame(width: width, height: height)
             .background(Board.background)
