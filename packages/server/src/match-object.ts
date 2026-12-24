@@ -10,6 +10,7 @@ import {
   type Update,
 } from '@strata/match';
 import { backups, type Env, missed } from './env.ts';
+import { newsKey } from './reminders.ts';
 
 export type SavedAction = { seat: number; id: string; turn: number; at: number; action: string };
 export interface MatchBackup extends SavedMatch {
@@ -61,8 +62,12 @@ class SqlStore implements Store {
     return row?.value ?? null;
   }
   write(key: string, value: string): void {
-    this.storage.sql.exec('INSERT OR REPLACE INTO saved VALUES (?, ?)', key, value);
+    this.note(key, value);
     this.changed = true;
+  }
+  /** For things that are not part of the match, and so need no new backup. */
+  note(key: string, value: string): void {
+    this.storage.sql.exec('INSERT OR REPLACE INTO saved VALUES (?, ?)', key, value);
   }
   hasAction(seat: number, id: string): boolean {
     return (
@@ -97,6 +102,9 @@ export interface Reply {
   at: number;
   update: Update | null;
 }
+
+/** How long to wait before telling a player's account again, if it could not be reached. */
+const RETELL_MS = 30_000;
 
 interface Attachment {
   uid: string;
@@ -140,6 +148,10 @@ export class MatchObject extends DurableObject<Env> {
   private opened: Room | null = null;
   private lastAt = 0;
   private failures = 0;
+  /** After a turn failed to finish, the earliest moment to try again. */
+  private retryAt = 0;
+  private telling = false;
+  private untold = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -265,8 +277,9 @@ export class MatchObject extends DurableObject<Env> {
 
   /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
   override async alarm(): Promise<void> {
-    this.settle();
+    if (!this.settle()) return;
     this.tellBackups();
+    await this.tellPlayers();
   }
   // Live connections only carry news to players. Anything they send is ignored.
   override webSocketMessage(): void {}
@@ -292,27 +305,74 @@ export class MatchObject extends DurableObject<Env> {
     this.ctx.waitUntil(backups(this.env).changed(id).catch(missed));
   }
 
-  private settle(): void {
+  /** Returns false if the match could not move on, in which case it tries again later. */
+  private settle(): boolean {
     try {
       this.room.advance();
     } catch (error) {
       // Nothing half-done was saved. The player's own action already was, so try the rest again shortly.
       console.error('Turn could not finish, will retry', error);
-      void this.ctx.storage.setAlarm(Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000));
-      return;
+      this.retryAt = Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000);
+      // Not through `bookAlarm`, which needs the match to be readable, and this may be why it failed.
+      void this.ctx.storage.setAlarm(this.retryAt);
+      return false;
     }
     this.failures = 0;
+    this.retryAt = 0;
     this.bookAlarm();
     for (const ws of this.ctx.getWebSockets()) {
       const { uid } = ws.deserializeAttachment() as Attachment;
       this.send(ws, uid);
     }
+    this.ctx.waitUntil(this.tellPlayers());
+    return true;
   }
 
   private bookAlarm(): void {
-    const at = this.room.nextWake();
-    if (at === null) void this.ctx.storage.deleteAlarm();
-    else void this.ctx.storage.setAlarm(at);
+    const wake = this.room.nextWake();
+    const next = wake === null ? null : Math.max(wake, this.retryAt);
+    // Also wakes for a player who has not been told about their turn yet, in case the server stops first.
+    const retell = this.news().length > 0 ? Date.now() + RETELL_MS * 2 ** Math.min(this.untold, 6) : null;
+    if (next === null && retell === null) void this.ctx.storage.deleteAlarm();
+    else void this.ctx.storage.setAlarm(Math.min(next ?? Infinity, retell ?? Infinity));
+  }
+
+  /** Who is due to hear about a new turn or the end of the match, and has not been told. */
+  private news(): { uid: string; about: string }[] {
+    const told = this.told();
+    return this.room.members().flatMap((uid) => {
+      const about = newsKey(this.room.summaryFor(uid)!);
+      return about && told[uid] !== about ? [{ uid, about }] : [];
+    });
+  }
+  private told(): Record<string, string> {
+    return JSON.parse(this.store.read('told') ?? '{}') as Record<string, string>;
+  }
+
+  /**
+   * Lets each player's account know that something needs them. The account decides when to notify them, and
+   * asks this match again just before it does.
+   */
+  private async tellPlayers(): Promise<void> {
+    if (this.telling) return;
+    this.telling = true;
+    try {
+      let failed = false;
+      // Goes round again if a new turn starts meanwhile, but leaves anyone it could not reach for later.
+      for (let news = this.news(); news.length > 0 && !failed; news = this.news())
+        for (const { uid, about } of news)
+          try {
+            await this.env.USERS.getByName(uid).hear(this.room.summaryFor(uid)!.id);
+            this.store.note('told', JSON.stringify({ ...this.told(), [uid]: about }));
+          } catch (error) {
+            failed = true;
+            console.error('A player could not be told, will retry', error);
+          }
+      this.untold = failed ? this.untold + 1 : 0;
+    } finally {
+      this.telling = false;
+    }
+    this.bookAlarm();
   }
 
   private stamp(): number {

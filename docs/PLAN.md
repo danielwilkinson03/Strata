@@ -34,6 +34,9 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | How are towns won over? | Gifts of gold, or clearing raider camps nearby. Standing 25 makes a friend, and the best friend with at least 60 is its one ally. A tie changes nothing. When a town falls, everyone who knew it hears the news. |
 | More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
+| How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Each player can choose every hour or only the last hour instead, or none at all. |
+| Do reminders pause overnight? | Yes, from 22:00 to 8:00 on the player's own clock, and one notification follows when that ends. Players can move or switch off these quiet hours, but not cover a whole 12-hour turn. |
+| Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
 ## Done: the foundation
@@ -52,6 +55,10 @@ Google sign-in, a friends list, automatic server deployment, create, join and lo
 
 48 wonders, 78 buildings, specialists, happiness, trade routes, buying with gold and the city screen.
 
+## Done: piece 9, turn notifications
+
+A notification for each new turn, reminders until the player confirms, quiet hours, a test button, and tapping one opens its match. Works on Android. iPhone needs an Apple push key and its app settings, which piece 14 adds.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -68,12 +75,11 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Waits for |
 | --- | --- | --- | --- |
-| 9 | Turn notifications | "New turn" alerts, reminders that repeat until the player confirms, quiet hours | 1 |
 | 10 | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
 | 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
-| 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones | 1, 6, 7 |
+| 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones, both with turn notifications | 1, 6, 7 |
 
 ## Wave 3: finishing
 

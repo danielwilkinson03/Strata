@@ -1,6 +1,6 @@
 import type { Action } from '@strata/engine';
 import type { Update } from '@strata/match';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Client, ClientError, Reply } from '../client/client.ts';
 import { Lobby } from '../online/Lobby.tsx';
 import { ERRORS } from '../text.ts';
@@ -8,7 +8,8 @@ import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
 
 /** Keeps one match in step with the server and shows its lobby or its game. */
-export function Match({ client, id, onLeave }: { client: Client; id: string; onLeave: () => void }) {
+export function Match(props: { client: Client; id: string; onLeave: () => void; lobbyNote?: ReactNode }) {
+  const { client, id, onLeave } = props;
   useBack(onLeave);
   const [update, setUpdate] = useState<Update | null>(null);
   const [connected, setConnected] = useState(true);
@@ -56,6 +57,7 @@ export function Match({ client, id, onLeave }: { client: Client; id: string; onL
       ) : update ? (
         <Lobby
           lobby={update}
+          note={props.lobbyNote}
           onBack={onLeave}
           onStart={() => void client.start(id).then(report)}
           onChange={(name, civ) => void client.join(id, { name, civ }).then(report)}
