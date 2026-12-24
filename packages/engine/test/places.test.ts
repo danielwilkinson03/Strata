@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Action,
+  applyAction,
   createMatch,
   deserialize,
   distance,
@@ -143,6 +144,19 @@ describe('finding a place', () => {
     expect(Math.min(a!, b!)).toBeGreaterThan(8);
   });
 
+  it('draws spare names by chance, so that they do not tell how many others were given', () => {
+    const names = new Set<string>();
+    for (let seed = 0; seed < 12; seed++) {
+      const { state, place } = range([scout(0, 998)]);
+      for (const n of PLACE_NAMES.egypt.range)
+        state.places!.push({ ...place, id: n, tiles: [], name: n, found: 1, by: 0 });
+      endTurn(state, seededRng(seed));
+      expect(SPARE_NAMES.range).toContain(place.name);
+      names.add(place.name);
+    }
+    expect(names.size).toBeGreaterThan(4);
+  });
+
   it('hides the name and its giver from those who have not met them, until they do', () => {
     const { state, place } = range([scout(0, 999)]);
     endTurn(state);
@@ -215,6 +229,15 @@ describe('choosing a name', () => {
     expect(place.chosen).toBeUndefined();
   });
 
+  it('is not used up by going back to the present name', () => {
+    const { state, place } = found();
+    act(state, 0, name(place.id, second));
+    expect(act(state, 0, name(place.id, first)).ok).toBe(true);
+    endTurn(state);
+    expect(place.chosen).toBeUndefined();
+    expect(viewFor(state, 0).places[0]!.options).toContain(second);
+  });
+
   it('is refused for others, for other names, after confirming and on another turn', () => {
     const { state, place } = found();
     const refused = { ok: false, error: 'not-allowed' };
@@ -222,9 +245,8 @@ describe('choosing a name', () => {
     expect(act(state, 1, name('nowhere', PLACE_NAMES.japan.range[0]!))).toEqual(refused);
     expect(act(state, 0, name(place.id, 'Nile'))).toEqual(refused);
     expect(act(state, 0, name(place.id, PLACE_NAMES.japan.range[0]!))).toEqual(refused);
-    state.turn++;
-    expect(act(state, 0, name(place.id, second)).ok).toBe(true);
-    state.turn--;
+    for (const turn of [state.turn - 1, state.turn + 1])
+      expect(applyAction(state, 0, turn, name(place.id, second))).toEqual({ ok: false, error: 'wrong-turn' });
     act(state, 0, { type: 'confirm' });
     expect(act(state, 0, name(place.id, second))).toEqual({ ok: false, error: 'already-confirmed' });
   });
@@ -233,6 +255,10 @@ describe('choosing a name', () => {
     const { state, place } = found();
     state.places!.push({ ...place, id: 'other', name: 'Alps' });
     expect(act(state, 0, name(place.id, second)).ok).toBe(true);
+    // Neither is it offered for the other.
+    const options = (id: string) => viewFor(state, 0).places.find((p) => p.id === id)!.options;
+    expect(options('other')).not.toContain(second);
+    expect(options(place.id)).toContain(second);
     expect(act(state, 0, name('other', second)).ok).toBe(false);
     expect(act(state, 0, name('other', first)).ok).toBe(false);
   });

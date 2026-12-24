@@ -152,9 +152,12 @@ function namesLeft(state: GameState, p: Player, kind: NamedKind): string[] {
   return PLACE_NAMES[p.civ][kind].filter((n) => !used.has(n) && !(earth && REAL.has(n)));
 }
 
-function spareName(state: GameState, kind: NamedKind): string {
+/** Drawn by chance, because a fixed order would tell how many others have been named. */
+function spareName(state: GameState, kind: NamedKind, rng: Rng): string {
   const used = new Set(state.places!.map((x) => x.name));
-  const free = SPARE_NAMES[kind].find((n) => !used.has(n) && !(state.world.type === 'earth' && REAL.has(n)));
+  const free = shuffle(rng, SPARE_NAMES[kind]).find(
+    (n) => !used.has(n) && !(state.world.type === 'earth' && REAL.has(n)),
+  );
   if (free) return free;
   for (let n = 2; ; n++) {
     const name = `${SPARE_NAMES[kind][0]!} ${n}`;
@@ -165,17 +168,22 @@ function spareName(state: GameState, kind: NamedKind): string {
 const canName = (place: NamedPlace, seat: number): boolean =>
   place.by === seat && place.kind !== 'wonder' && !place.real && !place.chosen;
 
+/** What this player may call a place, leaving out what they are about to call another. */
+function optionsFor(state: GameState, p: Player, place: NamedPlace): string[] {
+  const planned = new Set(Object.entries(p.plan.names).flatMap(([id, n]) => (id === place.id ? [] : [n])));
+  return namesLeft(state, p, place.kind as NamedKind).filter((n) => !planned.has(n));
+}
+
 /** Sets a name aside until the turn ends. False if this player may not give it. */
 export function planName(state: GameState, p: Player, id: string, name: string | null): boolean {
   const place = state.places?.find((x) => x.id === id);
   if (!place || !canName(place, p.seat)) return false;
-  if (name === null) {
+  // Its present name is no choice: the place keeps it, and may still be named later.
+  if (name === null || name === place.name) {
     delete p.plan.names[id];
     return true;
   }
-  const twice = Object.entries(p.plan.names).some(([other, n]) => other !== id && n === name);
-  const free = name === place.name || namesLeft(state, p, place.kind as NamedKind).includes(name);
-  if (twice || !free) return false;
+  if (!optionsFor(state, p, place).includes(name)) return false;
   p.plan.names[id] = name;
   return true;
 }
@@ -213,7 +221,7 @@ export function findPlaces(state: GameState, rng: Rng): void {
     if (finder) place.by = finder.seat;
     if (place.kind === 'wonder') continue;
     if (!place.real)
-      place.name = (finder && namesLeft(state, finder, place.kind)[0]) ?? spareName(state, place.kind);
+      place.name = (finder && namesLeft(state, finder, place.kind)[0]) ?? spareName(state, place.kind, rng);
     if (!finder || late) continue;
     tell(state, finder.seat, {
       type: 'place',
@@ -242,9 +250,7 @@ export function placesFor(state: GameState, seat: number): ViewPlace[] {
         ...(met || place.real ? { name: place.name } : {}),
         ...(place.real ? { real: true as const } : {}),
         ...(place.by === null ? { found: place.found } : met ? { by: place.by, found: place.found } : {}),
-        ...(canName(place, seat)
-          ? { options: [place.name, ...namesLeft(state, p, place.kind as NamedKind)] }
-          : {}),
+        ...(canName(place, seat) ? { options: [place.name, ...optionsFor(state, p, place)] } : {}),
       },
     ];
   });
