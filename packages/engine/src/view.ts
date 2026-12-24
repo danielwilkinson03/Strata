@@ -195,8 +195,9 @@ function agesFor(state: GameState, seat: number): ViewAges {
     glories: ages.glories
       .filter((g) => g.fame && calendarEra(g.turn, state.turnLimit) === era)
       .map((g) => ({ ...g })),
-    done: [...new Set(ages.glories.map((g) => g.id))],
-    options: focusOptions(society.age, ages),
+    // A city that was lost is noted without fame, and is no conquest.
+    done: [...new Set(ages.glories.filter((g) => g.fame || g.id !== 'conquest').map((g) => g.id))],
+    options: focusOptions(state, state.players[seat]!),
     open: picksOpen(society.age),
     picks: [...ages.picks],
     past: [...ages.past],

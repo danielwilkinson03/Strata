@@ -475,6 +475,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
     }
     case 'treasure': {
       const { name, kind } = TREASURES[e.treasure];
+      if (e.traded) return { text: `A treasure came to you in a deal: ${name}.`, tone: 'good' };
       return {
         text: `${kind === 'artifact' ? 'You dug up a treasure' : 'You have a new masterpiece'}: ${name}. ${e.city ? `It is on display in ${e.city}.` : 'It is in storage until a city has room for it.'}`,
         tone: 'good',

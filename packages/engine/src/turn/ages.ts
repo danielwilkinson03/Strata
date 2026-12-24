@@ -39,7 +39,7 @@ function gloryIn(e: GameEvent, seat: number): Done | null {
     case 'camp-cleared':
       return ['camp', `${e.at}`];
     case 'treasure':
-      return ['treasure', e.treasure];
+      return e.traded ? null : ['treasure', e.treasure];
     case 'pact':
       return ['pact', `${e.pact}:${e.seat}`];
     case 'spy-done':
@@ -129,6 +129,11 @@ function note(state: GameState, p: Player): void {
     const done = e.turn === state.turn && gloryIn(e, p.seat);
     return done ? [done] : [];
   });
+  // Taking back what was one's own is no great deed.
+  for (const e of p.events)
+    if (e.turn === state.turn && (e.type === 'lost-city' || (e.type === 'ceded' && e.from === p.seat)))
+      if (!has(glories, 'conquest', e.city))
+        glories.push({ id: 'conquest', of: e.city, turn: state.turn, fame: 0 });
   const fresh: Glory[] = [];
   for (const [id, of] of [...news, ...standing(state, p)]) {
     if (has(glories, id, of)) continue;

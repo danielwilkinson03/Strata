@@ -1,9 +1,27 @@
-import { ageDef, DARK_FAME, ERAS, FOCUSES, GLORIES, GLORY_IDS, type View } from '@strata/engine';
+import {
+  ageDef,
+  DARK_FAME,
+  ERAS,
+  FOCUSES,
+  GLORIES,
+  GLORY_IDS,
+  type GloryId,
+  type VictoryId,
+  type View,
+} from '@strata/engine';
 import { effectText } from '../../guide/effects.ts';
 import { gloryRule, gloryText, plural } from '../../text.ts';
 import { useBack } from '../../ui/back.ts';
 import { Progress } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
+
+/** Some great deeds belong to a way of winning, and that can be switched off for a match. */
+const NEEDS: Partial<Record<GloryId, VictoryId>> = {
+  project: 'science',
+  favourite: 'culture',
+  leader: 'diplomacy',
+};
+const possible = (view: View, id: GloryId): boolean => !NEEDS[id] || view.wins.includes(NEEDS[id]);
 
 /** The age the country is in, its strengths, and the fame that decides the next one. */
 export function Ages({ view, locked, send }: { view: View; locked: boolean; send: Send }) {
@@ -54,7 +72,9 @@ export function Ages({ view, locked, send }: { view: View; locked: boolean; send
       )}
 
       <h4>The next age</h4>
-      {ages.ends === null ? (
+      {!ages.high ? (
+        <p className="note">Fame is new in this match. It starts to count when this turn ends.</p>
+      ) : ages.ends === null ? (
         <p className="note">
           This is the last era, so no other age follows. Your great deeds are still remembered.
         </p>
@@ -89,7 +109,7 @@ export function Ages({ view, locked, send }: { view: View; locked: boolean; send
       )}
       <h4>What brings fame</h4>
       <dl className="parts">
-        {GLORY_IDS.map((id) => (
+        {GLORY_IDS.filter((id) => possible(view, id)).map((id) => (
           <div key={id}>
             <dt>{gloryRule(id, view.speed)}</dt>
             <dd>

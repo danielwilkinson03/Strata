@@ -165,7 +165,7 @@ const GLORY_DEFS = {
   leader: { text: 'Be elected leader of the World Council', fame: 3 },
   coalition: { text: 'Succeed with a coalition', fame: 3 },
   goal: { text: 'Reach a personal goal', fame: 3 },
-  conquest: { text: 'Capture a city for the first time', fame: 3 },
+  conquest: { text: 'Capture a city that was never yours', fame: 3 },
   landmark: { text: 'Find a natural wonder', fame: 2 },
   person: { text: 'Attract a great person', fame: 2, first: 1 },
   era: { text: 'Enter a new era', fame: 2 },
@@ -185,7 +185,7 @@ const GLORY_DEFS = {
   wings: { text: '', many: 'Have # aircraft', fame: 1, steps: { feat: 'aircraft', at: [1, 5] } },
   place: { text: 'Be the first to find a river, range or desert with a name', fame: 1 },
   camp: { text: 'Clear a raider camp', fame: 1 },
-  treasure: { text: 'Gain a treasure', fame: 1 },
+  treasure: { text: 'Dig up a treasure, or have one made', fame: 1 },
   pact: { text: 'Sign a treaty you never had with that country', fame: 1 },
   mission: { text: 'Complete a kind of spy mission for the first time', fame: 1 },
 } as const satisfies Record<string, GloryDef>;

@@ -343,7 +343,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
         ages.picks = others;
         return OK;
       }
-      if (!focusOptions(society.age, ages).includes(focus)) return no('not-allowed');
+      if (!focusOptions(state, p).includes(focus)) return no('not-allowed');
       // With one place there is nothing to weigh up: the new choice replaces the old one.
       const open = picksOpen(society.age);
       if (open > 1 && others.length >= open) return no('no-room');

@@ -291,7 +291,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'government'; government: GovernmentId }
   | { type: 'person'; person: PersonId }
   | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
-  | { type: 'treasure'; treasure: TreasureId; city?: string; at?: number }
+  /** `traded` is set if it came from another country in a deal. */
+  | { type: 'treasure'; treasure: TreasureId; traded?: true; city?: string; at?: number }
   /** Deals. `seat` is always the other country. */
   | { type: 'deal-offer'; seat: number }
   | { type: 'deal'; seat: number }

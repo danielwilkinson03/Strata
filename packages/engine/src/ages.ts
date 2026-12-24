@@ -21,6 +21,7 @@ import type { Effects } from './content/effects.ts';
 import { ERAS } from './content/eras.ts';
 import type { SpeedId } from './content/speeds.ts';
 import { lastBefore, scaledCount } from './feats.ts';
+import type { GameState, Player } from './types.ts';
 import { calendarEra } from './world/owners.ts';
 
 /** The age a country is in. It is part of how the country is run, so `effectsOf` reads it from there. */
@@ -108,9 +109,15 @@ export function ageAfter(fame: number, { low, high }: Pick<Ages, 'low' | 'high'>
 
 /** How many strengths can still be chosen for this age, counting those chosen this turn. */
 export const picksOpen = (age: CountryAge): number => ageDef(age.kind).picks - age.focus.length;
-/** Strengths a country can choose from now. */
-export const focusOptions = (age: CountryAge, ages: Pick<Ages, 'last'>): FocusId[] =>
-  picksOpen(age) < 1
+/**
+ * Strengths a country can choose from now. A choice counts from the next turn on, so there is none on the last
+ * turn of an age.
+ */
+export const focusOptions = (
+  { turn, turnLimit }: Pick<GameState, 'turn' | 'turnLimit'>,
+  { society: { age }, ages }: Pick<Player, 'society' | 'ages'>,
+): FocusId[] =>
+  picksOpen(age) < 1 || calendarEra(turn + 1, turnLimit) > age.era
     ? []
     : FOCUS_IDS.filter(
         (id) =>

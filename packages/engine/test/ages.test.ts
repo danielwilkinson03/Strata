@@ -73,6 +73,23 @@ describe('fame', () => {
     expect(viewFor(s, 0).you.ages.fame).toBe(2 * GLORIES.camp.fame);
   });
 
+  it('is not given for a city taken back, or a treasure from a deal', () => {
+    const s = town();
+    const { turn } = s;
+    s.players[0]!.events.push(
+      { turn, type: 'lost-city', city: 'Memphis', to: 1, at: 5 },
+      { turn, type: 'treasure', treasure: 'rosetta-stone' as never, traded: true },
+    );
+    next(s);
+    const taken = { type: 'took-city', from: 1, at: 5 } as const;
+    s.players[0]!.events.push(
+      { ...taken, turn: s.turn, city: 'Memphis' },
+      { ...taken, turn: s.turn, city: 'Rome' },
+    );
+    next(s);
+    expect(viewFor(s, 0).you.ages.fame).toBe(GLORIES.conquest.fame);
+  });
+
   it('pays more for a first wonder, and for everything in a dark age', () => {
     const { fame, first } = GLORIES.wonder;
     const one = [{ id: 'wonder', of: 'pyramids', turn: 3, fame: 5 }] as const;
@@ -236,6 +253,19 @@ describe('strengths of an age', () => {
     for (const on of [true, false])
       for (const focus of ['learning', 'trade'] as const)
         expect(pick(focus, on)).toEqual({ ok: false, error: 'not-allowed' });
+  });
+
+  it('are no longer offered on the last turn of an age, when they would come too late', () => {
+    const s = town();
+    endEra(s, 0, 99);
+    s.turn = eraEnds(1, s.turnLimit) - 1;
+    expect(viewFor(s, 0).you.ages.options).toContain('trade');
+    s.turn += 1;
+    expect(viewFor(s, 0).you.ages.options).toEqual([]);
+    expect(act(s, 0, { type: 'focus', focus: 'trade', on: true })).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
   });
 
   it('are not the same in two golden ages in a row', () => {
