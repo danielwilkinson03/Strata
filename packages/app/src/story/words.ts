@@ -4,9 +4,9 @@ import {
   MAP_TYPES,
   type Moment,
   NATURAL_WONDERS,
-  ownerLook,
   PROJECTS,
   SPEEDS,
+  TOWNS,
   type VictoryId,
   WONDERS,
 } from '@strata/engine';
@@ -34,8 +34,10 @@ const ICONS: Record<Moment['what'], IconName> = {
 export const iconOf = (m: Moment): IconName => ICONS[m.what];
 
 /** Players by name alone: the scores beside the film say which country is theirs. */
-const nameIn = ({ players, story }: Cast, owner: number): string =>
-  players[owner]?.name ?? ownerLook({ players, towns: story.towns }, owner).name;
+const nameIn = ({ players, story }: Cast, owner: number): string => {
+  const town = story.towns.find((t) => t.owner === owner);
+  return players[owner]?.name ?? (town ? TOWNS[town.id].name : 'raiders');
+};
 
 export function momentText(m: Moment, cast: Cast): string {
   const who = nameIn(cast, m.seat);
@@ -81,7 +83,9 @@ export function beatText({ moments }: Beat, cast: Cast): string {
   if (same.length > 1 && first.what === 'capital') return `The first cities of ${names}`;
   if (same.length > 1 && first.what === 'coalition')
     return `${names} stand up to ${nameIn(cast, first.against)} together, and succeed`;
-  const eras = same.flatMap((m) => (m.what === 'era' && first.what === 'era' && m.era === first.era ? [m] : []));
+  const eras = same.flatMap((m) =>
+    m.what === 'era' && first.what === 'era' && m.era === first.era ? [m] : [],
+  );
   if (eras.length > 1 && first.what === 'era')
     return `${names} are the first to enter the ${ERAS[first.era]!.name}`;
   return momentText(first, cast);

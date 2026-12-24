@@ -49,6 +49,7 @@ export type Panel =
   | { at: 'settings' }
   | { at: 'end' }
   | { at: 'ending' }
+  | { at: 'story' }
   | { at: 'fallen' };
 
 /** What every panel is given, so it can close, go back and open others. */

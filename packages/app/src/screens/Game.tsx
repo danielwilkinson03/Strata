@@ -11,6 +11,8 @@ import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
+import { finished } from '../story/board.ts';
+import { StoryFilm } from '../story/Story.tsx';
 import { signed, yearText } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
@@ -329,6 +331,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const film =
     newest?.at === 'wonder' && newest !== unfilmed && map.current?.canFilm(newest.ids) ? newest : null;
 
+  const ended = useMemo(() => finished(view), [view]);
+  const telling = newest?.at === 'story' && !!ended;
+
   const show = (panel: Panel, i: number): ReactNode => {
     const place: Place & { key: number } = {
       key: i,
@@ -437,6 +442,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <EndCheck key={key} {...rest} view={view} onEnd={end} />;
       case 'ending':
         return view.ending ? <EndingSheet key={key} {...rest} view={view} onLeave={onLeave} /> : null;
+      case 'story':
+        // Drawn below, over everything else.
+        return null;
       case 'fallen':
         return <Fallen key={key} {...rest} onLeave={onLeave} />;
     }
@@ -652,7 +660,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       </footer>
 
       {/* Sheets under a film stay as they are, to come back to. */}
-      <div hidden={!!film}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      <div hidden={!!film || telling}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      {telling && ended && <StoryFilm film={ended} onDone={() => setPanels((p) => p.slice(0, -1))} />}
       {film && map.current && (
         <WonderFilm
           key={film.ids.join()}

@@ -54,7 +54,8 @@ const WEIGHT: Record<Moment['what'], number> = {
   peace: 3,
   natural: 2,
 };
-const weightOf = (m: Moment): number => WEIGHT[m.what] + (m.what === 'project' && m.project === 'mars' ? 4 : 0);
+const weightOf = (m: Moment): number =>
+  WEIGHT[m.what] + (m.what === 'project' && m.project === 'mars' ? 4 : 0);
 
 /** Picks the moments worth a stop: the greatest ones, of different kinds, spread out, and some of every country. */
 function choose(all: readonly Moment[], first: number, last: number): number[] {
@@ -103,7 +104,7 @@ export function turnAt(board: Board, ms: number): number {
   let [turn, from] = [first, OPENING];
   for (const b of beats) {
     if (ms < b.from) {
-      const share = Math.max(0, ms - from) / (b.from - from);
+      const share = Math.max(0, ms - from) / Math.max(1, b.from - from);
       return turn + (b.turn - turn) * share;
     }
     if (ms <= b.to) return b.turn;
