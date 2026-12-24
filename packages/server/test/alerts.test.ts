@@ -244,6 +244,31 @@ it('respects being switched off, signing out and leaving the match', async () =>
   expect(sent).toEqual([]);
 });
 
+it('sends nothing for the last player once someone else uses the phone', async () => {
+  await newMatch('moe', 'nat');
+  await deliver('moe', 'nat');
+  sent = [];
+  // Moe never signed out properly, and Nat now uses the same phone.
+  await call('nat', '/alerts', { phone: PHONE('moe') });
+  await hurry('moe');
+  await deliver('moe');
+  expect(sent).toEqual([]);
+});
+
+it('keeps retrying a match that cannot be opened when its time is up', async () => {
+  const id = await newMatch('oz');
+  await deliver('oz');
+  const match = bindings.MATCHES.getByName(id);
+  await runInDurableObject(match, (_, state) => {
+    state.storage.sql.exec("UPDATE saved SET value = 'damaged' WHERE key = 'state'");
+  });
+  await evictDurableObject(match);
+  expect(await runDurableObjectAlarm(match)).toBe(true);
+  await runInDurableObject(match, async (_, state) => {
+    expect(await state.storage.getAlarm()).toBeGreaterThan(Date.now());
+  });
+});
+
 it('sends a test on request, and keeps choices private to friends', async () => {
   expect((await call('stranger', '/alerts')).status).toBe(403);
   expect((await call('stranger', '/alerts', { phone: PHONE('stranger') })).status).toBe(403);

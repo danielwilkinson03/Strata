@@ -86,7 +86,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (alertsPath) {
     if (request.method === 'GET') return json({ alerts: await user.alerts() });
     const change = request.method === 'POST' ? readAlertChange(await readBody(request)) : null;
-    return change ? json({ alerts: await user.changeAlerts(change) }) : fail('bad-request', 400);
+    if (!change) return fail('bad-request', 400);
+    if (change.phone) {
+      // Whoever used this phone before must not have their notifications shown to this player.
+      const before = await people.claimPhone(change.phone, uid);
+      if (before) await env.USERS.getByName(before).changeAlerts({ forget: change.phone });
+    }
+    return json({ alerts: await user.changeAlerts(change) });
   }
 
   if (request.method === 'GET') {

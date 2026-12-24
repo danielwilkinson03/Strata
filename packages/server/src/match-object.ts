@@ -277,7 +277,7 @@ export class MatchObject extends DurableObject<Env> {
 
   /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
   override async alarm(): Promise<void> {
-    this.settle();
+    if (!this.settle()) return;
     this.tellBackups();
     await this.tellPlayers();
   }
@@ -305,15 +305,17 @@ export class MatchObject extends DurableObject<Env> {
     this.ctx.waitUntil(backups(this.env).changed(id).catch(missed));
   }
 
-  private settle(): void {
+  /** Returns false if the match could not move on, in which case it tries again later. */
+  private settle(): boolean {
     try {
       this.room.advance();
     } catch (error) {
       // Nothing half-done was saved. The player's own action already was, so try the rest again shortly.
       console.error('Turn could not finish, will retry', error);
       this.retryAt = Date.now() + Math.min(5_000 * 2 ** this.failures++, 600_000);
-      this.bookAlarm();
-      return;
+      // Not through `bookAlarm`, which needs the match to be readable, and this may be why it failed.
+      void this.ctx.storage.setAlarm(this.retryAt);
+      return false;
     }
     this.failures = 0;
     this.retryAt = 0;
@@ -323,6 +325,7 @@ export class MatchObject extends DurableObject<Env> {
       this.send(ws, uid);
     }
     this.ctx.waitUntil(this.tellPlayers());
+    return true;
   }
 
   private bookAlarm(): void {

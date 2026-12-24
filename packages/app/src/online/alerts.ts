@@ -24,6 +24,7 @@ interface Phone {
   unregister(): Promise<void>;
   /** Takes this match's notification off the phone's list. */
   clear(match: string): Promise<void>;
+  clearAll(): Promise<void>;
   /** `onTap`: the player tapped a notification. `onArrive`: one came while the app was open. */
   listen(onTap: (match: string) => void, onArrive: (note: Arrived) => void): void;
 }
@@ -76,6 +77,7 @@ const real: Phone = {
     const mine = notifications.filter((n) => n.tag === match || matchOf(n.data) === match);
     if (mine.length > 0) await FirebaseMessaging.removeDeliveredNotifications({ notifications: mine });
   },
+  clearAll: () => FirebaseMessaging.removeAllDeliveredNotifications(),
   listen(onTap, onArrive) {
     void FirebaseMessaging.addListener('notificationActionPerformed', (e: NotificationActionPerformedEvent) =>
       onTap(matchOf(e.notification.data)),
@@ -99,6 +101,7 @@ function pretend(name: string): Phone {
     register: async () => `pretend-phone-${name}`,
     unregister: async () => {},
     clear: async () => {},
+    clearAll: async () => {},
     listen(onTap, onArrive) {
       window.addEventListener('strata-note', (e) => {
         const { tapped, ...note } = (e as CustomEvent<Arrived & { tapped: boolean }>).detail;
@@ -155,6 +158,12 @@ export class PhoneAlerts {
     this.told = zone;
   }
 
+  /** Someone else may be using this phone now. Call it whenever a player signs in or out. */
+  reset(): void {
+    this.told = null;
+    void this.phone.clearAll().catch(() => {});
+  }
+
   /**
    * Before signing out: the next person to use this phone must not get this player's notifications. The phone
    * keeps its address, so the server has to forget it. Throws if the server could not be reached.
@@ -171,7 +180,7 @@ export class PhoneAlerts {
       if (!reply.ok && reply.error !== 'not-invited' && reply.error !== 'sign-in-needed')
         throw new Error(reply.error);
       await this.phone.unregister().catch(() => {});
-      this.told = null;
+      this.reset();
       remember('phone', null);
     } finally {
       this.leaving = false;

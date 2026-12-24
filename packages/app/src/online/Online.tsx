@@ -58,6 +58,7 @@ export function Online(props: {
     setProblem('');
     try {
       if (!(await session.signIn())) return;
+      alerts.reset();
       setState({ is: 'loading' });
       await refresh();
     } catch (error) {
