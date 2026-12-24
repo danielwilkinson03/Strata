@@ -78,6 +78,9 @@ def spin(degrees, pivot=(0, 0, 0)):
 _machines = []  # Kept, because resting places are remembered by rig.
 
 
+DEEP = 5.0  # Metres under the ground where flames wait to be seen.
+
+
 class Machine:
     def __init__(self):
         self.rig = {"root": (None, (0, 0, 0), (0, 0, 0.3))}
@@ -90,11 +93,11 @@ class Machine:
         self.rig[name] = (parent, tuple(at), tuple(V(at) + V((0, 0, 0.2))))
         return name
 
-    def extra(self, name, deep=0.8):
-        """Flames and flying missiles. Made far below so that no shadow is baked in, and kept just under the ground."""
+    def extra(self, name):
+        """Flames and flying missiles. Made far below so that no shadow is baked in, and kept well under the ground, even on a slope."""
         at = V((3.0 * (len(self.parked) - 1), 0, -6))
         self.rig[name] = ("root", tuple(at), tuple(at + V((0, 0, 0.2))))
-        self.parked[name] = (at, deep)
+        self.parked[name] = at
         return at
 
     def pose(self, moves, places=None, drive=0.0):
@@ -109,11 +112,11 @@ class Machine:
                 done[name] = above @ shift(*slide) @ spin(turn, head)
             return done[name]
 
-        for name, (at, deep) in self.parked.items():
+        for name, at in self.parked.items():
             if places and name in places:
                 joint, m = places[name]
             else:
-                joint, m = "root", shift(0, 0, -deep)
+                joint, m = "root", shift(0, 0, -DEEP)
             done[name] = of(joint) @ m @ shift(*-at)
         for bone, kind, a, pitch, r in self.tracks:
             f = (drive / pitch) % 1.0
@@ -122,6 +125,13 @@ class Machine:
         for bone, at, r in self.wheels:
             done[bone] = of("root") @ spin((math.degrees(drive / r), 0, 0), at)
         return {b: of(b) @ _rest(b, self.rig) for b in self.rig}
+
+
+def front(o, d):
+    """Turns an open dish or the inside of a pipe to face d. The game draws only the front of a surface."""
+    if sum((p.normal * p.area for p in o.data.polygons), V((0, 0, 0))).dot(V(d)) < 0:
+        o.data.flip_normals()
+    return o
 
 
 def track(m, name, circles, x, width, pitch=0.22, thick=0.07):
@@ -200,8 +210,8 @@ def wheel(m, name, at, r, width, x, colour, spokes=6, tyre=0.2, sides=14):
         o, k = (s * x, y, z), (s, 0, 0)
         w = width / 2
         i = r * (1 - tyre)
-        lathe([(r, -w), (r, w * 0.6), (r * 0.94, w), (i, w)], rubber(), name, sides, o, k)
-        lathe([(0, w * 0.45), (i * 0.86, w * 0.55), (i * 1.01, w)], colour, name, sides, o, k)
+        lathe([(0, -w), (r, -w), (r, w * 0.6), (r * 0.94, w), (i, w)], rubber(), name, sides, o, k)
+        front(lathe([(0, w * 0.45), (i * 0.86, w * 0.55), (i * 1.01, w)], colour, name, sides, o, k), k)
         lathe([(i * 0.34, w * 0.4), (i * 0.3, w * 1.1), (0, w * 1.1)], colour, name, 6, o, k)
         for n in range(spokes):
             a = TAU * n / spokes
@@ -209,7 +219,7 @@ def wheel(m, name, at, r, width, x, colour, spokes=6, tyre=0.2, sides=14):
             c = V((s * (x + w * 0.58), y, z))
             low = [c + d * i * u + e * i * v for u, v in ((0.32, -0.09), (0.84, -0.11), (0.84, 0.11), (0.32, 0.09))]
             high = [q + V((s * w * 0.2, 0, 0)) for q in low]
-            custom(low + high, [(4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6)], dark(), name)
+            front(custom(low + high, [(4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6)], dark(), name), k)
 
 
 def block(low, high, z0, z1, mat, bones, bevel=0.02):
@@ -241,7 +251,7 @@ def hollow(a, b, r, mat, bones, sides=10, inside=0.72):
     a, b = V(a), V(b)
     h = (b - a).length
     lathe([(0, 0), (r, 0), (r, h), (r * inside, h)], mat, bones, sides, a, b - a)
-    lathe([(r * inside, h), (r * inside * 0.8, h - r * 0.6), (0, h - r * 0.6)], hole(), bones, sides, a, b - a)
+    front(lathe([(r * inside, h), (r * inside * 0.8, h - r * 0.6), (0, h - r * 0.6)], hole(), bones, sides, a, b - a), b - a)
 
 
 def flames(m, name, size, along=(0, -1, 0)):
@@ -257,9 +267,9 @@ def flames(m, name, size, along=(0, -1, 0)):
         tube([at + d * 0.05 * size, at.lerp(tip, 0.45) + d * 0.02, tip], [0.05 * size, 0.13 * size, 0.004], fire("#ffa52e"), name, 5)
 
 
-def blast(m, size, deep=0.8, seed=3):
+def blast(m, size, seed=3):
     """The fireball when a machine is destroyed."""
-    at = m.extra("blast", deep)
+    at = m.extra("blast")
     r = random.Random(seed)
     for i in range(7):
         a = TAU * i / 7
@@ -395,7 +405,7 @@ def tank():
     loft([((0, c + 0.01, 1.35), 0.652, 0.845), ((0, c + 0.01, 1.43), 0.634, 0.83)], trim, "turret", 20, caps=False, power=2.7)
     loft([((0, -0.8, 1.46), 0.3, 0.22, (0, -1, 0)), ((0, -0.98, 1.46), 0.26, 0.19, (0, -1, 0)), ((0, -1.1, 1.46), 0.13, 0.13, (0, -1, 0))], green, "gun", 14, power=3)
     lathe([(0, 0), (0.105, 0), (0.1, 0.5), (0.08, 0.6), (0.072, 1.35), (0.1, 1.36), (0.1, 1.5), (0.06, 1.5)], dark(), "barrel", 14, (0, -0.95, 1.46), (0, -1, 0))
-    lathe([(0.06, 1.5), (0.05, 1.42), (0, 1.42)], hole(), "barrel", 14, (0, -0.95, 1.46), (0, -1, 0))
+    front(lathe([(0.06, 1.5), (0.05, 1.42), (0, 1.42)], hole(), "barrel", 14, (0, -0.95, 1.46), (0, -1, 0)), (0, -1, 0))
     for h in (0.72, 0.9):
         lathe([(0.078, h), (0.09, h + 0.01), (0.09, h + 0.09), (0.078, h + 0.1)], trim, "barrel", 14, (0, -0.95, 1.46), (0, -1, 0))
     lathe([(0.2, 0), (0.2, 0.13), (0.17, 0.16), (0, 0.17)], green, "turret", 16, (0.22, 0.12, 1.69))
@@ -471,7 +481,7 @@ def modern_tank():
 
     side_cut([(-1.3, 1.16), (-1.3, 1.32), (-0.8, 1.42), (-0.8, 1.08)], 0.44, sand, "gun", 0.03)
     lathe([(0, 0), (0.09, 0), (0.09, 0.46), (0.115, 0.48), (0.115, 0.8), (0.085, 0.83), (0.072, 1.5), (0.09, 1.51), (0.09, 1.6), (0.055, 1.6)], dark(), "barrel", 14, (0, -1.15, 1.24), (0, -1, 0))
-    lathe([(0.055, 1.6), (0.045, 1.5), (0, 1.5)], hole(), "barrel", 14, (0, -1.15, 1.24), (0, -1, 0))
+    front(lathe([(0.055, 1.6), (0.045, 1.5), (0, 1.5)], hole(), "barrel", 14, (0, -1.15, 1.24), (0, -1, 0)), (0, -1, 0))
     for h in (1.0, 1.2):
         lathe([(0.075, h), (0.09, h + 0.01), (0.09, h + 0.1), (0.075, h + 0.11)], trim, "barrel", 14, (0, -1.15, 1.24), (0, -1, 0))
     flames(m, "flash", 0.62)
@@ -755,9 +765,9 @@ def missile_launcher():
                 moves[n] = ((0, gone, 0), (0, 0, 0))
                 places[f"flame{i}"] = (n, shift(*(lying[n] + V((0, 0.98, 0)))) @ spin((0, 700 * u, 0)))
             else:
-                # The next missile comes up from inside the machine.
-                k = smooth(t, 0.78, 0.96)
-                moves[n] = ((-lying[n].x * (1 - k) * 0.7, 0.1 * (1 - k), -1.0 * (1 - k)), (0, 0, 0))
+                # Gone, until the frame is down again and the next missile comes up from inside the machine.
+                k = smooth(t, 0.92, 1)
+                moves[n] = ((-lying[n].x * (1 - k) * 0.7, 0.1 * (1 - k), -1.0 * (1 - k) if t > 0.92 else -DEEP - 2), (0, 0, 0))
         rock *= 1 - smooth(t, 0.85, 1)
         return m.pose({**moves, "rack": ((0, 0, 0), (rest_up - 24 * up, 0, 0)), "hull": ((0, 0.03 * rock, 0), (-1.8 * rock, 0, 0))}, places)
 
@@ -826,7 +836,7 @@ def helicopter():
         cylinder((s * 0.74, 0.32, 0.8), (s * 0.74, -0.36, 0.8), 0.145, green, "body", 12)
         for k in range(6):
             a = TAU * k / 6
-            lathe([(0.036, 0), (0, 0.012)], hole(), "body", 6, (s * 0.74 + math.cos(a) * 0.085, -0.362, 0.8 + math.sin(a) * 0.085), (0, -1, 0))
+            front(lathe([(0.036, 0), (0, 0.012)], hole(), "body", 6, (s * 0.74 + math.cos(a) * 0.085, -0.362, 0.8 + math.sin(a) * 0.085), (0, -1, 0)), (0, -1, 0))
         for dx in (-0.075, 0.075):
             for dz in (-0.07, 0.08):
                 if dx * s > 0 and dz < 0:
@@ -862,11 +872,11 @@ def helicopter():
         m.joint(n, "body", at)
         lathe([(0, 0.36), (0.045, 0.27), (0.052, -0.3), (0, -0.3)], dark(), n, 8, at, (0, -1, 0))
         shots[n] = at
-        f = m.extra(f"flame{i}", HOVER / 2.5 + 0.3)
+        f = m.extra(f"flame{i}")
         lathe([(0.04, 0), (0.12, 0.15), (0.08, 0.45), (0, 1.0)], fire("#ffa52e"), f"flame{i}", 7, f, (0, 1, 0))
-    at = m.extra("flash", HOVER / 2.5 + 0.5)
+    at = m.extra("flash")
     lathe([(0, -0.02), (0.11, 0.1), (0.05, 0.3), (0, 0.5)], fire("#ffd666"), "flash", 6, at, (0, -1, 0))
-    blast(m, 0.62, HOVER / 2.5 + 0.7)
+    blast(m, 0.62)
 
     def turning(t, turns, tail_turns):
         return {"rotor": ((0, 0, 0), (0, 0, 360 * turns * t)), "tail": ((0, 0, 0), (360 * tail_turns * t, 0, 0))}
