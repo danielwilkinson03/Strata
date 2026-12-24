@@ -1,7 +1,7 @@
 # Product principles
 
 ## Who it's for
-Daniel and his friends. It is made to be played together, not to be sold.
+Daniel and his friends. It is made to be played together, not to be sold or released to the public. The goal is a finished game with a full set of features, built as fast as quality allows.
 
 ## The game in short
 Five countries start in an early era and grow through history into the future over a few hundred turns. Real players take the seats first and bots fill the rest. People take turns when they have time, and the game tells them when they are up.
@@ -19,10 +19,11 @@ When two ideas conflict, the one higher on this list wins.
 8. **Free, with nothing for sale.** No ads, purchases or paid advantages.
 
 ## Needs Daniel's OK first
-- Changing the number of seats, the length of a match or the way turns work.
-- Anything that costs money to run, or that adds ads or payments.
-- Releasing to an app store, or opening the game beyond friends.
-- Any change that would end, reset or alter a match in progress.
+- Spending money, including any paid hosting or developer account.
+- Sending messages to anyone.
+- Publishing, or making anything public beyond this repo.
+
+Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
 - Whether players take turns one after another or all at once. Daniel's description suggests one after another. <!-- verify -->

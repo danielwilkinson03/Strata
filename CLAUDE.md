@@ -1,5 +1,5 @@
 # Strata
-A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. It must be built to run on Android and iPhone; Android is tested and released first.
+A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. The goal is a finished, full-featured game they can play together, not a prototype or a commercial release. It must be built to run on Android and iPhone; it is tested on Android first, on a Google Pixel 9 Pro.
 
 ## Status
 No game code yet. The framework, server and hosting have not been chosen. The first build must fill in Commands and Layout below.
@@ -7,7 +7,7 @@ No game code yet. The framework, server and hosting have not been chosen. The fi
 ## Commands
 - Install, build, test, run: none yet. Add the exact commands with the first build.
 - Tests must be runnable with one command, and run before every commit.
-- See it working: no way yet. The first build must include a way for Claude to open the app and take pictures of it without Daniel's phone.
+- See it working: no way yet. The first build must include a way for Claude to open the app and take pictures of it without Daniel's phone, at the Pixel 9 Pro's screen size.
 
 ## Layout
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
@@ -36,11 +36,11 @@ No game code yet. The framework, server and hosting have not been chosen. The fi
 
 ### Repository
 - This repository is public on purpose. Anything committed can be read by anyone.
-- Never commit secrets, API keys, signing keys, passwords or players' personal details. Use environment variables or GitHub secrets.
+- Never commit secrets, API keys, signing keys, passwords, players' personal details or any other sensitive information. Use environment variables or GitHub secrets.
 
 ## Keeping this file current
 - When a change alters commands, layout or rules, update this file in the same commit.
 - Delete lines that reference files or commands that no longer exist.
 
 ## Owner
-- Daniel is not a developer. After any build or test, summarize in plain English: what ran, whether it passed, and anything he must check on a real phone.
+- Daniel is not a developer. After any build or test, summarize in plain English: what ran, whether it passed, and anything he must check on his Pixel 9 Pro.
