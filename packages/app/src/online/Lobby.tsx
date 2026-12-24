@@ -1,0 +1,79 @@
+import { CIVS, type CivId, SEATS, SPEEDS } from '@strata/engine';
+import type { Lobby as LobbyState } from '@strata/match';
+import { useState } from 'react';
+import { Countries } from '../screens/Setup.tsx';
+import { useBack } from '../ui/back.ts';
+import { invite } from './invite.ts';
+
+/** Where players gather before a match starts. */
+export function Lobby(props: {
+  lobby: LobbyState;
+  onStart: () => void;
+  onBack: () => void;
+  onChange: (name: string, civ: CivId | null) => void;
+}) {
+  const { lobby } = props;
+  const [choosing, setChoosing] = useState(false);
+  useBack(() => (choosing ? setChoosing(false) : props.onBack()));
+  const [copied, setCopied] = useState(false);
+  const me = lobby.seats[lobby.you]!;
+
+  if (choosing)
+    return (
+      <main className="home">
+        <header className="bar">
+          <button type="button" className="icon" aria-label="Back" onClick={() => setChoosing(false)}>
+            ‹
+          </button>
+          <h2>Change country</h2>
+        </header>
+        <Countries
+          chosen={me.civ}
+          taken={lobby.seats.flatMap((s, i) => (s.civ && i !== lobby.you ? [s.civ] : []))}
+          onChoose={(civ) => {
+            props.onChange(me.name, civ);
+            setChoosing(false);
+          }}
+        />
+      </main>
+    );
+  return (
+    <main className="home">
+      <header className="bar">
+        <button type="button" className="icon" aria-label="Back" onClick={props.onBack}>
+          ‹
+        </button>
+        <h2>Waiting for players</h2>
+      </header>
+      <p>
+        {SPEEDS[lobby.speed].name}, {SPEEDS[lobby.speed].turns} turns. Friends join with this code:
+      </p>
+      <p className="code">{lobby.id}</p>
+      <button type="button" className="big quiet" onClick={() => void invite(lobby.id).then(setCopied)}>
+        {copied ? 'Invitation copied' : 'Invite friends'}
+      </button>
+      <div>
+        {Array.from({ length: SEATS }, (_, i) => lobby.seats[i]).map((s, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a seat is its position
+          <div key={i} className="row">
+            <strong>
+              {s ? s.name : 'Empty seat'}
+              {i === lobby.you && ' (you)'}
+            </strong>
+            <span>{s ? (s.civ ? CIVS[s.civ].name : 'Surprise country') : 'A bot plays if nobody joins'}</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="big quiet" onClick={() => setChoosing(true)}>
+        Change country
+      </button>
+      {lobby.host ? (
+        <button type="button" className="big" onClick={props.onStart}>
+          Start match
+        </button>
+      ) : (
+        <p className="note">{lobby.seats[0]!.name} starts the match.</p>
+      )}
+    </main>
+  );
+}

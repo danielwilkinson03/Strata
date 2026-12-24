@@ -1,0 +1,26 @@
+name: Measure turn time on Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/online/measure/**]
+
+permissions:
+  contents: read
+
+# There is only one throwaway server, so only one measurement at a time.
+concurrency: measure
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: node tools/online/measure/measure.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
