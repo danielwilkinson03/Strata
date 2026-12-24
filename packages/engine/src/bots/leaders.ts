@@ -27,9 +27,9 @@ export const MANNERS = {
     ...EVEN,
     name: 'Conqueror',
     blurb: 'Keeps a large army and looks for a weak neighbour.',
-    tastes: { production: 1.1, food: 1.1 },
+    tastes: { production: 1.1, food: 1.1, science: 1.15 },
     war: 1.3,
-    army: 1.15,
+    army: 1.1,
     settling: 1.1,
   },
   guardian: {
