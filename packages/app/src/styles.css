@@ -350,6 +350,38 @@ input {
 .actions button {
   font-size: 0.9375rem;
 }
+.card .preview {
+  margin-top: 4px;
+  color: var(--text);
+}
+.card .preview[data-tone="good"] {
+  color: var(--good);
+}
+.card p[data-tone="bad"] {
+  color: var(--bad);
+}
+.actions em {
+  flex: 1;
+  font-size: 14px;
+  font-style: normal;
+}
+.perks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+.perks button {
+  text-align: left;
+  font-size: 15px;
+}
+.perks span {
+  display: block;
+  font-size: 13px;
+  color: var(--soft);
+}
 .meters {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -382,6 +414,53 @@ input {
 .toast[data-show="true"] {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* A notification that arrived while the app was open. */
+.news-bar {
+  position: fixed;
+  inset: calc(var(--top) + 8px) 12px auto;
+  z-index: 4;
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  animation: rise 0.3s ease-out;
+}
+.news-bar span {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.offer {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.hours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hours label {
+  display: grid;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.hours select {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
 }
 
 :root[data-contrast] {

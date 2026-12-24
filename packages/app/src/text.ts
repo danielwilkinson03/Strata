@@ -9,9 +9,11 @@ import {
   ownerLook,
   parseItem,
   RAIDERS,
+  resourceDef,
   TECHS,
   TOWNS,
   UNITS,
+  type UnitTypeId,
   type View,
   WONDERS,
 } from '@strata/engine';
@@ -23,6 +25,7 @@ export const itemName = (item: Item): string => {
 };
 export const yearText = (year: number): string => (year < 0 ? `${-year} BCE` : `${year} CE`);
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 export function orderText(order: Order | null | undefined): string {
@@ -31,12 +34,20 @@ export function orderText(order: Order | null | undefined): string {
       return 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
+    case 'nuke':
+      return 'Launching when the turn ends';
+    case 'patrol':
+      return 'On patrol: meets enemy aircraft nearby';
+    case 'pillage':
+      return 'Pillaging when the turn ends';
+    case 'upgrade':
+      return `Becoming a ${UNITS[order.into].name} when the turn ends`;
     case 'found':
       return 'Founding a city when the turn ends';
     case 'improve':
       return `Building a ${IMPROVEMENTS[order.what].name.toLowerCase()}`;
     case 'fortify':
-      return 'Fortified: +25% defence';
+      return 'Dug in and holding';
     case 'wait':
       return 'Waiting this turn';
     case 'disband':
@@ -113,6 +124,57 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'plain',
         at: e.at,
       };
+    case 'level':
+      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+    case 'upgraded':
+      return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
+    case 'upgrade-failed':
+      return {
+        text: `Your ${UNITS[e.unit].name} could not be upgraded. No gold was spent on it.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'wrecked':
+      return {
+        text: `You wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()} belonging to ${who(e.seat)} and took ${e.gold} gold.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'lost-land':
+      return {
+        text: `${who(e.seat)} wrecked your ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'no-supply':
+      return {
+        text: `${e.city} stopped making ${itemName(e.item)}: you do not have enough of what it needs. Its progress is kept.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'nuke': {
+      const by = e.by === view.seat ? 'You' : who(e.by);
+      return {
+        text: e.stopped
+          ? `${by} launched a nuclear weapon, but it was shot down.`
+          : `${by} used a nuclear weapon.`,
+        tone: 'bad',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'nuke-loss':
+      return {
+        text: `Nuclear blast or fallout: ${[
+          ...(e.city ? [`${e.city} was devastated`] : []),
+          ...(e.units ? [`you lost ${plural(e.units, 'unit')}`] : []),
+          ...(e.hurt ? [`${plural(e.hurt, 'unit')} of yours ${e.hurt === 1 ? 'was' : 'were'} hurt`] : []),
+          ...(e.land
+            ? [`${plural(e.land, 'tile')} of your land ${e.land === 1 ? 'was' : 'were'} ruined`]
+            : []),
+        ].join(', ')}.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'wonder-built': {
       const { name } = WONDERS[e.wonder];
       if (e.seat === view.seat)
@@ -184,3 +246,26 @@ export const ERRORS: Record<ClientError, string> = {
   'server-error': 'The game server had a problem. Nothing was lost. Please try again.',
   offline: 'No connection. Nothing was lost. Please try again.',
 };
+
+export const range = ([low, high]: readonly [number, number]): string =>
+  low === high ? `${low}` : `${low} to ${high}`;
+
+/** One line on what a unit does, for its card and the production list. */
+export function strengthText(type: UnitTypeId): string {
+  const u = UNITS[type];
+  const parts = u.nuke
+    ? [`nuclear weapon, used once`, `range ${u.nuke.range}`, `blast ${plural(u.nuke.blast, 'tile')}`]
+    : [
+        ...(u.domain === 'air' ? [] : [`strength ${u.strength}`]),
+        ...(u.ranged
+          ? [
+              `${u.domain === 'air' ? 'strikes' : 'shoots'} for ${u.ranged.strength} within ${plural(u.ranged.range, 'tile')}`,
+            ]
+          : []),
+        ...(u.carries ? [`carries ${u.carries} aircraft`] : []),
+        ...(u.guardsAir ? ['fights aircraft'] : []),
+        ...(u.hidden ? ['hard to spot'] : []),
+      ];
+  if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
+  return parts.join(', ');
+}
