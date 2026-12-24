@@ -1,19 +1,28 @@
 import {
+  bestRoad,
   distance,
-  enterCost,
+  fastestStep,
   findPath,
   hostile,
+  MOVE_PARTS,
+  type Mover,
   movesOf,
   neighbours,
   rangeOf,
   rebaseRange,
+  roadGoals,
+  stepCost,
   UNITS,
   type View,
+  type ViewCity,
   type ViewUnit,
-  wadeCost,
 } from '@strata/engine';
 
-const mover = (view: View, u: ViewUnit) => ({ def: UNITS[u.type], techs: view.you.techs });
+const mover = (view: View, u: ViewUnit): Mover => ({
+  def: UNITS[u.type],
+  techs: view.you.techs,
+  shut: (o) => hostile(view, o),
+});
 const ownCityAt = (view: View) => {
   // Ships can sail into their own ports, and up against enemy ones.
   const own = new Set(view.cities.filter((c) => c.own || hostile(view, c.owner)).map((c) => c.at));
@@ -51,10 +60,10 @@ export function reachable(view: View, u: ViewUnit): number[] {
     if (at !== u.at && held.has(at)) continue;
     for (const n of neighbours(view.grid, at)) {
       const tile = view.tiles[n];
-      const cost = tile ? enterCost(tile, m, own(n)) : 1;
+      const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
       if (cost === null) continue;
-      const total = spent.get(at)! + cost + wadeCost(view.grid, at, n, view.tiles[at], tile, m);
-      if (total > movesOf(u) && at !== u.at) continue;
+      const total = spent.get(at)! + cost;
+      if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
       const o = tile?.o;
       if (
         o !== undefined &&
@@ -92,19 +101,46 @@ export function targets(view: View, u: ViewUnit): number[] {
 
 /** The route shown for a move order. The server works out the real one when the turn ends. */
 export function routeOf(view: View, u: ViewUnit): number[] {
-  if (u.order?.do !== 'move') return [];
-  if (UNITS[u.type].domain === 'air') return [u.order.to];
-  const own = ownCityAt(view);
+  if (u.order?.do !== 'move' && u.order?.do !== 'road') return [];
+  return wayTo(view, u, u.order.to, u.order.do === 'road');
+}
+
+/** `byLand` is for building roads, which cannot cross water. */
+function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
+  if (UNITS[u.type].domain === 'air') return [to];
+  const m = mover(view, u);
+  if (byLand) m.techs = m.techs.filter((t) => t !== 'sailing');
   const held = new Set(view.units.filter((o) => o.owner !== u.owner).map((o) => o.at));
   return (
     findPath({
       grid: view.grid,
       tile: (i) => view.tiles[i] ?? null,
-      mover: mover(view, u),
+      mover: m,
       from: u.at,
-      to: u.order.to,
-      ownCity: own,
+      to,
+      ownCity: ownCityAt(view),
+      fastest: fastestStep(view.tiles),
       blocked: (i) => held.has(i),
     }) ?? []
   );
+}
+
+/** Longer roads than this are not offered by name. The player can still send a Worker that far. */
+const NEARBY = 14;
+/** What roads this Worker could build: all the way to where it is being sent, and to its own cities nearby. */
+export function roadsFor(view: View, u: ViewUnit): { along: number | null; cities: ViewCity[] } {
+  if (!bestRoad(view.you.techs) || !UNITS[u.type].can?.includes('improve'))
+    return { along: null, cities: [] };
+  const { order } = u;
+  if (order)
+    return {
+      along: order.do === 'move' && wayTo(view, u, order.to, true).length ? order.to : null,
+      cities: [],
+    };
+  const cities = roadGoals(view, u.at)
+    .filter((c) => distance(view.grid, u.at, c.at) <= NEARBY)
+    .slice(0, 4)
+    .filter((c) => wayTo(view, u, c.at, true).length)
+    .slice(0, 2);
+  return { along: null, cities };
 }

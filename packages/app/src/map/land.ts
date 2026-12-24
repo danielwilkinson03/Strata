@@ -36,10 +36,11 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { ROW_H, worldWidth } from './geometry.ts';
-import { CHART, HEXES, MEMORY, WORLD } from './glsl.ts';
+import { CHART, HEXES, MEMORY, ROADS, WORLD } from './glsl.ts';
 import colourPicture from './models/ground/colour.webp?url';
 import shapePicture from './models/ground/shape.webp?url';
 import { coloursOf } from './owners.ts';
+import { roadsAcross } from './roads.ts';
 
 /** Kinds of ground the land program knows. New terrain borrows the kind it behaves most like. */
 const KIND: Partial<Record<string, number>> = {
@@ -409,6 +410,7 @@ landColour = mix(landColour, mix(vec3(0.045, 0.04, 0.035), vec3(0.30, 0.32, 0.10
 // Hollows are darker than crests.
 float hollow = (hl + hr + hu + hd) * 0.25 - height;
 landColour *= clamp(1.0 - hollow * 1.5, 0.6, 1.18);
+landColour = drawRoads(landColour, spot, uPixel, broad, texture2D(uNoise, spot / uWorld.x * 170.0));
 diffuseColor.rgb = landColour;
 `;
 
@@ -528,6 +530,7 @@ export class Land {
     uGroundColour: { value: null as Texture | null },
     uGroundShape: { value: null as Texture | null },
     uMarks: { value: null as Texture | null },
+    uRoads: { value: null as Texture | null },
     uOwners: { value: Array.from({ length: OWNERS }, () => new Color()) },
     uTrims: { value: Array.from({ length: OWNERS }, () => new Color()) },
     uTime: { value: 0 },
@@ -540,6 +543,7 @@ export class Land {
   };
   private tiles: DataTexture | null = null;
   private marks: DataTexture | null = null;
+  private roads: DataTexture | null = null;
   private readonly targets: {
     shape: WebGLRenderTarget;
     soilA: WebGLRenderTarget;
@@ -612,7 +616,7 @@ export class Land {
           uniform sampler2DArray uGroundColour;
           uniform sampler2DArray uGroundShape;
           uniform vec2 uDot;
-          ${WORLD}${MEMORY}${HEXES}${CHART}`,
+          ${WORLD}${MEMORY}${HEXES}${CHART}${ROADS}`,
         )
         .replace('#include <map_fragment>', LAND_COLOUR)
         .replace('#include <normal_fragment_maps>', LAND_NORMAL)
@@ -756,6 +760,7 @@ export class Land {
       sight[i] = (kind ? 1 : 0) | (flags & VISIBLE ? 2 : 0) | (flags & FALLOUT ? 4 : 0);
     });
     this.tiles!.needsUpdate = true;
+    this.paintRoads(view);
     const to = this.targets[0]!;
     const [heights, soilA, soilB, seen] = this.materials as [
       ShaderMaterial,
@@ -774,6 +779,19 @@ export class Land {
     if (looked.length) this.run(seen, to.sight, looked);
     this.lastShape = shape;
     this.lastSight = sight;
+  }
+
+  /** Notes which way the roads of each tile lead: red for roads, green for railways, a bit for each side. */
+  private paintRoads(view: View): void {
+    const data = this.roads!.image.data as Uint8Array;
+    data.fill(0);
+    view.tiles.forEach((t, i) => {
+      if (!t?.rd) return;
+      roadsAcross(view, i).forEach((grade, d) => {
+        if (grade) data[i * 4 + grade - 1]! |= 1 << d;
+      });
+    });
+    this.roads!.needsUpdate = true;
   }
 
   /** Lights up tiles: where a unit can go, whom it can attack, and what is chosen. */
@@ -797,7 +815,11 @@ export class Land {
     this.marks = new DataTexture(new Uint8Array(width * height * 4), width, height);
     this.marks.minFilter = this.marks.magFilter = NearestFilter;
     this.marks.needsUpdate = true;
+    this.roads?.dispose();
+    this.roads = new DataTexture(new Uint8Array(width * height * 4), width, height);
+    this.roads.minFilter = this.roads.magFilter = NearestFilter;
     const u = this.shared;
+    u.uRoads.value = this.roads;
     u.uMarks.value = this.marks;
     u.uTiles.value = this.tiles;
     u.uGrid.value.set(width, height);
@@ -936,6 +958,7 @@ export class Land {
     this.dropTargets();
     this.tiles?.dispose();
     this.marks?.dispose();
+    this.roads?.dispose();
     for (const t of [this.shared.uNoise, this.shared.uGroundColour, this.shared.uGroundShape])
       t.value?.dispose();
     for (const m of [...this.materials, this.copier]) m.dispose();

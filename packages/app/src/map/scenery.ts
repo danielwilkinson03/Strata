@@ -1,10 +1,20 @@
 /** Works out what stands on each tile: trees, fields, mines, houses and landmarks. */
-import { colOf, ERAS, rowOf, type View, type ViewCity, type ViewTile } from '@strata/engine';
+import {
+  colOf,
+  ERAS,
+  neighbourIn,
+  riverBetween,
+  rowOf,
+  type View,
+  type ViewCity,
+  type ViewTile,
+} from '@strata/engine';
 import { Color } from 'three';
 import type { Sign } from './art/index.ts';
 import { tilePoint } from './geometry.ts';
 import { type Copy, copyOf, hasModel } from './models.ts';
 import { coloursOf } from './owners.ts';
+import { besideRoads, gapToRoad, roadsAcross, SIDES } from './roads.ts';
 
 export interface Item {
   model: string;
@@ -27,6 +37,11 @@ function chance(seed: number): () => number {
 }
 const inHex = (x: number, y: number, size: number): boolean =>
   Math.abs(x) <= size * 0.866 && Math.abs(x) * 0.577 + Math.abs(y) <= size;
+
+/** Trees and stones keep this far from the middle of a road. */
+const VERGE = 1.9;
+/** What people built moves this far to the side of a road, and gets this much smaller. */
+const ASIDE = { by: 4.3, scale: 0.62 };
 
 /** Drops things about a tile, not too close together. `clear` keeps the middle free for whoever stands there. */
 function strew(random: () => number, count: number, gap: number, clear: number): { x: number; y: number }[] {
@@ -112,7 +127,9 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const out: Item[] = [];
   const random = chance(i * 31 + 7);
   const at = tilePoint(view.grid, i);
+  const across = roadsAcross(view, i);
   const put = (model: string, x = 0, y = 0, turn = 0, scale = 1, lift = 0) => {
+    if (model.startsWith('nature/') && model !== 'nature/oasis' && gapToRoad(across, x, y) < VERGE) return;
     if (hasModel(model)) out.push({ model, copy: copyOf({ x: at.x + x, y: at.y + y, turn, scale, lift }) });
   };
   const roll = random();
@@ -123,7 +140,25 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   if (t.n) put(`natural/${t.n}`);
   const extra = extras.get(i);
   if (extra) put(extra);
+  // Each river crossing belongs to one of the two tiles, so that it gets one bridge.
+  for (const d of [0, 1, 2]) {
+    const n = neighbourIn(view.grid, i, d);
+    if (!across[d] || n === undefined || !riverBetween(view.grid, i, n, t, view.tiles[n])) continue;
+    const { x, y } = SIDES[d]!;
+    put(
+      across[d] === 2 ? 'improvements/rail-bridge' : 'improvements/bridge',
+      x / 2,
+      y / 2,
+      Math.atan2(-y, x),
+    );
+  }
   if (city) return out;
+  const side = besideRoads(across);
+  /** Puts something in the middle of the tile, or beside the road that runs there. */
+  const place = (model: string, turn: number) =>
+    side === null
+      ? put(model, 0, 0, turn)
+      : put(model, Math.cos(side) * ASIDE.by, -Math.sin(side) * ASIDE.by, turn, ASIDE.scale);
   if (t.f && t.f !== 'marsh' && t.f !== 'oasis' && !t.x) {
     const cold = t.t === 'tundra' || t.t === 'snow';
     const kind =
@@ -143,11 +178,11 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
     for (const p of strew(random, 9, 2.6, built ? 6 : 2.5))
       put('nature/reeds', p.x, p.y, random() * 6.28, 0.8 + random() * 0.5);
   if (t.f === 'oasis') {
-    if (!built) put('nature/oasis', 0, 0, sixth);
+    if (!built) place('nature/oasis', sixth);
     for (const p of strew(random, 6, 2.4, built ? 7.1 : 5))
       put('nature/palm', p.x * 0.85, p.y * 0.85, random() * 6.28, 0.8 + random() * 0.4);
   }
-  if (t.i) put(`improvements/${t.i}`, 0, 0, front);
+  if (t.i) place(`improvements/${t.i}`, front);
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
   if (t.camp) put('improvements/raider-camp', 0, 0, front);
   // Loose stones and single trees keep open country from looking bare.

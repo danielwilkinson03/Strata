@@ -37,15 +37,14 @@ const twoCities = (units: Parameters<typeof arena>[0] = []) => {
 
 describe('moving along roads', () => {
   const reached = (rd: 0 | 1 | 2, change?: (s: GameState) => void) => {
-    const { state, unit } = arena([
-      { type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: 1012 } },
-      // They know the whole way.
-      { type: 'worker', owner: 0, at: 1006 },
-      { type: 'worker', owner: 0, at: 1011 },
-    ]);
+    const { state, unit } = arena([{ type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: 1012 } }]);
     if (rd) pave(state, row(1000, 1012), rd);
     change?.(state);
-    syncVision(state);
+    // They know the whole way.
+    const { known } = state.players[0]!;
+    state.tiles.forEach(({ o, rd }, i) => {
+      known[i] = { ...(o === undefined ? {} : { o }), ...(rd ? { rd } : {}) };
+    });
     endTurn(state);
     return distance(state.grid, 1000, unit[0]!.at);
   };

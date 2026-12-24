@@ -1,5 +1,6 @@
 import {
   type Action,
+  bestRoad,
   canImprove,
   hostile,
   IMPROVEMENTS,
@@ -8,6 +9,7 @@ import {
   ownerLook,
   PERKS,
   rangeOf,
+  roadOf,
   terrainDef,
   UNITS,
   type View,
@@ -15,7 +17,8 @@ import {
 } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
-import { orderText, plural } from '../../text.ts';
+import { roadsFor } from '../../map/reach.ts';
+import { orderText, plural, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
@@ -101,6 +104,9 @@ export function UnitCard(props: {
     def.can?.includes('improve') && tile.o === view.seat && !inCity
       ? (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter((k) => canImprove(tile, k, view.you.techs))
       : [];
+  const roads = roadsFor(view, unit);
+  const grade = bestRoad(view.you.techs);
+  const road = grade ? workName(roadOf(grade)).toLowerCase() : '';
   return (
     <section className="card">
       <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
@@ -112,9 +118,21 @@ export function UnitCard(props: {
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
         {unit.order ? (
-          <button type="button" disabled={locked} onClick={() => order(null)}>
-            Cancel
-          </button>
+          <>
+            {roads.along !== null && (
+              <button
+                type="button"
+                className="gold"
+                disabled={locked}
+                onClick={() => order({ do: 'road', to: roads.along! })}
+              >
+                Build a {road} on the way
+              </button>
+            )}
+            <button type="button" disabled={locked} onClick={() => order(null)}>
+              Cancel
+            </button>
+          </>
         ) : (
           <>
             {def.can?.includes('found') && !terrainDef(tile.t).water && (
@@ -142,6 +160,18 @@ export function UnitCard(props: {
                 onClick={() => order({ do: 'improve', what: k })}
               >
                 Build {IMPROVEMENTS[k].name.toLowerCase()}
+              </button>
+            ))}
+            {roads.cities.map((c) => (
+              <button
+                type="button"
+                key={c.id}
+                className="gold"
+                data-hint="road"
+                disabled={locked}
+                onClick={() => order({ do: 'road', to: c.at })}
+              >
+                Build {road} to {c.name}
               </button>
             ))}
             <ServiceOrders view={view} unit={unit} locked={locked} order={order} />

@@ -4,9 +4,11 @@
  */
 import {
   distance,
+  fastestStep,
   findPath,
   type GameEvent,
   type Grid,
+  MOVE_PARTS,
   UNITS,
   type View,
   type ViewCity,
@@ -74,16 +76,18 @@ export const follows = (before: Moment, after: View): boolean =>
 
 function pathOf(view: View, u: ViewUnit, to: number): number[] {
   if (UNITS[u.type].domain === 'air') return [to];
+  const fastest = fastestStep(view.tiles);
   const path = findPath({
     grid: view.grid,
     tile: (i) => view.tiles[i] ?? null,
     mover: { def: UNITS[u.type], techs: view.you.techs },
     from: u.at,
     to,
+    fastest,
     ownCity: () => true,
     blocked: () => false,
   });
-  return path && path.length <= UNITS[u.type].moves + 1 ? path : [to];
+  return path && path.length <= (UNITS[u.type].moves * MOVE_PARTS) / fastest + 1 ? path : [to];
 }
 
 const NEAR = 5;
