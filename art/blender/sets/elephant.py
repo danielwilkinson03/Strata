@@ -108,10 +108,12 @@ def dressed(main, trim, gold):
     rope = M.linen("#c9b182")
     for y in (-0.3, 0.55):
         cloth(rope, y - 0.03, y + 0.03, 178, 0.06, rows=2, steps=20)
-    # A cloth on the forehead, edged with gold.
-    cloth(main, -1.5, -0.98, 48, 0.03, HEAD, "neck", rows=5, steps=10, power=2)
-    cloth(trim, -1.53, -1.46, 50, 0.04, HEAD, "neck", rows=2, steps=10, power=2)
-    lathe([(0, 0.05), (0.08, 0.035), (0.1, 0)], gold, "neck", 12, (0, -1.47, 2.24), (0, -0.75, 0.66))
+    # A cloth hangs from a band round the brow, over the top of the trunk.
+    cloth(trim, -1.58, -1.47, 66, 0.035, HEAD, "neck", rows=2, steps=12, power=2)
+    n = (0, 0.55, 0.835)
+    for size, mat, thick in ((1.0, trim, 0.05), (0.8, main, 0.07)):
+        plate([(x * size, z * size - 0.02) for x, z in ((-0.19, 0.0), (0.19, 0.0), (0.16, -0.36), (0, -0.52), (-0.16, -0.36))], thick, mat, ["neck", "head"], (0, -1.62, 2.12), up=n, bevel=0)
+    lathe([(0, 0.05), (0.08, 0.035), (0.1, 0)], gold, "neck", 12, (0, -1.6, 2.13), (0, -0.83, 0.55))
     for k in (-1, 1):
         # Bells hang from the cloth, and from a rope round the neck.
         for y in (-0.35, 0.1, 0.55):

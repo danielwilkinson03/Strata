@@ -115,7 +115,7 @@ def mahout(cloth, wrap):
     with group() as g:
         P.body(3, legs=M.skin(3), boots=M.skin(3), bare_arms=True, hair=BLACK)
         D.torso(3)
-        D.kilt(cloth, 0.66, 1.15)
+        D.kilt(cloth, 0.82, 1.05)
         D.band(wrap, 1.03, 1.12, 1.14)
         D.strap([(0.13, 0.12, 1.4), (0.15, 0.0, 1.5), (0.08, -0.14, 1.4), (-0.06, -0.16, 1.24), (-0.18, -0.03, 1.1)], 0.03, wrap)
         D.armlets(M.gold())
@@ -152,8 +152,7 @@ def war_elephant():
             cotton = M.linen(WHITE)
             P.body(3, legs=M.skin(3), boots=M.skin(3), sleeves=None, bare_arms=True, hair=BLACK, girth=1.08)
             D.torso(3)
-            D.kilt(cotton, 0.6, 1.2)
-            D.hem(trim, 0.6, 0.65, 1.2)
+            D.kilt(cotton, 0.8, 1.05)
             P.cuirass(E.quilt("#c9ab6e"), girth=1.2)
             D.band(main, 1.03, 1.14, 1.24)
             E.collar(gold, 0.18, 1.44, 1.55)
