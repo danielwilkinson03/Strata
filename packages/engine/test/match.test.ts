@@ -64,8 +64,10 @@ describe('a match that can be won early', () => {
       for (let step = nextStep(s); step; step = nextStep(s)) {
         runStep(s, step, rng);
         for (const p of s.players) for (const e of p.events) happened.add(e.type);
+        // Not only the last turn: all ten countries can happen to agree at one moment.
+        if (s.turn > SPEEDS[speed].turns * 0.8)
+          for (const p of s.players) if (p.alive) governments.add(p.society.government);
       }
-      for (const p of s.players) governments.add(p.society.government);
       // Everyone gets most of the match to build a country.
       expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
     }
