@@ -101,6 +101,9 @@ try {
   await ben.getByRole('button', { name: 'Join', exact: true }).tap();
   await ann.getByText('Ben').waitFor();
   await ann.screenshot({ path: path('shots/13-lobby.png') });
+  const turnOn = ann.getByRole('button', { name: 'Turn on notifications' });
+  await turnOn.tap();
+  await turnOn.waitFor({ state: 'detached' });
   await ann.getByRole('button', { name: 'Start match' }).tap();
   await Promise.all([turnIs(ann, 1), turnIs(ben, 1)]);
 
@@ -129,6 +132,32 @@ try {
   await ann.getByRole('button', { name: /Ann, Ben/ }).waitFor();
   await ann.screenshot({ path: path('shots/15-matches.png') });
   await ann.getByRole('button', { name: /Ann, Ben/ }).tap();
+  await turnIs(ann, 3);
+
+  // Notifications: news about the match brings Ann straight to it, tapped on the phone or inside the app.
+  const news = (detail) =>
+    ann.evaluate((d) => window.dispatchEvent(new CustomEvent('strata-note', { detail: d })), {
+      match: code,
+      title: 'Turn 3: your move',
+      ...detail,
+    });
+  await closeMatch(ann);
+  await news({ tapped: true });
+  await turnIs(ann, 3);
+  await news({ tapped: false });
+  await ann.waitForTimeout(300);
+  if (await ann.locator('.news-bar').count()) throw new Error('A match announced itself while it was open');
+  await closeMatch(ann);
+  await ann.getByRole('button', { name: 'Notifications', exact: true }).tap();
+  await ann.getByRole('button', { name: 'Every hour' }).tap();
+  await ann.locator('[aria-pressed=true]', { hasText: 'Every hour' }).waitFor();
+  await ann.getByLabel('From').selectOption('23');
+  await ann.waitForFunction(() => document.querySelectorAll('.hours select')[1].value === '9');
+  await news({ tapped: false });
+  await ann.locator('.news-bar').waitFor();
+  await ann.waitForTimeout(400);
+  await ann.screenshot({ path: path('shots/18-notifications.png') });
+  await ann.locator('.news-bar').tap();
   await turnIs(ann, 3);
 
   // Ben leaves, so Ann no longer waits for him. Then he comes back.

@@ -115,6 +115,8 @@ export interface SavedMatch {
 
 export interface Summary {
   id: string;
+  /** Which of `players` is you. */
+  seat: number;
   status: 'lobby' | 'playing' | 'finished';
   speed: SpeedId;
   players: string[];
@@ -181,6 +183,10 @@ export class Room {
 
   get exists(): boolean {
     return this.meta !== null;
+  }
+  /** The account in each taken seat. */
+  members(): string[] {
+    return this.meta?.seats.map((s) => s.uid) ?? [];
   }
 
   /** The match as last saved, for a backup. Null if there is no match here. */
@@ -433,6 +439,7 @@ export class Room {
     const me = game?.players[seat];
     return {
       id: meta.id,
+      seat,
       status: game?.ending ? 'finished' : meta.status,
       speed: meta.speed,
       players: meta.seats.map((s) => s.name),

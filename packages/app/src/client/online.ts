@@ -75,6 +75,7 @@ export function onlineClient(server: string, rules: string, token: () => Promise
       return reply.ok ? reply.matches : [];
     },
     leave: (id) => get(`/matches/${id}/leave`, {}),
+    alerts: (change) => get('/alerts', change),
     people: () => get('/people'),
     setRemoved: (person, removed) => get(`/people/${person}`, { removed }),
     // Never repeated automatically: a second "create" would make a second match.
