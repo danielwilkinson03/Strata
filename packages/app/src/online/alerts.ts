@@ -158,6 +158,8 @@ export class PhoneAlerts {
   private told = false;
   private syncing: Promise<void> | null = null;
   private leaving = false;
+  /** The last change of the player's choices, which the next one waits for. */
+  private changing: Promise<unknown> = Promise.resolve();
 
   constructor(
     testName: string | null,
@@ -212,6 +214,7 @@ export class PhoneAlerts {
     try {
       // A sign-up still on its way could otherwise arrive last and undo this.
       await this.syncing?.catch(() => {});
+      await this.changing;
       const phone = recall<string | null>('phone', null);
       if (!phone) return;
       const reply = await this.client.alerts({ forget: phone });
@@ -226,5 +229,10 @@ export class PhoneAlerts {
     }
   }
 
-  choices = (change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> => this.client.alerts(change);
+  /** Reads or changes the player's choices, one at a time, so that a slow change never undoes a later one. */
+  choices(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> {
+    const reply = this.changing.then(() => this.client.alerts(change));
+    this.changing = reply.catch(() => {});
+    return reply;
+  }
 }

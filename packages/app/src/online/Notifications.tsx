@@ -77,11 +77,11 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
   const [now, setNow] = useState<Alerts | null>(null);
   const [problem, setProblem] = useState('');
   const [tested, setTested] = useState(false);
+  const [outsider, setOutsider] = useState(false);
   /** What the server last said, to go back to if a change does not get through. */
   const saved = useRef<Alerts | null>(null);
   /** What to go back to when reminders are switched on again. */
   const usual = useRef(USUAL_HOURS);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   useEffect(() => {
     // The player may come back from the phone's settings, having changed the permission there.
@@ -92,7 +92,7 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
     };
     look();
     void alerts.choices().then((r) => {
-      if (!r.ok) return setProblem(ERRORS[r.error]);
+      if (!r.ok) return r.error === 'not-invited' ? setOutsider(true) : setProblem(ERRORS[r.error]);
       saved.current = r.alerts;
       setNow(r.alerts);
     });
@@ -100,23 +100,19 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
     return () => document.removeEventListener('visibilitychange', look);
   }, [alerts]);
 
-  /** Shows the change at once and sends it. One at a time, so quick taps arrive in order. */
-  const change = (what: AlertChange): Promise<boolean> => {
+  /** Shows the change at once, then what the server made of it. */
+  const change = async (what: AlertChange): Promise<boolean> => {
     setProblem('');
     const { on, hours } = what;
     setNow((old) => old && { ...old, ...(on === undefined ? {} : { on }), ...(hours ? { hours } : {}) });
     waiting.current++;
-    const sent = queue.current.then(async () => {
-      const reply = await alerts.choices(what);
-      waiting.current--;
-      if (reply.ok) saved.current = reply.alerts;
-      else setProblem(ERRORS[reply.error]);
-      // Later taps are still on their way, and their answers will settle it.
-      if (waiting.current === 0) setNow(saved.current);
-      return reply.ok;
-    });
-    queue.current = sent.catch(() => {});
-    return sent;
+    const reply = await alerts.choices(what);
+    waiting.current--;
+    if (reply.ok) saved.current = reply.alerts;
+    else setProblem(ERRORS[reply.error]);
+    // Later taps are still on their way, and their answers will settle it.
+    if (waiting.current === 0) setNow(saved.current);
+    return reply.ok;
   };
   const test = async () => {
     setTested(false);
@@ -137,6 +133,10 @@ export function NotificationChoices({ alerts }: { alerts: PhoneAlerts }) {
     </button>
   );
 
+  if (outsider)
+    return (
+      <p className="note">You can choose when you are notified once you have joined a friend’s match.</p>
+    );
   return (
     <>
       {permission === 'ask' && <OfferNotifications alerts={alerts} onAnswer={setPermission} />}

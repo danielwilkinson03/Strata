@@ -3,12 +3,13 @@ import type { Env } from './env.ts';
 import { canPush, push } from './push.ts';
 import {
   type AlertChange,
-  type Choices,
+  changeChoices,
   type Heard,
   type Note,
   OVER,
   plan,
   readChoices,
+  type SavedChoices,
 } from './reminders.ts';
 
 const MAX_PHONES = 10;
@@ -90,30 +91,24 @@ export class UserObject extends DurableObject<Env> {
   private write(key: string, value: unknown): void {
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO choices VALUES (?, ?)', key, JSON.stringify(value));
   }
-  private choices(): Choices {
+  private choices(): SavedChoices {
     return readChoices(this.read('alerts'));
   }
 
   alerts(): Alerts {
-    return { ...this.choices(), ready: canPush(this.env) };
+    const { on, hours } = this.choices();
+    return { on, hours, ready: canPush(this.env) };
   }
 
   changeAlerts({ phone, forget, test, ...choices }: AlertChange): Alerts {
     const { sql } = this.ctx.storage;
     const changed = Object.keys(choices).length > 0;
     // Saving again also drops the time zone and quiet hours that the first version kept.
-    if (changed || this.read('alerts')) this.write('alerts', { ...this.choices(), ...choices });
-    if (changed) {
-      // Look at every waiting match again, because the times may have changed. An hour that has already gone by
-      // counts as heard, or choosing it would set off a reminder at once.
-      const now = Date.now();
-      sql.exec(
-        'UPDATE watched SET asked = asked + 1, next = ?, last = IIF(last > 0, ?, 0) WHERE about IS NOT ?',
-        now,
-        now,
-        OVER,
-      );
-    }
+    if (changed || this.read('alerts'))
+      this.write('alerts', changeChoices(this.choices(), choices, Date.now()));
+    // Look at every waiting match again, because the times may have changed.
+    if (changed)
+      sql.exec('UPDATE watched SET asked = asked + 1, next = ? WHERE about IS NOT ?', Date.now(), OVER);
     if (forget) sql.exec('DELETE FROM phones WHERE id = ?', forget);
     if (phone) {
       sql.exec('INSERT OR REPLACE INTO phones VALUES (?, ?)', phone, Date.now());

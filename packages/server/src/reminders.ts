@@ -8,6 +8,8 @@ const DAY = 24 * HOUR;
 
 /** A paused match has no time limit, so its reminders are rare and then stop. */
 const PAUSED = [0, DAY, 3 * DAY, 7 * DAY];
+/** A notification can go out late. A reminder due this soon after one is left out. */
+const GAP = 30 * MINUTE;
 /** The longest Google holds a message for a phone that is switched off. */
 const MAX_WAIT = 28 * DAY;
 
@@ -21,14 +23,27 @@ export interface Choices {
   /** Hours into a turn at which to remind someone who has not confirmed. Empty means no reminders. */
   hours: number[];
 }
+/** What is kept about them. */
+export interface SavedChoices extends Choices {
+  /** When each hour was chosen, so that one which had already gone by does not set off a reminder at once. */
+  chosen: Record<number, number>;
+}
 /** Daniel chose these hours, at any time of day. */
 export const DEFAULT_CHOICES: Choices = { on: true, hours: [1, 3, 6, 9, 11] };
 
 /** Reads saved choices. The first version had three named paces instead of hours, and quiet hours. */
-export function readChoices(saved: unknown): Choices {
-  const { on, hours, pace } = (saved ?? {}) as { on?: boolean; hours?: number[]; pace?: string };
+export function readChoices(saved: unknown): SavedChoices {
+  const { on, hours, chosen, pace } = (saved ?? {}) as Partial<SavedChoices> & { pace?: string };
   const old = pace === 'hourly' ? ALL_HOURS : pace === 'last' ? [LAST_HOUR] : DEFAULT_CHOICES.hours;
-  return { on: on ?? DEFAULT_CHOICES.on, hours: hours ?? old };
+  return { on: on ?? DEFAULT_CHOICES.on, hours: hours ?? old, chosen: chosen ?? {} };
+}
+
+export function changeChoices(old: SavedChoices, change: Partial<Choices>, now: number): SavedChoices {
+  const { on, hours } = { ...old, ...change };
+  const chosen = Object.fromEntries(
+    hours.map((h) => [h, old.hours.includes(h) ? (old.chosen[h] ?? 0) : now]),
+  );
+  return { on, hours, chosen };
 }
 
 export interface AlertChange extends Partial<Choices> {
@@ -46,7 +61,8 @@ const isHours = (v: unknown): v is number[] =>
 
 /** Rebuilds a request from its known parts, or returns null if any of them makes no sense. */
 export function readAlertChange(body: Record<string, unknown> | null): AlertChange | null {
-  if (!body) return null;
+  // Older apps offer these two, which are gone. Refusing them shows a message instead of seeming to work.
+  if (!body || 'pace' in body || 'quiet' in body) return null;
   const { on, hours, phone, forget, test } = body;
   const change: AlertChange = {};
   if (on !== undefined) {
@@ -106,7 +122,7 @@ export interface Heard {
 export function plan(
   s: Summary,
   before: Heard,
-  choices: Choices,
+  choices: SavedChoices,
   now: number,
 ): { heard: Heard; note: Note | null; next: number | null } {
   const about = newsKey(s);
@@ -120,11 +136,16 @@ export function plan(
   if (over) moments = [heard.since];
   else if (deadline === null)
     moments = (choices.hours.length > 0 ? PAUSED : [0]).map((after) => heard.since + after);
-  else moments = [0, ...choices.hours].map((h) => deadline - TURN_LIMIT_MS + h * HOUR);
-  const next = moments.find((m) => m > now) ?? null;
+  else {
+    const start = deadline - TURN_LIMIT_MS;
+    const hours = choices.hours.filter((h) => start + h * HOUR >= (choices.chosen[h] ?? 0));
+    moments = [0, ...hours].map((h) => start + h * HOUR);
+  }
+  const after = (sent: number) => moments.find((m) => m > now && m - sent >= GAP) ?? null;
 
-  if (!moments.some((m) => m <= now && m > heard.last)) return { heard, note: null, next };
-  return { heard: { ...heard, last: now }, note: write(s, heard.last === 0, now), next };
+  if (!moments.some((m) => m <= now && m - heard.last >= GAP))
+    return { heard, note: null, next: after(heard.last) };
+  return { heard: { ...heard, last: now }, note: write(s, heard.last === 0, now), next: after(now) };
 }
 
 function timeLeft(ms: number): string {
