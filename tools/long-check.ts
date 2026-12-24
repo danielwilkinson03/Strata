@@ -7,7 +7,16 @@
  * Usage: npm run long-check -- [speeds, such as blitz,epic] [turns between crashes]
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,13 +42,22 @@ class Server {
   private readonly data = mkdtempSync(join(tmpdir(), 'strata-long-'));
   private readonly port: number;
   /** What happened last, oldest first. */
-  readonly notes: string[] = [];
+  private noted: { at: string; text: string; times: number }[] = [];
   constructor(port: number) {
     this.port = port;
   }
   note(text: string): void {
-    this.notes.push(`${new Date().toISOString()} ${text}`);
-    if (this.notes.length > KEPT) this.notes.shift();
+    // Asking both players again and again whether the turn has ended must not push out what came before.
+    const same = this.noted.slice(-2).find((n) => n.text === text);
+    if (same) same.times++;
+    else this.noted.push({ at: new Date().toISOString(), text, times: 1 });
+    if (this.noted.length > KEPT) this.noted.shift();
+  }
+  /** Hands over the notes so far and starts afresh. */
+  takeNotes(): string[] {
+    const notes = this.noted.map((n) => `${n.at} ${n.text}${n.times > 1 ? ` (${n.times} times)` : ''}`);
+    this.noted = [];
+    return notes;
   }
 
   async start(): Promise<void> {
@@ -160,28 +178,28 @@ async function goesOn(server: Server, id: string): Promise<string> {
   }
 }
 
-/** Keeps everything that could explain a failure, and says where. */
+/** Keeps everything that could explain a failure, and says where. Whatever goes wrong here, the failure is told. */
 async function report(server: Server, speed: SpeedId, id: string, error: unknown): Promise<Error> {
-  const notes = [...server.notes];
-  const folder = path(`long-check-failures/${speed}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
-  mkdirSync(folder, { recursive: true });
-  await server.crash();
-  // As it was when it went wrong, before anything below changes it.
-  server.keep(join(folder, 'data'));
-  const verdict = id ? await goesOn(server, id) : 'The match never started.';
-  const text = [
-    error instanceof Error ? error.stack : String(error),
-    verdict,
-    'Last requests:',
-    ...notes,
-    'Afterwards:',
-    ...server.notes.slice(-20),
-  ].join('\n');
-  writeFileSync(join(folder, 'report.txt'), text);
+  const notes = server.takeNotes();
   const last = notes.slice(-6).map((n) => `  ${n.slice(0, 300)}`);
-  return new Error(
-    `${error}\n${verdict}\nLast requests:\n${last.join('\n')}\nEverything else is in ${folder}`,
-  );
+  const lines = [String(error)];
+  try {
+    const folder = path(`long-check-failures/${speed}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    const file = join(folder, 'report.txt');
+    const stack = error instanceof Error ? error.stack : String(error);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(file, [stack, 'Last requests:', ...notes, ''].join('\n'));
+    lines.push(`Everything known about it is in ${folder}`);
+    await server.crash();
+    // As it was when it went wrong, before anything below changes it.
+    server.keep(join(folder, 'data'));
+    const verdict = id ? await goesOn(server, id) : 'The match never started.';
+    lines.push(verdict);
+    appendFileSync(file, [verdict, 'Afterwards:', ...server.takeNotes(), ''].join('\n'));
+  } catch (problem) {
+    lines.push(`The report is not complete: ${problem}`);
+  }
+  return new Error([...lines, 'Last requests:', ...last].join('\n'));
 }
 
 async function play(speed: SpeedId, port: number): Promise<string> {

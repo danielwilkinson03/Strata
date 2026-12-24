@@ -1,7 +1,9 @@
 /** How the bot uses ships, aircraft, nuclear weapons, upgrades and promotions. */
+
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { lawOn } from '../laws.ts';
 import { type Preview, previewFight } from '../preview.ts';
 import { rangeOf } from '../strength.ts';
 import { CITY_AIR_SPACE, rebaseRange } from '../turn/air.ts';
@@ -183,7 +185,7 @@ function launch(m: Mind, u: ViewUnit): void {
   const { view } = m;
   const nuke = UNITS[u.type].nuke!;
   const hold = () => m.order(u, { do: 'wait' });
-  if (m.mode === 'cover' || m.rng() > 0.3) {
+  if (m.mode === 'cover' || lawOn(view, 'no-nukes') || m.rng() > 0.3) {
     hold();
     return;
   }

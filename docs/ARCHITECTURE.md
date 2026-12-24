@@ -55,6 +55,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
+- World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
+- Deals are settled before the council votes, so a vote promised on the last turn still counts. The rules are in `laws.ts` and `coalitions.ts`, and what happens at the end of a turn in the files of the same names in `turn/`.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.
 
@@ -77,6 +79,10 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
+- `film.ts`: the film of a finished wonder as a function of time: the camera's circle, how much stands and the hour. `MapView.ts` draws it over the same land, and models named `wonders/` and `film/` can be drawn half built. `screens/game/WonderFilm.tsx` adds the story and keeps the music in time. It only ever films the player's own city.
+
+## Vibration
+`packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.

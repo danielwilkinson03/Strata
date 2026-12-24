@@ -1,6 +1,7 @@
 /** How a bot goes for the early victories, and tries to keep others from them. */
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity, ViewPlayer } from '../types.ts';
+import { promised } from './council.ts';
 import type { Mind } from './mind.ts';
 
 /** The city that should work on the next space project, if one can be started and nobody is at it. */
@@ -36,6 +37,8 @@ function regard(m: Mind, p: ViewPlayer): number {
 export function voteForLeader(m: Mind): void {
   const { view } = m;
   if (view.council?.next !== view.turn) return;
+  // Not voting keeps a promise by itself.
+  if (promised(m).some((v) => v.kind === 'elect')) return;
   const best = view.players
     .filter((p) => p.alive && p.met)
     .map((p) => ({ seat: p.seat, value: regard(m, p) }))

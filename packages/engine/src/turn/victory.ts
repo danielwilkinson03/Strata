@@ -1,6 +1,7 @@
 /** Steps towards winning before the last turn: space projects, renown and the World Council. */
 import { tell } from '../combat.ts';
 import type { ProjectId } from '../content/victories.ts';
+import { parseVow } from '../content/vows.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import type { City, GameState, Item } from '../types.ts';
 import {
@@ -13,6 +14,8 @@ import {
   votesNeeded,
   votesOf,
 } from '../victory.ts';
+
+import { keepWord } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -90,7 +93,10 @@ export function resolveCouncil(state: GameState): number | null {
   const votes = state.players
     .filter((p) => p.alive)
     .map((p) => {
-      const to = p.plan.vote !== null && state.players[p.plan.vote]!.alive ? p.plan.vote : null;
+      // Whoever promised a vote and chose nobody keeps the promise.
+      const vow = state.vows.find((v) => v.by === p.seat && parseVow(v.what).kind === 'elect');
+      const choice = p.plan.vote ?? (vow ? parseVow(vow.what).on! : null);
+      const to = choice !== null && state.players[choice]!.alive ? choice : null;
       return { seat: p.seat, to, count: votesOf(state, p.seat) };
     });
   const needed = votesNeeded(state);
@@ -100,5 +106,11 @@ export function resolveCouncil(state: GameState): number | null {
   const again = leader !== null && leader === state.council.leader;
   state.council = { leader, last: { turn: state.turn, votes, needed } };
   for (const p of state.players) tell(state, p.seat, { type: 'council', leader, again } as never);
+  keepWord(state, (v) => {
+    const { kind, on } = parseVow(v.what);
+    // A promise about someone who has fallen since then cannot be kept or broken.
+    if (kind !== 'elect' || !state.players[on!]!.alive) return null;
+    return votes.find((x) => x.seat === v.by)?.to === on;
+  });
   return again ? leader : null;
 }

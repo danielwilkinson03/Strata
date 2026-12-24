@@ -15,6 +15,8 @@ export interface Settings {
   night: boolean;
   /** Shows how smoothly the map moves. */
   speed: boolean;
+  /** How much the phone vibrates: with everything, only with big moments, or not at all. */
+  touch: 'all' | 'big' | 'off';
   tips: boolean;
   /** Ask before ending a turn that still has something waiting. */
   askEnd: boolean;
@@ -27,15 +29,18 @@ export const DEFAULTS: Settings = {
   weather: true,
   night: true,
   speed: false,
+  touch: 'all',
   tips: true,
   askEnd: true,
 };
+const TOUCH: readonly Settings['touch'][] = ['all', 'big', 'off'];
 const SIZES: Record<Settings['text'], string> = { normal: '16px', large: '18.5px', largest: '21px' };
 
 /** Keeps only settings this version knows, so an old or damaged save cannot break the app. */
 export function cleanSettings(saved: unknown): Settings {
   const from = (typeof saved === 'object' && saved ? saved : {}) as Partial<Settings>;
-  const flag = (k: Exclude<keyof Settings, 'text'>) => (typeof from[k] === 'boolean' ? from[k] : DEFAULTS[k]);
+  const flag = (k: Exclude<keyof Settings, 'text' | 'touch'>) =>
+    typeof from[k] === 'boolean' ? from[k] : DEFAULTS[k];
   return {
     text: from.text && Object.hasOwn(SIZES, from.text) ? from.text : DEFAULTS.text,
     contrast: flag('contrast'),
@@ -44,6 +49,7 @@ export function cleanSettings(saved: unknown): Settings {
     weather: flag('weather'),
     night: flag('night'),
     speed: flag('speed'),
+    touch: TOUCH.includes(from.touch!) ? from.touch! : DEFAULTS.touch,
     tips: flag('tips'),
     askEnd: flag('askEnd'),
   };

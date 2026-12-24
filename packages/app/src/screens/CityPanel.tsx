@@ -29,7 +29,7 @@ import {
   type WonderId,
   type Yields as YieldSet,
 } from '@strata/engine';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { type EntryId, ownerEntry } from '../guide/book.ts';
 import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
 import { itemName, plural, signed } from '../text.ts';
@@ -161,6 +161,7 @@ export function CitySheet({
   first,
   locked,
   send,
+  canFilm,
   ...place
 }: Place & {
   view: View;
@@ -168,6 +169,7 @@ export function CitySheet({
   first: CityTab;
   locked: boolean;
   send: Send;
+  canFilm: (wonder: WonderId) => boolean;
 }) {
   const [tab, setTab] = useState(first);
   const { own } = city;
@@ -192,7 +194,14 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
-      {tab === 'about' && <About city={city} own={own} />}
+      {tab === 'about' && (
+        <About
+          city={city}
+          own={own}
+          canFilm={canFilm}
+          film={(id) => place.open({ at: 'wonder', ids: [id] })}
+        />
+      )}
     </Sheet>
   );
 }
@@ -418,6 +427,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   empire: 'Running many cities',
   war: 'Tired of war',
   society: 'Government, policies, beliefs',
+  laws: 'Rules of the World Council',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -558,7 +568,17 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
   );
 }
 
-function About({ city, own }: { city: ViewCity; own: Own }) {
+function About({
+  city,
+  own,
+  canFilm,
+  film,
+}: {
+  city: ViewCity;
+  own: Own;
+  canFilm: (id: WonderId) => boolean;
+  film: (id: WonderId) => void;
+}) {
   return (
     <>
       <p className="note">
@@ -566,7 +586,14 @@ function About({ city, own }: { city: ViewCity; own: Own }) {
         {city.capital && ' · your capital'}
       </p>
       {city.wonders?.map((id) => (
-        <Landmark key={id} id={id} />
+        <Fragment key={id}>
+          <Landmark id={id} />
+          {canFilm(id) && (
+            <button type="button" className="quietlink" onClick={() => film(id)}>
+              Watch {WONDERS[id].name} rise again
+            </button>
+          )}
+        </Fragment>
       ))}
       <div className="meters">
         <span>Borders</span>
