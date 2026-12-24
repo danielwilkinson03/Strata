@@ -320,7 +320,7 @@ def victoria_falls():
         ("#3b8079", low), ("#eaf3f3", low * foam * 0.8), ("#6d8b45", step(0.25, 0.6, edge) * (1 - low)),
     )
     layers = [(0, "#4b3f36"), (0.8, "#63503f"), (2.0, "#7a604a"), (3.0, "#6c5442"), (3.8, "#84694f")]
-    keep = step(rim - 1.4, rim - 1.0, R) * (1 - low)
+    keep = np.maximum(step(rim - 1.4, rim - 1.0, R), blur(green, 0.05)) * (1 - low)
     ground(z, skin("victoria falls", z, colour, np.where(river + low > 0.5, 0.16, 0.93), layers, (0.7, 0.5), keep=keep), 3700, 190)
     for i, (x0, x1) in enumerate(((-5.6, -3.85), (-2.75, -0.05), (1.45, 3.15), (4.05, 5.65))):
         k = max(5, round((x1 - x0) / 0.17))
@@ -485,7 +485,7 @@ def giants_causeway():
 def pamukkale():
     # https://en.wikipedia.org/wiki/Pamukkale: white shelves of travertine, each holding a warm blue pool behind its
     # rim, down a hillside. The columns on top are the ruins of Hierapolis.
-    lobes = cells(X * 0.62 + noise(X * 0.5, Y * 0.5, 4) * 0.5, Y * 0.62, 9)[0]
+    lobes = blur(cells(X * 0.62 + noise(X * 0.5, Y * 0.5, 4) * 0.5, Y * 0.62, 9)[0], 0.3)
     s = (Y + 6.6) / 10.6 - np.abs(X - 0.3) ** 2 * 0.006
     count = 8
     f = np.clip(s, 0, 1) * count + (0.45 - lobes) * 1.9 * step(0, 0.1, s) * step(1.05, 0.95, s) + noise(X * 0.4, Y * 0.4, 6) * 0.6
@@ -553,9 +553,14 @@ def table_mountain():
     ground(z, skin("table mountain", z, colour, 0.94, layers, (0.55, 0.36), wiggle=0.12, keep=step(3.0, 2.4, z)), 4200, 190)
     # The cloud lies on the top and pours over the front edge.
     rnd = random.Random(8)
-    puffs = [(-2.7 + i * 0.42, 1.5 + rnd.uniform(-0.5, 0.6), 6.4, rnd.uniform(0.45, 0.6)) for i in range(9)]
-    puffs += [(-2.7 + i * 0.42, 0.1 + rnd.uniform(-0.15, 0.15), 6.35, rnd.uniform(0.38, 0.5)) for i in range(9)]
-    puffs += [(-2.6 + i * 0.5, -0.75 - rnd.uniform(0, 0.15), 5.95 - rnd.uniform(0, 0.5), rnd.uniform(0.28, 0.42)) for i in range(7)]
+    puffs = []
+    for i in range(16):
+        x, y = -2.9 + (i % 8) * 0.5 + rnd.uniform(-0.15, 0.15), 1.9 - (i // 8) * 1.3 + rnd.uniform(-0.45, 0.45)
+        puffs.append((x, y, 6.35 + rnd.uniform(0, 0.25), rnd.uniform(0.5, 0.95) * (1 - 0.05 * (i % 8))))
+    # It spills through the dips in the edge in tongues of different lengths.
+    for x, far in ((-2.6, 0.9), (-1.9, 0.35), (-1.3, 1.2), (-0.6, 0.6), (0.2, 1.5)):
+        for k in range(3):
+            puffs.append((x + rnd.uniform(-0.1, 0.1), -0.35 - k * 0.18 - far * k * 0.1, 6.2 - far * k * 0.5, 0.5 - k * 0.1))
     billow(puffs, spray(), 700, 4)
     finish("table-mountain")
 
@@ -625,11 +630,11 @@ def great_barrier_reef():
     reef = np.zeros_like(X)
     for path, w in (([(-6.4, -0.6), (-5.6, 2.8), (-3.0, 5.2), (0.6, 5.9), (3.6, 5.2)], 1.05), ([(5.6, 3.4), (6.6, 0.6), (5.6, -2.0)], 0.95), ([(-5.6, -3.0), (-3.4, -5.4), (-0.4, -6.2)], 0.95), ([(1.6, -5.6), (4.0, -4.6)], 0.9), ([(-2.2, 1.6), (0.2, 2.6)], 1.0)):
         reef = np.maximum(reef, step(w, w * 0.55, lines(wx, wy, path)[0]))
-    hx, hy = (X - 1.9) / 1.25, (Y + 1.0) / 1.25
+    hx, hy = (X - 2.1) / 1.45, (Y + 0.9) / 1.45
     heart = (hx * hx + hy * hy - 1) ** 3 - hx * hx * hy**3
-    heart = step(0.12, -0.05, heart)
-    around = step(2.6, 2.2, np.hypot(X - 1.9, Y + 1.0) + noise(X, Y, 6) * 0.25)
-    reef = np.maximum(reef * step(1.35, 1.6, np.hypot(hx, hy)), heart)
+    heart = step(0.05, -0.05, heart)
+    around = step(3.0, 2.6, np.hypot(X - 2.1, Y + 0.9) + noise(X, Y, 6) * 0.25)
+    reef = np.maximum(reef * step(1.5, 1.75, np.hypot(hx, hy)), heart)
     shallow = np.maximum(np.maximum(blur(reef, 0.7) * 1.7, around), step(3.4, 2.0, np.hypot(X + 2.0, Y + 1.8)))
     n = fbm(X * 1.6, Y * 1.6, 9, 5)
     cay = np.hypot((X + 2.8) / 2.0, (Y + 1.9) / 1.25) + noise(X, Y, 8) * 0.15
@@ -650,7 +655,7 @@ def great_barrier_reef():
     made = 0
     while made < 34:
         x, y = rnd.uniform(-7, 7), rnd.uniform(-7, 7)
-        if sample(reef, x, y) < 0.9 or math.hypot(x - 1.9, y + 1.0) < 1.6:
+        if sample(reef, x, y) < 0.9 or math.hypot(x - 2.1, y + 0.9) < 2.5:
             continue
         coral(x, y, float(sample(z, x, y)), made % 3, tints[rnd.randrange(6)], rnd.uniform(0.75, 1.2), rnd)
         made += 1
@@ -672,7 +677,7 @@ def great_barrier_reef():
         ball((0.1, 0.14, 0.08), (0, -0.48, 0.17), skin_, detail=1)
         for x, y, t in ((0.4, -0.22, 35), (-0.4, -0.22, -35), (0.28, 0.36, -40), (-0.28, 0.36, 40)):
             box((0.4, 0.15, 0.04), (x, y, 0.12), skin_, turn=(0, 0, t), bevel=0)
-    moved(turtle.parts, (3.9, -2.7, 0.08), 40)
+    moved(turtle.parts, (-0.2, -3.3, 0.08), 40)
     finish("great-barrier-reef")
 
 
@@ -700,15 +705,17 @@ def ha_long_bay():
     for i, (x, y, r, h) in enumerate(towers):
         t = i * 1.7
         u, v = (X - x) * math.cos(t) + (Y - y) * math.sin(t), -(X - x) * math.sin(t) + (Y - y) * math.cos(t)
-        d = np.hypot(u / r, v / (r * 0.8)) + (0.55 - flute) * 0.42 + n * 0.12
-        shape = step(1.05, 0.72, d) * 0.72 + np.clip(1 - d, 0, 1) ** 0.8 * 0.34
+        r *= 1.3
+        d = np.hypot(u / r, v / (r * 0.78)) + (0.55 - flute) * 0.5 + n * 0.22
+        shape = step(1.05, 0.78, d) * 0.5 + step(0.95, 0.1, d) * 0.5 + (flute - 0.55) * 0.12 * step(1, 0.8, d)
         z = np.maximum(z, -0.6 + (h + 0.6) * shape)
-    up = facing(blur(z, 0.09))[..., 2]
-    green = step(0.42, 0.62, up + n * 0.2) * step(0.5, 0.9, z)
-    z, who = forest(z, green, 4, 0.2, 4.4)
+    up = facing(blur(z, 0.12))[..., 2]
+    ledges = noise(X * 1.5, Y * 1.5, 31)
+    green = step(0.24, 0.42, up + ledges * 0.22) * step(0.5, 0.9, z)
+    z, who = forest(z, green, 4, 0.24, 3.8)
     colour = paint("#8f8c82", ("#4f7a35", green), ("#335a29", green * who), ("#7f9c4a", green * step(0.8, 1, who) * 0.6), ("#3d4038", step(0.4, 0.15, z)))
-    layers = [(0.0, "#2f322d"), (0.28, "#3f403a"), (0.42, "#a8a598"), (1.6, "#8a877c"), (3, "#a39f92"), (5, "#8f8d80"), (7, "#7c8566")]
-    ground(z, skin("ha long", z, colour, 0.93, layers, (0.62, 0.42), wiggle=0.1), 4500, 200, low=-0.2)
+    layers = [(0.0, "#2f322d"), (0.28, "#3f403a"), (0.42, "#b3b0a2"), (1.6, "#928f83"), (3, "#aaa698"), (5, "#949184"), (7, "#7c8566")]
+    ground(z, skin("ha long", z, colour, 0.93, layers, (0.5, 0.3), wiggle=0.1, keep=green), 4500, 200, low=-0.2)
     junk(-0.2, -3.4, 60, 1.05)
     junk(5.4, -5.2, -35, 0.85)
     finish("ha-long-bay")
@@ -750,7 +757,7 @@ def krakatoa():
         ("#2a1512", own * step(0.05, 0.5, lava)), ("#d8481a", own * step(0.35, 0.65, lava)), ("#ffb03a", own * step(0.75, 1.0, lava)),
     )
     layers = [(0, "#4b433c"), (1, "#75604f"), (2.2, "#5f5249"), (3.2, "#8a6b56"), (4.4, "#65574d"), (6, "#7d6a5a")]
-    ground(z, skin("krakatoa", z, colour, np.where(lava * own > 0.5, 0.5, 0.93), layers, (0.55, 0.38), keep=np.maximum(own, green * 0.6)), 3500, 190, low=-0.25)
+    ground(z, skin("krakatoa", z, colour, np.where(lava * own > 0.5, 0.5, 0.93), layers, (0.55, 0.38), keep=own), 3500, 190, low=-0.25)
     ash = [M.surface(f"ash {c}", c, 1.0, scale=1.2, vary=0.35, bump=0.2, wear=0) for c in ("#4a4543", "#6b6562", "#8f8a86")]
     billow([(-1.0, -1.4, 3.3, 0.4), (-1.05, -1.4, 3.9, 0.52), (-0.85, -1.35, 4.5, 0.6), (-1.3, -1.3, 5.0, 0.7)], ash[0], 450, 1)
     billow([(-1.2, -1.2, 5.7, 0.85), (-1.9, -1.1, 6.2, 0.8), (-0.9, -0.9, 6.5, 0.8), (-1.5, -1.0, 7.0, 0.95)], ash[1], 450, 11)
