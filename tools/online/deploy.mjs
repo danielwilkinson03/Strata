@@ -4,6 +4,7 @@
  * turn that was being worked out carries on by itself.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,8 @@ import { askBackups } from './backups.mjs';
 const { OWNER_EMAIL, SERVER, FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT, TEST_SIGNING_KEY } = process.env;
 if (!OWNER_EMAIL || !SERVER || !FIREBASE_PROJECT_ID || !FIREBASE_SERVICE_ACCOUNT || !TEST_SIGNING_KEY)
   throw new Error('Something the server needs is missing');
+/** Different every time, because an update of only the server leaves the rules version as it was. */
+const release = randomUUID();
 const path = (p) => fileURLToPath(new URL(p, import.meta.url));
 const rules = execFileSync(process.execPath, [path('rules-version.mjs')])
   .toString()
@@ -38,6 +41,8 @@ try {
       `FIREBASE_PROJECT_ID:${FIREBASE_PROJECT_ID}`,
       '--var',
       `RULES_VERSION:${rules}`,
+      '--var',
+      `RELEASE:${release}`,
     ],
     { cwd: path('../../packages/server'), stdio: 'inherit' },
   );
@@ -57,7 +62,7 @@ for (let tries = 0, inARow = 0; inARow < 5; tries++) {
     .catch(() => null);
   const open = await ask(`matches?rules=${rules}`, { Authorization: 'Bearer dev.ann' });
   if (open?.ok) throw new Error('The server let in someone who is not signed in');
-  inARow = health?.rules === rules && open?.status === 401 ? inARow + 1 : 0;
+  inARow = health?.release === release && open?.status === 401 ? inARow + 1 : 0;
   await new Promise((done) => setTimeout(done, inARow ? 1000 : 4000));
 }
 console.log('The new server is live.');
