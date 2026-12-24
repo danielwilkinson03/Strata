@@ -20,7 +20,8 @@ import { EraMoment, NewsSheet } from './game/News.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
 import { EndCheck, Fallen, More } from './game/Small.tsx';
-import { needsOrders, type Panel, type Place, studyTime, timeLeft } from './game/shared.ts';
+import { SocietySheet } from './game/Society.tsx';
+import { needsOrders, type Panel, type Place, societyNeeds, studyTime, timeLeft } from './game/shared.ts';
 import { TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
@@ -240,6 +241,7 @@ export function Game({ match, act, onLeave }: Props) {
     await send({ type: 'confirm' });
     setBusy(false);
   };
+  const calling = societyNeeds(view);
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
@@ -254,6 +256,7 @@ export function Game({ match, act, onLeave }: Props) {
           only({ at: 'production', city: idleCity.id });
         },
       };
+    if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
     const unitNext = others[0] ?? idle[0];
     if (unitNext) return { text: 'Next unit', go: () => focus({ unit: unitNext.id }, unitNext.at) };
     return { text: 'End turn', primary: true, go: end };
@@ -314,6 +317,8 @@ export function Game({ match, act, onLeave }: Props) {
         return <Country key={key} {...rest} view={view} go={goTo} />;
       case 'rivals':
         return <Rivals key={key} {...rest} {...{ view, locked, send }} />;
+      case 'society':
+        return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
         return <More key={key} {...rest} {...{ view, left, onLeave }} />;
       case 'news':
@@ -519,6 +524,7 @@ export function Game({ match, act, onLeave }: Props) {
         )}
         <nav className="dock" aria-label="Match">
           {dock('country', 'Country', { at: 'country' })}
+          {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
           {dock('more', 'More', { at: 'more' })}
           <button

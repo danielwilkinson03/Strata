@@ -1,16 +1,22 @@
 import type { Happiness, Jobs } from './cities.ts';
+import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
+import type { GovernmentId } from './content/governments.ts';
 import type { World } from './content/maps.ts';
 import type { NaturalWonderId } from './content/natural.ts';
+import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
+import type { PolicyId } from './content/policies.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
 import type { TownId } from './content/towns.ts';
+import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
 import type { WonderId } from './content/wonders.ts';
 import type { Grid } from './hex.ts';
+import type { PersonUse, Society } from './society.ts';
 
 export const SEATS = 5;
 
@@ -49,6 +55,8 @@ export interface TileMemory {
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
+  /** Something is buried here, and it takes this country so many more turns to dig up. */
+  s?: number;
 }
 /** What anyone who sees a city can tell about it. */
 export interface CityGlimpse {
@@ -71,6 +79,8 @@ export type Order =
   | { do: 'nuke'; to: number }
   | { do: 'found' }
   | { do: 'improve'; what: ImprovementId }
+  /** Workers only: uncover what is buried here. */
+  | { do: 'dig' }
   /** Dig in. Aircraft and missiles simply stand by. */
   | { do: 'fortify' }
   /** Fighters only: meet enemy aircraft that strike nearby. */
@@ -117,6 +127,8 @@ export interface City {
   trade: string | null;
   /** City it is trading with. Follows `trade` when a turn ends, so nobody sees a plan early. */
   route: string | null;
+  /** Great people who settled here. They stay, whoever rules the city. */
+  people: PersonId[];
   /** Gold already paid to finish the current item when this turn ends. */
   paid?: number;
   capital?: true;
@@ -127,6 +139,12 @@ export interface Camp {
   at: number;
   /** Raiders are due when this reaches the camp's pace. */
   ready: number;
+}
+
+/** A buried artifact. */
+export interface Site {
+  at: number;
+  treasure: TreasureId;
 }
 
 /** What an independent town makes of each country. Its city, land and garrison are kept like any other. */
@@ -194,6 +212,12 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
+  | { type: 'policy'; policy: PolicyId }
+  | { type: 'belief'; belief: BeliefId }
+  | { type: 'government'; government: GovernmentId }
+  | { type: 'person'; person: PersonId }
+  | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
+  | { type: 'treasure'; treasure: TreasureId; city?: string; at?: number }
 );
 
 /** Diplomacy chosen for this turn. Seats and towns are both named by their owner number. */
@@ -225,6 +249,7 @@ export interface Player {
   plan: Plan;
   /** Natural wonders this player has found. */
   wonders: NaturalWonderId[];
+  society: Society;
   /** Peace offers other seats made to this player, by the turn they arrived. */
   offers: Record<number, number>;
   events: GameEvent[];
@@ -243,6 +268,8 @@ export interface ScoreParts {
   citizens: number;
   buildings: number;
   wonders: number;
+  /** Policies, beliefs, great people and treasures. */
+  culture: number;
   land: number;
 }
 
@@ -261,6 +288,12 @@ export interface GameState {
   cities: Record<string, City>;
   /** Who finished each wonder first, and when. This never changes, even if the city falls. */
   wonders: Partial<Record<WonderId, { seat: number; turn: number }>>;
+  /** Which country each great person joined, and when. */
+  people: Partial<Record<PersonId, { seat: number; turn: number }>>;
+  /** Treasures found or made so far, and the city that shows each, or null while it is in storage. */
+  treasures: Partial<Record<TreasureId, { owner: number; city: string | null }>>;
+  /** Null in a match begun before artifacts existed, until its next turn ends. */
+  sites: Site[] | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
@@ -280,6 +313,13 @@ export type Action =
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'gift'; town: number; gold: number }
+  | { type: 'government'; government: GovernmentId | null }
+  | { type: 'learn-policy'; policy: PolicyId }
+  /** The policies to have in force. */
+  | { type: 'policies'; active: PolicyId[] }
+  | { type: 'belief'; belief: BeliefId }
+  | { type: 'person'; person: PersonId; use: PersonUse | null }
+  | { type: 'display'; treasure: TreasureId; city: string | null }
   | { type: 'confirm' };
 
 export type ActionError =
@@ -294,6 +334,7 @@ export type ActionError =
   | 'no-target'
   | 'too-poor'
   | 'no-routes'
+  | 'no-room'
   | 'at-peace';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
@@ -311,6 +352,8 @@ export interface ViewTile {
   /** Own tiles only: the city that works it, and work in progress. */
   c?: string;
   w?: { i: ImprovementId; left: number };
+  /** Something is buried here: turns of digging left for this player. */
+  dig?: number;
   /** In sight right now. Otherwise this is how the player remembers it. */
   v?: 1;
 }
@@ -357,6 +400,10 @@ export interface ViewCity extends CityGlimpse {
     price: number | null;
     /** Gold already paid for it. */
     paid: number;
+    people: PersonId[];
+    /** Treasures on display, and how many there is room for. */
+    treasures: TreasureId[];
+    room: number;
   };
 }
 export interface ViewPlayer {
@@ -371,6 +418,7 @@ export interface ViewPlayer {
   offersPeace: boolean;
   /** Only for players you have met, and yourself. */
   score?: number;
+  government?: GovernmentId;
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -417,6 +465,22 @@ export interface View {
     wonders: NaturalWonderId[];
     /** Strategic resources: units they can support, and units that use them. */
     supply: Partial<Record<ResourceId, { have: number; used: number }>>;
+    society: Society & {
+      /** What the next policy, belief and great person take, and what comes in each turn. */
+      policyCost: number;
+      beliefCost: number;
+      personCost: number;
+      faithIncome: number;
+      pointsIncome: Record<PersonKind, number>;
+      /** What could be chosen now. */
+      governments: GovernmentId[];
+      policyChoices: PolicyId[];
+      beliefChoices: BeliefId[];
+      /** Treasures with no place in any city. */
+      storage: TreasureId[];
+    };
+    /** Percentage added to production of each kind of thing. */
+    making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */

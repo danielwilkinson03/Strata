@@ -67,6 +67,7 @@ for (const speed of speeds)
       `\n  units made: ${list(made)}`,
       `\n  news: ${list(news)}`,
       `\n  wonders ${s.players.map((p) => Object.values(s.wonders).filter((w) => w.seat === p.seat).length).join(' ')}, buildings per city ${cities.map((c) => Math.round(c.reduce((a, x) => a + x.buildings.length, 0) / (c.length || 1))).join(' ')}, routes ${cities.map((c) => c.filter((x) => x.route).length).join(' ')}, gold ${s.players.map((p) => Math.round(p.gold)).join(' ')}, moods ${JSON.stringify(moods)}`,
+      `\n  governments ${s.players.map((p) => p.society.government).join(' ')}, policies ${s.players.map((p) => p.society.policies.length).join(' ')}, beliefs ${s.players.map((p) => p.society.beliefs.length).join(' ')}, great people ${s.players.map((p) => p.society.met).join(' ')}, treasures ${s.players.map((p) => Object.values(s.treasures).filter((t) => t.owner === p.seat).length).join(' ')}`,
       `\n  towns' allies ${allies || 'none'}, camps ${s.camps.length}, wonders found ${s.players.map((p) => p.wonders.length).join(' ')}`,
       `\n  ${Math.round(performance.now() - started)} ms, slowest step ${slowest.toFixed(1)} ms, save ${Math.round(serialize(s).length / 1024)} KB`,
     );

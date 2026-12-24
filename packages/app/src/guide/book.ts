@@ -4,24 +4,34 @@
  * written by hand.
  */
 import {
+  AGES,
   ALLY,
+  BELIEFS,
   BUILDINGS,
   BUY_RATE,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
+  COLLECTION,
+  DIG_TECH,
   ERAS,
   FEATURES,
   FRIEND,
   featureDef,
+  GOVERNMENTS,
   HILL_YIELDS,
   HOST_GOLD,
   IMPROVEMENTS,
   isSeat,
   isTown,
   itemCost,
+  MOST_BELIEFS,
   NATURAL_WONDERS,
+  ON_DISPLAY,
+  PEOPLE,
+  PERSON_KINDS,
+  POLICIES,
   RESOURCES,
   researchCost,
   resourceDef,
@@ -32,6 +42,7 @@ import {
   TERRAIN,
   TOWN_WAR_TURNS,
   TOWNS,
+  TREASURES,
   TURN_LIMIT_MS,
   techDef,
   terrainDef,
@@ -44,7 +55,7 @@ import {
 } from '@strata/engine';
 import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
-import { buildingEffects, wonderEffects } from './effects.ts';
+import { buildingEffects, effectText, settleText, wonderEffects } from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
@@ -56,6 +67,11 @@ export const SECTIONS = [
   ['resource', 'Resources', 'gold'],
   ['land', 'Land and sea', 'land'],
   ['natural', 'Natural wonders', 'land'],
+  ['government', 'Governments', 'country'],
+  ['policy', 'Policies', 'news'],
+  ['belief', 'Beliefs', 'culture'],
+  ['person', 'Great people', 'people'],
+  ['treasure', 'Treasures', 'wonder'],
   ['civ', 'Countries', 'country'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
@@ -135,7 +151,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       `A new city needs at least ${CITY_SPACING - 1} empty tiles between it and any other city. It uses land up to ${CITY_RADIUS} tiles away.`,
       'Each citizen eats 2 food a turn, and works a tile or a job in a building. Those on the land pick the most useful tiles by themselves. Spare food is stored until the city grows. A city that runs out of food shrinks.',
-      'Culture pushes a city’s borders outward, one tile at a time.',
+      'Culture pushes a city’s borders outward, one tile at a time. The same culture also counts towards your country’s next policy.',
     ],
   ],
   [
@@ -153,6 +169,43 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Some buildings have room for scholars, merchants, engineers or artists. Someone with a job makes science, gold, production or culture instead of working the land, and makes more in each new era.',
       'Choose how many of each under People on the city screen. When there is no land left to work, people take open jobs by themselves.',
+    ],
+  ],
+  [
+    'government',
+    'Government and policies',
+    [
+      'All the culture your cities make also adds up for the country, and buys policies. Each one takes more than the last. Choose what to learn next under Culture. If you have not chosen, the culture is saved.',
+      'Your government decides how many policies can be in force at once, and has strengths of its own. New technologies bring new governments and policies. You keep every policy you learn, and can switch between them each turn.',
+      'You can change government at any time. The new one takes over when the turn ends, but its own strengths need a few turns to settle in. Countries that have met can see each other’s government, but not each other’s policies.',
+    ],
+  ],
+  [
+    'beliefs',
+    'Beliefs',
+    [
+      `Shrines, temples and monasteries bring in faith. With enough of it your people take up a belief, up to ${MOST_BELIEFS} in a match. Each one is kept for good, and rivals can hold the same ones.`,
+      'The beliefs in Strata are practices found in many faiths. The game does not name or compare real religions.',
+      'Once your people hold all the beliefs they can, their faith adds to your culture.',
+    ],
+  ],
+  [
+    'people',
+    'Great people',
+    [
+      'Scholars, engineers, merchants and artists in your cities attract great people of the same kind from real history. Won battles and military schools attract commanders. Each great person exists once in a match.',
+      'When one arrives, choose. They can help at once, with science, production, gold, a masterpiece or a stronger army. Or they can settle in a city and help it for the rest of the match.',
+      'Someone who has settled stays in that city, even if it falls.',
+    ],
+  ],
+  [
+    'treasures',
+    'Artifacts and museums',
+    [
+      `Once you know the ${techDef(DIG_TECH).name}, you can see where real artifacts lie buried. Send a Worker to dig there. You find out what it is when the work is done. Others may be digging for the same ones.`,
+      'Treasures bring culture and gold while they are on display. Your capital has one place, and art galleries and museums have more. Anything without a place waits in storage.',
+      `${COLLECTION} treasures from the same age in one city form a collection, and each of them gives half as much again.`,
+      'If a city falls, whoever takes it also takes the treasures on display there.',
     ],
   ],
   [
@@ -289,7 +342,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     'Winning the match',
     [
       'The match ends when only one country is left, or after its last turn, when the highest score wins.',
-      'Score comes from technologies, cities, citizens, buildings, wonders and land. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders, culture and land. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -310,6 +363,12 @@ const builds = [
     later: undefined,
   })),
   ...listOf(WONDERS).map(([id, d]) => ({ id: `wonder:${id}` as EntryId, tech: d.tech, later: undefined })),
+  ...listOf(GOVERNMENTS).map(([id, d]) => ({
+    id: `government:${id}` as EntryId,
+    tech: d.tech,
+    later: undefined,
+  })),
+  ...listOf(POLICIES).map(([id, d]) => ({ id: `policy:${id}` as EntryId, tech: d.tech, later: undefined })),
   ...listOf(IMPROVEMENTS).map(([id, d]) => ({
     id: `improvement:${id}` as EntryId,
     tech: d.tech,
@@ -532,6 +591,82 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [['Gives friends', d.gives]],
       links: [['How it works', ['guide:towns']]],
       sources: [d.source],
+    });
+
+  for (const [id, d] of listOf(GOVERNMENTS)) {
+    const effect = effectText(d.effects) || 'The government every country starts with';
+    add({
+      id: `government:${id}`,
+      name: d.name,
+      brief: effect,
+      body: story(d),
+      facts: [
+        ['Policies at once', `${d.slots}`],
+        ['Strengths', effect],
+      ],
+      links: some([
+        ['Needs', tech(d.tech)],
+        ['How it works', ['guide:government']],
+      ]),
+      sources: d.sources,
+    });
+  }
+  for (const [id, d] of listOf(POLICIES))
+    add({
+      id: `policy:${id}`,
+      name: d.name,
+      brief: effectText(d.effects),
+      body: story(d),
+      facts: [['While in force', effectText(d.effects)]],
+      links: [
+        ['Needs', tech(d.tech)],
+        ['How it works', ['guide:government']],
+      ],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(BELIEFS))
+    add({
+      id: `belief:${id}`,
+      name: d.name,
+      brief: effectText(d.effects),
+      body: story(d),
+      facts: [['Gives', effectText(d.effects)]],
+      links: [['How it works', ['guide:beliefs']]],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(PEOPLE))
+    add({
+      id: `person:${id}`,
+      name: d.name,
+      brief: `${PERSON_KINDS[d.kind].name}, ${ERAS[d.era]!.name}`,
+      body: story(d),
+      facts: [
+        ['Great', PERSON_KINDS[d.kind].name.toLowerCase()],
+        ['Era', ERAS[d.era]!.name],
+        ['If settled', settleText(d.kind)],
+      ],
+      links: some([
+        ['Creates', d.work ? [`treasure:${d.work}`] : []],
+        ['How it works', ['guide:people']],
+      ]),
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(TREASURES))
+    add({
+      id: `treasure:${id}`,
+      name: d.name,
+      brief: `${AGES[d.age]} ${d.kind === 'artifact' ? 'artifact' : 'masterpiece'}`,
+      body: story(d),
+      facts: [
+        ['Age', AGES[d.age]],
+        ['On display', yieldText(ON_DISPLAY)],
+        ['How many', 'One in the whole world'],
+      ],
+      links: some([
+        ['Made by', listOf(PEOPLE).flatMap(([p, o]) => (o.work === id ? [`person:${p}` as const] : []))],
+        ['How it works', ['guide:treasures']],
+      ]),
+      sources: d.sources,
     });
 
   for (const [id, d] of listOf(CIVS))

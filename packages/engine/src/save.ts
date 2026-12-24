@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -53,6 +53,36 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       ),
     };
   },
+  // Governments, policies, beliefs, great people and treasures. Everyone starts from scratch, and artifacts
+  // are buried when the next turn ends, because that needs chance.
+  5: (old) => ({
+    ...old,
+    people: {},
+    treasures: {},
+    sites: null,
+    players: (old.players as object[]).map((p) => ({
+      ...p,
+      society: {
+        culture: 0,
+        faith: 0,
+        government: 'chiefdom',
+        settled: 1,
+        next: null,
+        policies: [],
+        active: [],
+        chosen: [],
+        goal: null,
+        beliefs: [],
+        belief: null,
+        points: { scientist: 0, engineer: 0, merchant: 0, artist: 0, commander: 0 },
+        met: 0,
+        guests: [],
+      },
+    })),
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, people: [] }]),
+    ),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

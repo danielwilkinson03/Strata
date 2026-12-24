@@ -43,6 +43,7 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       stock: {},
       buildings: [],
       wonders: [],
+      people: [],
       specialists: {},
       trade: null,
       route: null,
