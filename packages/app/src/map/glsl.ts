@@ -1,5 +1,6 @@
 /** Pieces of graphics code shared by the land, the sea and everything standing on them. */
 import { HEX, HEX_W, ROW_H } from './geometry.ts';
+import { SHADE_IDS } from './lenses.ts';
 
 /** What the world pictures hold, and how to find a place in them. */
 export const WORLD = /* glsl */ `
@@ -149,12 +150,38 @@ vec3 drawRoads(vec3 c, vec2 p, float unit, vec4 soft, vec4 fine) {
 }
 `;
 
+/** Colours of the map view that is on. Must come after HEXES. */
+export const LENS = /* glsl */ `
+#define SHADES ${SHADE_IDS.length}
+uniform sampler2D uMarks;
+uniform vec3 uShades[SHADES];
+/** 1 while a map view is on. */
+uniform float uLens;
+/** Greys out the world and colours the tiles that matter. solid: how much of the colour covers what is there. */
+vec3 throughLens(vec3 c, vec2 p, float solid) {
+  if (uLens < 0.5) return c;
+  vec2 middle = nearest(p);
+  int shade = dotAt(uMarks, middle).y;
+  float light = dot(c, vec3(0.30, 0.59, 0.11));
+  c = mix(vec3(light), c, 0.45) * 0.62;
+  if (shade == 0) return c;
+  vec2 from = p - middle;
+  float rim = 1e3;
+  for (int i = 1; i < 7; i++) rim = min(rim, APOTHEM - dot(from, around(i) / W));
+  // A gap between tiles keeps neighbours of one colour apart.
+  float inside = smoothstep(0.25, 0.6, rim);
+  float edge = 1.0 - smoothstep(1.1, 1.5, rim);
+  // The shape of the land still shows through the colour.
+  return mix(c, uShades[shade - 1] * (0.55 + 0.9 * light), inside * mix(solid, 0.95, edge));
+}
+`;
+
 /** Borders, the tile grid and the blank chart, drawn over land and sea alike. */
 export const CHART = /* glsl */ `
+${LENS}
 #define OWNERS 32
 uniform vec3 uOwners[OWNERS];
 uniform vec3 uTrims[OWNERS];
-uniform sampler2D uMarks;
 uniform float uPixel;
 vec3 blankChart(vec2 p) {
   vec4 n = texture2D(uNoise, vec2(p.x / uWorld.x * 6.0, p.y / uWorld.x * 6.0));
@@ -168,6 +195,7 @@ vec3 blankChart(vec2 p) {
 }
 /** p: place on the ground. strength: how clearly the grid shows. */
 vec3 drawBorders(vec3 c, vec2 p, float strength) {
+  c = throughLens(c, p, 0.62);
   vec2 middle = nearest(p);
   ivec4 own = tileAt(middle);
   vec2 from = p - middle;

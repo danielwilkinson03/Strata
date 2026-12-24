@@ -38,6 +38,7 @@ import {
 } from 'three';
 import { ROW_H, worldWidth } from './geometry.ts';
 import { CHART, HEXES, MEMORY, ROADS, SKY, WORLD } from './glsl.ts';
+import { type Lens, SHADE_IDS, SHADES } from './lenses.ts';
 import colourPicture from './models/ground/colour.webp?url';
 import shapePicture from './models/ground/shape.webp?url';
 import { coloursOf } from './owners.ts';
@@ -543,6 +544,8 @@ export class Land {
     uGroundColour: { value: null as Texture | null },
     uGroundShape: { value: null as Texture | null },
     uMarks: { value: null as Texture | null },
+    uShades: { value: SHADE_IDS.map((s) => new Color(SHADES[s])) },
+    uLens: { value: 0 },
     uRoads: { value: null as Texture | null },
     uOwners: { value: Array.from({ length: OWNERS }, () => new Color()) },
     uTrims: { value: Array.from({ length: OWNERS }, () => new Color()) },
@@ -815,13 +818,21 @@ export class Land {
   }
 
   /** Lights up tiles: where a unit can go, whom it can attack, and what is chosen. */
-  mark(tiles: { reach: Iterable<number>; danger: Iterable<number>; chosen: Iterable<number> }): void {
+  mark(tiles: {
+    reach: Iterable<number>;
+    danger: Iterable<number>;
+    chosen: Iterable<number>;
+    /** Colours of the map view that is on, or null. */
+    lens: Lens['tiles'] | null;
+  }): void {
     if (!this.marks) return;
     const data = this.marks.image.data as Uint8Array;
     data.fill(0);
     for (const t of tiles.reach) data[t * 4]! |= 1;
     for (const t of tiles.danger) data[t * 4]! |= 2;
     for (const t of tiles.chosen) data[t * 4]! |= 4;
+    for (const [t, shade] of tiles.lens ?? []) data[t * 4 + 1] = SHADE_IDS.indexOf(shade) + 1;
+    this.shared.uLens.value = tiles.lens ? 1 : 0;
     this.marks.needsUpdate = true;
   }
 

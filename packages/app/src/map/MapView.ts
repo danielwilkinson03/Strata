@@ -5,6 +5,7 @@ import {
   type UnitTypeId,
   type View,
   type ViewCity,
+  type ViewPin,
   type ViewUnit,
 } from '@strata/engine';
 import {
@@ -21,14 +22,17 @@ import {
   SphereGeometry,
   WebGLRenderer,
 } from 'three';
+import { type IconName, outlineOf } from '../ui/Icon.tsx';
 import { Icons, type Picture } from './art/index.ts';
 import { Camera, MARGIN, POINTS } from './camera.ts';
 import { Effects } from './effects.ts';
 import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
 import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
+import type { Lens } from './lenses.ts';
 import { type Copy, copyOf, hasModel, Library } from './models.ts';
 import { coloursOf } from './owners.ts';
+import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
 import {
   type Scene as Act,
@@ -275,6 +279,18 @@ export class MapView {
   /** Fixes the hour, the season and the clouds. Only the gallery does so. */
   holdSky(hold: Hold): void {
     this.sky.hold = hold;
+    this.wake();
+  }
+
+  private lens: Lens | null = null;
+  private pins: readonly ViewPin[] = [];
+  /** Colours the map to show one thing, or stops doing so. */
+  setLens(lens: Lens | null): void {
+    this.lens = lens;
+    this.redraw();
+  }
+  setPins(pins: readonly ViewPin[]): void {
+    this.pins = pins;
     this.wake();
   }
 
@@ -811,7 +827,7 @@ export class MapView {
     this.routes = [];
     // During a playback the marks would point at things that have not happened yet.
     if (this.playing) {
-      this.land.mark({ reach: [], danger: [], chosen: [] });
+      this.land.mark({ reach: [], danger: [], chosen: [], lens: null });
       return;
     }
     const unit = view.units.find((u) => u.id === this.selection.unit);
@@ -830,7 +846,7 @@ export class MapView {
         danger.add(t);
       }
     }
-    this.land.mark({ reach, danger, chosen: at === undefined ? [] : [at] });
+    this.land.mark({ reach, danger, chosen: at === undefined ? [] : [at], lens: this.lens?.tiles ?? null });
     for (const u of view.units) {
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
@@ -1233,6 +1249,12 @@ export class MapView {
       }
       pen.globalAlpha = 1;
       this.paintPlaceNames(cities, near);
+      for (const l of this.lens?.lines ?? [])
+        this.paintRoute({
+          points: [tilePoint(view.grid, l.from), tilePoint(view.grid, l.to)],
+          chosen: l.running,
+          attack: false,
+        });
       for (const r of this.routes) this.paintRoute(r);
     }
 
@@ -1296,6 +1318,19 @@ export class MapView {
       const s = spot(p.x, p.y - 2, 11);
       if (onScreen(s)) this.paintCityName(c, s.x, s.y, Math.max(0.78, Math.min(1.08, near)));
     }
+    if (!this.playing) {
+      for (const l of this.lens?.labels ?? []) {
+        const p = tilePoint(view.grid, l.at);
+        // Clear of the name of a city, and of the resource and the mark on either side.
+        const s = spot(p.x, p.y + (cityTiles.has(l.at) ? 12 : 1), 1);
+        if (onScreen(s)) this.paintLabel(l.text, s.x, s.y, near);
+      }
+      for (const m of this.pins) {
+        const p = tilePoint(view.grid, m.at);
+        const s = spot(p.x + 4.8, p.y + 4.4, 1);
+        if (onScreen(s)) this.paintPin(m, s.x, s.y, near);
+      }
+    }
     for (const k of this.sparks) {
       const s = spot(k.x, k.y, k.rise);
       if (!k.text || k.alpha <= 0) continue;
@@ -1312,6 +1347,71 @@ export class MapView {
       pen.fillText(k.text, s.x, s.y);
       pen.globalAlpha = 1;
     }
+  }
+
+  /** A short sign of the map view that is on. */
+  private paintLabel(text: string, x: number, y: number, k: number): void {
+    const { pen } = this;
+    pen.save();
+    pen.font = `800 ${Math.round(14 * k)}px system-ui, sans-serif`;
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    const high = 21 * k;
+    const wide = Math.max(high, pen.measureText(text).width + 11 * k);
+    pen.beginPath();
+    pen.roundRect(x - wide / 2, y - high / 2, wide, high, high / 2);
+    pen.fillStyle = INK;
+    pen.fill();
+    pen.fillStyle = GOLD;
+    pen.fillText(text, x, y + 0.8);
+    pen.restore();
+  }
+
+  /** A mark someone put on the map. Its point stands on the ground, and an ally's has a rim in their colour. */
+  private paintPin(m: ViewPin, x: number, y: number, k: number): void {
+    const { pen } = this;
+    const view = this.view!;
+    const mine = m.by === view.seat;
+    const { icon, colour } = PIN_LOOKS[m.kind];
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(k, k);
+    pen.lineJoin = pen.lineCap = 'round';
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    pen.lineTo(-9, -13);
+    pen.arc(0, -22, 13, Math.PI * 0.78, Math.PI * 0.22);
+    pen.closePath();
+    pen.lineWidth = 7;
+    pen.strokeStyle = INK;
+    pen.stroke();
+    pen.lineWidth = 4;
+    pen.strokeStyle = mine ? '#f3ead7' : coloursOf(view, m.by)[0];
+    pen.stroke();
+    pen.fillStyle = colour;
+    pen.fill();
+    pen.save();
+    pen.translate(-8.5, -30.5);
+    pen.scale(17 / 24, 17 / 24);
+    pen.lineWidth = 2.6;
+    pen.strokeStyle = INK;
+    pen.stroke(shapeOf(icon));
+    pen.restore();
+    // From far away only the marks themselves show, or the notes would cover the map.
+    if (m.note && this.camera.zoom >= FLAG_ZOOM) {
+      const note = shorten(m.note);
+      pen.font = '600 12.5px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      const wide = pen.measureText(note).width + 14;
+      pen.beginPath();
+      pen.roundRect(-wide / 2, 3, wide, 20, 6);
+      pen.fillStyle = 'rgba(16,26,35,0.88)';
+      pen.fill();
+      pen.fillStyle = '#f3ead7';
+      pen.fillText(note, 0, 13.6);
+    }
+    pen.restore();
   }
 
   /** Names of rivers, ranges, deserts and wonders. One that would cover a city's name or another is left out. */
@@ -1433,6 +1533,18 @@ export class MapView {
     pen.restore();
     if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
   }
+}
+
+/** As much of a note as fits on the map. Its card shows the rest. */
+const shorten = (note: string): string => {
+  const letters = [...note];
+  return letters.length > 18 ? `${letters.slice(0, 17).join('').trimEnd()}…` : note;
+};
+const shapes = new Map<IconName, Path2D>();
+function shapeOf(icon: IconName): Path2D {
+  const made = shapes.get(icon) ?? new Path2D(outlineOf(icon));
+  shapes.set(icon, made);
+  return made;
 }
 
 /** A soft sky for metal and water to reflect. */

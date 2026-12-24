@@ -39,6 +39,7 @@ import {
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_GOOD,
+  MOST_PINS,
   MOVE_PARTS,
   merchantRate,
   missionTurns,
@@ -346,6 +347,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'Trade routes over land leave a road by themselves, one tile at a time. A Worker is quicker. Choose one of your cities on its card, or tap a place to send it to and then choose to build a road on the way. It builds on your own land and on land nobody owns.',
       `A trade route that can follow a road all the way earns ${ROADS.road.trade}% more, and along a railway ${ROADS.railway.trade}% more.`,
       'Anyone may use a road, except on the land of a country they are at war with. So your roads help you defend, and do not help an invader. Enemy soldiers can wreck them, once whatever else stands there is gone.',
+    ],
+  ],
+  [
+    'map',
+    'Map views and marks',
+    [
+      'The button with three layers, at the top of the map, colours it to show one thing: resources, how good free land is for a city, where enemies could strike next turn, or trade. Everything is worked out from what your country knows, so an enemy out of sight does not show.',
+      `You can also put up to ${MOST_PINS} marks on the map, each with a short note, such as where to found a city or whom to watch. Tap a tile and choose Put a mark here, or use the same button at the top. Marks change nothing in the match, and bots never read them.`,
+      'Only you see your marks. You can show one to a friend whose country is your ally: they see it at once, and no longer once the alliance ends.',
     ],
   ],
   [

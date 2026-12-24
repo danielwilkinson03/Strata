@@ -29,6 +29,10 @@ export type Panel =
   | { at: 'places' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
+  /** Map views and marks. */
+  | { at: 'map' }
+  /** The player's own mark on a tile. */
+  | { at: 'pin'; tile: number }
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }

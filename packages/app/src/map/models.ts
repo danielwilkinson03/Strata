@@ -20,7 +20,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MEMORY, SKY, WORLD } from './glsl.ts';
+import { HEXES, LENS, MEMORY, SKY, WORLD } from './glsl.ts';
 import type { Land } from './land.ts';
 
 /** Every model file in this folder is found by itself. Adding a file is all it takes to use it. */
@@ -299,7 +299,7 @@ export class Crowd {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${WORLD}${MEMORY}${SKY}`,
+          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${WORLD}${MEMORY}${SKY}${HEXES}${LENS}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -312,7 +312,7 @@ export class Crowd {
         )
         .replace(
           '#include <opaque_fragment>',
-          `#include <opaque_fragment>\ngl_FragColor.rgb = underSky(gl_FragColor.rgb, diffuseColor.rgb * 0.3, vPlace);\n${LAMPS}\ngl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);`,
+          `#include <opaque_fragment>\ngl_FragColor.rgb = underSky(gl_FragColor.rgb, diffuseColor.rgb * 0.3, vPlace);\n${LAMPS}\n#ifdef STANDING\ngl_FragColor.rgb = throughLens(gl_FragColor.rgb, vPlace, 0.4);\n#endif\ngl_FragColor.rgb = remembered(gl_FragColor.rgb, vPlace);`,
         );
     };
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });

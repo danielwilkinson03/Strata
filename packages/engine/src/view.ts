@@ -9,6 +9,7 @@ import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
 import {
   atWar,
@@ -285,6 +286,7 @@ export function viewFor(state: GameState, seat: number): View {
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    pins: pinsFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,

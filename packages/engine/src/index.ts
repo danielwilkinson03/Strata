@@ -1,5 +1,6 @@
 export * from './actions.ts';
 export { LEADERS, MANNERS, type Manner, type MannerId } from './bots/leaders.ts';
+export { siteValues } from './bots/settling.ts';
 export * from './bots/skill.ts';
 export * from './cities.ts';
 export * from './content/beliefs.ts';
@@ -31,6 +32,7 @@ export * from './content/wonders.ts';
 export * from './diplomacy.ts';
 export * from './hex.ts';
 export * from './match.ts';
+export * from './pins.ts';
 export * from './preview.ts';
 export * from './queue.ts';
 export * from './rng.ts';
