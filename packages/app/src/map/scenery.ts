@@ -97,6 +97,13 @@ export const eraByYear = (year: number): number =>
     ERAS.findLastIndex((e) => e.year <= year),
   );
 
+/** What to mark with a sign because it has no model. */
+export function signFor(t: ViewTile): 'camp' | 'wonder' | 'works' | null {
+  if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
+  if (t.n && !hasModel(`natural/${t.n}`)) return 'wonder';
+  return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
+}
+
 export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const t = view.tiles[i] as AnyTile | null;
   if (!t) return [];
@@ -106,7 +113,11 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const put = (model: string, x = 0, y = 0, turn = 0, scale = 1, lift = 0) => {
     if (hasModel(model)) out.push({ model, copy: copyOf({ x: at.x + x, y: at.y + y, turn, scale, lift }) });
   };
-  const sixth = (Math.floor(random() * 6) * Math.PI) / 3;
+  const roll = random();
+  const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
+  // What people build never turns its back on the player.
+  const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
+  const built = !!t.i || !!t.camp;
   if (t.n) put(`natural/${t.n}`);
   const extra = extras.get(i);
   if (extra) put(extra);
@@ -123,21 +134,20 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
             : t.t === 'plains'
               ? 'dry'
               : 'broadleaf';
-    const open = !!t.i;
-    for (const p of strew(random, open ? 9 : 24, 2.15, open ? 5.8 : 3.0))
+    for (const p of strew(random, built ? 9 : 24, 2.15, built ? 6 : 3.0))
       put(pick(WOODS[kind]!, random()), p.x, p.y, random() * 6.28, 0.85 + random() * 0.5);
   }
   if (t.f === 'marsh')
-    for (const p of strew(random, 9, 2.6, 2.5))
+    for (const p of strew(random, 9, 2.6, built ? 6 : 2.5))
       put('nature/reeds', p.x, p.y, random() * 6.28, 0.8 + random() * 0.5);
   if (t.f === 'oasis') {
-    put('nature/oasis', 0, 0, sixth);
-    for (const p of strew(random, 6, 2.4, 5))
+    if (!built) put('nature/oasis', 0, 0, sixth);
+    for (const p of strew(random, 6, 2.4, built ? 7.1 : 5))
       put('nature/palm', p.x * 0.85, p.y * 0.85, random() * 6.28, 0.8 + random() * 0.4);
   }
-  if (t.i) put(`improvements/${t.i}`, 0, 0, sixth);
+  if (t.i) put(`improvements/${t.i}`, 0, 0, front);
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
-  if (t.camp) put('improvements/raider-camp', 0, 0, sixth);
+  if (t.camp) put('improvements/raider-camp', 0, 0, front);
   // Loose stones and single trees keep open country from looking bare.
   if (!t.f && !t.i && !t.n && !t.camp && colOf(view.grid, i) >= 0) {
     const row = rowOf(view.grid, i);
@@ -174,9 +184,14 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     if (hasModel(model))
       out.push({ model, copy: copyOf({ x: at.x + x, y: at.y + y, turn, scale, main, trim }) });
   };
+  // Buildings of a later age look like the older ones until they have models.
+  const later = (model: string, x: number, y: number, scale: number) =>
+    hasModel(model) ? put(model, x, y, 0, scale) : put(`${style}/house-b`, x, y, 0, scale);
   const random = chance(c.at * 17 + 3);
   put('cities/square', 0, 0, 0);
-  put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
+  // The seat of government makes room for landmarks.
+  if (c.wonders?.length) put(`${style}/grand`, 0, -0.25, 0, 0.88);
+  else put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
   const wonders = c.wonders ?? [];
   const spots: { x: number; y: number }[] = [];
   const ring = (count: number, r: number, from: number) => {
@@ -188,22 +203,22 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
   ring(8, 4.5, 0.3);
   ring(14, 7.0, 0.1);
   ring(18, 9.1, 0.2);
-  // Landmarks take the front row, where nothing hides them.
+  // Landmarks stand close round the middle, inside the town walls. The first takes the front, where nothing hides it.
   const kept = wonders.slice(-4).map((w, i) => {
     const place = [
-      { x: 0, y: 6.6 },
-      { x: -6.6, y: 3.2 },
-      { x: 6.6, y: 3.2 },
-      { x: 0, y: -7.4 },
+      { x: 0, y: 4.55 },
+      { x: -4.75, y: 0 },
+      { x: 4.75, y: 0 },
+      { x: 0, y: -4.9 },
     ][i]!;
-    put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 1);
+    put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 0.85);
     return place;
   });
   const walls = !!c.own?.buildings.some((x) => /wall|castle/.test(x));
   if (walls && era < 5) put('cities/walls', 0, 0, 0);
   const count = Math.min(spots.length, 5 + Math.round(c.size * 1.9));
   spots.slice(0, count).forEach((s, i) => {
-    if (kept.some((k) => Math.hypot(k.x - s.x, k.y - s.y) < 3.1)) return;
+    if (kept.some((k) => Math.abs(k.x - s.x) < 3.6 && Math.abs(k.y - s.y) < 3.5)) return;
     if (walls && era < 5 && Math.hypot(s.x, s.y) > 8.2) return;
     const x = s.x + (random() - 0.5) * 0.7;
     const y = s.y + (random() - 0.5) * 0.7;
@@ -213,19 +228,18 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     // Old quarters stay while newer districts replace some of them.
     const modern = random();
     if (era >= 8 && modern < 0.6)
-      put(roll < 0.5 ? 'cities/future/tower-a' : 'cities/future/tower-b', x, y, 0, scale);
+      later(roll < 0.5 ? 'cities/future/tower-a' : 'cities/future/tower-b', x, y, scale);
     else if (era >= 7 && modern < 0.6)
-      put(i < 10 ? 'cities/modern/tower-a' : 'cities/modern/block-a', x, y, 0, scale);
+      later(i < 10 ? 'cities/modern/tower-a' : 'cities/modern/block-a', x, y, scale);
     else if (era >= 5 && modern < 0.6)
-      put(
+      later(
         i < 5 ? 'cities/modern/tower-b' : roll < 0.5 ? 'cities/modern/block-a' : 'cities/modern/block-b',
         x,
         y,
-        0,
         scale,
       );
     else if (era >= 4 && modern < 0.35)
-      put(roll < 0.4 ? 'cities/industrial/factory' : 'cities/industrial/terrace', x, y, 0, scale);
+      later(roll < 0.4 ? 'cities/industrial/factory' : 'cities/industrial/terrace', x, y, scale);
     else
       put(
         roll < 0.4 ? `${style}/house-a` : roll < 0.75 ? `${style}/house-b` : `${style}/house-c`,

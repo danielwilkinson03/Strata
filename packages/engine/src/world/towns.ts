@@ -11,6 +11,7 @@ import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
+import { freeGold } from '../turn/service.ts';
 import type { Action, ActionError, City, GameState, Town, ViewTown } from '../types.ts';
 import { calendarEra, FIRST_TOWN, techsOf, townOf } from './owners.ts';
 import { addUnit, landSoldiers } from './raiders.ts';
@@ -101,11 +102,10 @@ export function planTown(
       delete p.plan.gifts[owner];
       return null;
     }
-    const others = Object.entries(p.plan.gifts).reduce(
-      (sum, [o, g]) => sum + (Number(o) === owner ? 0 : g),
-      0,
-    );
-    if (war || p.plan.declare.includes(owner) || others + action.gold > p.gold) return 'not-allowed';
+    // Gold promised to upgrades or other towns is spoken for. A new gift replaces the last one to this town.
+    const mine = Object.values(state.units).filter((u) => u.owner === seat);
+    const free = freeGold(p, mine, state.speed) + (p.plan.gifts[owner] ?? 0);
+    if (war || p.plan.declare.includes(owner) || action.gold > free) return 'not-allowed';
     p.plan.gifts[owner] = action.gold;
     return null;
   }

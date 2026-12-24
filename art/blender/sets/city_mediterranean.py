@@ -28,7 +28,9 @@ def gable(w, d, z, rise, at=(0, 0), over=0.14, along="x", mat=None, end=None):
     tube([p(-a, 0, z + rise + t), p(a, 0, z + rise + t)], 0.06, mat, sides=5)
     if end:
         for s in (-1, 1):
-            custom([p(s * l, -h, z), p(s * l, h, z), p(s * l, 0, z + rise)], [(0, 1, 2)], end)
+            # A thin solid wedge, because the map only draws the outside of a surface.
+            outer, inner = ([p(s * at, -h, z), p(s * at, h, z), p(s * at, 0, z + rise)] for at in (l, l - 0.1))
+            custom(outer + inner, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], end)
 
 
 def opening(x, y, z, w, h, face="y", colour=DARK, arch=False):

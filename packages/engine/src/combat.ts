@@ -1,53 +1,53 @@
 import { cityDefence } from './cities.ts';
-import { terrainDef } from './content/terrain.ts';
-import { UNITS } from './content/units.ts';
+import { levelOf, MAX_XP } from './content/perks.ts';
+import { type Role, UNITS } from './content/units.ts';
 import type { Rng } from './rng.ts';
-import { atWar, eraOf, isMilitary, MAX_HP, unitsAt } from './rules.ts';
+import { atWar, eraOf, isAircraft, isMilitary, unitsAt } from './rules.ts';
+import { damageAt, powerOf, type Stance } from './strength.ts';
+import { isShort } from './supply.ts';
 import type { City, GameEvent, GameState, Unit } from './types.ts';
 import { isSeat, techsOf } from './world/owners.ts';
 
-const BASE_DAMAGE = 30;
-const FORTIFIED = 1.25;
-const COVER = 1.25;
+/** Experience for each kind of fight. */
+export const XP = { attack: 5, defend: 4, shoot: 3, kill: 3 } as const;
 
-/** Damage one side deals. An even fight costs each side about a third of its health. */
-export function damage(attack: number, defence: number, rng: Rng): number {
-  const ratio = Math.max(0.2, Math.min(4, (attack / Math.max(defence, 1)) ** 1.4));
-  return Math.max(1, Math.round(BASE_DAMAGE * ratio * (0.85 + rng() * 0.3)));
-}
+export const damage = (attack: number, defence: number, rng: Rng): number => damageAt(attack, defence, rng());
 
-const health = (hp: number): number => 0.6 + 0.4 * (hp / MAX_HP);
+const eraOfOwner = (state: GameState, owner: number): number => eraOf(techsOf(state, owner));
+export const roleOf = (u: Unit): Role => UNITS[u.type].role;
 
-export function unitStrength(state: GameState, u: Unit, defending: boolean): number {
-  const def = UNITS[u.type];
-  const tile = state.tiles[u.at]!;
-  const atSea = def.domain === 'land' && terrainDef(tile.t).water;
-  let s = (atSea ? 6 + 4 * eraOf(techsOf(state, u.owner)) : def.strength) * health(u.hp);
-  if (defending && !atSea) {
-    if (tile.h || tile.f) s *= COVER;
-    if (u.order?.do === 'fortify') s *= FORTIFIED;
-  }
-  return s;
-}
+export const unitStrength = (state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number =>
+  powerOf(
+    u,
+    { tile: state.tiles[u.at]!, era: eraOfOwner(state, u.owner), short: isShort(state, u) },
+    stance,
+    against,
+  );
 
 export function cityStrength(state: GameState, c: City): number {
   const garrison = Math.max(
     0,
     ...unitsAt(state, c.at)
-      .filter(isMilitary)
-      .map((u) => unitStrength(state, u, false)),
+      .filter((u) => isMilitary(u) && !isAircraft(u))
+      .map((u) => unitStrength(state, u, 'attack')),
   );
-  return 12 + 6 * eraOf(techsOf(state, c.owner)) + c.size + cityDefence(state, c) + garrison * 0.5;
+  return 12 + 6 * eraOfOwner(state, c.owner) + c.size + cityDefence(state, c) + garrison * 0.5;
 }
 
 /** The enemy a seat would hit on this tile: a city first, then its best defender. */
-export function targetAt(state: GameState, seat: number, at: number): { city?: City; unit?: Unit } | null {
+export function targetAt(
+  state: GameState,
+  seat: number,
+  at: number,
+  seen?: (u: Unit) => boolean,
+): { city?: City; unit?: Unit } | null {
   const city = Object.values(state.cities).find((c) => c.at === at && atWar(state, seat, c.owner));
   if (city) return { city };
-  const enemies = unitsAt(state, at).filter((u) => atWar(state, seat, u.owner));
-  if (!enemies.length) return null;
-  enemies.sort((a, b) => unitStrength(state, b, true) - unitStrength(state, a, true));
-  return { unit: enemies[0]! };
+  const best = unitsAt(state, at)
+    .filter((u) => atWar(state, seat, u.owner) && !isAircraft(u) && (!seen || seen(u)))
+    .map((u) => ({ u, s: unitStrength(state, u, 'defend') }))
+    .sort((a, b) => b.s - a.s)[0];
+  return best ? { unit: best.u } : null;
 }
 
 /** Adds to a player's news. Raiders and towns read no news. */
@@ -55,9 +55,19 @@ export function tell(state: GameState, seat: number, event: Omit<GameEvent, 'tur
   if (isSeat(seat)) state.players[seat]!.events.push({ ...event, turn: state.turn } as GameEvent);
 }
 
-/** Removes a unit that has run out of health. */
+/** Removes a unit that has run out of health, along with any aircraft aboard it. */
 export function bury(state: GameState, u: Unit): void {
   delete state.units[u.id];
+  if (!UNITS[u.type].carries || Object.values(state.cities).some((c) => c.at === u.at)) return;
+  for (const plane of unitsAt(state, u.at)) if (isAircraft(plane)) delete state.units[plane.id];
+}
+
+/** Gives experience, and tells the player when the unit has earned a promotion. */
+export function train(state: GameState, u: Unit, xp: number): void {
+  const before = levelOf(u.xp);
+  u.xp = Math.min(MAX_XP, u.xp + xp);
+  if (levelOf(u.xp) > before && u.hp > 0)
+    tell(state, u.owner, { type: 'level', unit: u.type, at: u.at } as never);
 }
 
 /** Reports one fight to both sides. Each side only learns what it took part in. */

@@ -4,7 +4,10 @@ import {
   hostile,
   IMPROVEMENTS,
   type ImprovementId,
+  movesOf,
   ownerLook,
+  PERKS,
+  rangeOf,
   terrainDef,
   UNITS,
   type View,
@@ -12,10 +15,11 @@ import {
 } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
-import { orderText } from '../../text.ts';
+import { orderText, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
+import { ServiceOrders, UnitService } from './UnitService.tsx';
 
 export const CardHead = (props: {
   title: string;
@@ -44,13 +48,14 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
   return (
     <p className="numbers">
       <Amount icon="health" label="of 100 health" value={unit.hp} />
-      <Amount icon="moves" label="moves" value={def.moves} />
-      {def.strength > 0 && <Amount icon="strength" label="strength" value={def.strength} />}
+      {def.moves > 0 && <Amount icon="moves" label="moves" value={movesOf(unit)} />}
+      {def.strength > 0 && !def.nuke && <Amount icon="strength" label="strength" value={def.strength} />}
+      {def.nuke && <Amount icon="ranged" label="range in tiles" value={`${def.nuke.range} tiles`} />}
       {def.ranged && (
         <Amount
           icon="ranged"
           label="shooting strength and range"
-          value={`${def.ranged.strength} at ${def.ranged.range} tiles`}
+          value={`${def.ranged.strength} at ${rangeOf(unit)} tiles`}
         />
       )}
     </p>
@@ -72,6 +77,7 @@ export function RivalUnitCard(props: {
         {hostile(view, unit.owner) ? 'at war with you' : 'at peace with you'}
       </p>
       <Numbers unit={unit} />
+      {unit.perks.length > 0 && <p>{unit.perks.map((p) => PERKS[p].name).join(', ')}</p>}
     </section>
   );
 }
@@ -100,6 +106,10 @@ export function UnitCard(props: {
       <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
       <Numbers unit={unit} />
       <p className="status">{orderText(unit.order)}</p>
+      {tile.x && (
+        <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
+      )}
+      <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
         {unit.order ? (
           <button type="button" disabled={locked} onClick={() => order(null)}>
@@ -129,11 +139,7 @@ export function UnitCard(props: {
                 Build {IMPROVEMENTS[k].name.toLowerCase()}
               </button>
             ))}
-            {def.kind === 'military' && (
-              <button type="button" disabled={locked} onClick={() => order({ do: 'fortify' })}>
-                Fortify
-              </button>
-            )}
+            <ServiceOrders view={view} unit={unit} locked={locked} order={order} />
             <button type="button" disabled={locked} onClick={() => order({ do: 'wait' })}>
               Wait
             </button>

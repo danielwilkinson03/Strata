@@ -3,6 +3,7 @@ import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import type { World } from './content/maps.ts';
 import type { NaturalWonderId } from './content/natural.ts';
+import type { PerkId } from './content/perks.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
@@ -35,6 +36,8 @@ export interface Tile {
   c?: string;
   /** Improvement being built, and the turns of work left */
   w?: { i: ImprovementId; left: number };
+  /** Fallout from a nuclear weapon, and the turns until it fades */
+  x?: number;
 }
 
 /** What a player last saw on a tile, beyond the terrain, which never changes. */
@@ -42,6 +45,7 @@ export interface TileMemory {
   f?: FeatureId;
   i?: ImprovementId;
   o?: number;
+  x?: number;
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
@@ -61,10 +65,19 @@ export interface CityGlimpse {
 
 export type Order =
   | { do: 'move'; to: number }
+  /** Shoot from a distance. For aircraft, fly out, strike and return. */
   | { do: 'shoot'; to: number }
+  /** Launch a nuclear weapon. */
+  | { do: 'nuke'; to: number }
   | { do: 'found' }
   | { do: 'improve'; what: ImprovementId }
+  /** Dig in. Aircraft and missiles simply stand by. */
   | { do: 'fortify' }
+  /** Fighters only: meet enemy aircraft that strike nearby. */
+  | { do: 'patrol' }
+  | { do: 'pillage' }
+  /** Into exactly this unit, as it was offered. */
+  | { do: 'upgrade'; into: UnitTypeId }
   | { do: 'wait' }
   | { do: 'disband' };
 
@@ -75,6 +88,10 @@ export interface Unit {
   at: number;
   hp: number;
   order: Order | null;
+  xp: number;
+  perks: PerkId[];
+  /** The promotion chosen for this unit. It takes effect as the turn ends. */
+  pick: PerkId | null;
 }
 
 export type Item = `unit:${UnitTypeId}` | `building:${BuildingId}` | `wonder:${WonderId}`;
@@ -156,6 +173,15 @@ export type GameEvent = { turn: number } & (
   | { type: 'broke'; unit: UnitTypeId }
   | { type: 'blocked'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
+  | { type: 'level'; unit: UnitTypeId; at: number }
+  | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
+  | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
+  | { type: 'wrecked'; what: ImprovementId; at: number; seat: number; gold: number }
+  | { type: 'lost-land'; what: ImprovementId; at: number; seat: number }
+  | { type: 'no-supply'; city: string; item: Item; at: number }
+  /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
+  | { type: 'nuke'; by: number; at?: number; stopped: boolean }
+  | { type: 'nuke-loss'; at: number; units: number; hurt?: number; land?: number; city?: string }
   /** Everyone hears of a finished wonder. `seat` is null for a country not met yet. */
   | { type: 'wonder-built'; wonder: WonderId; seat: number | null; city?: string; at?: number }
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
@@ -247,6 +273,7 @@ export type Action =
   | { type: 'research'; tech: TechId }
   | { type: 'produce'; city: string; item: Item | null }
   | { type: 'order'; unit: string; order: Order | null }
+  | { type: 'promote'; unit: string; perk: PerkId | null }
   | { type: 'buy'; city: string; on: boolean }
   | { type: 'specialists'; city: string; jobs: Jobs }
   | { type: 'trade'; city: string; to: string | null }
@@ -279,6 +306,7 @@ export interface ViewTile {
   n?: NaturalWonderId;
   i?: ImprovementId;
   o?: number;
+  x?: number;
   camp?: 1;
   /** Own tiles only: the city that works it, and work in progress. */
   c?: string;
@@ -292,8 +320,12 @@ export interface ViewUnit {
   owner: number;
   at: number;
   hp: number;
+  /** Everyone who sees a unit can tell what it is trained in. */
+  perks: PerkId[];
   /** Own units only. */
   order?: Order | null;
+  xp?: number;
+  pick?: PerkId | null;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -383,6 +415,8 @@ export interface View {
     routes: { used: number; limit: number };
     plan: Plan;
     wonders: NaturalWonderId[];
+    /** Strategic resources: units they can support, and units that use them. */
+    supply: Partial<Record<ResourceId, { have: number; used: number }>>;
     events: GameEvent[];
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */

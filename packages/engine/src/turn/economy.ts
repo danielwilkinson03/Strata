@@ -9,28 +9,29 @@ import {
   placeCitizens,
   routeYields,
 } from '../cities.ts';
-import { tell } from '../combat.ts';
+import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import { SPECIALIST_IDS, specialistYields } from '../content/specialists.ts';
 import { type TechId, techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
-import { UNIT_IDS, UNITS, type UnitDef } from '../content/units.ts';
+import { UNITS, type UnitTypeId } from '../content/units.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { disc, distance, neighbours } from '../hex.ts';
-import { type Rng, randomId, shuffle } from '../rng.ts';
+import { type Rng, shuffle } from '../rng.ts';
 import {
   CITY_RADIUS,
   canMake,
   canStudy,
-  cityMaxHp,
   cultureNeeded,
   eraOf,
   foodNeeded,
   isMilitary,
   itemCost,
-  MAX_HP,
+  makeUnit,
   parseItem,
+  replacementFor,
   researchCost,
+  slotOf,
   studyOptions,
   tileYields,
   unitsAt,
@@ -39,6 +40,8 @@ import type { City, GameState, Item, Player } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
+import { hasAirRoom } from './air.ts';
+import { heldByEnemy } from './siege.ts';
 import { resolveWonders } from './wonders.ts';
 
 const FREE_UNITS = 4;
@@ -72,8 +75,9 @@ export function cityReport(
     science: centre.science,
     culture: centre.culture + 1,
   });
+  const held = heldByEnemy(state, city.owner);
   const land = disc(state.grid, city.at, CITY_RADIUS)
-    .filter((i) => i !== city.at && state.tiles[i]!.c === city.id)
+    .filter((i) => i !== city.at && state.tiles[i]!.c === city.id && !held.has(i))
     .map((i) => tileYields(state.tiles[i]!, techs))
     // Nobody is sent to bare rock or ice that gives nothing.
     .filter((y) => worth(y) > 0)
@@ -186,6 +190,9 @@ function build(
   modernize(state, city);
   const item = city.making;
   if (!item || !canMake(state, city, item)) {
+    const unit = item && parseItem(item).unit;
+    if (unit && UNITS[unit].resource)
+      tell(state, city.owner, { type: 'no-supply', city: city.name, item, at: city.at } as never);
     city.making = null;
     return production * WEALTH_RATE;
   }
@@ -201,16 +208,18 @@ function build(
   }
   if (unit) {
     const def = UNITS[unit];
-    const spots = [city.at, ...neighbours(state.grid, city.at)];
+    const slot = slotOf({ type: unit });
+    const spots = slot === 'air' ? [] : [city.at, ...neighbours(state.grid, city.at)];
+    if (slot === 'air' && hasAirRoom(state, city.owner, city.at, unit)) spots.push(city.at);
     const at = spots.find((i) => {
       const terrain = terrainDef(state.tiles[i]!.t);
       if (terrain.impassable || (i !== city.at && !!terrain.water !== (def.domain === 'sea'))) return false;
-      return unitsAt(state, i).every((o) => o.owner === city.owner && UNITS[o.type].kind !== def.kind);
+      return unitsAt(state, i).every((o) => o.owner === city.owner && (slot === 'air' || slotOf(o) !== slot));
     });
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
-    const id = randomId(rng);
-    state.units[id] = { id, type: unit, owner: city.owner, at, hp: MAX_HP, order: null };
+    const made = makeUnit(rng, unit, city.owner, at, trainingOf(city, unit));
+    state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else city.buildings.push(building!);
   delete city.stock[item];
@@ -218,6 +227,12 @@ function build(
   tell(state, city.owner, { type: 'built', city: city.name, item, at: city.at } as never);
   return Math.min(done - cost, production) * WEALTH_RATE;
 }
+
+/** What a new unit has learned before its first fight. */
+const trainingOf = (city: City, unit: UnitTypeId): number =>
+  UNITS[unit].kind === 'military' && !UNITS[unit].nuke
+    ? city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].xp ?? 0), 0)
+    : 0;
 
 function expand(state: GameState, city: City): void {
   const need = cultureNeeded(city.claimed, state.speed);
@@ -244,7 +259,7 @@ function goBroke(state: GameState, p: Player): void {
   const army = Object.values(state.units).filter((u) => u.owner === p.seat && isMilitary(u));
   if (army.length <= FREE_UNITS) return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
-  delete state.units[weakest.id];
+  bury(state, weakest);
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 
@@ -283,18 +298,12 @@ function learn(state: GameState, p: Player, tech: TechId): void {
 
 /** Moves work on outdated units to the unit that replaced them, so nothing a city made is wasted. */
 function modernize(state: GameState, city: City): void {
-  const { techs } = state.players[city.owner]!;
   for (const item of Object.keys(city.stock) as Item[]) {
     const { unit } = parseItem(item);
     if (!unit) continue;
-    const old = UNITS[unit];
-    if (!old.obsolete || !techs.includes(old.obsolete)) continue;
-    const power = (u: UnitDef) => Math.max(u.strength, u.ranged?.strength ?? 0);
-    const next = UNIT_IDS.filter((id) => {
-      const u = UNITS[id];
-      const alike = u.kind === old.kind && u.domain === old.domain && !u.ranged === !old.ranged;
-      return alike && canMake(state, city, `unit:${id}`);
-    }).sort((a, b) => power(UNITS[b]) - power(UNITS[a]))[0];
+    const next = replacementFor(state, city, unit);
+    const { obsolete } = UNITS[unit];
+    if (!next && !(obsolete && state.players[city.owner]!.techs.includes(obsolete))) continue;
     const saved = city.stock[item]!;
     delete city.stock[item];
     const to: Item | null = next ? `unit:${next}` : null;
@@ -303,14 +312,4 @@ function modernize(state: GameState, city: City): void {
     if (city.making === item) city.making = to;
     tell(state, city.owner, { type: 'switched', city: city.name, from: item, to, at: city.at } as never);
   }
-}
-
-export function resolveHealing(state: GameState, fought: Set<string>, moved: Set<string>): void {
-  for (const u of Object.values(state.units)) {
-    if (fought.has(u.id) || moved.has(u.id) || u.hp >= MAX_HP) continue;
-    const owner = state.tiles[u.at]!.o;
-    const rate = Object.values(state.cities).some((c) => c.at === u.at) ? 20 : owner === u.owner ? 15 : 8;
-    u.hp = Math.min(MAX_HP, u.hp + rate);
-  }
-  for (const c of Object.values(state.cities)) c.hp = Math.min(cityMaxHp(state, c), c.hp + 8);
 }
