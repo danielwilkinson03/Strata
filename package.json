@@ -16,6 +16,7 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "dev:server": "npm run dev -w @strata/server",
     "dev:app": "npm run dev -w @strata/app",
+    "build:android": "npm run sync:android -w @strata/app",
     "build": "npm run build -w @strata/app",
     "shots": "node tools/screenshots.mjs",
     "online-check": "node tools/online-check.mjs",

@@ -42,6 +42,7 @@ export function Game({ match, act, onLeave }: Props) {
   const { you } = view;
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
+  const seenTurn = useRef(0);
   const [selection, setSelection] = useState<Selection>({});
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
@@ -82,6 +83,8 @@ export function Game({ match, act, onLeave }: Props) {
   useEffect(() => {
     const m = new MapView(host.current!, (tile) => tap.current(tile));
     map.current = m;
+    // A fresh map has not been pointed at anything yet.
+    seenTurn.current = 0;
     if (new URLSearchParams(location.search).has('test'))
       Object.assign(window, {
         strataTest: { screenOf: (t: number) => m.screenOf(t), view: () => latest.current },
@@ -99,7 +102,6 @@ export function Game({ match, act, onLeave }: Props) {
   }, []);
 
   // A new turn opens on whatever needs attention, with the news of what happened.
-  const seenTurn = useRef(0);
   useEffect(() => {
     if (seenTurn.current === view.turn) return;
     const first = seenTurn.current === 0;

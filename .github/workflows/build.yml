@@ -1,0 +1,93 @@
+name: Build and check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  # A newer push replaces an older check, but a build of main always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rules:
+    name: Rules, server and full-length matches
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  app:
+    name: Play the app at Pixel 9 Pro size
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run shots
+      - run: npm run online-check
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screenshots, path: shots, retention-days: 14 }
+
+  android:
+    name: Build the Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build:android
+      - name: Use the shared test key, if it has been set up
+        env:
+          TEST_SIGNING_KEY: ${{ secrets.TEST_SIGNING_KEY }}
+        run: |
+          if [ -n "$TEST_SIGNING_KEY" ]; then
+            printf '%s' "$TEST_SIGNING_KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/test.p12"
+            echo "STRATA_TEST_KEYSTORE=$RUNNER_TEMP/test.p12" >> "$GITHUB_ENV"
+          fi
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: packages/app/android
+      - run: mv packages/app/android/app/build/outputs/apk/debug/app-debug.apk Strata.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: android, path: Strata.apk, retention-days: 14 }
+
+  download:
+    name: Publish the test build
+    if: github.event_name == 'push'
+    needs: [rules, app, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: android }
+      - name: Replace the file behind the one permanent download link
+        run: |
+          gh release view test-build >/dev/null 2>&1 ||
+            gh release create test-build --prerelease --title "Strata test build" --notes "The newest test version of Strata for Android."
+          gh release upload test-build Strata.apk --clobber
+          gh release edit test-build --notes "Version 0.1.$GITHUB_RUN_NUMBER, built from $GITHUB_SHA."

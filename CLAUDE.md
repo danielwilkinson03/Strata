@@ -2,14 +2,21 @@
 A turn-based multiplayer strategy game for phones, in the style of Civilization: players lead a country from an early era through real history and into the future. It is a free, private-circle game for Daniel and his friends. The goal is a finished, full-featured game they can play together, not a prototype or a commercial release. It must be built to run on Android and iPhone; it is tested on Android first, on a Google Pixel 9 Pro.
 
 ## Status
-No game code yet. The framework, server and hosting have not been chosen. The first build must fill in Commands and Layout below.
+The foundation works: rules, bots, server, a playable app and an Android build. What comes next, and who can work on what at the same time, is in `docs/PLAN.md`.
 
 ## Commands
-- Install, build, test, run: none yet. Add the exact commands with the first build.
-- Tests must be runnable with one command, and run before every commit.
-- See it working: no way yet. The first build must include a way for Claude to open the app and take pictures of it without Daniel's phone, at the Pixel 9 Pro's screen size.
+Needs Node 24 (22 works for everything except the Android step).
+- Install: `npm ci`
+- Everything that must pass before a commit: `npm run check` (lint, types and all tests, including a full-length match at every speed). `npm run format` fixes formatting.
+- See it working: `npm run build && npm run shots` plays the app at the Pixel 9 Pro's size and saves pictures to `shots/`. Open them and look. `npm run online-check` plays an online match between two phones and a real local server. Both need Playwright.
+- Run it by hand: `npm run dev:server`, and in another terminal `VITE_SERVER_URL=http://localhost:8787 npm run dev:app`. Then open `http://localhost:5173/?as=ann`.
+- Bot matches with statistics, for balance work: `npm run simulate -- standard 3`
+- Android: `npm run build:android`, then `./gradlew assembleDebug` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
 
 ## Layout
+- `packages/engine` (rules, bots, content), `packages/match` (one match, saving, turn limit), `packages/server` (Cloudflare), `packages/app` (React, PixiJS, Capacitor), `tools`.
+- `docs/ARCHITECTURE.md`: how a turn works and what keeps it fair. Read before changing the engine, match or server.
+- `docs/PLAN.md`: the remaining pieces, their order and the choices made. Tick a piece off in the pull request that finishes it.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
@@ -25,7 +32,7 @@ No game code yet. The framework, server and hosting have not been chosen. The fi
 - The game must support matches of several hundred turns. Keep an automated test that plays a full-length match with bots at every speed.
 
 ### Fairness
-- The server decides every result. The app only sends requests and shows what the server returns.
+- The server decides every result. The app only sends requests and shows what the server returns. The one exception is a practice match against bots, which runs on the phone.
 - Do all random rolls on the server. Never send the app a random seed or a result that has not happened yet.
 - Send each player only what that player is allowed to see. Hiding it on screen is not enough. Other players' current-turn actions and orders stay hidden from players and bots until the turn ends.
 - Results are final. No undo, reload or restart may reverse an action once its result is known, and a confirmed turn cannot be reopened.
