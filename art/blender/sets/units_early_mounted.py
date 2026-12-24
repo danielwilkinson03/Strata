@@ -209,43 +209,21 @@ def knight_moves(name, mount, rider):
     )
 
 
-def chariot():
+def driven(name, team, make_cab, fighter, driver):
+    """Saves a chariot with two horses and two people. team dresses the horse on side k, make_cab builds the body."""
     cast = E.Cast()
     front = V((0, -0.5, 0))  # Where the horses stand.
     H.bones(cast, tail=False, at=front)
-    for k, colour, mane in ((-1, "#e2d6c2", "#6b5a48"), (1, "#8a5230", "#24160f")):
+    for k in (-1, 1):
         with group() as g:
-            H.body(colour=colour, mane=mane, swap=k > 0, tail="body")
-            H.bridle(reins=False)
-            blanket(M.main_cloth(), -0.42, 0.5, 80, 0.035)
-            blanket(M.trim_cloth(), 0.46, 0.54, 81, 0.045, rows=2)
-            E.plume([(0, -0.9, 1.98), (0, -0.92, 2.14), (0, -0.84, 2.28), (0, -0.7, 2.32)], M.trim_cloth(), "head", 0.045)
+            team(k)
         moved(g.parts, front + V((k * 0.4, 0, 0)))
     axle = V((0, 1.3, 0.52))
     cast.add("cab", None, axle, axle + V((0, -0.5, 0)))
     cast.add("wheels", "cab", axle, axle + V((0.4, 0, 0)))
     wood, gold = M.wood("#9a6a36"), M.gold()
-    # A light body open at the back, with painted sides.
-    box((1.0, 0.86, 0.07), (0, 1.1, 0.62), wood, "cab", 0.02)
-    wall = []
-    for i in range(11):
-        a = math.pi * i / 10
-        wall.append((-0.5 * math.copysign(abs(math.cos(a)) ** 0.55, math.cos(a)), 1.5 - 0.86 * math.sin(a) ** 0.55))
-    tops = [0.86 + 0.42 * math.sin(math.pi * i / 10) ** 0.5 for i in range(11)]
-    for low, mat, thick in ((None, M.main_paint(), 0.03), (0.07, M.trim_paint(), 0.05)):
-        verts, faces = [], []
-        for (x, y), top in zip(wall, tops):
-            verts += [(x, y, 0.62 if low is None else top - low), (x * 1.04, 1.1 + (y - 1.1) * 1.04, top)]
-        for i in range(10):
-            faces.append((i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1))
-        o = custom(verts, faces, mat, "cab", True)
-        s = o.modifiers.new("thick", "SOLIDIFY")
-        s.thickness, s.offset = thick, 0
-    plate(E.star(0.17, 8, 0.5), 0.03, gold, "cab", (0, 0.62, 0.98), bevel=0)
+    make_cab()
     for k in (-1, 1):
-        plate(E.star(0.13, 8, 0.5), 0.03, gold, "cab", (k * 0.515, 1.12, 0.88), (0, 1, 0), bevel=0)
-        # Bow case on the side.
-        tube([(k * 0.56, 1.35, 0.7), (k * 0.56, 0.95, 1.25)], [0.05, 0.075], M.leather("#7a4a28"), "cab", 8)
         c = axle + V((k * 0.68, 0, 0))
         out = (1, 0, 0)
         lathe([(0.45, -0.035), (0.52, -0.035), (0.52, 0.035), (0.45, 0.035), (0.45, -0.035)], M.wood("#6e4023"), "wheels", 22, c, out)
@@ -262,22 +240,6 @@ def chariot():
     for k in (-1, 1):
         for j in (-1, 1):
             tube([(k * 0.4 + j * 0.08, -1.72, 1.56), (k * 0.3, -0.9, 1.72), (k * 0.1, 0.62, 1.28)], 0.012, M.leather("#3f2616"), ["head", "neck", "cab"], 4)
-
-    def fighter():
-        P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c", girth=1.05)
-        E.tunic(M.main_cloth(), 0.6, 1.2, M.leather("#4b2f1c"), 1.02)
-        E.collar(gold, 0.21, 1.42)
-        lathe([(0.15, 0), (0.16, 0.004), (0.156, 0.05), (0.146, 0.055)], M.trim_cloth(), "head", 16, (0, 0.008, 1.8))
-        P.bracers(gold)
-        E.spear(-0.8, 1.2, 0.3, M.bronze("#c99a55"))
-
-    def driver():
-        P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c")
-        E.tunic(M.linen("#e5dcc4"), 0.6, 1.2, M.leather("#4b2f1c"))
-        E.collar(M.trim_cloth(), 0.21, 1.42)
-        # A striped headcloth.
-        E.bowl(M.main_cloth(), 1.79, 0.15, 0.166, 1.945)
-        plate([(-0.14, 0), (0.14, 0), (0.17, -0.28), (-0.17, -0.28)], 0.03, M.main_cloth(), "head", (0, 0.13, 1.84), up=(0, -0.2, 1), bevel=0.006)
 
     legs = ("root", "thigh.R", "shin.R", "thigh.L", "shin.L", "tool.L")
     cast.person("a.", (2.8, 0, 0), fighter, legs)
@@ -352,9 +314,62 @@ def chariot():
         return f.out
 
     save(
-        "units/chariot", cast.rig, {"idle": (2.8, idle), "walk": (0.8, walk), "attack": (1.2, attack), "die": (1.5, die)},
+        f"units/{name}", cast.rig, {"idle": (2.8, idle), "walk": (0.8, walk), "attack": (1.2, attack), "die": (1.5, die)},
         texture=768, limit=8000, info={"count": 2, "hit": 0.42, "space": 2.1},
     )
+
+
+def chariot():
+    wood, gold = M.wood("#9a6a36"), M.gold()
+
+    def team(k):
+        colour, mane = ("#e2d6c2", "#6b5a48") if k < 0 else ("#8a5230", "#24160f")
+        H.body(colour=colour, mane=mane, swap=k > 0, tail="body")
+        H.bridle(reins=False)
+        blanket(M.main_cloth(), -0.42, 0.5, 80, 0.035)
+        blanket(M.trim_cloth(), 0.46, 0.54, 81, 0.045, rows=2)
+        E.plume([(0, -0.9, 1.98), (0, -0.92, 2.14), (0, -0.84, 2.28), (0, -0.7, 2.32)], M.trim_cloth(), "head", 0.045)
+
+    def cab():
+        # A light body open at the back, with painted sides.
+        box((1.0, 0.86, 0.07), (0, 1.1, 0.62), wood, "cab", 0.02)
+        wall = []
+        for i in range(11):
+            a = math.pi * i / 10
+            wall.append((-0.5 * math.copysign(abs(math.cos(a)) ** 0.55, math.cos(a)), 1.5 - 0.86 * math.sin(a) ** 0.55))
+        tops = [0.86 + 0.42 * math.sin(math.pi * i / 10) ** 0.5 for i in range(11)]
+        for low, mat, thick in ((None, M.main_paint(), 0.03), (0.07, M.trim_paint(), 0.05)):
+            verts, faces = [], []
+            for (x, y), top in zip(wall, tops):
+                verts += [(x, y, 0.62 if low is None else top - low), (x * 1.04, 1.1 + (y - 1.1) * 1.04, top)]
+            for i in range(10):
+                faces.append((i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1))
+            o = custom(verts, faces, mat, "cab", True)
+            s = o.modifiers.new("thick", "SOLIDIFY")
+            s.thickness, s.offset = thick, 0
+        plate(E.star(0.17, 8, 0.5), 0.03, gold, "cab", (0, 0.62, 0.98), bevel=0)
+        for k in (-1, 1):
+            plate(E.star(0.13, 8, 0.5), 0.03, gold, "cab", (k * 0.515, 1.12, 0.88), (0, 1, 0), bevel=0)
+            # Bow case on the side.
+            tube([(k * 0.56, 1.35, 0.7), (k * 0.56, 0.95, 1.25)], [0.05, 0.075], M.leather("#7a4a28"), "cab", 8)
+
+    def fighter():
+        P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c", girth=1.05)
+        E.tunic(M.main_cloth(), 0.6, 1.2, M.leather("#4b2f1c"), 1.02)
+        E.collar(gold, 0.21, 1.42)
+        lathe([(0.15, 0), (0.16, 0.004), (0.156, 0.05), (0.146, 0.055)], M.trim_cloth(), "head", 16, (0, 0.008, 1.8))
+        P.bracers(gold)
+        E.spear(-0.8, 1.2, 0.3, M.bronze("#c99a55"))
+
+    def driver():
+        P.body(1, legs=M.linen("#cfc09a"), boots=M.leather("#6a4527"), bare_arms=True, hair="#17100c")
+        E.tunic(M.linen("#e5dcc4"), 0.6, 1.2, M.leather("#4b2f1c"))
+        E.collar(M.trim_cloth(), 0.21, 1.42)
+        # A striped headcloth.
+        E.bowl(M.main_cloth(), 1.79, 0.15, 0.166, 1.945)
+        plate([(-0.14, 0), (0.14, 0), (0.17, -0.28), (-0.17, -0.28)], 0.03, M.main_cloth(), "head", (0, 0.13, 1.84), up=(0, -0.2, 1), bevel=0.006)
+
+    driven("chariot", team, cab, fighter, driver)
 
 
 ALL = {f"units/{f.__name__}": f for f in (chariot, horseman, knight)}
