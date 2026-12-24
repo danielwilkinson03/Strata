@@ -7,15 +7,17 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 type Saved = Record<string, unknown> & { version: number };
 
 /** MIGRATIONS[n] turns a version n match into version n + 1. */
 export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
-  // Version 2 added map types, natural wonders, raider camps and independent towns. A match that is already
+  // Scores from before this version were never kept, so the graph starts from the upgrade.
+  1: (old) => ({ ...old, history: [] }),
+  // Version 3 added map types, natural wonders, raider camps and independent towns. A match that is already
   // under way keeps its map and gets no towns. Raiders may still set up camp in land nobody has claimed.
-  1: (old) => ({
+  2: (old) => ({
     ...old,
     world: { type: 'continents', size: 'standard' },
     camps: [],

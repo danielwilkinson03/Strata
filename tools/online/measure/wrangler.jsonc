@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  // A throwaway copy of the match server, used only by measure.mjs and deleted afterwards.
+  "name": "strata-measure",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "MATCHES", "class_name": "MatchObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject"] }]
+}

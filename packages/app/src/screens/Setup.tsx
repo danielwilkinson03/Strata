@@ -1,0 +1,137 @@
+import { CIV_IDS, CIVS, type CivId, DEFAULT_WORLD, SPEEDS, type SpeedId, type World } from '@strata/engine';
+import { useState } from 'react';
+import type { Client, Reply } from '../client/client.ts';
+import { CODE_LENGTH, readCode } from '../online/invite.ts';
+import { ERRORS } from '../text.ts';
+import { useBack } from '../ui/back.ts';
+import { WorldPicker } from './WorldPicker.tsx';
+
+const NAME = 'strata.name';
+
+/** The form for a new practice match, a new online match, or joining one with a code. */
+export function Setup(props: {
+  kind: 'practice' | 'create' | 'join';
+  client: Client;
+  replaces?: boolean;
+  /** Offered as the player's name until they choose one. */
+  suggested?: string;
+  onDone: (id: string) => void;
+  onBack: () => void;
+}) {
+  const { kind, client } = props;
+  useBack(props.onBack);
+  const [name, setName] = useState(() => localStorage.getItem(NAME) ?? props.suggested ?? '');
+  const [code, setCode] = useState('');
+  const [world, setWorld] = useState<World>(DEFAULT_WORLD);
+  const [speed, setSpeed] = useState<SpeedId>('standard');
+  const [civ, setCiv] = useState<CivId | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    if (name.trim()) localStorage.setItem(NAME, name.trim());
+    const options = { name: name.trim() || 'Player', civ };
+    let reply: Reply =
+      kind === 'join' ? await client.join(code, options) : await client.create({ ...options, speed, world });
+    if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
+    setBusy(false);
+    if (reply.ok) props.onDone(reply.update.id);
+    else setError(ERRORS[reply.error]);
+  };
+
+  return (
+    <main className="home">
+      <header className="bar">
+        <button type="button" className="icon" aria-label="Back" onClick={props.onBack}>
+          ‹
+        </button>
+        <h2>{kind === 'practice' ? 'Practice match' : kind === 'create' ? 'New match' : 'Join a match'}</h2>
+      </header>
+      {kind === 'join' && (
+        <label>
+          Match code
+          <input
+            value={code}
+            placeholder="Paste the code or the whole message"
+            autoCapitalize="none"
+            autoCorrect="off"
+            onChange={(e) => setCode(readCode(e.target.value))}
+          />
+        </label>
+      )}
+      <label>
+        Your name
+        <input value={name} maxLength={20} placeholder="Player" onChange={(e) => setName(e.target.value)} />
+      </label>
+      {kind !== 'join' && (
+        <fieldset>
+          <legend>Match speed</legend>
+          {(Object.keys(SPEEDS) as SpeedId[]).map((s) => (
+            <button
+              type="button"
+              key={s}
+              className="row"
+              aria-pressed={speed === s}
+              onClick={() => setSpeed(s)}
+            >
+              <strong>
+                {SPEEDS[s].name} · {SPEEDS[s].turns} turns
+              </strong>
+              <span>{SPEEDS[s].blurb}</span>
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}
+      <Countries chosen={civ} onChoose={setCiv} />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {props.replaces && <p className="note">This replaces your current practice match.</p>}
+      <button
+        type="button"
+        className="big"
+        disabled={busy || (kind === 'join' && code.length !== CODE_LENGTH)}
+        onClick={go}
+      >
+        {kind === 'practice' ? 'Start' : kind === 'create' ? 'Create match' : 'Join'}
+      </button>
+    </main>
+  );
+}
+
+export function Countries(props: {
+  chosen: CivId | null;
+  taken?: CivId[];
+  onChoose: (civ: CivId | null) => void;
+}) {
+  const { chosen, taken = [], onChoose } = props;
+  return (
+    <fieldset>
+      <legend>Your country</legend>
+      <div className="civs">
+        <button type="button" className="civ" aria-pressed={chosen === null} onClick={() => onChoose(null)}>
+          <strong>Surprise me</strong>
+        </button>
+        {CIV_IDS.map((c) => (
+          <button
+            type="button"
+            key={c}
+            className="civ"
+            aria-pressed={chosen === c}
+            disabled={taken.includes(c)}
+            onClick={() => onChoose(c)}
+          >
+            <i style={{ background: CIVS[c].colours[0], borderColor: CIVS[c].colours[1] }} />
+            <strong>{CIVS[c].name}</strong>
+            <span>{taken.includes(c) ? 'Taken' : CIVS[c].leader}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

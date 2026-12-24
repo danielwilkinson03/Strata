@@ -1,5 +1,6 @@
 import { type Action, ALLY, FRIEND, ownerLook, TOWNS, type View, type ViewTown } from '@strata/engine';
 import { useState } from 'react';
+import type { EntryId } from '../guide/book.ts';
 
 const GIFTS = [25, 50, 100];
 
@@ -7,6 +8,7 @@ interface Props {
   view: View;
   locked: boolean;
   send: (a: Action) => Promise<boolean>;
+  explain: (id: EntryId) => void;
 }
 
 /** The independent towns this player has met, and what can be done about each. */
@@ -23,10 +25,11 @@ export function Towns(props: Props) {
   );
 }
 
-function TownRow({ town, view, locked, send }: Props & { town: ViewTown }) {
+function TownRow({ town, view, locked, send, explain }: Props & { town: ViewTown }) {
   const [sure, setSure] = useState(false);
   const { declare, peace, gifts } = view.you.plan;
   const def = TOWNS[town.id];
+  const { colours } = ownerLook(view, town.owner);
   const gift = gifts[town.owner];
   const promised = Object.values(gifts).reduce((a, b) => a + b, 0);
   const war = declare.includes(town.owner);
@@ -41,18 +44,21 @@ function TownRow({ town, view, locked, send }: Props & { town: ViewTown }) {
         ? 'Your friend'
         : 'Neutral';
   return (
-    <div className="row">
-      <strong>{def.name}</strong>
-      <span>
-        {relation} · standing {Math.floor(town.standing)}
-      </span>
-      <em>{def.story}</em>
-      <em>
+    <section className="rival">
+      <header>
+        <i className="flag" style={{ background: colours[0], borderColor: colours[1] }} />
+        <div>
+          <strong>{def.name}</strong>
+          <span>Standing {Math.floor(town.standing)}</span>
+        </div>
+        <em data-war={town.atWar || undefined}>{relation}</em>
+      </header>
+      <p>
         Friends (standing {FRIEND}) gain {def.gives} each turn. Its ally gains more, and sees what the town
         sees.
         {!mine &&
           ` ${town.ally !== undefined ? `${ownerLook(view, town.ally).name} is its ally now. ` : ''}You need standing ${Math.max(town.allyAt, ALLY)} to become its ally.`}
-      </em>
+      </p>
       {!view.ending && (
         <div className="actions">
           {town.atWar ? (
@@ -100,10 +106,13 @@ function TownRow({ town, view, locked, send }: Props & { town: ViewTown }) {
               </button>
             </>
           )}
+          <button type="button" onClick={() => explain(`town:${town.id}`)}>
+            About {def.name}
+          </button>
         </div>
       )}
-      {gift ? <em>They receive your gift when this turn ends.</em> : null}
-      {war && <em>War starts when this turn ends. You lose all standing with them.</em>}
-    </div>
+      {gift ? <p className="note">They receive your gift when this turn ends.</p> : null}
+      {war && <p className="note">War starts when this turn ends. You lose all standing with them.</p>}
+    </section>
   );
 }

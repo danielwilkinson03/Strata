@@ -1,4 +1,5 @@
 import type { Rng } from '../rng.ts';
+import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { findWonders } from '../world/discovery.ts';
@@ -40,6 +41,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveDiplomacy(state);
   syncVision(state);
   findWonders(state);
+  state.history.push(state.players.map((p) => scoreOf(state, p)));
   checkEnding(state, rng);
   if (state.ending) return;
 

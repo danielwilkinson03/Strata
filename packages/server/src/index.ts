@@ -1,11 +1,12 @@
 /** The game server's front door: checks who is asking, then passes the request to the right match. */
 import { DEFAULT_WORLD, parseWorld, randomId, secureRng } from '@strata/engine';
 import { cleanName, isCiv, isSpeed } from '@strata/match';
-import { whoIs } from './auth.ts';
+import { isOwner, whoIs } from './auth.ts';
 import type { Env } from './env.ts';
 import type { Reply } from './match-object.ts';
 
 export { MatchObject } from './match-object.ts';
+export { PeopleObject } from './people-object.ts';
 export { UserObject } from './user-object.ts';
 
 const MAX_BODY = 4096;
@@ -42,29 +43,54 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
 }
 
 async function handle(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (pathname === '/api/health') return json({ ok: true });
+  if (pathname === '/api/health') return json({ ok: true, rules: env.RULES_VERSION ?? null });
 
-  const route = /^\/api\/matches(?:\/([a-z0-9]{12})(?:\/(join|start|act|live))?)?$/.exec(pathname);
+  const route =
+    /^\/api\/(?:(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
+      pathname,
+    );
   if (!route) return fail('not-found', 404);
-  const uid = await whoIs(request, env);
-  if (!uid) return fail('sign-in-needed', 401);
+  // An app with other rules could show nonsense or crash, so it is told to update before anything else.
+  if (env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION) return fail('update-needed', 426);
+  const account = await whoIs(request, env);
+  if (!account) return fail('sign-in-needed', 401);
+  const { uid } = account;
+  const owner = isOwner(account, env);
+  const people = env.PEOPLE.getByName('everyone');
+  const standing = owner ? 'friend' : await people.standing(uid);
+  const [, peoplePath, person, id, verb] = route;
+  if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
+
+  /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
+  const dropIfRemoved = async (match: { drop(uid: string): Promise<void> }) => {
+    if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
+  };
+
+  const listing = request.method === 'GET' && !id;
+  if (standing !== 'friend') {
+    // Strangers can do two things: learn that they need a code, and join a match with one.
+    if (listing) return json({ me: { member: false, owner: false }, matches: [] });
+    if (standing === 'removed' || request.method !== 'POST' || verb !== 'join')
+      return fail('not-invited', 403);
+  }
   const user = env.USERS.getByName(uid);
-  const [, id, verb] = route;
 
   if (request.method === 'GET') {
     if (!id) {
       const ids = await user.matches();
       const found = await Promise.all(ids.map((m) => env.MATCHES.getByName(m).summary(uid)));
-      return json({ matches: found.filter((m) => m !== null) });
+      return json({ me: { member: true, owner }, matches: found.filter((m) => m !== null) });
     }
     const match = env.MATCHES.getByName(id);
     if (!verb) return answer(await match.look(uid));
     if (verb !== 'live' || request.headers.get('Upgrade') !== 'websocket') return fail('not-found', 404);
     const headers = new Headers(request.headers);
     headers.set('X-Strata-User', uid);
-    return match.fetch(new Request(request, { headers }));
+    const response = await match.fetch(new Request(request, { headers }));
+    await dropIfRemoved(match);
+    return response;
   }
 
   if (request.method !== 'POST' || verb === 'live') return fail('not-found', 404);
@@ -85,14 +111,42 @@ async function handle(request: Request, env: Env): Promise<Response> {
       isSpeed(body.speed) && !id
         ? await match.create(matchId, uid, name, civ, body.speed, world)
         : await match.join(uid, name, civ);
-    if (reply.result.ok) await user.addMatch(matchId);
+    if (reply.result.ok) {
+      // If this is cut short, joining again finishes it.
+      // Coming back to a running match keeps the name already on the friends list.
+      if (standing !== 'friend' || reply.update?.kind === 'lobby') await people.admit(uid, name);
+      await user.addMatch(matchId);
+      await dropIfRemoved(match);
+    }
     return answer(reply);
   }
   const match = env.MATCHES.getByName(id);
   if (verb === 'start') return answer(await match.start(uid));
+  if (verb === 'leave') {
+    const { result, update } = await match.leave(uid);
+    // A running match stays on the list, so that the player can come back to it.
+    if (result.ok && !update) await user.removeMatch(id);
+    return result.ok ? json({ ok: true }) : fail(result.error, STATUS[result.error] ?? 409);
+  }
   if (verb === 'act')
     return answer(await match.act(uid, { id: body.id, turn: body.turn, action: body.action }));
   return fail('not-found', 404);
+}
+
+/** Only ever called for the owner. */
+async function managePeople(request: Request, env: Env, owner: string, person?: string): Promise<Response> {
+  const people = env.PEOPLE.getByName('everyone');
+  if (request.method === 'POST' && person) {
+    const body = await readBody(request);
+    if (typeof body?.removed !== 'boolean') return fail('bad-request', 400);
+    const uid = await people.setRemoved(person, body.removed, owner);
+    if (!uid) return fail('not-found', 404);
+    if (body.removed)
+      await Promise.all(
+        (await env.USERS.getByName(uid).matches(100_000)).map((m) => env.MATCHES.getByName(m).drop(uid)),
+      );
+  } else if (request.method !== 'GET' || person) return fail('not-found', 404);
+  return json({ people: await people.list(owner) });
 }
 
 export default {

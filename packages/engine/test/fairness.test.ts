@@ -74,6 +74,31 @@ describe('hidden information', () => {
     });
   });
 
+  it("keeps everyone's score history secret until the match is over", () => {
+    const s = newMatch(5);
+    playTo(s, 30);
+    expect(s.history).toHaveLength(29);
+    expect(viewFor(s, 0).history).toBeUndefined();
+    s.turn = s.turnLimit;
+    endTurn(s);
+    const v = viewFor(s, 0);
+    expect(v.history).toHaveLength(30);
+    expect(v.history!.at(-1)).toEqual(v.ending!.scores);
+  });
+
+  it("explains your own score and nobody else's", () => {
+    const s = newMatch(5);
+    playTo(s, 60);
+    const v = viewFor(s, 0);
+    expect(Object.values(v.you.score).reduce((a, b) => a + b, 0)).toBe(v.players[0]!.score);
+    for (const p of v.players)
+      expect(
+        Object.keys(p)
+          .filter((k) => k !== 'score')
+          .sort(),
+      ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
+  });
+
   it('hides resources until the technology that reveals them is known', () => {
     const s = newMatch(1);
     const at = Object.values(s.units).find((u) => u.owner === 0)!.at;

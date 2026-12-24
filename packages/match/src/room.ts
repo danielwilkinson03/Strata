@@ -29,26 +29,46 @@ import type { Store } from './store.ts';
 
 /** After this many turns in a row with no real player, the clock stops until someone comes back. */
 export const IDLE_TURNS_BEFORE_PAUSE = 3;
-const META_VERSION = 1;
+const META_VERSION = 3;
 
 interface Seat {
   uid: string;
   name: string;
   civ: CivId | null;
 }
+interface SavedSeat extends Seat {
+  /** This player left a running match. A bot plays for them until they come back. */
+  away: boolean;
+}
 interface Meta {
   version: number;
   id: string;
   status: 'lobby' | 'playing';
   speed: SpeedId;
-  /** Missing in lobbies saved before there was a choice of map. */
-  world?: World;
-  seats: Seat[];
+  world: World;
+  seats: SavedSeat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
   /** Whether any real player has done something this turn. */
   active: boolean;
   idleTurns: number;
+}
+
+/** Reads what was saved about a match, whichever version of the game saved it. */
+function readMeta(json: string): Meta {
+  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world'> & {
+    world?: World;
+    seats: (Seat & { away?: boolean })[];
+  };
+  if (saved.version > META_VERSION)
+    throw new Error(`This match was saved by a newer version of the game (${saved.version})`);
+  // Version 1 had no way to leave a running match, and before version 3 there was only one kind of map.
+  return {
+    ...saved,
+    version: META_VERSION,
+    world: saved.world ?? DEFAULT_WORLD,
+    seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false })),
+  };
 }
 
 export type RoomError =
@@ -58,6 +78,7 @@ export type RoomError =
   | 'not-the-host'
   | 'already-started'
   | 'not-started'
+  | 'away'
   | 'match-full'
   | 'country-taken';
 export type RoomResult = { ok: true } | { ok: false; error: RoomError };
@@ -77,6 +98,8 @@ export interface MatchUpdate {
   deadline: number | null;
   /** Real players who have not confirmed yet. What they are planning is never shared. */
   waitingFor: number[];
+  /** Players who left. A bot plays for them until they come back. */
+  away: number[];
   view: View;
 }
 export type Update = Lobby | MatchUpdate;
@@ -89,6 +112,8 @@ export interface Summary {
   turn: number;
   turnLimit: number;
   yourMove: boolean;
+  /** You left this match, and can come back by joining it again. */
+  away: boolean;
   deadline: number | null;
 }
 
@@ -125,7 +150,7 @@ export class Room {
   private reload(): void {
     const meta = this.store.read('meta');
     const state = this.store.read('state');
-    this.meta = meta ? (JSON.parse(meta) as Meta) : null;
+    this.meta = meta ? readMeta(meta) : null;
     this.game = state ? deserialize(state) : null;
   }
 
@@ -160,7 +185,7 @@ export class Room {
         status: 'lobby',
         speed,
         world,
-        seats: [host],
+        seats: [{ ...host, away: false }],
         deadline: null,
         active: false,
         idleTurns: 0,
@@ -169,20 +194,75 @@ export class Room {
     return OK;
   }
 
-  /** Joining twice is harmless, and also changes your name or country before the match starts. */
+  /**
+   * Joining twice is harmless. Before the match starts it changes your name or country, and afterwards it
+   * brings back a player who left.
+   */
   join(player: Seat): RoomResult {
     const meta = this.meta;
-    if (!meta) return no('not-found');
+    // A lobby everyone has left is gone for good.
+    if (!meta || meta.seats.length === 0) return no('not-found');
     const seat = this.seatOf(player.uid);
-    if (meta.status !== 'lobby') return seat >= 0 ? OK : no('already-started');
+    if (meta.status !== 'lobby') return seat >= 0 ? this.comeBack(seat) : no('already-started');
     if (seat < 0 && meta.seats.length >= SEATS) return no('match-full');
     if (player.civ && meta.seats.some((s, i) => i !== seat && s.civ === player.civ))
       return no('country-taken');
     this.change(() => {
-      if (seat >= 0) meta.seats[seat] = player;
-      else meta.seats.push(player);
+      if (seat >= 0) meta.seats[seat] = { ...player, away: false };
+      else meta.seats.push({ ...player, away: false });
     });
     return OK;
+  }
+
+  /**
+   * Before the match starts, this gives up the seat, and the next player in line becomes the host. Afterwards
+   * a bot finishes this turn and plays on, so that friends are not left waiting 12 hours every turn.
+   */
+  leave(uid: string): RoomResult {
+    const meta = this.meta;
+    if (!meta) return no('not-found');
+    const seat = this.seatOf(uid);
+    if (seat < 0) return no('not-a-member');
+    if (meta.seats[seat]!.away) return OK;
+    this.expire();
+    this.change(() => {
+      if (meta.status === 'lobby') {
+        meta.seats.splice(seat, 1);
+        return;
+      }
+      meta.seats[seat]!.away = true;
+      this.coverAway();
+    });
+    return OK;
+  }
+
+  private comeBack(seat: number): RoomResult {
+    const meta = this.meta!;
+    if (!meta.seats[seat]!.away) return OK;
+    this.expire();
+    this.change(() => {
+      meta.seats[seat]!.away = false;
+      meta.active = true;
+      meta.idleTurns = 0;
+      if (meta.deadline === null && this.limitMs !== null && !this.game!.ending)
+        meta.deadline = this.now() + this.limitMs;
+      this.coverAway();
+    });
+    return OK;
+  }
+
+  /** Lets a bot play this turn for everyone who left. With nobody else here, the match waits instead. */
+  private coverAway(): void {
+    const { seats } = this.meta!;
+    const game = this.game!;
+    if (game.ending) return;
+    if (!seats.some((s, i) => !s.away && game.players[i]!.alive)) {
+      this.meta!.deadline = null;
+      return;
+    }
+    seats.forEach((s, i) => {
+      if (s.away) coverSeat(game, i, this.rng);
+    });
   }
 
   start(uid: string): RoomResult {
@@ -198,7 +278,7 @@ export class Room {
         name: s.name,
         ...(s.civ ? { civ: s.civ } : {}),
       }));
-      this.game = createMatch({ speed: meta.speed, seats, world: meta.world ?? DEFAULT_WORLD }, this.rng);
+      this.game = createMatch({ speed: meta.speed, seats, world: meta.world }, this.rng);
       meta.status = 'playing';
       this.startClock();
       this.store.addSnapshot(this.game.turn, serialize(this.game));
@@ -211,6 +291,7 @@ export class Room {
     meta.active = false;
     const paused = meta.idleTurns >= IDLE_TURNS_BEFORE_PAUSE || !!this.game?.ending;
     meta.deadline = paused || this.limitMs === null ? null : this.now() + this.limitMs;
+    this.coverAway();
   }
 
   /** One request from a player. `id` makes a repeated request harmless. */
@@ -220,6 +301,8 @@ export class Room {
     const seat = this.seatOf(uid);
     if (seat < 0) return no('not-a-member');
     if (!this.game) return no('not-started');
+    // A bot has their seat. They have to come back first, which is what `join` does.
+    if (meta.seats[seat]!.away) return no('away');
     const { id, turn } = request;
     if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof turn !== 'number')
       return no('bad-request');
@@ -286,7 +369,7 @@ export class Room {
         kind: 'lobby',
         id: meta.id,
         speed: meta.speed,
-        world: meta.world ?? DEFAULT_WORLD,
+        world: meta.world,
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ }) => ({ name, civ })),
@@ -298,6 +381,7 @@ export class Room {
       waitingFor: game.players
         .filter((p) => p.kind === 'human' && p.alive && !p.confirmed)
         .map((p) => p.seat),
+      away: meta.seats.flatMap((s, i) => (s.away ? [i] : [])),
       view: viewFor(game, seat),
     };
   }
@@ -314,7 +398,8 @@ export class Room {
       players: meta.seats.map((s) => s.name),
       turn: game?.turn ?? 0,
       turnLimit: SPEEDS[meta.speed].turns,
-      yourMove: !!me && me.alive && !me.confirmed && !game?.ending,
+      yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !meta.seats[seat]!.away,
+      away: meta.seats[seat]!.away,
       deadline: meta.deadline,
     };
   }

@@ -193,6 +193,15 @@ export interface Ending {
   scores: number[];
 }
 
+/** Where a country's score comes from. */
+export interface ScoreParts {
+  technologies: number;
+  cities: number;
+  citizens: number;
+  buildings: number;
+  land: number;
+}
+
 export interface GameState {
   version: number;
   speed: SpeedId;
@@ -208,6 +217,8 @@ export interface GameState {
   cities: Record<string, City>;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
+  /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
+  history: number[][];
   ending: Ending | null;
 }
 
@@ -267,6 +278,9 @@ export interface ViewCity extends CityGlimpse {
     foodNeeded: number;
     yields: Yields;
     surplus: number;
+    /** Culture saved towards the next tile of land, and how much that takes. */
+    culture: number;
+    cultureNeeded: number;
     making: Item | null;
     stock: Partial<Record<Item, number>>;
     buildings: BuildingId[];
@@ -320,6 +334,7 @@ export interface View {
     income: { gold: number; science: number; culture: number };
     techs: TechId[];
     era: number;
+    score: ScoreParts;
     research: TechId | null;
     progress: Partial<Record<TechId, number>>;
     /** Cost of each technology you could study now. */
@@ -329,4 +344,6 @@ export interface View {
     events: GameEvent[];
   };
   ending: Ending | null;
+  /** Every seat's score turn by turn. Only sent once the match is over. */
+  history?: number[][];
 }

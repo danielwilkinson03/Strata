@@ -4,8 +4,19 @@ import { Room, type RoomResult, SNAPSHOTS_KEPT, type Store, type Summary, type U
 import type { Env } from './env.ts';
 
 class SqlStore implements Store {
+  /**
+   * Looking at a match that does not exist must not create an empty database for it, or anyone guessing codes
+   * would fill the server. So nothing is set up until the first save.
+   */
+  private ready: boolean;
   constructor(private readonly storage: DurableObjectStorage) {
-    storage.sql.exec(`
+    this.ready =
+      storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved'").toArray()
+        .length > 0;
+  }
+  private setUp(): void {
+    if (this.ready) return;
+    this.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS saved (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS actions (
         seat INTEGER NOT NULL, id TEXT NOT NULL, turn INTEGER NOT NULL, at INTEGER NOT NULL, action TEXT NOT NULL,
@@ -13,11 +24,14 @@ class SqlStore implements Store {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS snapshots (turn INTEGER PRIMARY KEY, state TEXT NOT NULL);
     `);
+    this.ready = true;
   }
   atomically<T>(work: () => T): T {
+    this.setUp();
     return this.storage.transactionSync(work);
   }
   read(key: string): string | null {
+    if (!this.ready) return null;
     const row = this.storage.sql
       .exec<{ value: string }>('SELECT value FROM saved WHERE key = ?', key)
       .toArray()[0];
@@ -97,6 +111,14 @@ export class MatchObject extends DurableObject<Env> {
   async start(uid: string): Promise<Reply> {
     return this.run(uid, () => this.room.start(uid));
   }
+  async leave(uid: string): Promise<Reply> {
+    return this.run(uid, () => this.room.leave(uid));
+  }
+  /** For someone the owner removed: they leave, and stop receiving anything at once. */
+  async drop(uid: string): Promise<void> {
+    for (const ws of this.ctx.getWebSockets(uid)) ws.close(4003, 'removed');
+    this.run(uid, () => this.room.leave(uid));
+  }
   async act(uid: string, request: { id: unknown; turn: unknown; action: unknown }): Promise<Reply> {
     return this.run(uid, () => this.room.act(uid, request));
   }
@@ -135,6 +157,7 @@ export class MatchObject extends DurableObject<Env> {
 
   private run(uid: string, work: () => RoomResult): Reply {
     const result = work();
+    if (!this.room.exists) return { result, at: this.stamp(), update: null };
     // Booked before moving on, so that if the server stops here the alarm finishes the turn by itself.
     this.bookAlarm();
     this.settle();

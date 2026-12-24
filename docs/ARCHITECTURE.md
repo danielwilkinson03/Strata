@@ -33,12 +33,34 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
+## Who may play
+- Google sign-in (through Firebase) proves who someone is. The server checks each token itself and stores only an account id and the name the player chose, never an email address.
+- `PeopleObject` is the friends list. A stranger can only do one thing: join a match with its code, which puts them on the list.
+- The owner is the account whose address is in the `OWNER_EMAIL` secret. Only the owner sees the list or removes people. A removed person is disconnected at once, and a bot plays their seats.
+
+## Going live
+Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
+
+Both sides are built with `rules-version.mjs`, a code that changes whenever `packages/engine/src` or `packages/match/src` does. The server asks an app with a different code to update, because it could misread the match.
+
+| GitHub secret | What for |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Updating the server |
+| `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings |
+| `OWNER_EMAIL` | Who runs the group |
+| `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. |
+
 ## Practice matches
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
 
 ## Saved matches
 The whole match is one JSON text of about 170 KB with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
-## Known limits to check on the first deployment
-- Cloudflare's pages disagree on how much computing time a free match gets (10 milliseconds or 30 seconds per request). A bot's turn takes about 5 to 30 milliseconds. Steps are saved one by one, so a cut-off step is retried, but measure it. `Room.advance(maxSteps)` can spread the steps out.
+The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
+
+## Notes kept on the phone
+Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.
+
+## Limits of the free plan
+- Measured on Cloudflare on 2026-12-24 with a 150-turn match of five bots: ending a turn took up to 31 milliseconds of computing time and nothing was cut off, so the 10-millisecond limit in some of Cloudflare's pages does not apply to a match. The player waited 0.12 seconds for a typical new turn and 0.33 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

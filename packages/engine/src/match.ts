@@ -78,6 +78,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     units: {},
     cities: {},
     wars: {},
+    history: [],
     ending: null,
   };
   starts.forEach((start, seat) => {
