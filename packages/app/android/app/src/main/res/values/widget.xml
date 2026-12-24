@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_gold">#FFCF5C</color>
+    <color name="widget_text">#F2EFE6</color>
+    <color name="widget_quiet">#B4C0C9</color>
+    <dimen name="widget_corner">20dp</dimen>
+</resources>
