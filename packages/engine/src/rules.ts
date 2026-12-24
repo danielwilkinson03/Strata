@@ -39,6 +39,16 @@ export const canResearch = (known: readonly TechId[], tech: TechId): boolean =>
 export const researchable = (known: readonly TechId[]): TechId[] =>
   TECH_IDS.filter((t) => canResearch(known, t));
 
+/**
+ * What a player may study. Work already begun was allowed when it began, so it stays open even if an update
+ * has since moved it in the tree.
+ */
+export const canStudy = (p: Pick<Player, 'techs' | 'research' | 'progress'>, tech: TechId): boolean =>
+  canResearch(p.techs, tech) ||
+  (!p.techs.includes(tech) && (p.research === tech || (p.progress[tech] ?? 0) > 0));
+export const studyOptions = (p: Pick<Player, 'techs' | 'research' | 'progress'>): TechId[] =>
+  TECH_IDS.filter((t) => canStudy(p, t));
+
 export function parseItem(item: Item): { unit?: keyof typeof UNITS; building?: keyof typeof BUILDINGS } {
   const [kind, id] = item.split(':');
   if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };

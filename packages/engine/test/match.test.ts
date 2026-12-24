@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  applyAction,
   CIVS,
   canResearch,
   createMatch,
@@ -114,6 +115,21 @@ describe('saved matches', () => {
       expect(p.techs.includes(tech) || p.progress[tech]! > done, tech).toBe(true);
   });
 
+  it('lets a player look at other research and go back to work begun before the tree changed', () => {
+    const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
+    const s = deserialize(gunzipSync(readFileSync(file)).toString());
+    const p = s.players.find(
+      (x) => x.research && x.progress[x.research] && !canResearch(x.techs, x.research),
+    )!;
+    p.kind = 'human';
+    p.confirmed = false;
+    const begun = p.research!;
+    const other = researchable(p.techs)[0]!;
+    expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: other }).ok).toBe(true);
+    expect(viewFor(s, p.seat).you.choices.map((c) => c.tech)).toContain(begun);
+    expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: begun }).ok).toBe(true);
+  });
+
   it('refuses a match from a newer version instead of damaging it', () => {
     expect(() => deserialize(JSON.stringify({ version: SAVE_VERSION + 1 }))).toThrow(/newer version/);
     expect(() => deserialize('{}')).toThrow();
@@ -151,6 +167,32 @@ describe('content', () => {
       expect(sources.length, name).toBeGreaterThan(0);
       for (const s of sources) expect(s, name).toMatch(/^https:\/\//);
     }
+  });
+  it('gives countries colours that can be told apart and city names that can be read', () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return { r, g, b, y: 0.2126 * r + 0.7152 * g + 0.0722 * b };
+    };
+    /** Distance in CIELAB, where about 2 is the smallest difference people notice. */
+    const lab = (hex: string) => {
+      const { r, g, b, y } = light(hex);
+      const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      const fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505);
+      const fz = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+      return [116 * f(y) - 16, 500 * (fx - f(y)), 200 * (f(y) - fz)];
+    };
+    const all = Object.values(CIVS);
+    all.forEach((a, i) => {
+      const [dark, bright] = a.colours.map((c) => light(c).y).sort((x, y) => x - y);
+      expect((bright! + 0.05) / (dark! + 0.05), a.name).toBeGreaterThanOrEqual(4.5);
+      for (const b of all.slice(i + 1)) {
+        const [p, q] = [lab(a.colours[0]), lab(b.colours[0])];
+        expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a.name} and ${b.name}`).toBeGreaterThan(20);
+      }
+    });
   });
   it('gives every country its own city names, enough for a full match', () => {
     const cities = Object.values(CIVS).flatMap((c) => c.cities);

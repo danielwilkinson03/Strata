@@ -8,6 +8,7 @@ import { type Rng, randomId, shuffle } from '../rng.ts';
 import {
   CITY_RADIUS,
   canMake,
+  canStudy,
   cityMaxHp,
   cultureNeeded,
   eraOf,
@@ -16,8 +17,8 @@ import {
   itemCost,
   MAX_HP,
   parseItem,
-  researchable,
   researchCost,
+  studyOptions,
   tileYields,
   unitsAt,
 } from '../rules.ts';
@@ -162,35 +163,28 @@ function goBroke(state: GameState, p: Player): void {
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 
-/** One discovery a turn at most, so the player always gets to choose what comes next. */
+/** The player chooses what comes next. Only science that would otherwise pile up is spent for them. */
 function study(state: GameState, p: Player, science: number): void {
-  const cheapest = (): TechId | null =>
-    researchable(p.techs).reduce<TechId | null>(
-      (a, b) => (a && researchCost(a, state.speed) <= researchCost(b, state.speed) ? a : b),
-      null,
-    );
-  // Nobody loses science by forgetting to choose: the cheapest option is studied until they do.
-  // A choice was allowed when it was made, so it stands even if an update has since moved it in the tree.
-  if (!p.research || p.techs.includes(p.research)) p.research = cheapest();
+  const left = (t: TechId) => researchCost(t, state.speed) - (p.progress[t] ?? 0);
+  const quickest = (): TechId | null =>
+    studyOptions(p).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
+  // Nobody loses science by forgetting to choose: the option closest to done is studied until they do.
+  if (!p.research || !canStudy(p, p.research)) p.research = quickest();
   const tech = p.research;
   if (!tech) return;
-  const cost = researchCost(tech, state.speed);
-  const total = (p.progress[tech] ?? 0) + p.spareScience + science;
-  p.spareScience = 0;
-  if (total < cost) {
-    p.progress[tech] = round1(total);
+  const pool = p.spareScience + science;
+  if (pool < left(tech)) {
+    p.progress[tech] = round1((p.progress[tech] ?? 0) + pool);
+    p.spareScience = 0;
     return;
   }
-  p.spareScience = round1(total - cost);
-  learn(state, p, tech);
+  p.spareScience = pool;
   p.research = null;
-  // A country with science to spare also picks up the cheapest technologies it can fully pay for. Otherwise
-  // one discovery a turn would keep the fastest speed from ever reaching the last era.
-  for (let extra = cheapest(); extra; extra = cheapest()) {
-    const left = researchCost(extra, state.speed) - (p.progress[extra] ?? 0);
-    if (p.spareScience < left) break;
-    p.spareScience = round1(p.spareScience - Math.max(left, 0));
-    learn(state, p, extra);
+  // One discovery a turn would keep the fastest speed from ever reaching the last era, so a country also
+  // learns whatever else its spare science can finish. Work past the full cost goes back to the spare.
+  for (let t: TechId | null = tech; t && left(t) <= p.spareScience; t = quickest()) {
+    p.spareScience = round1(p.spareScience - left(t));
+    learn(state, p, t);
   }
 }
 
