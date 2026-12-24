@@ -480,7 +480,8 @@ const DEFS = {
     name: 'Georgy Zhukov',
     kind: 'commander',
     era: 5,
-    story: 'TODO zhukov',
+    story:
+      'Marshal Zhukov (1896 to 1974) led Soviet armies in the battles of Moscow, Stalingrad, Kursk and Berlin. He accepted the German surrender in Berlin in 1945.',
     sources: wiki('Georgy_Zhukov'),
   },
   eisenhower: {

@@ -25,7 +25,6 @@ import {
   beliefCost,
   beliefOptions,
   DIG_TECH,
-  digTurns,
   faithOf,
   governmentOptions,
   personCost,
@@ -56,7 +55,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.o !== undefined) out.o = memory.o;
   if (memory.x) out.x = memory.x;
   if (memory.camp) out.camp = 1;
-  if (memory.s && p.techs.includes(DIG_TECH)) out.dig = digTurns(state.speed);
+  if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
     if (!need || p.techs.includes(need)) out.r = tile.r;
@@ -68,7 +67,6 @@ export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
   const over = !!state.ending;
-  const digs = new Map(state.sites?.map((s) => [s.at, s.work]));
   const tiles = state.tiles.map((tile, i) => {
     const out = knownTile(state, seat, i);
     if (!out) return null;
@@ -76,10 +74,6 @@ export function viewFor(state: GameState, seat: number): View {
     if (tile.o === seat) {
       if (tile.c) out.c = tile.c;
       if (tile.w) out.w = { ...tile.w };
-    }
-    if (out.dig) {
-      const work = digs.get(i);
-      if (work?.seat === seat) out.dig = work.left;
     }
     return out;
   });

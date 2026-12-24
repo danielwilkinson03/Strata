@@ -1,6 +1,7 @@
 import { UNITS } from './content/units.ts';
 import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
+import { digTurns } from './society.ts';
 import { sightOf } from './strength.ts';
 import type { City, CityGlimpse, GameState, Site, TileMemory, Unit } from './types.ts';
 import { isSeat, isTown, townOf } from './world/owners.ts';
@@ -75,8 +76,9 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;
-  if (state.sites && buried(state.sites).has(i)) m.s = 1;
-  state.players[seat]!.known[i] = m;
+  const { known } = state.players[seat]!;
+  if (state.sites && buried(state.sites).has(i)) m.s = (known[i] || undefined)?.s ?? digTurns(state.speed);
+  known[i] = m;
 }
 
 export const citiesByTile = (state: GameState): Map<number, City> =>

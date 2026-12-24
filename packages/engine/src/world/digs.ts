@@ -46,7 +46,7 @@ export function buryLate(state: GameState, rng: Rng): void {
   const at = new Set(state.sites!.map((s) => s.at));
   for (const p of state.players)
     p.known.forEach((k, i) => {
-      if (k && at.has(i)) k.s = 1;
+      if (k && at.has(i)) k.s = digTurns(state.speed);
     });
 }
 
@@ -63,9 +63,11 @@ export function resolveDigs(state: GameState): void {
       u.order = null;
       continue;
     }
-    if (site.work?.seat !== u.owner) site.work = { seat: u.owner, left: digTurns(state.speed) };
-    site.work.left -= 1;
-    if (site.work.left > 0) continue;
+    // Each country counts its own work, so nobody can tell from it that someone else was here.
+    const memory = state.players[u.owner]!.known[u.at];
+    const left = ((memory && memory.s) || digTurns(state.speed)) - 1;
+    if (memory) memory.s = Math.max(1, left);
+    if (left > 0) continue;
     u.order = null;
     state.sites = state.sites!.filter((s) => s !== site);
     gainTreasure(state, u.owner, site.treasure, u.at);

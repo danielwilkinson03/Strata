@@ -9,6 +9,7 @@ import {
   distance,
   GOVERNMENTS,
   governmentOptions,
+  MAX_XP,
   PEOPLE,
   POLICIES,
   parseAction,
@@ -194,6 +195,41 @@ describe('government, policies and beliefs', () => {
     expect(ann.society.active).toEqual(ann.society.policies.slice(0, slots));
   });
 
+  it('lets a player choose what to drop when moving to a smaller government', () => {
+    const { state, ann } = realm();
+    ann.techs = [...TECH_IDS];
+    const four = ['corvee', 'scribes', 'coinage', 'state-granaries'] as const;
+    Object.assign(ann.society, {
+      government: 'absolute-monarchy',
+      policies: [...four],
+      active: [...four],
+      chosen: [...four],
+    });
+    act(state, 0, { type: 'government', government: 'republic' });
+    expect(act(state, 0, { type: 'policies', active: ['scribes', 'coinage', 'state-granaries'] }).ok).toBe(
+      true,
+    );
+    expect(act(state, 0, { type: 'policies', active: ['corvee', 'scribes', 'coinage'] }).ok).toBe(false);
+    expect(act(state, 0, { type: 'policies', active: ['coinage', 'state-granaries'] }).ok).toBe(true);
+    endTurn(state);
+    expect(ann.society.active).toEqual(['coinage', 'state-granaries']);
+  });
+
+  it('takes back the extra health of a city when the policy behind it ends', () => {
+    const { state, ann } = realm();
+    ann.techs = [...TECH_IDS];
+    ann.society.policies = ['civil-defence', 'scribes'];
+    act(state, 0, { type: 'policies', active: ['civil-defence'] });
+    endTurn(state);
+    const max = () => viewFor(state, 0).cities.find((c) => c.id === 'a')!.maxHp;
+    const strong = max();
+    state.cities.a!.hp = strong;
+    act(state, 0, { type: 'policies', active: ['scribes'] });
+    endTurn(state);
+    expect(max()).toBeLessThan(strong);
+    expect(state.cities.a!.hp).toBe(max());
+  });
+
   it('gives a new government its own strengths only after it settles in', () => {
     const { state, ann } = realm();
     ann.techs = [...TECH_IDS];
@@ -262,6 +298,27 @@ describe('great people', () => {
     expect(ann.society.guests).toEqual([]);
   });
 
+  it('does not waste an engineer on something already paid for', () => {
+    const { state, ann } = realm();
+    ann.society.guests = [{ id: 'imhotep', use: null }];
+    const a = state.cities.a!;
+    a.making = 'building:monument';
+    const help = { type: 'person', person: 'imhotep', use: { do: 'gift', city: 'a' } } as const;
+    expect(act(state, 0, help).ok).toBe(true);
+    a.paid = 30;
+    expect(act(state, 0, help).ok).toBe(false);
+    endTurn(state);
+    expect(ann.society.guests).toEqual([{ id: 'imhotep', use: null }]);
+  });
+
+  it('trains an army within the limit, and says who may be promoted', () => {
+    const { state, unit } = arena([{ type: 'warrior', owner: 0, at: 1000 }]);
+    unit[0]!.xp = MAX_XP - 1;
+    state.players[0]!.society.guests = [{ id: 'yi-sun-sin', use: { do: 'gift', city: null } }];
+    endTurn(state);
+    expect(unit[0]!.xp).toBe(MAX_XP);
+  });
+
   it('waits for another task if the chosen city falls first', () => {
     const { state, ann } = realm();
     ann.society.guests = [{ id: 'newton', use: null }];
@@ -303,6 +360,27 @@ describe('treasures', () => {
     expect(unit[0]!.order).toBeNull();
     const e = state.players[0]!.events.find((x) => x.type === 'treasure');
     expect(e).toMatchObject({ treasure: 'rosetta-stone', city: 'a', at: 1001 });
+  });
+
+  it('never shows that a rival is digging at the same place', () => {
+    const { state, unit } = arena([
+      { type: 'worker', owner: 0, at: 1001 },
+      { type: 'worker', owner: 1, at: 1020 },
+    ]);
+    for (const p of state.players) p.techs.push('scientific-method');
+    state.sites = [{ at: 1001, treasure: 'rosetta-stone' }];
+    syncVision(state);
+    unit[0]!.order = { do: 'dig' };
+    endTurn(state);
+    const seen = viewFor(state, 0).tiles[1001]!.dig!;
+    expect(seen).toBeLessThan(viewFor(state, 1).tiles[1001]?.dig ?? 99);
+    unit[0]!.at = 300;
+    Object.assign(unit[1]!, { at: 1001, order: { do: 'dig' } });
+    for (let i = 0; i < 9; i++) {
+      endTurn(state);
+      expect(viewFor(state, 0).tiles[1001]!.dig).toBe(seen);
+    }
+    expect(state.treasures['rosetta-stone']!.owner).toBe(1);
   });
 
   it('keeps what has no room in storage, and gives more for a collection', () => {

@@ -173,6 +173,12 @@ function Rule({ view, locked, send, about }: Shared) {
         Policies in force: {Math.min(s.chosen.length, slots)} of {slots}
       </h4>
       {s.policies.length === 0 && <p className="note">You have not learned a policy yet.</p>}
+      {s.chosen.length > slots && (
+        <p className="note">
+          Your next government has room for {slots}. Switch off the ones you can do without, or the first{' '}
+          {slots} below stay.
+        </p>
+      )}
       {s.policies.length > slots && (
         <p className="note">
           Tap to switch policies on and off. Changes take effect when the turn ends, and a place left empty is
@@ -362,7 +368,7 @@ function Guest({ view, locked, send, about, id, use }: Shared & { id: PersonId; 
   };
   const gift = giftText(kind, personGift(kind, view.you.era, view.speed), work);
   const needsCity = kind === 'engineer';
-  const fits = picking === 'gift' ? cities.filter((c) => c.own!.making) : cities;
+  const fits = picking === 'gift' ? cities.filter((c) => c.own!.making && !c.own!.paid) : cities;
   const target = use && cities.find((c) => c.id === use.city)?.name;
   return (
     <article className="row landmark">

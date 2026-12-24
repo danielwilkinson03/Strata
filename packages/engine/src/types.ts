@@ -55,8 +55,8 @@ export interface TileMemory {
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
-  /** Something is buried here. Shown only to those who know how to look. */
-  s?: 1;
+  /** Something is buried here, and it takes this country so many more turns to dig up. */
+  s?: number;
 }
 /** What anyone who sees a city can tell about it. */
 export interface CityGlimpse {
@@ -141,11 +141,10 @@ export interface Camp {
   ready: number;
 }
 
-/** A buried artifact, and how far one country has got with digging it up. */
+/** A buried artifact. */
 export interface Site {
   at: number;
   treasure: TreasureId;
-  work?: { seat: number; left: number };
 }
 
 /** What an independent town makes of each country. Its city, land and garrison are kept like any other. */

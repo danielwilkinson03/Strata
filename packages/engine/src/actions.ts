@@ -279,7 +279,12 @@ function planSociety(state: GameState, p: Player, action: SocietyAction): Action
       return null;
     case 'policies':
       if (action.active.some((id) => !s.policies.includes(id))) return 'not-allowed';
-      if (action.active.length > GOVERNMENTS[s.next ?? s.government].slots) return 'no-room';
+      // Fewer than before is always fine, so a player moving to a smaller government can choose what to drop.
+      if (
+        action.active.length > GOVERNMENTS[s.next ?? s.government].slots &&
+        !(action.active.length < s.chosen.length && action.active.every((id) => s.chosen.includes(id)))
+      )
+        return 'no-room';
       s.chosen = [...action.active];
       return null;
     case 'belief':
@@ -293,7 +298,7 @@ function planSociety(state: GameState, p: Player, action: SocietyAction): Action
       const city = use?.city ? state.cities[use.city] : undefined;
       if (use?.city && city?.owner !== p.seat) return 'not-yours';
       // An engineer's work goes into something a city is making. Nobody else's gift needs a city.
-      if (use?.do === 'gift' && (PEOPLE[guest.id].kind === 'engineer' ? !city?.making : city))
+      if (use?.do === 'gift' && (PEOPLE[guest.id].kind === 'engineer' ? !city?.making || city.paid : city))
         return 'not-allowed';
       guest.use = use && { ...use };
       return null;

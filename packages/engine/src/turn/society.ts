@@ -1,5 +1,5 @@
 /** Everything about how a country is run that changes as a turn ends. */
-import { tell } from '../combat.ts';
+import { tell, train } from '../combat.ts';
 import { GOVERNMENTS } from '../content/governments.ts';
 import { PEOPLE, PERSON_IDS, PERSON_KIND_IDS, type PersonId, type PersonKind } from '../content/people.ts';
 import { TREASURES, type TreasureId } from '../content/treasures.ts';
@@ -71,7 +71,8 @@ function giveAll(state: GameState, p: Player, id: PersonId, city: City | undefin
   }
   const gift = personGift(kind, eraOf(p.techs), state.speed);
   if (gift.production) {
-    if (!city?.making) return false;
+    // Work on something already paid for would be wasted.
+    if (!city?.making || city.paid) return false;
     city.stock[city.making] = round1((city.stock[city.making] ?? 0) + gift.production);
   }
   p.spareScience = round1(p.spareScience + (gift.science ?? 0));
@@ -80,7 +81,7 @@ function giveAll(state: GameState, p: Player, id: PersonId, city: City | undefin
     for (const u of Object.values(state.units))
       if (u.owner === p.seat && isMilitary(u)) {
         u.hp = MAX_HP;
-        u.xp += gift.xp ?? 0;
+        train(state, u, gift.xp ?? 0);
       }
   return true;
 }
