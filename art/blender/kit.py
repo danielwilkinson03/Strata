@@ -40,6 +40,8 @@ _parts = []
 
 def _finish(bm, mat, bones, smooth, bevel=0.0, segments=1, subdivide=0):
     mesh = bpy.data.meshes.new("part")
+    # Moving a shape leaves its old normals behind, and the next line judges by them.
+    bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
@@ -189,13 +191,20 @@ def blob(radius, at, mat, bones=None, detail=3, rough=0.25, scale=1.5, seed=0, f
     return _finish(bm, mat, bones, True)
 
 
-def custom(verts, faces, mat, bones=None, smooth=False, bevel=0.0):
-    """Any other shape, from its corners and faces."""
+def custom(verts, faces, mat, bones=None, smooth=False, bevel=0.0, facing=None):
+    """Any other shape, from its corners and faces. An open sheet needs facing, the way it is seen from,
+    because the map does not draw the back of a sheet."""
     bm = bmesh.new()
     vs = [bm.verts.new(V(v)) for v in verts]
     for f in faces:
         bm.faces.new([vs[i] for i in f])
-    return _finish(bm, mat, bones, smooth, bevel)
+    o = _finish(bm, mat, bones, smooth, bevel)
+    if facing:
+        for p in o.data.polygons:
+            if p.normal.dot(V(facing)) < 0:
+                p.flip()
+        o.data.update()
+    return o
 
 
 def euler(degrees):
