@@ -6,7 +6,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   Mesh,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PMREMGenerator,
   Scene,
   ShaderMaterial,
@@ -44,7 +44,7 @@ const CALM_MS = 1000 / 30;
 const FPS = 30;
 const INK = '#101a23';
 const GOLD = '#ffe28a';
-const SUN = new Vector3(-0.52, 0.74, 0.42).normalize();
+const SUN = new Vector3(-0.66, 0.62, 0.3).normalize();
 
 export interface Selection {
   unit?: string;
@@ -92,7 +92,7 @@ export class MapView {
   private readonly signs = document.createElement('canvas');
   private readonly pen: CanvasRenderingContext2D;
   private readonly scene = new Scene();
-  private readonly sun = new DirectionalLight(0xffe9c8, 3.5);
+  private readonly sun = new DirectionalLight(0xffe2b8, 4.6);
   private readonly land: Land;
   private readonly library: Library;
   private readonly icons: Icons;
@@ -134,7 +134,7 @@ export class MapView {
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = PCFSoftShadowMap;
+    r.shadowMap.type = PCFShadowMap;
     r.info.autoReset = true;
     this.icons = new Icons(Math.min(window.devicePixelRatio, 3));
 
@@ -149,9 +149,9 @@ export class MapView {
       },
     );
     this.scene.add(this.land.ground, this.land.water, this.sun, this.sun.target);
-    this.scene.add(new HemisphereLight(0xbdd6f2, 0x6b6248, 1.15));
+    this.scene.add(new HemisphereLight(0xa9c8f0, 0x5a5236, 0.62));
     this.scene.environment = skyLight(r);
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.4;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;

@@ -117,8 +117,8 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
               ? 'dry'
               : 'broadleaf';
     const open = !!t.i;
-    for (const p of strew(random, open ? 8 : 19, 2.5, open ? 5.8 : 3.0))
-      put(pick(WOODS[kind]!, random()), p.x, p.y, random() * 6.28, 0.78 + random() * 0.5);
+    for (const p of strew(random, open ? 9 : 24, 2.15, open ? 5.8 : 3.0))
+      put(pick(WOODS[kind]!, random()), p.x, p.y, random() * 6.28, 0.85 + random() * 0.5);
   }
   if (t.f === 'marsh')
     for (const p of strew(random, 9, 2.6, 2.5))

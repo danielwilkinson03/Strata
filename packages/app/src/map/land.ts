@@ -392,7 +392,8 @@ for (int i = 0; i < 8; i++) {
 landColour /= max(landSum, 1e-4);
 landSlope /= max(landSum, 1e-4);
 // Large soft changes hide the repeat and give each region its own tone.
-landColour *= mix(vec3(0.80, 0.88, 0.84), vec3(1.20, 1.10, 1.02), broad.r) * (0.86 + 0.28 * mid.b);
+landColour *= mix(vec3(0.80, 0.86, 0.84), vec3(1.18, 1.05, 1.0), broad.r) * (0.82 + 0.34 * mid.b);
+landColour = mix(vec3(dot(landColour, vec3(0.30, 0.59, 0.11))), landColour, 0.86);
 // Strata: rock shows its layers.
 float band = sin((height + (mid.r - 0.5) * 1.2) * 5.0) * 0.5 + 0.5;
 landColour = mix(landColour, landColour * mix(vec3(0.74, 0.70, 0.68), vec3(1.12, 1.05, 0.96), band), w[5] * 0.75);
