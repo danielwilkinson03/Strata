@@ -1,6 +1,9 @@
 /** Where to found cities, how settlers get there safely, and what workers build. */
+
+import { bestRoad } from '../content/roads.ts';
 import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
 import { disc, distance, neighbours } from '../hex.ts';
+import { linkBetween, missingLinks, roadsIn } from '../roads.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
 import type { View, ViewUnit } from '../types.ts';
 import type { Mind } from './mind.ts';
@@ -148,8 +151,10 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
   if (!workers.length) return;
   const avoid = m.skill.teamwork ? m.perilous : undefined;
   const jobs = jobsLeft(m).filter((j) => !inDanger(m, j.at));
+  joinCities(m, workers, jobs.length);
   for (const u of workers) {
-    if ((u.order?.do === 'improve' || u.order?.do === 'dig') && !inDanger(m, u.at)) continue;
+    if (!m.free(u)) continue;
+    if (u.order && ['improve', 'dig', 'road'].includes(u.order.do) && !inDanger(m, u.at)) continue;
     if (inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     let improving = 0;
     let digging = 0;
@@ -165,5 +170,44 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
       m.order(u, job.what ? { do: 'improve', what: job.what } : { do: 'dig' });
       m.claimed.add(u.at);
     } else if (m.sneak(u, job.at)) m.claimed.add(job.at);
+  }
+}
+
+/** Cities further apart than this are left to traders. */
+const ROAD_REACH = 12;
+
+/** Sends a Worker or two to join the cities by road, and later by rail, while the others improve the land. */
+function joinCities(m: Mind, workers: readonly ViewUnit[], jobs: number): void {
+  const { view } = m;
+  const { grid } = view;
+  const crew = 1 + Math.floor(m.myCities.length / 6);
+  let wanted =
+    Math.min(crew, jobs ? workers.length - 1 : workers.length) -
+    workers.filter((u) => u.order?.do === 'road').length;
+  if (wanted <= 0) return;
+  const grade = bestRoad(view.you.techs);
+  const net = roadsIn(view);
+  const idle = workers.filter((u) => !u.order || u.order.do === 'move' || u.order.do === 'wait');
+  let tries = 0;
+  for (const { from, to } of missingLinks(view)) {
+    if (wanted <= 0 || tries >= 3) return;
+    if (distance(grid, from.at, to.at) > ROAD_REACH) return;
+    tries++;
+    const ends = [from.at, to.at] as const;
+    const near = (u: ViewUnit) => Math.min(...ends.map((e) => distance(grid, e, u.at)));
+    const u = idle
+      .filter((w) => m.free(w) && !inDanger(m, w.at) && near(w) <= ROAD_REACH)
+      .sort((a, b) => near(a) - near(b))[0];
+    if (!u) continue;
+    const start = ends.findIndex((e) => e === u.at || linkBetween(net, e, u.at) >= grade);
+    if (start >= 0) {
+      const end = ends[1 - start]!;
+      if (!m.reach(u, end, m.skill.teamwork ? m.perilous : undefined, true)?.length) continue;
+      m.order(u, { do: 'road', to: end });
+    } else if (
+      !m.sneak(u, distance(grid, ends[0], u.at) <= distance(grid, ends[1], u.at) ? ends[0] : ends[1])
+    )
+      continue;
+    wanted--;
   }
 }

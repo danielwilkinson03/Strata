@@ -20,7 +20,7 @@ import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
-import { endWarRoutes, resolveTrade } from './trade.ts';
+import { endWarRoutes, resolveTrade, resolveTraders } from './trade.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
@@ -62,6 +62,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveFallout(state);
   checkEliminated(state);
   resolveTrade(state);
+  resolveTraders(state);
   usePeople(state);
   resolveSpies(state, rng);
   const harvest = resolveEconomy(state, rng);

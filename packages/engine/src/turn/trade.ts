@@ -1,8 +1,11 @@
 import { inRange, routeLimit, tradeRange } from '../cities.ts';
 import { tell } from '../combat.ts';
-import { atWar } from '../rules.ts';
+import { bestRoad, roadOf, TRADERS_PAVE } from '../content/roads.ts';
+import { canPave, layRoad, linkBetween, networkOf, tradersWay } from '../roads.ts';
+import { atWar, scaled } from '../rules.ts';
 import { effectsOf } from '../society.ts';
 import type { City, GameState } from '../types.ts';
+import { citiesByTile, reveal } from '../vision.ts';
 
 /** War cuts routes at once, so traders do not keep reporting from an enemy city. */
 export function endWarRoutes(state: GameState): void {
@@ -45,3 +48,35 @@ export function resolveTrade(state: GameState): void {
     }
   }
 }
+
+/**
+ * Traders wear a path that becomes a road, one tile at a time, starting from the city that sends them. Once
+ * their country has railways, the same way becomes a railway. Their country learns of each tile they pave.
+ */
+export function resolveTraders(state: GameState): void {
+  if (state.turn % scaled(TRADERS_PAVE, state.speed)) return;
+  const cities = citiesByTile(state);
+  let net = networkOf(state.grid, state.tiles);
+  for (const from of Object.values(state.cities)) {
+    const to = from.route ? state.cities[from.route] : undefined;
+    const grade = to && bestRoad(state.players[from.owner]!.techs);
+    if (!to || !grade || linkBetween(net, from.at, to.at) >= grade) continue;
+    const next = tradersWay(state, from, to)?.find((i) => !cities.has(i) && worn(state, i, grade));
+    if (next === undefined) continue;
+    layRoad(state, next, grade, cities);
+    reveal(state, from.owner, next, 0, cities);
+    net = networkOf(state.grid, state.tiles);
+    if (linkBetween(net, from.at, to.at) >= grade)
+      tell(state, from.owner, {
+        type: 'road',
+        what: roadOf(grade),
+        from: from.name,
+        to: to.name,
+        at: next,
+      } as never);
+  }
+}
+
+/** Traders may leave a road on anyone's land that they are allowed to cross. */
+const worn = (state: GameState, i: number, grade: 1 | 2): boolean =>
+  canPave({ ...state.tiles[i]!, o: undefined }, -1, grade);

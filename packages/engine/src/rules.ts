@@ -2,6 +2,7 @@
 import { cityDefence } from './cities.ts';
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
+import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { TECH_IDS, type TechId, techCost, techDef } from './content/techs.ts';
 import {
@@ -188,6 +189,8 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
 export interface Mover {
   def: UnitDef;
   techs: readonly TechId[];
+  /** Whose roads are closed to this unit: those of its enemies. */
+  shut?: (owner: number) => boolean;
 }
 /** Movement points to enter a tile, or null if this unit can never enter it. */
 export function enterCost(tile: Tile | ViewTile, m: Mover, hasOwnCity = false): number | null {
@@ -202,6 +205,44 @@ export function enterCost(tile: Tile | ViewTile, m: Mover, hasOwnCity = false): 
   return tile.h || (tile.f && featureDef(tile.f).rough) ? 2 : 1;
 }
 
+/** The road two neighbouring tiles share, or 0. It is only as good as the worse of the two. */
+export function roadBetween(
+  a: Tile | ViewTile | null | undefined,
+  b: Tile | ViewTile | null | undefined,
+  m: Mover,
+): RoadGrade | 0 {
+  if (!a?.rd || !b?.rd || m.def.domain !== 'land') return 0;
+  if (m.shut && ((a.o !== undefined && m.shut(a.o)) || (b.o !== undefined && m.shut(b.o)))) return 0;
+  return Math.min(a.rd, b.rd) as RoadGrade;
+}
+
+/**
+ * What it costs to step from one tile to its neighbour, in parts of a move, or null if this unit can never
+ * go there. Roads make every kind of land easy, and have bridges. Unseen tiles count as open ground.
+ */
+export function stepCost(
+  grid: Grid,
+  from: number,
+  to: number,
+  tileFrom: Tile | ViewTile | null | undefined,
+  tileTo: Tile | ViewTile | null | undefined,
+  m: Mover,
+  hasOwnCity = false,
+): number | null {
+  const enter = tileTo ? enterCost(tileTo, m, hasOwnCity) : 1;
+  if (enter === null) return null;
+  const road = roadBetween(tileFrom, tileTo, m);
+  if (road) return ROADS[roadOf(road)].parts;
+  return (enter + wadeCost(grid, from, to, tileFrom, tileTo, m)) * MOVE_PARTS;
+}
+
+/** The least any step on this map can cost. Knowing it keeps the search for a path short. */
+export function fastestStep(tiles: readonly ({ rd?: RoadGrade } | null | 0)[]): number {
+  let best = 0;
+  for (const t of tiles) if (t && t.rd && t.rd > best) best = t.rd;
+  return best ? ROADS[roadOf(best as RoadGrade)].parts : MOVE_PARTS;
+}
+
 export interface PathQuery {
   grid: Grid;
   tile: (i: number) => Tile | ViewTile | null;
@@ -211,6 +252,8 @@ export interface PathQuery {
   /** Tiles to route around. The destination is never treated as blocked. */
   blocked?: (i: number) => boolean;
   ownCity?: (i: number) => boolean;
+  /** From `fastestStep`. Without it the search is right but slower. */
+  fastest?: number;
 }
 
 /** Workspace for `findPath`, kept because it runs hundreds of times a turn. `stamp` says which run wrote a tile. */
@@ -242,7 +285,8 @@ export function findPath(q: PathQuery): number[] | null {
   };
   stamp[q.from] = open;
   best[q.from] = 0;
-  push(q.from, distance(grid, q.from, q.to));
+  const least = mover.def.domain === 'land' ? (q.fastest ?? ROADS.railway.parts) : MOVE_PARTS;
+  push(q.from, distance(grid, q.from, q.to) * least);
   for (let f = 0; f < buckets.length; f++) {
     const bucket = buckets[f];
     if (!bucket) continue;
@@ -259,17 +303,17 @@ export function findPath(q: PathQuery): number[] | null {
       for (const n of neighbours(grid, at)) {
         if (stamp[n] === closed) continue;
         const tile = q.tile(n);
-        const cost = tile ? enterCost(tile, mover, q.ownCity?.(n)) : 1;
+        const cost = stepCost(grid, at, n, here, tile, mover, q.ownCity?.(n));
         if (cost === null || (n !== q.to && q.blocked?.(n))) {
           stamp[n] = closed;
           continue;
         }
-        const next = best[at]! + cost + wadeCost(grid, at, n, here, tile, mover);
+        const next = best[at]! + cost;
         if (stamp[n] !== open || next < best[n]!) {
           stamp[n] = open;
           best[n] = next;
           back[n] = at;
-          push(n, next + distance(grid, n, q.to));
+          push(n, next + distance(grid, n, q.to) * least);
         }
       }
     }
@@ -277,12 +321,12 @@ export function findPath(q: PathQuery): number[] | null {
   return null;
 }
 
-/** How far a unit gets along a path this turn. The first step is always allowed. */
+/** How many steps of a path a unit takes this turn. The first is always allowed, however hard it is. */
 export function stepsThisTurn(costs: readonly number[], moves: number): number {
   let spent = 0;
   let steps = 0;
   for (const c of costs) {
-    if (steps > 0 && spent + c > moves) break;
+    if (steps > 0 && spent + c > moves * MOVE_PARTS) break;
     spent += c;
     steps++;
   }

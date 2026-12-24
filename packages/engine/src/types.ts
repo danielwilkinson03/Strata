@@ -11,6 +11,7 @@ import type { PactId } from './content/pacts.ts';
 import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
+import type { RoadGrade, RoadId } from './content/roads.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
@@ -46,8 +47,10 @@ export interface Tile {
   o?: number;
   /** City that works this tile */
   c?: string;
-  /** Improvement being built, and the turns of work left */
-  w?: { i: ImprovementId; left: number };
+  /** Improvement or road being built, and the turns of work left */
+  w?: { i: ImprovementId | RoadId; left: number };
+  /** Road (1) or railway (2) */
+  rd?: RoadGrade;
   /** Fallout from a nuclear weapon, and the turns until it fades */
   x?: number;
 }
@@ -58,6 +61,7 @@ export interface TileMemory {
   i?: ImprovementId;
   o?: number;
   x?: number;
+  rd?: RoadGrade;
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
@@ -85,6 +89,8 @@ export type Order =
   | { do: 'nuke'; to: number }
   | { do: 'found' }
   | { do: 'improve'; what: ImprovementId }
+  /** Workers only: build a road, or the best thing after it, all the way to a tile. */
+  | { do: 'road'; to: number }
   /** Workers only: uncover what is buried here. */
   | { do: 'dig' }
   /** Dig in. Aircraft and missiles simply stand by. */
@@ -201,8 +207,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'level'; unit: UnitTypeId; at: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
-  | { type: 'wrecked'; what: ImprovementId; at: number; seat: number; gold: number }
-  | { type: 'lost-land'; what: ImprovementId; at: number; seat: number }
+  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat: number; gold: number }
+  | { type: 'lost-land'; what: ImprovementId | RoadId; at: number; seat: number }
   | { type: 'no-supply'; city: string; item: Item; at: number }
   /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
   | { type: 'nuke'; by: number; at?: number; stopped: boolean }
@@ -211,6 +217,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'wonder-built'; wonder: WonderId; seat: number | null; city?: string; at?: number }
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
   | { type: 'trade-ended'; city: string; to: string; at: number }
+  /** A road is complete. `from` is left out when a Worker built it, and `to` when it ends outside a city. */
+  | { type: 'road'; what: RoadId; from?: string; to?: string; at: number }
   | { type: 'finished' }
   | { type: 'wonder'; wonder: NaturalWonderId; science: number; at: number }
   | { type: 'camp-cleared'; gold: number; at: number }
@@ -433,10 +441,12 @@ export interface ViewTile {
   i?: ImprovementId;
   o?: number;
   x?: number;
+  rd?: RoadGrade;
   camp?: 1;
-  /** Own tiles only: the city that works it, and work in progress. */
+  /** Own tiles only: the city that works it. */
   c?: string;
-  w?: { i: ImprovementId; left: number };
+  /** Work in progress, on own tiles and where a unit of one's own stands. */
+  w?: { i: ImprovementId | RoadId; left: number };
   /** Something is buried here: turns of digging left for this player. */
   dig?: number;
   /** In sight right now. Otherwise this is how the player remembers it. */
