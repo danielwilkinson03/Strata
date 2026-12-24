@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -156,8 +156,18 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   },
   // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
   11: (old) => old,
-  // Bargains with raiders and soldiers for rent. Raiders already out join the nearest camp as the next turn ends.
+  // The World Council's votes on rules, and coalitions. A match past its middle joins in from the next vote.
   12: (old) => ({
+    ...old,
+    laws: { agenda: null, active: [], last: null },
+    coalitions: [],
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, join: {}, laws: {} },
+    })),
+  }),
+  // Bargains with raiders and soldiers for rent. Raiders already out join the nearest camp as the next turn ends.
+  13: (old) => ({
     ...old,
     players: (old.players as { plan: object }[]).map((p) => ({
       ...p,

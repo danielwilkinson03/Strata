@@ -424,6 +424,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   empire: 'Running many cities',
   war: 'Tired of war',
   society: 'Government, policies, beliefs',
+  laws: 'Rules of the World Council',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',

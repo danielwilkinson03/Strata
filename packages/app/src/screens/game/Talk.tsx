@@ -5,6 +5,8 @@ import {
   freeGold,
   isEmptyDeal,
   knowsPact,
+  LAWS,
+  lawOn,
   MOST_CEDED,
   noTerms,
   noticeTurns,
@@ -15,6 +17,7 @@ import {
   parseVow,
   type ResourceId,
   resourceDef,
+  sameVote,
   type Terms,
   TREASURES,
   type TreasureId,
@@ -25,11 +28,12 @@ import {
   type VowKey,
 } from '@strata/engine';
 import { useState } from 'react';
-import { bondName, plural, vowName } from '../../text.ts';
+import { bondName, lowerFirst, plural, vowName } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import type { Place, Send } from './shared.ts';
 
 /** A city by name, also when it is one the player has never seen but was offered. */
+const aboutVote = (v: VowKey): boolean => ['vote', 'elect'].includes(parseVow(v).kind);
 const cityName = (view: View, seat: number, id: string): string =>
   view.cities.find((c) => c.id === id)?.name ??
   view.players[seat]!.offered?.find((c) => c.id === id)?.name ??
@@ -45,7 +49,9 @@ function termsText(view: View, seat: number, t: Terms, turns: number): string {
       ...t.resources.map((r) => `${resourceDef(r).name} ${lasting}`),
       ...t.treasures.map((id) => TREASURES[id].name),
       ...t.cities.map((id) => `the city of ${cityName(view, seat, id)}`),
-      ...t.vows.map((v) => `a promise: ${vowName(view, v).toLowerCase()}, ${lasting}`),
+      ...t.vows.map(
+        (v) => `a promise: ${lowerFirst(vowName(view, v))}, ${aboutVote(v) ? 'until the vote' : lasting}`,
+      ),
     ].join(', ') || 'nothing'
   );
 }
@@ -222,6 +228,46 @@ export function Talk({
     const all: VowKey[] = ['no-war', 'no-spies', ...others.map((o) => `embargo:${o.seat}` as const)];
     return all.filter((v) => !p.vows?.some((x) => x.mine === mine && x.what === v));
   };
+  /** Votes that can be promised. The offer is answered next turn, so a vote this turn is too soon. */
+  const votes = (mine: boolean): VowKey[] => {
+    const { agenda } = view.laws;
+    const rules =
+      agenda && agenda.turn > view.turn
+        ? agenda.laws.flatMap((law): VowKey[] => [`yes:${law}`, `no:${law}`])
+        : [];
+    const next = view.council?.next ?? null;
+    const lead = view.players.filter(
+      (o) =>
+        o.alive &&
+        (o.seat === seat || (mine ? o.met && o.seat !== view.seat : o.seat === view.seat || o.met)),
+    );
+    const first = mine ? seat : view.seat;
+    const leaders =
+      next !== null && next > view.turn
+        ? lead
+            .sort((a, b) => Number(b.seat === first) - Number(a.seat === first))
+            .map((o): VowKey => `elect:${o.seat}`)
+        : [];
+    // Nobody can promise the same vote to two sides.
+    const taken = view.players.flatMap((o) =>
+      (o.vows ?? [])
+        .filter((x) => x.mine === mine && (mine || o.seat === seat))
+        .map((x) => ({ ...x, to: o.seat })),
+    );
+    return [...rules, ...leaders].filter(
+      (v) => !taken.some((x) => sameVote(x.what, v) && (x.what !== v || x.to === seat)),
+    );
+  };
+  const voteName = (v: VowKey) => {
+    const { law, yes } = parseVow(v);
+    if (!law) return vowName(view, v);
+    return `${yes ? 'Yes' : 'No'} to ${lawOn(view, law) ? 'ending: ' : ''}${lowerFirst(LAWS[law].name)}`;
+  };
+  /** Picking one side of a vote lets go of the other. */
+  const oneSide = (now: readonly VowKey[], was: readonly VowKey[]) => {
+    const added = now.filter((v) => !was.includes(v));
+    return now.filter((v) => added.includes(v) || !added.some((a) => sameVote(a, v)));
+  };
   const cityChip = (id: string) => {
     const c = view.cities.find((c) => c.id === id);
     return c ? `${c.name}, size ${c.size}` : 'a lost city';
@@ -336,7 +382,7 @@ export function Talk({
       {p.vows?.map((v) => (
         <div key={`${v.mine}${v.what}`} className="row">
           <strong>
-            {v.mine ? 'You promised' : 'They promised'}: {vowName(view, v.what).toLowerCase()}
+            {v.mine ? 'You promised' : 'They promised'}: {lowerFirst(vowName(view, v.what))}
           </strong>
           <span>Until turn {v.until}</span>
           <em>{VOWS[parseVow(v.what).kind].blurb}</em>
@@ -431,10 +477,22 @@ export function Talk({
           <Chips
             title={`Promises, for ${plural(turns, 'turn')}`}
             all={vows(true)}
-            on={deal.give.vows}
+            on={deal.give.vows.filter((v) => !aboutVote(v))}
             name={(v) => vowName(view, v)}
             locked={shut}
-            set={(vows) => change('give', { vows })}
+            set={(vows) => change('give', { vows: [...vows, ...deal.give.vows.filter(aboutVote)] })}
+          />
+          <Chips
+            title="Votes in the World Council"
+            all={votes(true)}
+            on={deal.give.vows.filter(aboutVote)}
+            name={voteName}
+            locked={shut}
+            set={(on) =>
+              change('give', {
+                vows: [...deal.give.vows.filter((v) => !aboutVote(v)), ...oneSide(on, deal.give.vows)],
+              })
+            }
           />
           <h4>You ask for</h4>
           <GoldRow
@@ -472,10 +530,22 @@ export function Talk({
           <Chips
             title={`Promises, for ${plural(turns, 'turn')}`}
             all={vows(false)}
-            on={deal.take.vows}
+            on={deal.take.vows.filter((v) => !aboutVote(v))}
             name={(v) => vowName(view, v)}
             locked={shut}
-            set={(vows) => change('take', { vows })}
+            set={(vows) => change('take', { vows: [...vows, ...deal.take.vows.filter(aboutVote)] })}
+          />
+          <Chips
+            title="Their votes in the World Council"
+            all={votes(false)}
+            on={deal.take.vows.filter(aboutVote)}
+            name={voteName}
+            locked={shut}
+            set={(on) =>
+              change('take', {
+                vows: [...deal.take.vows.filter((v) => !aboutVote(v)), ...oneSide(on, deal.take.vows)],
+              })
+            }
           />
           <p className="note">
             They may not have something you ask for. Then they cannot accept, and nothing changes hands.
