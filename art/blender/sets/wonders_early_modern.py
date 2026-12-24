@@ -157,11 +157,11 @@ def florence_cathedral():
 
 # https://en.wikipedia.org/wiki/Himeji_Castle
 def himeji_castle():
-    wall = M.plaster("#f4f1ea")
-    tiles = laid(M.surface("plastered tiles", "#8d969e", 0.6, pattern="tiles", scale=5, second="#dfe2e2", vary=0.12, bump=0.2, wear=0.4), 0.05, 0.42, 0.7, 0)
+    wall = M.surface("white plaster", "#f4f1ea", 0.8, pattern="plain", scale=3, vary=0.08, wear=0.2)
+    tiles = laid(M.surface("plastered tiles", "#8d969e", 0.6, pattern="tiles", scale=5, second="#dfe2e2", vary=0.1, bump=0.15, wear=0.4), 0.05, 0.42, 0.7, 0)
     rock = M.stone("#a59a86", 2.6)
     timber = M.wood("#5b4634")
-    grass = M.surface("castle hill", "#6c8c42", 0.95, pattern="hammered", scale=4, vary=0.4, bump=0.6, wear=0.2)
+    grass = M.surface("castle hill", "#6c8c42", 0.95, pattern="hammered", scale=4, vary=0.3, bump=0.3, wear=0.2)
     loop(oval(2.65, 2.55, 24, power=3), -0.3, 0.3, rock, grass)
 
     def base(w, d, h, x, y, z):
@@ -614,7 +614,7 @@ def suez_canal():
     water = M.surface("canal water", "#1f8a94", 0.12, pattern="hammered", scale=1.6, vary=0.25, bump=0.25, wear=0)
     white = M.plaster("#f1ead9")
     green = laid(M.surface("canal domes", "#3d8f6f", 0.4, pattern="tiles", scale=6, vary=0.25, bump=0.3))
-    black = M.surface("hull", "#22262c", 0.5, scale=4, vary=0.2, bump=0.08, wear=0.3)
+    black = M.surface("hull", "#22262c", 0.5, scale=4, vary=0.2, bump=0.08, wear=0)
     deck = M.surface("deck", "#c09a66", 0.8, pattern="planks", scale=7, vary=0.2, bump=0.2)
     gold = M.gold()
     # The channel runs from side to side, between two banks.
@@ -675,8 +675,8 @@ def suez_canal():
         for f, w, sheer in ((-1.0, 0.1, 0.1), (-0.86, 0.24, 0.05), (-0.55, 0.32, 0), (0, 0.34, -0.02), (0.55, 0.28, 0.02), (0.82, 0.14, 0.08), (1.02, 0.015, 0.15)):
             rows.append([(f * 1.75, -w, 0.42 + sheer), (f * 1.68, -w * 0.78, 0.0), (f * 1.68, w * 0.78, 0.0), (f * 1.75, w, 0.42 + sheer)])
         k = len(rows)
-        custom([p for r in rows for p in r], [(i * 4 + j, i * 4 + 4 + j, i * 4 + 5 + j, i * 4 + 1 + j) for i in range(k - 1) for j in range(3)] + [(0, 1, 2, 3)], black)
-        custom([(x, y * 0.92, zz - 0.06) for r in rows for x, y, zz in (r[0], r[3])] + [(x, y * 0.92, zz - 0.1) for r in rows for x, y, zz in (r[0], r[3])], [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(k - 1)] + [(i * 2 + e, i * 2 + 2 + e, 2 * k + i * 2 + 2 + e, 2 * k + i * 2 + e) for i in range(k - 1) for e in (0, 1)], deck)
+        custom([p for r in rows for p in r], [(i * 4 + j, i * 4 + 4 + j, i * 4 + 5 + j, i * 4 + 1 + j) for i in range(k - 1) for j in range(3)] + [(i * 4 + 3, i * 4 + 7, i * 4 + 4, i * 4) for i in range(k - 1)] + [(0, 1, 2, 3), (k * 4 - 1, k * 4 - 2, k * 4 - 3, k * 4 - 4)], black)
+        custom([(x, y * 0.88, zz + 0.02) for r in rows for x, y, zz in (r[0], r[3])] + [(x, y * 0.88, zz - 0.02) for r in rows for x, y, zz in (r[0], r[3])], [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(k - 1)] + [(i * 2 + e, i * 2 + 2 + e, 2 * k + i * 2 + 2 + e, 2 * k + i * 2 + e) for i in range(k - 1) for e in (0, 1)], deck)
         for s in (-1, 1):
             tube([(r[0][0], s * (r[3][1] + 0.005), r[0][2] - 0.05) for r in rows], 0.022, gold, sides=4)
             # Paddle wheels in their boxes.

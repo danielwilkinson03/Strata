@@ -316,7 +316,7 @@ def great_zimbabwe():
     straw = M.thatch("#c9a75c")
     ground = M.surface("swept earth", "#b98f5e", 0.97, scale=3, vary=0.35, bump=0.3)
     loop(oval(2.68, 2.55, 26), -0.3, 0.06, ground, ground)
-    rx, ry = 2.42, 2.25
+    rx, ry = 2.42, 2.0
     # Gaps for the north, west and front entrances.
     for a, b, n in ((-74, 62, 18), (76, 172, 12), (186, 272, 11)):
         curved_wall(rx, ry, a, b, n, 1.5, 0.27, 0.19, granite, seed=a)
@@ -341,16 +341,16 @@ def great_zimbabwe():
     lathe([(0.62, -0.3), (0.58, 0.6), (0.49, 1.6), (0.39, 2.4), (0.34, 2.66), (0.2, 2.75), (0, 2.78)], granite, sides=20, at=(0.72, 0.85, 0))
     lathe([(0.32, -0.3), (0.27, 0.8), (0.2, 1.25), (0, 1.3)], granite, sides=12, at=(1.0, -0.1, 0))
     # Houses.
-    for i, (x, y, r, h) in enumerate(((-1.3, 0.55, 0.52, 0.62), (-0.35, 1.45, 0.42, 0.55), (-1.15, -0.75, 0.46, 0.58), (0.1, -1.05, 0.5, 0.62), (0.0, 0.1, 0.36, 0.5))):
+    for i, (x, y, r, h) in enumerate(((-1.3, 0.55, 0.52, 0.62), (-0.4, 1.2, 0.4, 0.55), (-1.15, -0.75, 0.46, 0.58), (0.1, -1.05, 0.5, 0.62), (0.0, 0.1, 0.36, 0.5))):
         lathe([(r * 0.82, 0), (r * 0.82, h), (0, h)], clay, sides=14, at=(x, y, 0.05), smooth=False)
         lathe([(r * 0.7, h), (r * 1.2, h - 0.08), (r * 1.22, h - 0.02), (r * 0.62, h + r * 0.62), (r * 0.12, h + r * 1.12), (0, h + r * 1.35)], straw, sides=14, at=(x, y, 0.05))
         arch(r * 0.42, h * 0.72, x, y - r * 0.8, 0.06, frame=M.plaster("#e2c79a"), edge=0.04, steps=2)
     # Life in the court: cattle, people and a tree.
     tree(-0.45, -1.6, 0.05, 0.36, "#5f8034", 3)
-    for x, y, c in ((0.75, -1.05, "#a8432c"), (-0.6, -0.15, "#d9b65a"), (0.95, -1.35, "#3f6c80"), (0.15, -2.1, "#a8432c")):
+    for x, y, c in ((0.75, -1.05, "#a8432c"), (-0.6, -0.15, "#d9b65a"), (0.95, -1.35, "#3f6c80"), (0.35, -1.45, "#a8432c")):
         person(x, y, 0.05, c, 0.27)
     hide = M.leather("#8a5a38")
-    for x, y, t in ((-0.55, -2.35, 20), (0.72, -2.42, -15)):
+    for x, y, t in ((-0.75, -2.36, 0), (0.8, -2.36, 180)):
         with group() as cow:
             block(0.4, 0.17, 0.2, 0, 0, 0.12, hide)
             block(0.14, 0.12, 0.13, 0.26, 0, 0.23, hide)
