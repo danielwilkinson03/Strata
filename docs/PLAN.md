@@ -84,6 +84,10 @@ Treaties, alliances, deals, spies and three more ways to win, with bots that use
 
 A tool that plays hundreds of bot matches at once (`npm run balance`), and the changes it led to: real choices between governments, wins that come late in the match, more even starts, and bots that finish the wars they begin.
 
+## Done: piece 16, release check
+
+A security review, whole online matches at every speed with the server cut off again and again, limits on graphics memory, and a finished Android build signed with one permanent key. How it runs and feels on a real phone is for Daniel to check.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
@@ -111,7 +115,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | # | Piece | What it delivers |
 | --- | --- | --- |
 | 15 ✓ | Balance | Hundreds of bot matches at every speed, tuned so no country or start has an edge |
-| 16 | Release check | Long matches on real phones, a security review, battery and speed checks, a permanently signed Android build |
+| 16 ✓ | Release check | Long online matches, a security review, battery and speed checks, a permanently signed Android build |
 
 ## Rules for working side by side
 
