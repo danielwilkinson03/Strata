@@ -78,6 +78,13 @@ describe('playing online', () => {
     expect(after.you.confirmed).toBe(false);
   });
 
+  it('plays on the map that was asked for', async () => {
+    const world = { type: 'earth', size: 'small' };
+    await admit('wren');
+    const made = await call('wren', '/matches', { name: 'Wren', speed: 'blitz', world });
+    expect(made).toMatchObject({ status: 200, update: { kind: 'lobby', world } });
+  });
+
   it('sends live updates to each player, and stays silent about what rivals are doing', async () => {
     const id = await newMatch('dee', 'eli');
     const open = async (who: string) => {
@@ -224,11 +231,12 @@ describe('keeping people out', () => {
       worker.fetch(new Request(`${BASE}/api${path}`, { headers: { Authorization: 'Bearer dev.owner' } }), {
         ...bindings,
         RULES_VERSION: 'abc',
+        RELEASE: 'one',
       });
     expect((await ask('/matches')).status).toBe(426);
     expect((await ask('/matches?rules=old')).status).toBe(426);
     expect((await ask('/matches?rules=abc')).status).toBe(200);
-    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc' });
+    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc', release: 'one' });
   });
 
   it('does not set up a database for codes that lead nowhere', async () => {
@@ -262,6 +270,7 @@ describe('keeping people out', () => {
       {},
       { name: 'x', speed: 'toString' },
       { name: 'x', speed: 'quick', civ: 'constructor' },
+      { name: 'x', speed: 'quick', world: { type: 'moon', size: 'small' } },
     ])
       expect((await call('hal', '/matches', body)).status).toBe(400);
     expect((await call('hal', '/matches', { name: 'x'.repeat(5000), speed: 'quick' })).status).toBe(400);

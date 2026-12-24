@@ -16,6 +16,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils import noise as mnoise
 
 import materials as M
+from slim import slim
 
 V = Vector
 FPS = 30
@@ -66,12 +67,15 @@ def loft(rings, mat, bones=None, sides=12, caps=True, smooth=True, power=2.0):
     bm = bmesh.new()
     loops = []
     centres = [V(r[0]) for r in rings]
+    # Each ring turns on from the last one, so that the skin between them never twists.
+    facing, q = V((0, 0, 1)), Quaternion()
     for i, r in enumerate(rings):
         if len(r) > 3:
             up = V(r[3]).normalized()
         else:
             up = (centres[min(i + 1, len(rings) - 1)] - centres[max(i - 1, 0)]).normalized()
-        q = V((0, 0, 1)).rotation_difference(up)
+        turn = Quaternion((1, 0, 0), math.pi) if facing.dot(up) < -0.9999 else facing.rotation_difference(up)
+        q, facing = turn @ q, up
         loop = []
         for k in range(sides):
             a = 2 * math.pi * (k + 0.5) / sides
@@ -400,6 +404,7 @@ def save(name, rig=None, clips=None, texture=512, limit=None, samples=24, info=N
         export_tangents=False,
         export_yup=True,
     )
+    slim(path)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"{name}: {tris} triangles, {os.path.getsize(path) // 1024} KB")
     return o

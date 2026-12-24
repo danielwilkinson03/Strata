@@ -7,12 +7,16 @@
     "bindings": [
       { "name": "MATCHES", "class_name": "MatchObject" },
       { "name": "USERS", "class_name": "UserObject" },
-      { "name": "PEOPLE", "class_name": "PeopleObject" }
+      { "name": "PEOPLE", "class_name": "PeopleObject" },
+      { "name": "BACKUPS", "class_name": "BackupObject" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject", "PeopleObject"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject", "PeopleObject"] },
+    { "tag": "v2", "new_sqlite_classes": ["BackupObject"] }
+  ],
   "observability": { "enabled": true },
-  // The release fills these in. Without FIREBASE_PROJECT_ID nobody can sign in. OWNER_EMAIL is a secret, and
-  // DEV_AUTH must never appear in this file.
-  "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "" }
+  // The release fills these in. Without FIREBASE_PROJECT_ID nobody can sign in. OWNER_EMAIL,
+  // FIREBASE_SERVICE_ACCOUNT and BACKUP_KEY are secrets, and DEV_AUTH must never appear in this file.
+  "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "", "RELEASE": "" }
 }

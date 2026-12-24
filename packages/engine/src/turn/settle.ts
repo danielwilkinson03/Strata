@@ -1,4 +1,4 @@
-import { tell } from '../combat.ts';
+import { bury, tell } from '../combat.ts';
 import { CIVS } from '../content/civs.ts';
 import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
@@ -42,6 +42,10 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       making: null,
       stock: {},
       buildings: [],
+      wonders: [],
+      specialists: {},
+      trade: null,
+      route: null,
       ...(first ? { capital: true as const } : {}),
     };
     for (const t of disc(state.grid, u.at, 1)) {
@@ -66,7 +70,7 @@ function nextName(base: string, used: Set<string>): string {
 export function resolveWork(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (u.order?.do === 'disband') {
-      delete state.units[u.id];
+      bury(state, u);
       continue;
     }
     if (u.order?.do === 'wait') u.order = null;
