@@ -47,7 +47,8 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
 async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname, searchParams } = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (pathname === '/api/health') return json({ ok: true, rules: env.RULES_VERSION ?? null });
+  if (pathname === '/api/health')
+    return json({ ok: true, rules: env.RULES_VERSION ?? null, release: env.RELEASE ?? null });
   const chore = /^\/api\/backups\/(status|check|restore)$/.exec(pathname)?.[1];
   if (chore) return manageBackups(request, env, chore);
 
