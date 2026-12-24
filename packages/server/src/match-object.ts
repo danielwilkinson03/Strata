@@ -199,8 +199,9 @@ export class MatchObject extends DurableObject<Env> {
     world: World,
     bots: Difficulty,
     wins: VictoryId[],
+    disasters: boolean,
   ): Promise<Reply> {
-    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed, world, bots, wins));
+    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed, world, bots, wins, disasters));
   }
   async join(uid: string, name: string, civ: CivId | null): Promise<Reply> {
     return this.run(uid, () => this.room.join({ uid, name, civ }));

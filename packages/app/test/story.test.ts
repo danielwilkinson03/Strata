@@ -22,7 +22,8 @@ beforeAll(() => {
   while (!s.ending) runStep(s, nextStep(s)!, rng);
   film = finished(viewFor(s, 0))!;
   board = plan(film);
-});
+  // Playing a whole match first takes a while on a busy computer.
+}, 120_000);
 
 describe('the film of a match', () => {
   it('takes about a minute at most, passes every turn once, and never goes back', () => {

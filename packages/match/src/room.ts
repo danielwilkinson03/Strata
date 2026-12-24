@@ -50,7 +50,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 6;
+const META_VERSION = 7;
 
 interface Seat {
   uid: string;
@@ -73,6 +73,8 @@ interface Meta {
   bots: Difficulty;
   /** Ways to win early. */
   wins: VictoryId[];
+  /** Whether nature strikes in this match. */
+  disasters: boolean;
   seats: SavedSeat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
@@ -85,23 +87,28 @@ interface Meta {
 
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
-  const saved = JSON.parse(json) as Omit<Meta, 'seats' | 'world' | 'bots' | 'wins' | 'night'> & {
+  const saved = JSON.parse(json) as Omit<
+    Meta,
+    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'night'
+  > & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
+    disasters?: boolean;
     night?: Night | null;
     seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
   };
   if (saved.version > META_VERSION) throw new NewerSave(saved.version);
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
-  // before version 4 only one kind of bot, before version 5 no choice of ways to win, and before version 6
-  // neither match nights nor days away.
+  // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
+  // neither match nights nor days away, and before version 7 no natural disasters.
   return {
     ...saved,
     version: META_VERSION,
     world: saved.world ?? DEFAULT_WORLD,
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
+    disasters: saved.disasters ?? false,
     night: saved.night ?? null,
     seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false, holiday: s.holiday ?? null })),
   };
@@ -129,6 +136,7 @@ export interface Lobby {
   world: World;
   bots: Difficulty;
   wins: VictoryId[];
+  disasters: boolean;
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null }[];
@@ -304,6 +312,7 @@ export class Room {
     world: World = DEFAULT_WORLD,
     bots: Difficulty = DEFAULT_DIFFICULTY,
     wins: VictoryId[] = VICTORY_IDS,
+    disasters = true,
   ): RoomResult {
     if (this.meta) return no('already-started');
     this.change(() => {
@@ -315,6 +324,7 @@ export class Room {
         world,
         bots,
         wins,
+        disasters,
         seats: [{ ...host, away: false, holiday: null }],
         deadline: null,
         active: false,
@@ -537,7 +547,14 @@ export class Room {
         ...(s.civ ? { civ: s.civ } : {}),
       }));
       this.game = createMatch(
-        { speed: meta.speed, seats, world: meta.world, bots: meta.bots, wins: meta.wins },
+        {
+          speed: meta.speed,
+          seats,
+          world: meta.world,
+          bots: meta.bots,
+          wins: meta.wins,
+          disasters: meta.disasters,
+        },
         this.rng,
       );
       meta.status = 'playing';
@@ -731,6 +748,7 @@ export class Room {
         world: meta.world,
         bots: meta.bots,
         wins: [...meta.wins],
+        disasters: meta.disasters,
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ }) => ({ name, civ })),
