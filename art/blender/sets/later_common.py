@@ -12,6 +12,7 @@ import bpy
 import kit
 import materials as M
 import people as P
+from early_common import lined
 from kit import V, euler, loft
 from mathutils import Matrix
 
@@ -133,6 +134,7 @@ def coat(*args, **more):
     with kit.group() as g:
         P.tunic(*args, **more)
     g.parts[0]["bones"] = "chest"
+    lined(g.parts[1])
     for s in "RL":
         # Rounds off the shoulder when the arm reaches forwards.
         kit.ball(0.083, V(P.RIG[f"upper.{s}"][1]) + V((0, 0, -0.005)), args[0], f"upper.{s}", 1)
@@ -154,7 +156,7 @@ def off_edge(anim, height, out):
 
 # ---- Muzzle flash. It waits under the ground and jumps to the muzzle for a moment. ----
 
-FLASH = V((0, 0, -2))
+FLASH = V((0, 0, -20))
 
 
 def flash_shape(size=1.0, bone="flash", at=FLASH, colour="#ffcf4d"):
