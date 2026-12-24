@@ -100,7 +100,7 @@ def light_chariot():
         D.curtain(M.surface("striped cloth", WHITE, 0.9, pattern="weave", scale=8, second="#4d6f8f"), 1.5, 48, 0.2)
         lathe([(0.152, 0), (0.166, 0), (0.166, 0.03), (0.152, 0.034)], gold, "head", 16, (0, 0.004, 1.79))
 
-    Q.driven("light-chariot", team, cab, fighter, driver)
+    Q.driven("light-chariot", team, cab, fighter, driver, limit=7600)
 
 
 # ---- Elephants ----
@@ -420,6 +420,7 @@ def hwacha():
             ]),
         },
         machine,
+        limit=7600,
     )
 
 

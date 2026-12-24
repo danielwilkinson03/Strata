@@ -216,5 +216,5 @@ def moves(name, cast, crew, charge, count, space, machine=None, hit=0.42):
 
     save(
         f"units/{name}", cast.rig, {k: (s, lambda t, k=k: frame(k, t)) for k, s in (("idle", 3.2), ("walk", 1.5), ("attack", 1.5), ("die", 1.7))},
-        texture=768, limit=8000, info={"count": count, "hit": hit, "space": space},
+        texture=768, limit=5800, info={"count": count, "hit": hit, "space": space},
     )

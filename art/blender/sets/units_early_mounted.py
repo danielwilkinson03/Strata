@@ -209,7 +209,7 @@ def knight_moves(name, mount, rider):
     )
 
 
-def driven(name, team, make_cab, fighter, driver):
+def driven(name, team, make_cab, fighter, driver, limit=8000):
     """Saves a chariot with two horses and two people. team dresses the horse on side k, make_cab builds the body."""
     cast = E.Cast()
     front = V((0, -0.5, 0))  # Where the horses stand.
@@ -315,7 +315,7 @@ def driven(name, team, make_cab, fighter, driver):
 
     save(
         f"units/{name}", cast.rig, {"idle": (2.8, idle), "walk": (0.8, walk), "attack": (1.2, attack), "die": (1.5, die)},
-        texture=768, limit=8000, info={"count": 2, "hit": 0.42, "space": 2.1},
+        texture=768, limit=limit, info={"count": 2, "hit": 0.42, "space": 2.1},
     )
 
 
