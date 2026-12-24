@@ -2,15 +2,21 @@
 appId: io.github.danielwilkinson03.strata
 ---
 - launchApp
+- extendedWaitUntil:
+    visible: "Play with friends.*"
+    timeout: 180000
 - tapOn: "Play with friends.*"
+- extendedWaitUntil:
+    visible: "Sign in with Google"
+    timeout: 180000
 - tapOn: "Sign in with Google"
 # iPhone asks whether the app may use google.com.
 - extendedWaitUntil:
     visible: "Continue"
-    timeout: 20000
+    timeout: 180000
 - takeScreenshot: iphone-4-sign-in
 - tapOn: "Continue"
 - extendedWaitUntil:
     visible: ".*(Email or phone|Sign in).*"
-    timeout: 45000
+    timeout: 180000
 - takeScreenshot: iphone-5-google
