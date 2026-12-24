@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -83,6 +83,8 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, people: [] }]),
     ),
   }),
+  // Bots play at a chosen level.
+  6: (old) => ({ ...old, bots: 'normal' }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

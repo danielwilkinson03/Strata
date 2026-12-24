@@ -1,4 +1,4 @@
-import type { Action, CivId, SpeedId, World } from '@strata/engine';
+import type { Action, CivId, Difficulty, SpeedId, World } from '@strata/engine';
 import type { RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
@@ -11,7 +11,13 @@ export type Reply = { ok: true; update: Update } | { ok: false; error: ClientErr
  */
 export interface Client {
   list(): Promise<Summary[]>;
-  create(options: { name: string; speed: SpeedId; civ: CivId | null; world: World }): Promise<Reply>;
+  create(options: {
+    name: string;
+    speed: SpeedId;
+    civ: CivId | null;
+    world: World;
+    bots: Difficulty;
+  }): Promise<Reply>;
   join(id: string, options: { name: string; civ: CivId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
   act(id: string, turn: number, action: Action): Promise<Reply>;

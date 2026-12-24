@@ -1,4 +1,4 @@
-import { CIVS, GOVERNMENTS, type View } from '@strata/engine';
+import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -43,7 +43,7 @@ export function Rivals({
                 <strong>{p.name}</strong>
                 <span>
                   {civ.name}
-                  {p.kind === 'bot' && ' · bot'}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>
