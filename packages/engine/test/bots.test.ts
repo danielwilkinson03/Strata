@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
 import { createMind } from '../src/bots/mind.ts';
 import { findSites } from '../src/bots/settling.ts';
-import { countryValues } from '../src/bots/society.ts';
+import { countryValues, runCountry } from '../src/bots/society.ts';
 import {
   type Action,
   applyAction,
@@ -13,10 +13,13 @@ import {
   distance,
   type GameState,
   GOVERNMENTS,
+  type Item,
   LEADERS,
   MANNERS,
   nextStep,
   type Order,
+  PEOPLE,
+  PERSON_IDS,
   parseAction,
   runStep,
   scoreOf,
@@ -24,6 +27,7 @@ import {
   TECH_IDS,
   TREASURE_IDS,
   viewFor,
+  WONDER_IDS,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
 import { arena, city, newMatch, playTo, war } from './helpers.ts';
@@ -264,6 +268,33 @@ describe('bots running their country', () => {
       return value({ everywhere: { gold: 2 } }) / value({ everywhere: { science: 2 } });
     };
     expect(price('mali')).toBeGreaterThan(price('china') * 1.4);
+  });
+
+  it('keep a policy that has just solved their problem', () => {
+    const view = viewFor(realm('china'), 0);
+    const price = (inForce: boolean) => {
+      const limit = view.you.routes.used + (inForce ? 1 : 0);
+      const you = { ...view.you, routes: { used: view.you.routes.used, limit } };
+      return countryValues(createMind({ ...view, you }, seededRng(1), 'play'))({ routes: 1 }, inForce);
+    };
+    expect(price(true)).toBe(price(false));
+  });
+
+  it('do not spend a great engineer on a city that has just turned to soldiers', () => {
+    const s = realm('china');
+    const site = Object.values(s.cities).find((c) => c.owner === 0)!;
+    site.making = `wonder:${WONDER_IDS.findLast((w) => !s.wonders[w])!}`;
+    s.players[0]!.society.guests = [
+      { id: PERSON_IDS.find((p) => PEOPLE[p].kind === 'engineer')!, use: null },
+    ];
+    const use = (started: Map<string, Item>) => {
+      const m = createMind(viewFor(s, 0), seededRng(1), 'play');
+      for (const c of m.myCities) if (c.id !== site.id) c.own!.making = null;
+      runCountry(m, started);
+      return m.plan.find((a) => a.type === 'person')?.use;
+    };
+    expect(use(new Map())).toEqual({ do: 'gift', city: site.id });
+    expect(use(new Map([[site.id, 'unit:infantry']]))).toMatchObject({ do: 'settle' });
   });
 
   it('leave the country of an absent player as they arranged it', () => {

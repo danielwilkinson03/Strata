@@ -111,17 +111,6 @@ it('tells everyone about each new turn once, on their own phone', async () => {
   expect(sent).toHaveLength(4);
 });
 
-it('sends news once, even if two looks at it overlap', async () => {
-  await newMatch('zoe');
-  await deliver('zoe');
-  sent = [];
-  await runInDurableObject(user('zoe'), async (object, state) => {
-    state.storage.sql.exec("UPDATE watched SET next = 1, last = 0, about = ''");
-    await Promise.all([object.alarm!(), object.alarm!()]);
-  });
-  expect(to('zoe')).toHaveLength(1);
-});
-
 it('reminds only those who have not confirmed, and says nothing about what others did', async () => {
   const id = await newMatch('cat', 'dan');
   await deliver('cat', 'dan');
@@ -200,6 +189,15 @@ it('waits longer each time when a turn cannot finish, and tells the others when 
   await runDurableObjectAlarm(match);
   await deliver('jo');
   expect(sent.map((m) => m.fid)).toEqual([PHONE('kit'), PHONE('jo')]);
+});
+
+it('sends a notification once, even if two alarms overlap', async () => {
+  await newMatch('pia');
+  await deliver('pia');
+  await hurry('pia');
+  sent = [];
+  await runInDurableObject(user('pia'), (object) => Promise.all([object.alarm(), object.alarm()]));
+  expect(to('pia')).toHaveLength(1);
 });
 
 it('looks again when quiet hours are switched off, even if it had given up on this turn', async () => {

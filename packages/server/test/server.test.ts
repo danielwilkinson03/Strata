@@ -2,13 +2,15 @@ import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } fr
 import { exports } from 'cloudflare:workers';
 import type { MatchUpdate, Update } from '@strata/match';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isOwner, verifyFirebase, whoIs } from '../src/auth.ts';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import config from '../wrangler.jsonc?raw';
 import { told } from './told.ts';
 
+/** How long to wait for something that should happen, even on a very busy computer. */
+const PATIENCE = { timeout: 5000, interval: 10 };
 const BASE = 'http://localhost';
 const bindings = env as unknown as Env;
 
@@ -104,9 +106,9 @@ describe('playing online', () => {
       return got;
     };
     const dee = await open('dee');
+    // Long enough to notice a message that should not have come.
     const wait = () => new Promise((done) => setTimeout(done, 50));
-    await wait();
-    expect(dee).toHaveLength(1);
+    await vi.waitFor(() => expect(dee).toHaveLength(1), PATIENCE);
     const { units } = viewOf(await call('eli', `/matches/${id}`));
     const mine = units.find((u) => u.owner === 1)!;
     const order = { type: 'order', unit: mine.id, order: { do: 'wait' } };
@@ -122,8 +124,7 @@ describe('playing online', () => {
     expect(dee).toHaveLength(1);
     await confirm('eli', id, 1);
     await confirm('dee', id, 1);
-    await wait();
-    expect(dee.at(-1)!.update.view.turn).toBe(2);
+    await vi.waitFor(() => expect(dee.at(-1)!.update.view.turn).toBe(2), PATIENCE);
     expect(dee.every((m) => m.update.view.seat === 0)).toBe(true);
   });
 });
@@ -170,8 +171,7 @@ describe('the friends list', () => {
     const lou = await find();
     expect((await call('owner', `/people/${lou.id}`, { removed: true })).status).toBe(200);
     expect((await find()).removed).toBe(true);
-    await new Promise((done) => setTimeout(done, 50));
-    expect(closed).toBe(4003);
+    await vi.waitFor(() => expect(closed).toBe(4003), PATIENCE);
     expect((await call('lou', `/matches/${id}`)).error).toBe('not-invited');
     expect((await call('lou', `/matches/${id}/join`, { name: 'lou' })).error).toBe('not-invited');
     expect((await confirm('lou', id, 1)).error).toBe('not-invited');

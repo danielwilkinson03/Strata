@@ -35,7 +35,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
   if (mode === 'play') {
     manageCities(m, started);
-    runCountry(m);
+    runCountry(m, started);
   }
 
   m.target = chooseTarget(m);

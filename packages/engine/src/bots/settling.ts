@@ -151,11 +151,14 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
   for (const u of workers) {
     if ((u.order?.do === 'improve' || u.order?.do === 'dig') && !inDanger(m, u.at)) continue;
     if (inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
+    let improving = 0;
+    let digging = 0;
     const job = jobs
       .filter((j) => !m.claimed.has(j.at) && (!m.occupied.has(j.at) || j.at === u.at))
       .map((j) => ({ ...j, d: distance(view.grid, u.at, j.at) - j.bonus }))
       .sort((a, b) => a.d - b.d)
-      .slice(0, 4)
+      // Looking for a way is slow, so only the nearest few of each kind are tried.
+      .filter((j) => (j.what ? ++improving <= 4 : ++digging <= 2))
       .find((j) => j.at === u.at || m.reach(u, j.at, avoid));
     if (!job) m.order(u, { do: 'wait' });
     else if (job.at === u.at) {
