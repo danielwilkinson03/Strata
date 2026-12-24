@@ -96,6 +96,15 @@ export interface MatchUpdate {
 }
 export type Update = Lobby | MatchUpdate;
 
+/** Everything needed to put a match back, exactly as it was saved. Holds every player's secrets. */
+export interface SavedMatch {
+  id: string;
+  turn: number;
+  finished: boolean;
+  meta: string;
+  state: string | null;
+}
+
 export interface Summary {
   id: string;
   status: 'lobby' | 'playing' | 'finished';
@@ -164,6 +173,36 @@ export class Room {
   get exists(): boolean {
     return this.meta !== null;
   }
+
+  /** The match as last saved, for a backup. Null if there is no match here. */
+  backup(): SavedMatch | null {
+    const meta = this.store.read('meta');
+    if (!this.meta || meta === null) return null;
+    const { game } = this;
+    return {
+      id: this.meta.id,
+      turn: game?.turn ?? 0,
+      finished: !!game?.ending,
+      meta,
+      state: this.store.read('state'),
+    };
+  }
+
+  /**
+   * Puts back a match that was lost. Players get the full time for the turn again, because they could not
+   * play while it was gone. Never replaces a match that is still here: that would undo results.
+   */
+  restore(saved: SavedMatch): void {
+    if (this.meta) throw new Error('There is already a match here');
+    this.change(() => {
+      this.meta = readMeta(saved.meta);
+      this.game = saved.state === null ? null : deserialize(saved.state);
+      if (this.meta.deadline !== null && this.limitMs !== null)
+        this.meta.deadline = this.now() + this.limitMs;
+      if (this.game) this.store.addSnapshot(this.game.turn, serialize(this.game));
+    });
+  }
+
   private seatOf(uid: string): number {
     return this.meta?.seats.findIndex((s) => s.uid === uid) ?? -1;
   }

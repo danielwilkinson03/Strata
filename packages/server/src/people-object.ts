@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { randomId, secureRng } from '@strata/engine';
-import type { Env } from './env.ts';
+import { PEOPLE_ID } from './backup-key.ts';
+import { backups, type Env, missed } from './env.ts';
 
 /** What the owner sees about each friend. Account ids and email addresses are never part of it. */
 export interface Person {
@@ -10,6 +11,18 @@ export interface Person {
   removed: boolean;
   /** The owner themselves, who cannot be removed. */
   you: boolean;
+}
+interface SavedPerson {
+  [column: string]: string | number;
+  uid: string;
+  id: string;
+  name: string;
+  joined: number;
+  removed: number;
+}
+export interface PeopleBackup {
+  kind: 'people';
+  people: SavedPerson[];
 }
 export type Standing = 'friend' | 'removed' | 'stranger';
 
@@ -36,7 +49,7 @@ export class PeopleObject extends DurableObject<Env> {
 
   /** Adds someone, or notes the name they use now. Never brings back a person the owner removed. */
   admit(uid: string, name: string): void {
-    this.ctx.storage.sql.exec(
+    const { rowsWritten } = this.ctx.storage.sql.exec(
       `INSERT INTO people (uid, id, name, joined) VALUES (?, ?, ?, ?)
        ON CONFLICT (uid) DO UPDATE SET name = excluded.name WHERE name <> excluded.name`,
       uid,
@@ -44,6 +57,40 @@ export class PeopleObject extends DurableObject<Env> {
       name,
       Date.now(),
     );
+    if (rowsWritten > 0) this.tellBackups();
+  }
+
+  private tellBackups(): void {
+    this.ctx.waitUntil(backups(this.env).changed(PEOPLE_ID).catch(missed));
+  }
+
+  uids(): string[] {
+    return this.backup().people.map((p) => p.uid);
+  }
+
+  /** The whole list for the backups. Never reachable from an app. */
+  backup(): PeopleBackup {
+    const people = this.ctx.storage.sql.exec<SavedPerson>('SELECT * FROM people ORDER BY uid').toArray();
+    return { kind: 'people', people };
+  }
+
+  /** Adds back whoever is missing. Someone removed in either list stays removed. */
+  restore({ people }: PeopleBackup): number {
+    const before = this.uids().length;
+    this.ctx.storage.transactionSync(() => {
+      for (const p of people)
+        this.ctx.storage.sql.exec(
+          `INSERT INTO people (uid, id, name, joined, removed) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (uid) DO UPDATE SET removed = max(removed, excluded.removed)`,
+          p.uid,
+          p.id,
+          p.name,
+          p.joined,
+          p.removed,
+        );
+    });
+    this.tellBackups();
+    return this.uids().length - before;
   }
 
   list(asking: string): Person[] {
@@ -66,6 +113,7 @@ export class PeopleObject extends DurableObject<Env> {
         owner,
       )
       .toArray()[0];
+    if (row) this.tellBackups();
     return row?.uid ?? null;
   }
 }
