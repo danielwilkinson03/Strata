@@ -16,17 +16,19 @@ No game code yet. The framework, server and hosting have not been chosen. The fi
 ## Rules
 ### Matches
 - A match has 5 seats. Seats not taken by real players when it starts are filled by bots.
+- All players play the same turn at once. The next turn starts only when every player has confirmed.
+- Match speed is chosen per match. Keep speed-dependent numbers in data, not scattered through the code.
 - Never lose match progress. Save every accepted action on the server before showing its result to the player.
 - Any change to the saved-match format must include a migration and a test that loads a match saved in the old format.
-- The game must support matches of several hundred turns. Keep an automated test that plays a full-length match with bots.
+- The game must support matches of several hundred turns. Keep an automated test that plays a full-length match with bots at every speed.
 
 ### Fairness
 - The server decides every result. The app only sends requests and shows what the server returns.
 - Do all random rolls on the server. Never send the app a random seed or a result that has not happened yet.
 - Send each player only what that player is allowed to see. Hiding it on screen is not enough.
-- Results are final. No undo, reload or restart may reverse an action once its result is known, and an ended turn cannot be reopened.
+- Results are final. No undo, reload or restart may reverse an action once its result is known, and a confirmed turn cannot be reopened.
 - Bots follow the same rules and see the same limited information as a player.
-- Every new action or screen that uses match data needs a test that a player cannot act out of turn or receive another player's hidden information.
+- Every new action or screen that uses match data needs a test that a player cannot act after confirming, act for another player or receive another player's hidden information.
 
 ### Content and platform
 - No ads, purchases or paid mechanics.

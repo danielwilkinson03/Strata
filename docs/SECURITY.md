@@ -12,7 +12,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | Risk | Rule |
 |---|---|
 | A match is lost or damaged | Save each action completely or not at all. Keep automatic backups away from the live server, and test restoring one before the first release. |
-| An altered app sends illegal moves | The server checks every action: who sent it, whether it is their turn and whether the rules allow it. |
+| An altered app sends illegal moves | The server checks every action: who sent it, whether that player has already confirmed the turn and whether the rules allow it. |
 | A player sees hidden information | The server removes it before sending. This also covers notifications, error messages and logs a player can see. |
 | A player replays a turn for a better result | The server records each result as it happens. Closing, reinstalling or going offline never rolls it back. |
 | The same action arrives twice | Give each action a unique ID and apply it only once. |
