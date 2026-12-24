@@ -37,7 +37,7 @@ export function NewsSheet({
               className="line"
               data-tone={n.tone}
               disabled={n.at === undefined}
-              onClick={() => go(n.at!)}
+              onClick={() => (n.place ? place.open({ at: 'place', id: n.place }) : go(n.at!))}
             >
               {n.text}
             </button>

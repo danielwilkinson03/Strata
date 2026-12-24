@@ -23,6 +23,9 @@ export type Panel =
   | { at: 'talk'; seat: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
+  | { at: 'places' }
+  /** One place, to read about it or name it. */
+  | { at: 'place'; id: string }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
   | { at: 'book' }

@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -114,6 +114,14 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Places get names when the next turn ends, because that needs chance. There are no abandoned settlements,
+  // because the land around some countries is already explored and around others it is not.
+  8: (old) => ({
+    ...old,
+    places: null,
+    finds: [],
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, names: {} } })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

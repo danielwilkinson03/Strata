@@ -31,6 +31,12 @@ export function More({
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row(
+        'land',
+        'Discoveries',
+        'Rivers, mountains and wonders you have found, and their names',
+        to({ at: 'places' }),
+      )}
+      {row(
         'book',
         'Encyclopedia',
         'How to play, and every unit, building and technology',
