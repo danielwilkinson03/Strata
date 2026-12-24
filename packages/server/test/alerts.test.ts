@@ -73,11 +73,11 @@ const to = (who: string) => sent.filter((m) => m.fid === PHONE(who));
 const confirm = (who: string, id: string, turn: number) =>
   call(who, `/matches/${id}/act`, { id: `confirm-${who}-${turn}`, turn, action: { type: 'confirm' } });
 
-/** Starts a match. Everyone's phone is registered, with no quiet hours, so the time of day does not matter. */
+/** Starts a match. Everyone's phone is registered. */
 async function newMatch(...names: string[]): Promise<string> {
   for (const name of names) {
     await bindings.PEOPLE.getByName('everyone').admit(`dev:${name}`, name);
-    expect((await call(name, '/alerts', { phone: PHONE(name), quiet: null })).status).toBe(200);
+    expect((await call(name, '/alerts', { phone: PHONE(name) })).status).toBe(200);
   }
   const { update } = await call(names[0]!, '/matches', { name: names[0], speed: 'blitz' });
   for (const name of names.slice(1)) await call(name, `/matches/${update.id}/join`, { name });
@@ -209,16 +209,31 @@ it('sends a notification once, even if two alarms overlap', async () => {
   expect(to('pia')).toHaveLength(1);
 });
 
-it('looks again when quiet hours are switched off, even if it had given up on this turn', async () => {
+it('moves the next reminder when the hours change, without sending one at once', async () => {
   await newMatch('liv');
   await deliver('liv');
-  await runInDurableObject(user('liv'), (_, state) => {
-    state.storage.sql.exec('UPDATE watched SET next = NULL, last = 1');
-  });
   sent = [];
-  await call('liv', '/alerts', { quiet: null });
-  await deliver('liv');
-  expect(to('liv')).toHaveLength(1);
+  const next = () =>
+    runInDurableObject(user('liv'), (_, state) => {
+      const row = state.storage.sql.exec<{ next: number | null }>('SELECT next FROM watched').one();
+      return row.next === null ? null : Math.round((row.next - Date.now()) / 3_600_000);
+    });
+  expect(await next()).toBe(1);
+  // As if the turn started five hours ago, so that hour 4 has already gone by.
+  await runInDurableObject(bindings.MATCHES.getByName(current), (object) => {
+    const { room } = object as unknown as { room: { meta: { deadline: number } } };
+    room.meta.deadline -= 5 * 3_600_000;
+  });
+  await runInDurableObject(user('liv'), (_, state) => {
+    state.storage.sql.exec("UPDATE watched SET about = '1.' || (substr(about, 3) - 18000000)");
+  });
+  expect((await call('liv', '/alerts', { hours: [8, 4] })).alerts.hours).toEqual([4, 8]);
+  await finish('liv');
+  expect(await next()).toBe(3);
+  await call('liv', '/alerts', { hours: [] });
+  await finish('liv');
+  expect(await next()).toBeNull();
+  expect(sent).toEqual([]);
 });
 
 it('keeps trying while Google is unreachable, and forgets phones without the app', async () => {
@@ -293,11 +308,10 @@ it('sends a test on request, and keeps choices private to friends', async () => 
   await bindings.PEOPLE.getByName('everyone').admit('dev:ida', 'ida');
   expect((await call('ida', '/alerts')).alerts).toEqual({
     on: true,
-    pace: 'few',
-    quiet: { from: 22, to: 8 },
+    hours: [1, 3, 6, 9, 11],
     ready: true,
   });
-  expect((await call('ida', '/alerts', { pace: 'never' })).status).toBe(400);
+  expect((await call('ida', '/alerts', { hours: [12] })).status).toBe(400);
   await call('ida', '/alerts', { phone: PHONE('ida'), test: true });
   await runInDurableObject(user('ida'), (_, state) => {
     state.storage.sql.exec("UPDATE choices SET value = '1' WHERE key = 'test'");

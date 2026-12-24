@@ -450,27 +450,6 @@ input {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.hours {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.hours label {
-  display: grid;
-  gap: 4px;
-  color: var(--soft);
-  font-size: 0.875rem;
-}
-.hours select {
-  min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--raised);
-  color: inherit;
-  font: inherit;
-  font-size: 1rem;
-}
 
 :root[data-contrast] {
   --ink: #05090d;
@@ -950,6 +929,10 @@ dd {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+.sizes.remind {
+  margin-top: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
 }
 .sizes legend {
   margin-bottom: 6px;

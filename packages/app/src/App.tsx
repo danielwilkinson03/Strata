@@ -4,7 +4,7 @@ import type { Client } from './client/client.ts';
 import { onlineClient } from './client/online.ts';
 import { practiceClient } from './client/practice.ts';
 import { type Arrived, PhoneAlerts } from './online/alerts.ts';
-import { OfferNotifications } from './online/Notifications.tsx';
+import { OfferNotifications, OnlineAlerts } from './online/Notifications.tsx';
 import { Online } from './online/Online.tsx';
 import { openSession } from './online/session.ts';
 import { Home } from './screens/Home.tsx';
@@ -16,16 +16,30 @@ const SERVER = import.meta.env.VITE_SERVER_URL ?? '';
 const RULES = import.meta.env.VITE_RULES_VERSION ?? '';
 const params = new URLSearchParams(location.search);
 
+function connect() {
+  const seed = params.get('seed');
+  const session = SERVER ? openSession(params.get('as')) : null;
+  const client = session && onlineClient(SERVER, RULES, session.token);
+  return {
+    practice: practiceClient(seed === null ? null : Number(seed)),
+    online: session && client && { session, client, alerts: new PhoneAlerts(params.get('as'), client) },
+  };
+}
+
 export function App() {
-  const { practice, online } = useMemo(() => {
-    const seed = params.get('seed');
-    const session = SERVER ? openSession(params.get('as')) : null;
-    const client = session && onlineClient(SERVER, RULES, session.token);
-    return {
-      practice: practiceClient(seed === null ? null : Number(seed)),
-      online: session && client && { session, client, alerts: new PhoneAlerts(params.get('as'), client) },
-    };
-  }, []);
+  const { practice, online } = useMemo(connect, []);
+  const forSettings = useMemo(
+    () => online && { alerts: online.alerts, signedIn: () => online.session.signedIn() },
+    [online],
+  );
+  return (
+    <OnlineAlerts value={forSettings}>
+      <Places practice={practice} online={online} />
+    </OnlineAlerts>
+  );
+}
+
+function Places({ practice, online }: ReturnType<typeof connect>) {
   const [place, setPlace] = useState<'home' | 'online'>(online?.session.returned ? 'online' : 'home');
   const [open, setOpen] = useState<{ client: Client; id: string } | null>(null);
   useTitleMusic(open === null);

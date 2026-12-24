@@ -6,40 +6,45 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** Hours into a turn at which someone who has not confirmed hears about it. */
-const PACES = {
-  few: [0, 1, 3, 6, 9, 11],
-  hourly: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-  last: [0, 11],
-};
 /** A paused match has no time limit, so its reminders are rare and then stop. */
 const PAUSED = [0, DAY, 3 * DAY, 7 * DAY];
-/** Two notifications about one turn are never closer together than this. */
+/** A notification can go out late. A reminder due this soon after one is left out. */
 const GAP = 30 * MINUTE;
-/** Always leaves some of a 12-hour turn outside quiet hours. */
-export const MAX_QUIET_HOURS = 11;
 /** The longest Google holds a message for a phone that is switched off. */
 const MAX_WAIT = 28 * DAY;
 
-export type Pace = keyof typeof PACES;
-/** Whole hours of the day, in the player's own time zone. */
-export interface Quiet {
-  from: number;
-  to: number;
-}
+/** The last whole hour of a turn at which a reminder still leaves time to play. */
+const LAST_HOUR = TURN_LIMIT_MS / HOUR - 1;
+const ALL_HOURS = Array.from({ length: LAST_HOUR }, (_, i) => i + 1);
+
 export interface Choices {
+  /** Whether to send anything at all. */
   on: boolean;
-  pace: Pace;
-  quiet: Quiet | null;
-  /** Such as "Europe/London", as reported by the phone. */
-  zone: string;
+  /** Hours into a turn at which to remind someone who has not confirmed. Empty means no reminders. */
+  hours: number[];
 }
-export const DEFAULT_CHOICES: Choices = {
-  on: true,
-  pace: 'few',
-  quiet: { from: 22, to: 8 },
-  zone: 'UTC',
-};
+/** What is kept about them. */
+export interface SavedChoices extends Choices {
+  /** When each hour was chosen, so that one which had already gone by does not set off a reminder at once. */
+  chosen: Record<number, number>;
+}
+/** Daniel chose these hours, at any time of day. */
+export const DEFAULT_CHOICES: Choices = { on: true, hours: [1, 3, 6, 9, 11] };
+
+/** Reads saved choices. The first version had three named paces instead of hours, and quiet hours. */
+export function readChoices(saved: unknown): SavedChoices {
+  const { on, hours, chosen, pace } = (saved ?? {}) as Partial<SavedChoices> & { pace?: string };
+  const old = pace === 'hourly' ? ALL_HOURS : pace === 'last' ? [LAST_HOUR] : DEFAULT_CHOICES.hours;
+  return { on: on ?? DEFAULT_CHOICES.on, hours: hours ?? old, chosen: chosen ?? {} };
+}
+
+export function changeChoices(old: SavedChoices, change: Partial<Choices>, now: number): SavedChoices {
+  const { on, hours } = { ...old, ...change };
+  const chosen = Object.fromEntries(
+    hours.map((h) => [h, old.hours.includes(h) ? (old.chosen[h] ?? 0) : now]),
+  );
+  return { on, hours, chosen };
+}
 
 export interface AlertChange extends Partial<Choices> {
   /** The address of the phone asking, so that notifications reach it. */
@@ -50,46 +55,23 @@ export interface AlertChange extends Partial<Choices> {
   test?: boolean;
 }
 
-const isHour = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 24;
 const isPhone = (v: unknown): v is string => typeof v === 'string' && /^[\w:-]{10,300}$/.test(v);
-const isZone = (v: unknown): v is string => {
-  if (typeof v !== 'string' || v.length > 64) return false;
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: v });
-    return true;
-  } catch {
-    return false;
-  }
-};
-function isQuiet(v: unknown): v is Quiet | null {
-  if (v === null) return true;
-  if (typeof v !== 'object') return false;
-  const { from, to } = v as Record<string, unknown>;
-  if (!isHour(from) || !isHour(to)) return false;
-  const length = (to - from + 24) % 24;
-  return length > 0 && length <= MAX_QUIET_HOURS;
-}
+const isHours = (v: unknown): v is number[] =>
+  Array.isArray(v) && v.length <= LAST_HOUR && v.every((h) => ALL_HOURS.includes(h));
 
 /** Rebuilds a request from its known parts, or returns null if any of them makes no sense. */
 export function readAlertChange(body: Record<string, unknown> | null): AlertChange | null {
-  if (!body) return null;
-  const { on, pace, quiet, zone, phone, forget, test } = body;
+  // Older apps offer these two, which are gone. Refusing them shows a message instead of seeming to work.
+  if (!body || 'pace' in body || 'quiet' in body) return null;
+  const { on, hours, phone, forget, test } = body;
   const change: AlertChange = {};
   if (on !== undefined) {
     if (typeof on !== 'boolean') return null;
     change.on = on;
   }
-  if (pace !== undefined) {
-    if (typeof pace !== 'string' || !Object.hasOwn(PACES, pace)) return null;
-    change.pace = pace as Pace;
-  }
-  if (quiet !== undefined) {
-    if (!isQuiet(quiet)) return null;
-    change.quiet = quiet && { from: quiet.from, to: quiet.to };
-  }
-  if (zone !== undefined) {
-    if (!isZone(zone)) return null;
-    change.zone = zone;
+  if (hours !== undefined) {
+    if (!isHours(hours)) return null;
+    change.hours = [...new Set(hours)].sort((a, b) => a - b);
   }
   if (phone !== undefined) {
     if (!isPhone(phone)) return null;
@@ -104,23 +86,6 @@ export function readAlertChange(body: Record<string, unknown> | null): AlertChan
     change.test = test;
   }
   return change;
-}
-
-/** When the current quiet hours end, or null if it is not quiet now. */
-export function quietUntil({ quiet, zone }: Choices, now: number): number | null {
-  if (!quiet) return null;
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: zone,
-    hour: 'numeric',
-    minute: 'numeric',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const minutes = part('hour') * 60 + part('minute');
-  const since = (minutes - quiet.from * 60 + 1440) % 1440;
-  const length = ((quiet.to - quiet.from + 24) % 24) * 60;
-  if (since >= length) return null;
-  return Math.floor(now / MINUTE) * MINUTE + (length - since) * MINUTE;
 }
 
 /** What `newsKey` calls the end of a match, after which there is no more news. */
@@ -157,7 +122,7 @@ export interface Heard {
 export function plan(
   s: Summary,
   before: Heard,
-  choices: Choices,
+  choices: SavedChoices,
   now: number,
 ): { heard: Heard; note: Note | null; next: number | null } {
   const about = newsKey(s);
@@ -169,18 +134,18 @@ export function plan(
 
   let moments: number[];
   if (over) moments = [heard.since];
-  else if (deadline === null) moments = PAUSED.map((after) => heard.since + after);
-  else moments = PACES[choices.pace].map((h) => deadline - TURN_LIMIT_MS + h * HOUR);
-  const after = (time: number) => moments.find((m) => m >= time) ?? null;
-
-  if (!moments.some((m) => m <= now && m > heard.last))
-    return { heard, note: null, next: after(Math.max(now + 1, heard.last + GAP)) };
-  const quietEnd = quietUntil(choices, now);
-  if (quietEnd !== null) {
-    const tooLate = !over && deadline !== null && quietEnd >= deadline;
-    return { heard, note: null, next: tooLate ? null : quietEnd };
+  else if (deadline === null)
+    moments = (choices.hours.length > 0 ? PAUSED : [0]).map((after) => heard.since + after);
+  else {
+    const start = deadline - TURN_LIMIT_MS;
+    const hours = choices.hours.filter((h) => start + h * HOUR >= (choices.chosen[h] ?? 0));
+    moments = [0, ...hours].map((h) => start + h * HOUR);
   }
-  return { heard: { ...heard, last: now }, note: write(s, heard.last === 0, now), next: after(now + GAP) };
+  const after = (sent: number) => moments.find((m) => m > now && m - sent >= GAP) ?? null;
+
+  if (!moments.some((m) => m <= now && m - heard.last >= GAP))
+    return { heard, note: null, next: after(heard.last) };
+  return { heard: { ...heard, last: now }, note: write(s, heard.last === 0, now), next: after(now) };
 }
 
 function timeLeft(ms: number): string {

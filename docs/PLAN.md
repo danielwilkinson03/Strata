@@ -39,8 +39,8 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Great people | 52 real people, each once per match. If two countries would get the same one, chance decides. They help at once or settle in a city for good. |
 | Artifacts | 24 real ones lie buried, the same number near each start, and Workers dig them up. 12 more are the works of great artists. They pay only while on display, and go to whoever takes the city. |
 | Tied final score | The country with more technologies wins, then chance. |
-| How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Each player can choose every hour or only the last hour instead, or none at all. |
-| Do reminders pause overnight? | Yes, from 22:00 to 8:00 on the player's own clock, and one notification follows when that ends. Players can move or switch off these quiet hours, but not cover a whole 12-hour turn. |
+| How often are players reminded? | When a turn starts, then after 1, 3, 6, 9 and 11 hours, until they confirm. Daniel chose these. Each player can pick other hours or switch reminders off in Settings. |
+| Do reminders pause overnight? | No. Daniel decided they come at any time of day. |
 | Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
 | How clever are bots? | Easy, Normal or Hard, chosen with the match. Harder bots only plan better: they get no extra gold, no discounts and no secrets. A bot finishing a turn for a person always plays carefully, at any level. |
 | Do bots have characters? | Six manners, such as Conqueror or Trader, one for each leader. Everyone can look them up. They change what a bot prefers, not what it gets. |
@@ -70,7 +70,7 @@ Google sign-in, a friends list, automatic server deployment, create, join and lo
 
 ## Done: piece 9, turn notifications
 
-A notification for each new turn, reminders until the player confirms, quiet hours, a test button, and tapping one opens its match. Works on Android and in the web version for iPhones. The iPhone app has its settings, and also needs an Apple push key.
+A notification for each new turn, reminders until the player confirms, a choice of reminder hours, a test button, and tapping one opens its match. Works on Android and in the web version for iPhones. The iPhone app has its settings, and also needs an Apple push key.
 
 ## Done: piece 14, iPhone
 

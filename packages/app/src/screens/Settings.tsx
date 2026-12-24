@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { saveTips } from '../guide/tips.ts';
+import { NotificationSettings } from '../online/Notifications.tsx';
 import { changeSettings, type Settings, useSettings } from '../settings.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 
@@ -82,7 +83,10 @@ export function SettingsSheet(props: {
       >
         <strong>{again ? 'Tips will show again' : 'Show all tips again'}</strong>
       </button>
-      <p className="note empty">Settings are kept on this phone.</p>
+      <NotificationSettings />
+      <p className="note empty">
+        Notification choices follow your account. All other settings are kept on this phone.
+      </p>
     </Sheet>
   );
 }

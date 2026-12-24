@@ -95,6 +95,13 @@ try {
   await goOnline(ben);
   await ben.getByText('Ask a friend who already plays').waitFor();
   await ben.screenshot({ path: path('shots/12-stranger.png') });
+  // Settings must not scold someone who has no match code yet.
+  await ben.getByRole('button', { name: 'Back' }).tap();
+  await ben.getByRole('button', { name: /^Settings/ }).tap();
+  await ben.getByText('once you have joined a friend’s match').scrollIntoViewIfNeeded();
+  await ben.screenshot({ path: path('shots/12-stranger-settings.png') });
+  await ben.getByRole('button', { name: 'Close', exact: true }).tap();
+  await ben.getByRole('button', { name: /^Play with friends/ }).tap();
   await ben.getByRole('button', { name: 'Join with a code' }).tap();
   await ben.getByLabel('Match code').fill(`Join my Strata match with this code: ${code}\n\nGet the game`);
   await ben.getByPlaceholder('Player').fill('Ben');
@@ -149,16 +156,24 @@ try {
   if (await ann.locator('.news-bar').count()) throw new Error('A match announced itself while it was open');
   await closeMatch(ann);
   await ann.getByRole('button', { name: 'Notifications', exact: true }).tap();
-  await ann.getByRole('button', { name: 'Every hour' }).tap();
-  await ann.locator('[aria-pressed=true]', { hasText: 'Every hour' }).waitFor();
-  await ann.getByLabel('From').selectOption('23');
-  await ann.waitForFunction(() => document.querySelectorAll('.hours select')[1].value === '9');
+  await ann.getByRole('button', { name: 'Remind me after 3 hours' }).tap();
+  await ann.getByRole('button', { name: 'Remind me after 4 hours' }).tap();
+  await ann.getByText('After 1, 4, 6, 9 and 11 hours').waitFor();
   await news({ tapped: false });
   await ann.locator('.news-bar').waitFor();
   await ann.waitForTimeout(400);
   await ann.screenshot({ path: path('shots/18-notifications.png') });
   await ann.locator('.news-bar').tap();
   await turnIs(ann, 3);
+  // The same choices are in Settings, during a match too, and were kept by the server.
+  await ann.getByRole('button', { name: 'More', exact: true }).tap();
+  await ann.getByRole('button', { name: /^Settings/ }).tap();
+  await ann.getByText('After 1, 4, 6, 9 and 11 hours').scrollIntoViewIfNeeded();
+  await ann.waitForTimeout(400);
+  await ann.screenshot({ path: path('shots/18-notification-settings.png') });
+  await ann.getByRole('switch', { name: /^Reminders/ }).tap();
+  await ann.getByText('You only hear when a turn starts').waitFor();
+  await ann.getByRole('button', { name: 'Close', exact: true }).tap();
 
   // Ben leaves, so Ann no longer waits for him. Then he comes back.
   await closeMatch(ben);

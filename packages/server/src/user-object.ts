@@ -3,14 +3,13 @@ import type { Env } from './env.ts';
 import { canPush, push } from './push.ts';
 import {
   type AlertChange,
-  type Choices,
-  DEFAULT_CHOICES,
+  changeChoices,
   type Heard,
   type Note,
   OVER,
-  type Pace,
   plan,
-  type Quiet,
+  readChoices,
+  type SavedChoices,
 } from './reminders.ts';
 
 const MAX_PHONES = 10;
@@ -35,8 +34,7 @@ async function inTime<T>(answer: Promise<T>): Promise<T> {
 /** What the app shows on its notifications page. */
 export interface Alerts {
   on: boolean;
-  pace: Pace;
-  quiet: Quiet | null;
+  hours: number[];
   /** Whether this server is able to send notifications. */
   ready: boolean;
 }
@@ -93,22 +91,24 @@ export class UserObject extends DurableObject<Env> {
   private write(key: string, value: unknown): void {
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO choices VALUES (?, ?)', key, JSON.stringify(value));
   }
-  private choices(): Choices {
-    return { ...DEFAULT_CHOICES, ...this.read<Partial<Choices>>('alerts') };
+  private choices(): SavedChoices {
+    return readChoices(this.read('alerts'));
   }
 
   alerts(): Alerts {
-    const { on, pace, quiet } = this.choices();
-    return { on, pace, quiet, ready: canPush(this.env) };
+    const { on, hours } = this.choices();
+    return { on, hours, ready: canPush(this.env) };
   }
 
   changeAlerts({ phone, forget, test, ...choices }: AlertChange): Alerts {
     const { sql } = this.ctx.storage;
-    if (Object.keys(choices).length > 0) {
-      this.write('alerts', { ...this.choices(), ...choices });
-      // Look at every waiting match again, because the times may have changed.
+    const changed = Object.keys(choices).length > 0;
+    // Saving again also drops the time zone and quiet hours that the first version kept.
+    if (changed || this.read('alerts'))
+      this.write('alerts', changeChoices(this.choices(), choices, Date.now()));
+    // Look at every waiting match again, because the times may have changed.
+    if (changed)
       sql.exec('UPDATE watched SET asked = asked + 1, next = ? WHERE about IS NOT ?', Date.now(), OVER);
-    }
     if (forget) sql.exec('DELETE FROM phones WHERE id = ?', forget);
     if (phone) {
       sql.exec('INSERT OR REPLACE INTO phones VALUES (?, ?)', phone, Date.now());

@@ -154,10 +154,12 @@ function pretend(name: string): Phone {
 
 export class PhoneAlerts {
   private readonly phone: Phone;
-  /** The time zone the server was last told, once this phone is signed up. */
-  private told: string | null = null;
+  /** Whether the server knows this phone. */
+  private told = false;
   private syncing: Promise<void> | null = null;
   private leaving = false;
+  /** The last change of the player's choices, which the next one waits for. */
+  private changing: Promise<unknown> = Promise.resolve();
 
   constructor(
     testName: string | null,
@@ -178,8 +180,8 @@ export class PhoneAlerts {
   }
 
   /**
-   * Makes sure the server can reach this phone and knows its time zone. Does nothing without permission or
-   * when nothing changed. Call it often: a failed try is repeated by the next call.
+   * Makes sure the server can reach this phone. Does nothing without permission or once it has worked. Call
+   * it often: a failed try is repeated by the next call.
    */
   sync(): Promise<void> {
     if (this.leaving) return Promise.resolve();
@@ -189,18 +191,17 @@ export class PhoneAlerts {
     return this.syncing;
   }
   private async signUp(): Promise<void> {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (this.told === zone || (await this.phone.permission()) !== 'granted') return;
+    if (this.told || (await this.phone.permission()) !== 'granted') return;
     const phone = await this.phone.register();
     remember('phone', phone);
-    const reply = await this.client.alerts({ phone, zone });
+    const reply = await this.client.alerts({ phone });
     if (!reply.ok) throw new Error(reply.error);
-    this.told = zone;
+    this.told = true;
   }
 
   /** Someone else may be using this phone now. Call it whenever a player signs in or out. */
   reset(): void {
-    this.told = null;
+    this.told = false;
     void this.phone.clearAll().catch(() => {});
   }
 
@@ -213,6 +214,7 @@ export class PhoneAlerts {
     try {
       // A sign-up still on its way could otherwise arrive last and undo this.
       await this.syncing?.catch(() => {});
+      await this.changing;
       const phone = recall<string | null>('phone', null);
       if (!phone) return;
       const reply = await this.client.alerts({ forget: phone });
@@ -227,5 +229,10 @@ export class PhoneAlerts {
     }
   }
 
-  choices = (change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> => this.client.alerts(change);
+  /** Reads or changes the player's choices, one at a time, so that a slow change never undoes a later one. */
+  choices(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>> {
+    const reply = this.changing.then(() => this.client.alerts(change));
+    this.changing = reply.catch(() => {});
+    return reply;
+  }
 }
