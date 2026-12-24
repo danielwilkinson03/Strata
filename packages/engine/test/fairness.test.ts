@@ -10,7 +10,6 @@ import {
   seededRng,
   serialize,
   slotOf,
-  TRENCH_TURNS,
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
@@ -38,6 +37,8 @@ describe('hidden information', () => {
   it('does not change a view when anything out of sight changes', () => {
     const s = newMatch(5);
     playTo(s, 60);
+    // A country notices when goods it buys stop coming, so nothing is being delivered here.
+    s.flows = [];
     const before = JSON.stringify(viewFor(s, 0));
     const view = viewFor(s, 0);
     const shown = new Set(view.units.map((u) => u.id));
@@ -63,11 +64,11 @@ describe('hidden information', () => {
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
         // And what they are about to say and do in public.
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
+        // What this player offered them stays, because it is this player's to know.
+        const own = p.proposals[0];
         Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
-        // An offer this player sent is no secret to them, so it stays.
-        const sent = p.proposals[0];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
-        if (sent) p.proposals[0] = sent;
+        if (own) p.proposals[0] = own;
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
         const spy = {
           skill: 1,
@@ -99,12 +100,7 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0) {
-        const { dug, ...rest } = u;
-        expect(Object.keys(rest).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
-        // Finished trenches can be seen. Digging that has only begun cannot.
-        expect([undefined, TRENCH_TURNS]).toContain(dug);
-      }
+      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
       if (!p.met) {

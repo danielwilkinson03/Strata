@@ -4,6 +4,8 @@ import {
   BELIEFS,
   type Bond,
   BUILDINGS,
+  DISASTERS,
+  type DisasterKind,
   digsTrenches,
   ERAS,
   type Feat,
@@ -207,6 +209,36 @@ export const PLACE_KINDS: Record<PlaceKind, string> = {
   desert: 'Desert',
   wonder: 'Natural wonder',
 };
+
+const HAPPENED: Record<DisasterKind, string> = {
+  flood: 'A river flooded',
+  eruption: 'A volcano erupted',
+  drought: 'A drought has begun',
+  hurricane: 'A hurricane struck',
+  blizzard: 'A blizzard struck',
+  sandstorm: 'A sandstorm struck',
+};
+/** Names of one or more things in a sentence. */
+export const listed = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/** What a disaster on its way will do to those who stay. */
+export function threatText(kind: DisasterKind): string {
+  const { harm, wreck, city } = DISASTERS[kind];
+  const parts = [
+    ...(harm[1] ? [`units outside a city lose ${harm[0]} to ${harm[1]} health`] : []),
+    ...(wreck >= 0.5
+      ? ['improvements are likely to be wrecked']
+      : wreck
+        ? ['improvements may be wrecked']
+        : []),
+    ...(kind === 'drought' ? ['fields give a third less food for a while'] : []),
+    ...(city?.hp ? [`a city loses up to ${city.hp} health`] : []),
+    ...(city?.food ? ['a city loses half its stored food'] : []),
+    ...(city?.citizens ? ['a larger city loses a citizen'] : []),
+  ];
+  return `${capital(listed(parts))}.`;
+}
 
 export interface News {
   text: string;
@@ -560,6 +592,33 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: `The World Council elected ${mine ? 'you' : who(e.leader)}${e.again ? ' again' : ` as its leader. Being elected again next time wins the match`}.`,
         tone: mine ? 'good' : 'bad',
+      };
+    }
+    case 'disaster-coming':
+      return {
+        text: `${DISASTERS[e.kind].signs}. ${DISASTERS[e.kind].name} expected when turn ${e.strikes} ends.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'disaster': {
+      const lost = [
+        ...(e.cities.length ? [`${listed(e.cities)} suffered`] : []),
+        ...(e.hurt ? [`${plural(e.hurt, 'of your units was', 'of your units were')} hurt`] : []),
+        ...(e.land
+          ? [
+              e.kind === 'drought'
+                ? `${plural(e.land, 'tile')} of your land dried out`
+                : `${plural(e.land, 'improvement was', 'improvements were')} wrecked`,
+            ]
+          : []),
+      ];
+      const soil = e.soil
+        ? ` It left richer soil on ${plural(e.soil, 'of your tiles', 'of your tiles')}.`
+        : '';
+      return {
+        text: `${HAPPENED[e.kind]}${lost.length ? `: ${listed(lost)}` : ', and you lost nothing'}.${soil}`,
+        tone: lost.length ? 'bad' : soil ? 'good' : 'plain',
+        at: e.at,
       };
     }
     case 'head-start': {

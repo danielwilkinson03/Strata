@@ -21,10 +21,12 @@ import {
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
+  DISASTERS,
   dealTurns,
   deedTurns,
   ERAS,
   FEATURES,
+  FIERY_WONDERS,
   FLANK,
   FORTIFIED,
   FRIEND,
@@ -74,6 +76,7 @@ import {
   RENOWN_TIES,
   RENOWN_WIN_TECH,
   RESOURCES,
+  RICHEST_SOIL,
   ROADS,
   reasonTurns,
   researchCost,
@@ -101,6 +104,7 @@ import {
   UNITS_PER_SOURCE,
   VICTORIES,
   type View,
+  VOLCANOES,
   VOWS,
   type VowKind,
   WONDERS,
@@ -110,7 +114,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, percent, strengthText } from '../text.ts';
+import { capital, featName, featText, percent, plural, strengthText, threatText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
@@ -124,6 +128,8 @@ export const SECTIONS = [
   ['resource', 'Resources', 'gold'],
   ['land', 'Land and sea', 'land'],
   ['natural', 'Natural wonders', 'land'],
+  ['volcano', 'Volcanoes', 'land'],
+  ['disaster', 'Natural disasters', 'storm'],
   ['government', 'Governments', 'country'],
   ['policy', 'Policies', 'news'],
   ['belief', 'Beliefs', 'culture'],
@@ -536,6 +542,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'disasters',
+    'Natural disasters',
+    [
+      'Rivers flood, volcanoes erupt, rains fail and storms come in from the sea. You are always warned at least a turn ahead, if you can see the place. The land in danger is marked on the map, and tapping it tells you what is coming.',
+      'Move units away, or into a city, where they are safe. A disaster never destroys a unit or takes a city. A Worker can rebuild a wrecked improvement in half the usual time.',
+      `Floods and ash often leave richer soil, for good: each time +1 food, up to +${RICHEST_SOIL}. So land beside a river or a volcano is a risk that can pay off.`,
+      'Levees keep a city and its land safe from floods, but then the river leaves no richer soil there either. An Aqueduct keeps a city’s fields green in a drought.',
+      'Where disasters come is pure chance and the same for everyone. After one, the land around it stays quiet for a while. Whoever makes a match can switch them off.',
+    ],
+  ],
+  [
     'winning',
     'Winning the match',
     [
@@ -759,7 +776,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Gives', effect],
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
-        ['Where', d.coastal && 'Cities beside water'],
+        ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
@@ -896,7 +913,41 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [
         ['Gives', yieldText(d.yields)],
         ['Entering', d.on === 'coast' ? 'Ships can cross it' : 'Nobody can enter'],
+        ...(FIERY_WONDERS.includes(id) ? [['Beware', 'It can erupt'] as const] : []),
       ],
+      links: FIERY_WONDERS.includes(id) ? [['What it can do', ['disaster:eruption', 'guide:disasters']]] : [],
+      sources: [d.source],
+    });
+  for (const [id, d] of listOf(VOLCANOES))
+    add({
+      id: `volcano:${id}`,
+      name: d.name,
+      brief: 'A mountain that can erupt',
+      body: story(d),
+      facts: [['Entering', 'Nobody can enter']],
+      links: [['What it can do', ['disaster:eruption', 'guide:disasters']]],
+      sources: [d.source],
+    });
+  for (const [id, d] of listOf(DISASTERS))
+    add({
+      id: `disaster:${id}`,
+      name: d.name,
+      brief: threatText(id),
+      body: story(d),
+      facts: known([
+        ['Warning', plural(d.warning, 'turn')],
+        ['Harm', threatText(id)],
+        ['Afterwards', d.soil > 0 && 'Often leaves richer soil'],
+      ]),
+      links: some([
+        [
+          'Kept away by',
+          listOf(BUILDINGS)
+            .filter(([, o]) => o.guards === id)
+            .map(([o]) => `building:${o}` as const),
+        ],
+        ['How it works', ['guide:disasters']],
+      ]),
       sources: [d.source],
     });
   for (const [id, d] of listOf(TOWNS))
