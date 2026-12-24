@@ -794,6 +794,6 @@ export const TECH_IDS = Object.keys(TECHS) as TechId[];
 export const techDef = (id: TechId): Omit<TechDef, 'needs'> & { needs: readonly TechId[] } => TECHS[id];
 
 /** Research cost by era at Standard speed. */
-export const TECH_COST_BY_ERA = [22, 50, 95, 215, 440, 1000, 1800, 2900, 4600] as const;
+export const TECH_COST_BY_ERA = [25, 58, 112, 258, 550, 1290, 2370, 3850, 6100] as const;
 export const techCost = (id: TechId): number => TECH_COST_BY_ERA[TECHS[id].era]!;
 export const STARTING_TECHS: readonly TechId[] = ['agriculture'];

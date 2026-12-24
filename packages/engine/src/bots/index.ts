@@ -13,6 +13,7 @@ import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
+import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
 import { chooseProduction, wantedCities } from './production.ts';
@@ -44,6 +45,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     manageCities(m, started);
     runCountry(m, started);
+    chooseAim(m);
   }
 
   m.target = chooseTarget(m);

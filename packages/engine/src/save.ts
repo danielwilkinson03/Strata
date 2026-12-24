@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -166,8 +166,18 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       plan: { ...p.plan, join: {}, laws: {} },
     })),
   }),
+  // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
+  // have counts when the next turn ends.
+  13: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, honours: [] },
+      feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
+  }),
   // Natural disasters. A match begun without them stays without.
-  13: (old) => ({ ...old, disasters: null }),
+  14: (old) => ({ ...old, disasters: null }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */
