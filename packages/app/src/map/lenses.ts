@@ -145,6 +145,7 @@ function trade(view: View): Drawn {
     const chosen = options.find((o) => o.city.id === from.own!.trade);
     if (chosen) {
       sends.push(from);
+      partners.set(chosen.city.id, chosen.city);
       lines.push({ from: from.at, to: chosen.city.at, running: true });
       continue;
     }
@@ -157,6 +158,7 @@ function trade(view: View): Drawn {
   }
   for (const c of sends) around(c, 'route');
   for (const c of waits) around(c, 'open');
+  // A city of one's own that also sends a route keeps the colour for that.
   for (const c of partners.values()) around(c, 'partner');
   return { tiles, lines, labels: [...labels].map(([at, text]) => ({ at, text })) };
 }

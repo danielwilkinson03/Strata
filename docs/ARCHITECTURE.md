@@ -78,6 +78,12 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
 
+### Map views and marks
+- `lenses.ts` works out what each map view colours, from the player's own view alone. The shader `LENS` in `glsl.ts` greys out the rest and tints the ground and what stands on it. To add a view, add it there and to `VIEWS` in `screens/game/MapViews.tsx`. Every colour needs a name in its key.
+- "City places" asks the same question as the bots' settlers (`siteValues`). "Danger" takes enemies to know what the player knows, because their technologies are secret.
+- Marks are in `engine/src/pins.ts`, and saved with the match. No rule and no bot may read them. A mark is a message and not a move, so the allies it is meant for see it at once, like chat. It holds only what its author typed, may lie on land they have never seen, and says nothing about that land.
+- An ally stops seeing a mark when the alliance ends, and nobody is told whom else it was shown to. The app hides the marks of a player who is muted in the chat.
+
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.

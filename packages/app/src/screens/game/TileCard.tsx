@@ -34,9 +34,11 @@ function Pins({ view, pins, at, locked, open }: Omit<Parameters<typeof TileCard>
         </p>
       ))}
       {!locked && (
-        <button type="button" className="line" onClick={() => open({ at: 'pin', tile: at })}>
-          {mine ? 'Change your mark' : 'Put a mark here'}
-        </button>
+        <div className="actions">
+          <button type="button" onClick={() => open({ at: 'pin', tile: at })}>
+            {mine ? 'Change your mark' : 'Put a mark here'}
+          </button>
+        </div>
       )}
     </>
   );

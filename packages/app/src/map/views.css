@@ -80,3 +80,8 @@
   display: block;
   margin-top: 14px;
 }
+
+.list > section + .note,
+.pinnote ~ .note {
+  margin-top: 12px;
+}
