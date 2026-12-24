@@ -875,6 +875,9 @@ nav.pair button {
   border: 1px solid var(--gold);
   border-radius: 10px;
 }
+.age + .note {
+  margin-top: 12px;
+}
 .age[data-kind="steady"] {
   border-color: var(--line);
 }

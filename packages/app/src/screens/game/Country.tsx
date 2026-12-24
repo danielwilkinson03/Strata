@@ -75,7 +75,7 @@ export function Country({
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
               ['age', ageNeeds(view) ? 'Age !' : 'Age'],
-              ['score', `Score ${view.players[view.seat]!.score ?? 0}`],
+              ['score', 'Score'],
             ]}
           />
         </>

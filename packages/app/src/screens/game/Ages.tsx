@@ -45,8 +45,8 @@ export function Ages({ view, locked, send }: { view: View; locked: boolean; send
                 onClick={() => void send({ type: 'focus', focus: id, on: !on })}
               >
                 <strong>{FOCUSES[id].name}</strong>
-                <span>{FOCUSES[id].story}</span>
                 <em>{effectText(FOCUSES[id].effects(era))}</em>
+                <span>{FOCUSES[id].story}</span>
               </button>
             );
           })}
