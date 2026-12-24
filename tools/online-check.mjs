@@ -27,6 +27,8 @@ const game = spawn(
     '8788',
     '--var',
     'DEV_AUTH:1',
+    '--var',
+    'OWNER_EMAIL:ann@dev.invalid',
     '--persist-to',
     data,
   ],
@@ -59,6 +61,14 @@ try {
     await page.goto(`${web.resolvedUrls.local[0]}?test&as=${name.toLowerCase()}`);
     return page;
   };
+  const goOnline = async (page) => {
+    await page.getByRole('button', { name: /^Play with friends/ }).tap();
+    await page.getByRole('button', { name: 'Sign in with Google' }).tap();
+  };
+  const closeMatch = async (page) => {
+    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('button', { name: /^Close match/ }).tap();
+  };
   const turnIs = (page, n) => page.getByText(`Turn ${n}/`).waitFor();
   const endTurn = async (page) => {
     await page
@@ -72,25 +82,32 @@ try {
 
   const ann = await phone('Ann');
   await ann.getByRole('button', { name: /^Play with friends/ }).tap();
+  await ann.getByRole('button', { name: 'Sign in with Google' }).waitFor();
+  await ann.screenshot({ path: path('shots/11-sign-in.png') });
+  await ann.getByRole('button', { name: 'Sign in with Google' }).tap();
+  await ann.getByRole('button', { name: 'New match' }).tap();
   await ann.getByPlaceholder('Player').fill('Ann');
   await ann.getByRole('button', { name: /^Blitz/ }).tap();
   await ann.getByRole('button', { name: 'Create match' }).tap();
   const code = await ann.locator('.code').textContent();
 
   const ben = await phone('Ben');
+  await goOnline(ben);
+  await ben.getByText('Ask a friend who already plays').waitFor();
+  await ben.screenshot({ path: path('shots/12-stranger.png') });
   await ben.getByRole('button', { name: 'Join with a code' }).tap();
-  await ben.getByLabel('Match code').fill(code);
+  await ben.getByLabel('Match code').fill(`Join my Strata match with this code: ${code}\n\nGet the game`);
   await ben.getByPlaceholder('Player').fill('Ben');
   await ben.getByRole('button', { name: 'Join', exact: true }).tap();
   await ann.getByText('Ben').waitFor();
-  await ann.screenshot({ path: path('shots/11-lobby.png') });
+  await ann.screenshot({ path: path('shots/13-lobby.png') });
   await ann.getByRole('button', { name: 'Start match' }).tap();
   await Promise.all([turnIs(ann, 1), turnIs(ben, 1)]);
 
   await endTurn(ann);
   await ann.getByText('Waiting for Ben').waitFor();
   await ann.waitForTimeout(500);
-  await ann.screenshot({ path: path('shots/12-waiting.png') });
+  await ann.screenshot({ path: path('shots/14-waiting.png') });
   // After ending the turn everything can still be read, and nothing can be changed.
   await ann.locator('.research').tap();
   const usable = await ann.locator('.sheet .row:not(:disabled)').count();
@@ -108,10 +125,49 @@ try {
   await Promise.all([turnIs(ann, 3), turnIs(ben, 3)]);
 
   await ann.reload();
+  await ann.getByRole('button', { name: /^Play with friends/ }).tap();
+  await ann.getByRole('button', { name: /Ann, Ben/ }).waitFor();
+  await ann.screenshot({ path: path('shots/15-matches.png') });
   await ann.getByRole('button', { name: /Ann, Ben/ }).tap();
   await turnIs(ann, 3);
-  console.log('Two phones created, joined and played an online match, including a lost connection.');
+
+  // Ben leaves, so Ann no longer waits for him. Then he comes back.
+  await closeMatch(ben);
+  await ben.getByRole('button', { name: 'Leave match' }).tap();
+  await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
+  await ben.getByText('A bot is playing for you').waitFor();
+  // Another phone of his that still has the match open says so, and offers the way back.
+  const other = await phone('Ben');
+  await goOnline(other);
+  await other.getByRole('button', { name: /Ann, Ben/ }).tap();
+  await turnIs(other, 3);
+  await ben.reload();
+  await ben.getByRole('button', { name: /^Play with friends/ }).tap();
+  await ben.getByRole('button', { name: 'Leave match' }).tap();
+  await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
+  await other.getByText('You left this match').waitFor();
+  await other.waitForTimeout(400);
+  await other.screenshot({ path: path('shots/17-come-back.png') });
+  await endTurn(ann);
+  await turnIs(ann, 4);
+  await ben.getByRole('button', { name: /Ann, Ben/ }).tap();
+  await turnIs(ben, 4);
+
+  // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
+  await closeMatch(ann);
+  await ann.getByRole('button', { name: 'Friends list' }).tap();
+  await ann.getByText('Ben').first().waitFor();
+  await ann.getByRole('button', { name: 'Remove', exact: true }).tap();
+  await ann.screenshot({ path: path('shots/16-friends.png') });
+  await ann.getByRole('button', { name: 'Remove Ben' }).tap();
+  await ann.getByRole('button', { name: 'Let back in' }).waitFor();
+  await ben.getByText('You need a match code from a friend').waitFor();
+  console.log(
+    'Two phones created, joined and played an online match, including a lost connection, leaving, coming back and being removed.',
+  );
 } catch (error) {
+  const pages = browser?.contexts().flatMap((c) => c.pages()) ?? [];
+  for (const [i, page] of pages.entries()) await page.screenshot({ path: path(`shots/stuck-${i}.png`) });
   failed ??= error;
 } finally {
   await browser?.close();

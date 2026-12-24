@@ -1,4 +1,6 @@
 ext {
+    // Sign in with Google
+    rgcfaIncludeGoogle = true
     minSdkVersion = 26
     compileSdkVersion = 37
     targetSdkVersion = 37
