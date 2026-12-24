@@ -21,6 +21,15 @@ One language and one set of rules everywhere means the server, the bots and the 
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
+## Match nights and days away
+Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.ts` applies them.
+
+- `Room.arrange` fits a running match to who is here: it starts or ends a match night, lets bots cover everyone who left or has days away, and starts or stops the clock. Call it after any change to who takes part.
+- `Room.catchUp` applies whatever became due since the last request: a proposal that lapsed, days away that began or ended, and a turn that ran out. `nextWake` books the alarm for the first of these.
+- Starting a match night can only shorten the turn being played, and ending one leaves that turn as it is. So neither is a way to gain time.
+- A match night ends by itself when someone here has not agreed to it, when fewer than two real players are left, after a restored backup, or when someone misses 3 turns in a row, because they may have fallen asleep. A proposal lapses after an hour.
+- Days away belong to the player. `UserObject` keeps them, and the server passes them on to each match, which then acts on them by itself. Friends see until when a bot plays for someone, but never plans for later days.
+
 ## Lists and units that work alone
 - `queue.ts` holds what a city makes next. `followList` runs after everything else in the economy, so a list starts its next item exactly when a player could have chosen it by hand.
 - `Player.goal` is a technology to work towards. `study` in `turn/economy.ts` takes the cheapest step towards it each time something is learned.
@@ -49,6 +58,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 ## The world
 - `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
+- `world/places.ts` works out which rivers, ranges and deserts have names, and who found them first. Real places on the Earth map keep their own. A name tells who gave it, so a player who has not met the finder gets the place without its name. A new name is a plan until the turn ends.
+- `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
 - Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.

@@ -117,6 +117,7 @@ export const eraByYear = (year: number): number =>
 export function signFor(t: ViewTile): Sign | null {
   if (t.dig) return 'dig';
   if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
+  if (t.find && !hasModel('improvements/ruins')) return 'works';
   if (t.n && !hasModel(`natural/${t.n}`)) return 'wonder';
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
@@ -136,7 +137,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
   // What people build never turns its back on the player.
   const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
-  const built = !!t.i || !!t.camp;
+  const built = !!t.i || !!t.camp || !!t.find;
   if (t.n) put(`natural/${t.n}`);
   const extra = extras.get(i);
   if (extra) put(extra);
@@ -185,8 +186,9 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   if (t.i) place(`improvements/${t.i}`, front);
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
   if (t.camp) put('improvements/raider-camp', 0, 0, front);
+  if (t.find && !t.i && !t.camp) put('improvements/ruins', 0, 0, front);
   // Loose stones and single trees keep open country from looking bare.
-  if (!t.f && !t.i && !t.n && !t.camp && colOf(view.grid, i) >= 0) {
+  if (!t.f && !t.n && !built && colOf(view.grid, i) >= 0) {
     const row = rowOf(view.grid, i);
     if (t.t !== 'ocean' && t.t !== 'coast' && t.t !== 'mountain') {
       const stones = t.h ? 5 : t.t === 'desert' || t.t === 'tundra' ? 3 : 1;

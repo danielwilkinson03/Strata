@@ -69,6 +69,12 @@ export const TIPS: readonly Tip[] = [
     done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'explore'),
   },
   {
+    id: 'find',
+    text: 'You can see an abandoned settlement. The first to get there finds knowledge, gold or a map, so send your Scout before someone else does.',
+    when: (m) => m.view.tiles.some((t) => t?.find),
+    done: (m) => m.view.you.events.some((e) => e.type === 'find'),
+  },
+  {
     id: 'end',
     text: 'All set. Everyone plays the same turn at once, and nothing moves until it ends. Check your plans first: an ended turn cannot be reopened.',
     hint: 'next',
@@ -100,6 +106,13 @@ export const TIPS: readonly Tip[] = [
     when: (m) =>
       m.view.you.society.policies.length === 0 && m.view.you.society.culture >= m.view.you.society.policyCost,
     done: (m) => m.view.you.society.goal !== null || m.view.you.society.policies.length > 0,
+  },
+  {
+    id: 'name',
+    text: 'You were the first to find a place, so your people gave it a name. Open More, then Discoveries, if you would like another one.',
+    hint: 'more',
+    when: (m) => m.view.turn > 2 && m.view.places.some((p) => p.options && p.options.length > 1),
+    done: (m) => Object.keys(m.view.you.plan.names).length > 0,
   },
   {
     id: 'person',

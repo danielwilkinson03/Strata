@@ -166,6 +166,24 @@ async function play(speed: SpeedId, port: number): Promise<string> {
         const { view } = seen.get(who)!;
         return view.players[view.seat]!.alive;
       });
+      const all = living.length === PLAYERS.length;
+      // Part of the match is a match night, which must survive the crashes like everything else.
+      if (all && (turn === every - 2 || turn === every * 3 + 2))
+        // Either of them can end it.
+        for (const who of turn < every ? PLAYERS : ['ben']) {
+          const change =
+            turn < every
+              ? { do: 'propose', minutes: 30 }
+              : { do: 'stop', night: (await look(who)).night?.id ?? '' };
+          const { status } = await server.ask(who, `matches/${id}/night`, {
+            id: `${who}-night-${turn}`,
+            change,
+          });
+          if (status !== 200) throw problem(`the match night was answered with ${status}`);
+          await refresh();
+        }
+      if (all && (seen.get('ann')!.night?.on ?? false) !== (turn >= every - 2 && turn < every * 3 + 2))
+        throw problem('the match night did not start or stop as agreed');
       const confirm = (who: string) =>
         act(who, { id: `${who}-turn-${turn}-done`, turn, action: { type: 'confirm' } });
 

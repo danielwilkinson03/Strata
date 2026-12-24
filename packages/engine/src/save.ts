@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -122,8 +122,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, queue: [] }]),
     ),
   }),
+  // Places get names when the next turn ends, because that needs chance. There are no abandoned settlements,
+  // because the land around some countries is already explored and around others it is not.
+  9: (old) => ({
+    ...old,
+    places: null,
+    finds: [],
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, names: {} } })),
+  }),
   // Roads and railways. There are none yet: traders and Workers start laying them from the next turn on.
-  9: (old) => old,
+  10: (old) => old,
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

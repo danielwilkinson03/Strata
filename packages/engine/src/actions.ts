@@ -67,6 +67,7 @@ import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { canDig } from './world/digs.ts';
 import { isTown } from './world/owners.ts';
+import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
@@ -237,6 +238,9 @@ export function parseAction(a: unknown): Action | null {
     case 'display':
       if (!isKey(TREASURES, a.treasure) || !(a.city === null || isId(a.city))) return null;
       return { type: 'display', treasure: a.treasure, city: a.city };
+    case 'name':
+      if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
+      return { type: 'name', place: a.place, name: a.name };
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -370,6 +374,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = planTalks(state, p, action);
       return error ? no(error) : OK;
     }
+    case 'name':
+      return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
