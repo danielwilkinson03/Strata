@@ -7,12 +7,27 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type Saved = Record<string, unknown> & { version: number };
 
 /** MIGRATIONS[n] turns a version n match into version n + 1. */
-export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {};
+export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
+  // Wonders, specialists and trade routes.
+  1: (old) => {
+    const cities = old.cities as Record<string, object>;
+    return {
+      ...old,
+      wonders: {},
+      cities: Object.fromEntries(
+        Object.entries(cities).map(([id, c]) => [
+          id,
+          { ...c, wonders: [], specialists: {}, trade: null, route: null },
+        ]),
+      ),
+    };
+  },
+};
 
 export const serialize = (state: GameState): string => JSON.stringify(state);
 

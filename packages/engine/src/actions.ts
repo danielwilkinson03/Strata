@@ -3,14 +3,17 @@
  * nothing is trusted: `parseAction` rebuilds each request from known parts, and `applyAction` checks it
  * against what that player may do and see. A rejected request changes nothing.
  */
+import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, terrainDef } from './content/terrain.ts';
 import { UNITS } from './content/units.ts';
+import { WONDERS } from './content/wonders.ts';
 import { disc, distance, inGrid } from './hex.ts';
-import { atWar, CITY_SPACING, canImprove, canMake, canResearch } from './rules.ts';
+import { atWar, CITY_SPACING, canImprove, canMake, canResearch, itemCost } from './rules.ts';
 import { planPath } from './turn/movement.ts';
-import type { Action, ActionError, ActionResult, GameState, Item, Order, Unit } from './types.ts';
+import type { Action, ActionError, ActionResult, City, GameState, Item, Order, Unit } from './types.ts';
 import { visibleTo } from './vision.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
@@ -50,7 +53,10 @@ export function parseAction(a: unknown): Action | null {
       if (a.item === null) return { type: 'produce', city: a.city, item: null };
       if (typeof a.item !== 'string') return null;
       const [kind, id, extra] = a.item.split(':');
-      const known = kind === 'unit' ? isKey(UNITS, id) : kind === 'building' && isKey(BUILDINGS, id);
+      const known =
+        (kind === 'unit' && isKey(UNITS, id)) ||
+        (kind === 'building' && isKey(BUILDINGS, id)) ||
+        (kind === 'wonder' && isKey(WONDERS, id));
       return known && extra === undefined ? { type: 'produce', city: a.city, item: a.item as Item } : null;
     }
     case 'order': {
@@ -59,6 +65,21 @@ export function parseAction(a: unknown): Action | null {
       const order = isRecord(a.order) ? parseOrder(a.order) : null;
       return order && { type: 'order', unit: a.unit, order };
     }
+    case 'buy':
+      return isId(a.city) && typeof a.on === 'boolean' ? { type: 'buy', city: a.city, on: a.on } : null;
+    case 'specialists': {
+      if (!isId(a.city) || !isRecord(a.jobs)) return null;
+      const jobs: Jobs = {};
+      for (const k of SPECIALIST_IDS) {
+        const n = Object.hasOwn(a.jobs, k) ? a.jobs[k] : 0;
+        if (!isCount(n)) return null;
+        if (n) jobs[k] = n;
+      }
+      return { type: 'specialists', city: a.city, jobs };
+    }
+    case 'trade':
+      if (!isId(a.city) || !(a.to === null || isId(a.to))) return null;
+      return { type: 'trade', city: a.city, to: a.to };
     case 'declare-war':
     case 'offer-peace':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
@@ -92,7 +113,38 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');
       if (action.item && !canMake(state, city, action.item)) return no('not-allowed');
+      if (city.making !== action.item) refund(state, city);
       city.making = action.item;
+      return OK;
+    }
+    case 'buy': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      if (!action.on) {
+        refund(state, city);
+        return OK;
+      }
+      if (city.paid || !city.making || !canMake(state, city, city.making)) return no('not-allowed');
+      const price = buyPrice(city.making, itemCost(city.making, state.speed), city.stock[city.making] ?? 0);
+      if (price === null) return no('not-allowed');
+      if (price > p.gold) return no('too-poor');
+      p.gold = Math.round((p.gold - price) * 10) / 10;
+      city.paid = price;
+      return OK;
+    }
+    case 'specialists': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      if (!jobsFit(city, action.jobs)) return no('not-allowed');
+      city.specialists = { ...action.jobs };
+      return OK;
+    }
+    case 'trade': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      const error = action.to && checkTrade(state, city, action.to);
+      if (error) return no(error);
+      city.trade = action.to;
       return OK;
     }
     case 'order': {
@@ -116,6 +168,26 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       return OK;
     }
   }
+}
+
+/** Gives back gold paid for an item that will not be finished this turn after all. */
+function refund(state: GameState, city: City): void {
+  const p = state.players[city.owner]!;
+  p.gold = Math.round((p.gold + (city.paid ?? 0)) * 10) / 10;
+  delete city.paid;
+}
+
+/** Judges the other city by what the player last saw of it, never by what is hidden. */
+function checkTrade(state: GameState, from: City, to: string): ActionError | null {
+  const p = state.players[from.owner]!;
+  const at = p.known.findIndex((k) => k && k.city?.id === to);
+  const seen = p.known[at];
+  if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
+  if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
+  if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
+  const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
+  const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
+  return used < routeLimit(p.techs, cities) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */

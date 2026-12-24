@@ -1,9 +1,11 @@
+import type { Happiness, Jobs } from './cities.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
+import type { WonderId } from './content/wonders.ts';
 import type { Grid } from './hex.ts';
 
 export const SEATS = 5;
@@ -44,6 +46,8 @@ export interface CityGlimpse {
   hp: number;
   maxHp: number;
   capital?: true;
+  /** Landmarks anyone who sees the city can see. Left out when there are none. */
+  wonders?: WonderId[];
 }
 
 export type Order =
@@ -64,7 +68,7 @@ export interface Unit {
   order: Order | null;
 }
 
-export type Item = `unit:${UnitTypeId}` | `building:${BuildingId}`;
+export type Item = `unit:${UnitTypeId}` | `building:${BuildingId}` | `wonder:${WonderId}`;
 
 export interface City {
   id: string;
@@ -80,6 +84,15 @@ export interface City {
   /** Production already put into each item. */
   stock: Partial<Record<Item, number>>;
   buildings: BuildingId[];
+  wonders: WonderId[];
+  /** Specialists the player asked for. `placeCitizens` works out how many there really are. */
+  specialists: Jobs;
+  /** City the player wants this one to trade with. */
+  trade: string | null;
+  /** City it is trading with. Follows `trade` when a turn ends, so nobody sees a plan early. */
+  route: string | null;
+  /** Gold already paid to finish the current item when this turn ends. */
+  paid?: number;
   capital?: true;
 }
 
@@ -113,6 +126,10 @@ export type GameEvent = { turn: number } & (
   | { type: 'broke'; unit: UnitTypeId }
   | { type: 'blocked'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
+  /** Everyone hears of a finished wonder. `seat` is null for a country not met yet. */
+  | { type: 'wonder'; wonder: WonderId; seat: number | null; city?: string; at?: number }
+  | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
+  | { type: 'trade-ended'; city: string; to: string; at: number }
   | { type: 'finished' }
 );
 
@@ -156,6 +173,8 @@ export interface GameState {
   players: Player[];
   units: Record<string, Unit>;
   cities: Record<string, City>;
+  /** Who finished each wonder first, and when. This never changes, even if the city falls. */
+  wonders: Partial<Record<WonderId, { seat: number; turn: number }>>;
   /** Pairs of seats at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   ending: Ending | null;
@@ -166,6 +185,9 @@ export type Action =
   | { type: 'research'; tech: TechId }
   | { type: 'produce'; city: string; item: Item | null }
   | { type: 'order'; unit: string; order: Order | null }
+  | { type: 'buy'; city: string; on: boolean }
+  | { type: 'specialists'; city: string; jobs: Jobs }
+  | { type: 'trade'; city: string; to: string | null }
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'confirm' };
@@ -180,6 +202,8 @@ export type ActionError =
   | 'not-allowed'
   | 'cannot-reach'
   | 'no-target'
+  | 'too-poor'
+  | 'no-routes'
   | 'at-peace';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
@@ -217,6 +241,21 @@ export interface ViewCity extends CityGlimpse {
     stock: Partial<Record<Item, number>>;
     buildings: BuildingId[];
     options: { item: Item; cost: number }[];
+    happiness: Happiness;
+    /** Jobs the city has, those the player asked for, and those filled right now. */
+    slots: Jobs;
+    chosen: Jobs;
+    specialists: Jobs;
+    /** Citizens with neither land nor a job. */
+    idle: number;
+    trade: string | null;
+    route: string | null;
+    /** Foreign routes that end here. */
+    incoming: number;
+    /** Gold to finish the current item this turn, or null if it cannot be bought. */
+    price: number | null;
+    /** Gold already paid for it. */
+    paid: number;
   };
 }
 export interface ViewPlayer {
@@ -254,7 +293,11 @@ export interface View {
     /** Cost of each technology you could study now. */
     choices: { tech: TechId; cost: number }[];
     plan: { declare: number[]; peace: number[] };
+    /** Trade routes planned, and how many are allowed. */
+    routes: { used: number; limit: number };
     events: GameEvent[];
   };
+  /** Wonders that exist. `seat` is left out for a country not met yet. */
+  wonders: { id: WonderId; turn: number; seat?: number }[];
   ending: Ending | null;
 }

@@ -1,4 +1,5 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
+import { cityDefence } from './cities.ts';
 import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { TECH_IDS, type TechId, techCost, techDef } from './content/techs.ts';
@@ -14,7 +15,8 @@ import {
   type Yields,
 } from './content/terrain.ts';
 import { UNIT_IDS, UNITS, type UnitDef } from './content/units.ts';
-import { distance, type Grid, neighbours } from './hex.ts';
+import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
+import { disc, distance, type Grid, neighbours } from './hex.ts';
 import type { City, GameState, Item, Player, Tile, Unit, ViewTile } from './types.ts';
 
 export const CITY_RADIUS = 3;
@@ -38,22 +40,27 @@ export const canResearch = (known: readonly TechId[], tech: TechId): boolean =>
 export const researchable = (known: readonly TechId[]): TechId[] =>
   TECH_IDS.filter((t) => canResearch(known, t));
 
-export function parseItem(item: Item): { unit?: keyof typeof UNITS; building?: keyof typeof BUILDINGS } {
+export function parseItem(item: Item): {
+  unit?: keyof typeof UNITS;
+  building?: keyof typeof BUILDINGS;
+  wonder?: WonderId;
+} {
   const [kind, id] = item.split(':');
   if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };
   if (kind === 'building' && Object.hasOwn(BUILDINGS, id!)) return { building: id as keyof typeof BUILDINGS };
+  if (kind === 'wonder' && Object.hasOwn(WONDERS, id!)) return { wonder: id as WonderId };
   return {};
 }
 export function itemCost(item: Item, speed: SpeedId): number {
-  const { unit, building } = parseItem(item);
-  return scaled(unit ? UNITS[unit].cost : BUILDINGS[building!].cost, speed);
+  const { unit, building, wonder } = parseItem(item);
+  return scaled(unit ? UNITS[unit].cost : wonder ? wonderCost(wonder) : BUILDINGS[building!].cost, speed);
 }
 
 const has = (techs: readonly TechId[], t: TechId | undefined): boolean => !t || techs.includes(t);
 
 export function canMake(state: GameState, city: City, item: Item): boolean {
   const techs = state.players[city.owner]!.techs;
-  const { unit, building } = parseItem(item);
+  const { unit, building, wonder } = parseItem(item);
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
   if (unit) {
     const def = UNITS[unit];
@@ -67,12 +74,19 @@ export function canMake(state: GameState, city: City, item: Item): boolean {
     if (def.needs && !(city.buildings as string[]).includes(def.needs)) return false;
     return !def.coastal || coastal();
   }
+  if (wonder) {
+    const { tech, near } = WONDERS[wonder];
+    if (state.wonders[wonder] || !has(techs, tech)) return false;
+    return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
+  }
   return false;
 }
 export const makeable = (state: GameState, city: City): Item[] =>
-  [...UNIT_IDS.map((u) => `unit:${u}` as const), ...BUILDING_IDS.map((b) => `building:${b}` as const)].filter(
-    (i) => canMake(state, city, i),
-  );
+  [
+    ...UNIT_IDS.map((u) => `unit:${u}` as const),
+    ...BUILDING_IDS.map((b) => `building:${b}` as const),
+    ...WONDER_IDS.map((w) => `wonder:${w}` as const),
+  ].filter((i) => canMake(state, city, i));
 
 /** Yields of one tile for a player with these technologies. */
 export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
@@ -190,8 +204,8 @@ export function stepsThisTurn(costs: readonly number[], moves: number): number {
 export const foodNeeded = (size: number, speed: SpeedId): number =>
   scaled(14 + 7 * (size - 1) + (size - 1) ** 1.6, speed);
 
-export const cityMaxHp = (city: Pick<City, 'buildings'>): number =>
-  100 + 3 * city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].defence ?? 0), 0);
+export const cityMaxHp = (state: Pick<GameState, 'cities'>, city: City): number =>
+  100 + 3 * cityDefence(state, city);
 
 export const isMilitary = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].kind === 'military';
 
@@ -202,7 +216,7 @@ export function scoreOf(state: GameState, p: Player): number {
   if (!p.alive) return 0;
   let score = p.techs.length * 4;
   for (const c of Object.values(state.cities))
-    if (c.owner === p.seat) score += 5 + c.size * 3 + c.buildings.length * 2;
+    if (c.owner === p.seat) score += 5 + c.size * 3 + c.buildings.length * 2 + c.wonders.length * 12;
   for (const t of state.tiles) if (t.o === p.seat) score += 1;
   return score;
 }

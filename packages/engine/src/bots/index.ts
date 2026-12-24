@@ -2,7 +2,6 @@
  * The bot player. It receives a View, exactly what a person in its seat would be sent, and returns the same
  * actions a person's app would send. It cannot reach the match itself, so it cannot cheat.
  */
-import { BUILDINGS } from '../content/buildings.ts';
 import { techDef } from '../content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
@@ -10,6 +9,7 @@ import { disc, distance, neighbours } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { CITY_SPACING, canImprove, enterCost, findPath, parseItem, tileYields } from '../rules.ts';
 import type { Action, Item, Order, View, ViewCity, ViewUnit } from '../types.ts';
+import { bestProject, manageCities } from './cities.ts';
 
 export type BotPlan = Action[];
 
@@ -83,11 +83,20 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     else if (p.unit) soldiers++;
   }
   const wantCities = Math.min(8, 3 + Math.floor(progress * 12));
+  // One wonder at a time, in the city best able to finish it.
+  let wonders = myCities.filter((c) => c.own!.making?.startsWith('wonder:')).length;
+  const strongest = Math.max(0, ...myCities.map((c) => c.own!.yields.production));
+  const started = new Map<string, Item>();
   for (const city of myCities) {
     if (city.own!.making) continue;
     const item = chooseItem(city);
-    if (item) plan.push({ type: 'produce', city: city.id, item });
+    if (!item) continue;
+    if (item.startsWith('wonder:')) wonders++;
+    started.set(city.id, item);
+    plan.push({ type: 'produce', city: city.id, item });
   }
+  // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
+  if (mode === 'play') plan.push(...manageCities(view, started));
 
   function chooseItem(city: ViewCity): Item | null {
     const options = city.own!.options;
@@ -130,13 +139,11 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
       return soldier.item;
     }
     const poor = view.you.income.gold < 1;
-    const building = options
-      .filter((o) => {
-        const { building: b } = parseItem(o.item);
-        return b && !(poor && BUILDINGS[b].upkeep > 0);
-      })
-      .sort((a, b) => a.cost - b.cost)[0];
-    return building?.item ?? (soldiers < wantArmy * 1.5 && !poor ? (soldier?.item ?? null) : null);
+    const project = bestProject(view, city, {
+      wonders: !wonders && !enemies.size && city.own!.yields.production >= strongest * 0.75,
+      upkeep: !poor,
+    });
+    return project ?? (soldiers < wantArmy * 1.5 && !poor ? (soldier?.item ?? null) : null);
   }
 
   // Settlers

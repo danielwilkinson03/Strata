@@ -7,6 +7,7 @@ import { resolveEconomy, resolveHealing } from './economy.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveRanged } from './ranged.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
+import { resolveTrade } from './trade.ts';
 
 /** How many turns of news each player keeps. */
 const NEWS_TURNS = 12;
@@ -23,6 +24,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveFounding(state, rng);
   resolveWork(state);
   checkEliminated(state);
+  resolveTrade(state);
   resolveEconomy(state, rng);
 
   const units = Object.values(state.units);
