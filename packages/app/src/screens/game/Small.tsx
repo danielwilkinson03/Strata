@@ -1,16 +1,22 @@
 import type { View } from '@strata/engine';
+import type { MatchUpdate } from '@strata/match';
+import { untilText } from '../../online/days.ts';
+import { NightChoice, type SetNight } from '../../online/Night.tsx';
 import { changeSettings } from '../../settings.ts';
+import { plural } from '../../text.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { Countdown } from './Countdown.tsx';
 import type { Panel, Place } from './shared.ts';
 import { undecided } from './undecided.ts';
 
 export function More({
-  view,
-  left,
+  match,
+  nights,
   onLeave,
   ...place
-}: Place & { view: View; left: string | null; onLeave: () => void }) {
+}: Place & { match: MatchUpdate; nights: boolean; onLeave: () => void }) {
+  const { view, night } = match;
   const row = (icon: IconName, name: string, about: string, go: () => void) => (
     <button type="button" className="row withicon" onClick={go}>
       <Icon name={icon} />
@@ -23,11 +29,34 @@ export function More({
   const to = (panel: Panel) => () => place.open(panel);
   return (
     <Sheet {...place} title="More">
-      {left && !view.ending && (
+      {match.deadline !== null && !view.ending && (
         <p className="lead">
-          {left} left in this turn. After that, a bot finishes it for anyone who has not ended it.
+          <Countdown deadline={match.deadline} /> left in this turn. After that, a bot finishes it for anyone
+          who has not ended it.
         </p>
       )}
+      {!view.ending && match.away.length > 0 && (
+        <p className="note">
+          {match.away
+            .map((seat) => {
+              const holiday = match.holidays.find((h) => h.seat === seat);
+              const { name } = view.players[seat]!;
+              return `A bot is playing for ${name}${holiday ? ` ${untilText(holiday.until)}` : ''}.`;
+            })
+            .join(' ')}
+        </p>
+      )}
+      {nights &&
+        row(
+          'night',
+          'Match night',
+          night?.on
+            ? `On, with ${plural(night.minutes, 'minute')} a turn`
+            : night
+              ? 'Waiting for everyone to agree'
+              : 'Short turns while you all play together',
+          to({ at: 'night' }),
+        )}
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row(
@@ -44,6 +73,22 @@ export function More({
       )}
       {row('settings', 'Settings', 'Text size, contrast, tips', to({ at: 'settings' }))}
       {row('leave', 'Close match', 'Your progress is saved. Come back any time', onLeave)}
+    </Sheet>
+  );
+}
+
+export function NightSheet({ match, onNight, ...place }: Place & { match: MatchUpdate; onNight: SetNight }) {
+  const { view, night } = match;
+  return (
+    <Sheet {...place} title="Match night">
+      <div className="night">
+        <NightChoice
+          night={night}
+          you={view.seat}
+          names={view.players.map((p) => p.name)}
+          onNight={onNight}
+        />
+      </div>
     </Sheet>
   );
 }

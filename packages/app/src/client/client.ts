@@ -1,5 +1,5 @@
 import type { Action, CivId, Difficulty, SpeedId, VictoryId, World } from '@strata/engine';
-import type { ChatNews, ChatRequest, RoomError, Summary, Update } from '@strata/match';
+import type { ChatNews, ChatRequest, Holiday, NightChange, RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
   RoomError | 'too-fast' | 'sign-in-needed' | 'not-invited' | 'update-needed' | 'server-error' | 'offline';
@@ -22,6 +22,12 @@ export interface Client {
   join(id: string, options: { name: string; civ: CivId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
   act(id: string, turn: number, action: Action): Promise<Reply>;
+  /**
+   * Proposes a match night, agrees to one, or turns it down or ends it. Only matches with friends have this.
+   */
+  night?(id: string, change: NightChange): Promise<Reply>;
+  /** Sets the days on which a bot plays for this player in all their matches, or clears them. */
+  holiday?(holiday: Holiday | null): Promise<Answer<{ holiday: Holiday | null }>>;
   /**
    * Calls back with every new state of the match until the returned function is called. `onRefused` hears
    * about problems that trying again will not fix.
@@ -66,7 +72,11 @@ export interface AlertChange extends Partial<Omit<Alerts, 'ready'>> {
 
 /** What only the real server offers: leaving matches, the friends list, and notifications. */
 export interface OnlineClient extends Client {
-  overview(): Promise<Answer<{ me: { member: boolean; owner: boolean }; matches: Summary[] }>>;
+  overview(): Promise<
+    Answer<{ me: { member: boolean; owner: boolean; holiday: Holiday | null }; matches: Summary[] }>
+  >;
+  night: NonNullable<Client['night']>;
+  holiday: NonNullable<Client['holiday']>;
   leave(id: string): Promise<Answer<object>>;
   /** Changes something if asked to, and returns how things are now. */
   alerts(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>>;
