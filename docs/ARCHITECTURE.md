@@ -60,6 +60,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `world/places.ts` works out which rivers, ranges and deserts have names, and who found them first. Real places on the Earth map keep their own. A name tells who gave it, so a player who has not met the finder gets the place without its name. A new name is a plan until the turn ends.
 - `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
+- `turn/disasters.ts` lets nature strike. `brewDisasters` picks the next disaster at the very end of a turn, so everyone gets the warning with the new turn, and `strikeDisasters` carries it out after all movement. Never let the choice of kind or place depend on who owns the land. Kinds, harm and pace are in `content/disasters.ts`, and `world/volcanoes.ts` turns a few mountains into volcanoes. `state.disasters` is null in a match without them.
+- A player hears only of disasters on tiles they can see, only about those tiles, and only of their own losses.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
 ## Drawing the map
@@ -68,6 +70,7 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
 - `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
+- `nature.ts`: smoke over volcanoes, the moment a disaster strikes, and the water and ash it leaves. Drought and rich soil come from the tiles, and water and ash from the player's own news. `land.ts` paints all four into one picture (`uWoes`).
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
 

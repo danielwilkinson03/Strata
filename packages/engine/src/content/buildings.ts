@@ -102,10 +102,10 @@ const DEFS = {
   },
   levees: {
     name: 'Levees',
-    cost: 80,
+    cost: 75,
     tech: 'irrigation',
     upkeep: 1,
-    yields: { food: 2 },
+    yields: { food: 3 },
     river: true,
     guards: 'flood',
   },
