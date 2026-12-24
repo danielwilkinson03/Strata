@@ -427,6 +427,7 @@ describe('bargains and the rules of a turn', () => {
       { type: 'horseman', owner: RAIDERS, at: CAMP + 1 },
       { type: 'worker', owner: 0, at: CAMP + 3 },
     ]);
+    delete state.units.u0;
     const goal = (order: Unit['order']) => {
       const s = deserialize(serialize(state));
       s.units.u3!.order = order;
