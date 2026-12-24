@@ -115,11 +115,21 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
   return idle;
 }
 
-/** Land a worker could still improve, as far as the bot cares about it. */
-export function jobsLeft(m: Mind): { at: number; what: ImprovementId; bonus: number }[] {
+interface Job {
+  at: number;
+  /** Null where there is something to dig up. */
+  what: ImprovementId | null;
+  bonus: number;
+}
+/** Work for workers, as far as the bot cares about it. */
+export function jobsLeft(m: Mind): Job[] {
   const { view } = m;
-  return view.tiles.flatMap((t, at) => {
-    if (!t || t.o !== view.seat || m.cityAt.has(at)) return [];
+  return view.tiles.flatMap((t, at): Job[] => {
+    if (!t || m.cityAt.has(at)) return [];
+    // Buried at home, or not far off in land that nobody owns.
+    if (t.dig && (t.o === view.seat || (t.o === undefined && nearHome(m, at, 8))))
+      return [{ at, what: null, bonus: 4 }];
+    if (t.o !== view.seat) return [];
     // A farm makes way when a later discovery reveals something more useful under it.
     const resource = t.r && resourceDef(t.r);
     if (t.i && !resource?.improvement) return [];
@@ -129,6 +139,8 @@ export function jobsLeft(m: Mind): { at: number; what: ImprovementId; bonus: num
     return [{ at, what, bonus }];
   });
 }
+const nearHome = (m: Mind, at: number, within: number): boolean =>
+  m.myCities.some((c) => distance(m.view.grid, c.at, at) <= within);
 const KINDS = Object.keys(IMPROVEMENTS) as ImprovementId[];
 
 export function commandWorkers(m: Mind, view: View = m.view): void {
@@ -137,7 +149,7 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
   const avoid = m.skill.teamwork ? m.perilous : undefined;
   const jobs = jobsLeft(m).filter((j) => !inDanger(m, j.at));
   for (const u of workers) {
-    if (u.order?.do === 'improve' && !inDanger(m, u.at)) continue;
+    if ((u.order?.do === 'improve' || u.order?.do === 'dig') && !inDanger(m, u.at)) continue;
     if (inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     const job = jobs
       .filter((j) => !m.claimed.has(j.at) && (!m.occupied.has(j.at) || j.at === u.at))
@@ -147,7 +159,7 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
       .find((j) => j.at === u.at || m.reach(u, j.at, avoid));
     if (!job) m.order(u, { do: 'wait' });
     else if (job.at === u.at) {
-      m.order(u, { do: 'improve', what: job.what });
+      m.order(u, job.what ? { do: 'improve', what: job.what } : { do: 'dig' });
       m.claimed.add(u.at);
     } else if (m.sneak(u, job.at)) m.claimed.add(job.at);
   }

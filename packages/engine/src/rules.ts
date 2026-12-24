@@ -60,11 +60,22 @@ export const canStudy = (p: Pick<Player, 'techs' | 'research' | 'progress'>, tec
 export const studyOptions = (p: Pick<Player, 'techs' | 'research' | 'progress'>): TechId[] =>
   TECH_IDS.filter((t) => canStudy(p, t));
 
-export function parseItem(item: Item): {
-  unit?: keyof typeof UNITS;
-  building?: keyof typeof BUILDINGS;
-  wonder?: WonderId;
-} {
+interface ParsedItem {
+  readonly unit?: keyof typeof UNITS;
+  readonly building?: keyof typeof BUILDINGS;
+  readonly wonder?: WonderId;
+}
+const parsed = new Map<Item, ParsedItem>();
+export function parseItem(item: Item): ParsedItem {
+  let out = parsed.get(item);
+  if (!out) {
+    out = readItem(item);
+    // Only real items are kept, so that made-up names sent by an app cannot fill the memory.
+    if (out.unit || out.building || out.wonder) parsed.set(item, out);
+  }
+  return out;
+}
+function readItem(item: Item): ParsedItem {
   const [kind, id] = item.split(':');
   if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };
   if (kind === 'building' && Object.hasOwn(BUILDINGS, id!)) return { building: id as keyof typeof BUILDINGS };
@@ -196,45 +207,63 @@ export interface PathQuery {
   ownCity?: (i: number) => boolean;
 }
 
+/** Workspace for `findPath`, kept because it runs hundreds of times a turn. `stamp` says which run wrote a tile. */
+const scratch = { run: 0, stamp: new Uint32Array(), best: new Int32Array(), back: new Int32Array() };
+
 /** Cheapest route from what the player knows. Unseen tiles count as open ground. Excludes the start. */
 export function findPath(q: PathQuery): number[] | null {
   if (q.from === q.to) return [];
-  const cost = (i: number): number | null => {
-    const tile = q.tile(i);
-    return tile ? enterCost(tile, q.mover, q.ownCity?.(i)) : 1;
-  };
-  if (cost(q.to) === null) return null;
-  const best = new Map([[q.from, 0]]);
-  const back = new Map<number, number>();
+  const { grid, mover } = q;
+  const goal = q.tile(q.to);
+  if (goal && enterCost(goal, mover, q.ownCity?.(q.to)) === null) return null;
+  const size = grid.width * grid.height;
+  if (scratch.stamp.length < size || scratch.run > 0xfffffff0)
+    Object.assign(scratch, {
+      run: 0,
+      stamp: new Uint32Array(size),
+      best: new Int32Array(size),
+      back: new Int32Array(size),
+    });
+  const { stamp, best, back } = scratch;
+  // Tiles marked `open` have a cost so far, and those marked `closed` are settled or can never be entered.
+  scratch.run += 2;
+  const open = scratch.run;
+  const closed = open + 1;
   const buckets: number[][] = [];
   const push = (i: number, f: number) => {
     buckets[f] ??= [];
     buckets[f].push(i);
   };
-  const closed = new Set<number>();
-  push(q.from, distance(q.grid, q.from, q.to));
+  stamp[q.from] = open;
+  best[q.from] = 0;
+  push(q.from, distance(grid, q.from, q.to));
   for (let f = 0; f < buckets.length; f++) {
     const bucket = buckets[f];
     if (!bucket) continue;
     while (bucket.length) {
       const at = bucket.pop()!;
-      if (closed.has(at)) continue;
-      closed.add(at);
+      if (stamp[at] === closed) continue;
+      stamp[at] = closed;
       if (at === q.to) {
         const path = [at];
-        for (let p = back.get(at)!; p !== q.from; p = back.get(p)!) path.push(p);
+        for (let p = back[at]!; p !== q.from; p = back[p]!) path.push(p);
         return path.reverse();
       }
-      const g = best.get(at)!;
-      for (const n of neighbours(q.grid, at)) {
-        if (closed.has(n) || (n !== q.to && q.blocked?.(n))) continue;
-        const c = cost(n);
-        if (c === null) continue;
-        const next = g + c + wadeCost(q.grid, at, n, q.tile(at), q.tile(n), q.mover);
-        if (next < (best.get(n) ?? Number.POSITIVE_INFINITY)) {
-          best.set(n, next);
-          back.set(n, at);
-          push(n, next + distance(q.grid, n, q.to));
+      const here = q.tile(at);
+      for (const n of neighbours(grid, at)) {
+        if (stamp[n] === closed) continue;
+        const tile = q.tile(n);
+        const cost = tile ? enterCost(tile, mover, q.ownCity?.(n)) : 1;
+        if (cost === null || (n !== q.to && q.blocked?.(n))) {
+          stamp[n] = closed;
+          continue;
+        }
+        const next = best[at]! + cost + wadeCost(grid, at, n, here, tile, mover);
+        if (stamp[n] !== open || next < best[n]!) {
+          stamp[n] = open;
+          best[n] = next;
+          back[n] = at;
+          push(n, next + distance(grid, n, q.to));
         }
       }
     }
@@ -261,7 +290,7 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
   scaled(12 + 9 * claimed ** 1.25, speed);
 
-export const cityMaxHp = (state: Pick<GameState, 'cities'>, city: City): number =>
+export const cityMaxHp = (state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number =>
   100 + 3 * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
@@ -288,7 +317,15 @@ export const unitsAt = (state: Pick<GameState, 'units'>, at: number): Unit[] =>
   Object.values(state.units).filter((u) => u.at === at);
 
 export function scoreParts(state: GameState, p: Player): ScoreParts {
-  const parts: ScoreParts = { technologies: 0, cities: 0, citizens: 0, buildings: 0, wonders: 0, land: 0 };
+  const parts: ScoreParts = {
+    technologies: 0,
+    cities: 0,
+    citizens: 0,
+    buildings: 0,
+    wonders: 0,
+    culture: 0,
+    land: 0,
+  };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
   for (const c of Object.values(state.cities)) {
@@ -298,6 +335,10 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
+  const { policies, beliefs, met } = p.society;
+  parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
+  // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
+  for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;
   for (const t of state.tiles) if (t.o === p.seat) parts.land += 1;
   return parts;
 }

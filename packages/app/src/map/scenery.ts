@@ -1,6 +1,7 @@
 /** Works out what stands on each tile: trees, fields, mines, houses and landmarks. */
 import { colOf, ERAS, rowOf, type View, type ViewCity, type ViewTile } from '@strata/engine';
 import { Color } from 'three';
+import type { Sign } from './art/index.ts';
 import { tilePoint } from './geometry.ts';
 import { type Copy, copyOf, hasModel } from './models.ts';
 import { coloursOf } from './owners.ts';
@@ -97,8 +98,9 @@ export const eraByYear = (year: number): number =>
     ERAS.findLastIndex((e) => e.year <= year),
   );
 
-/** What to mark with a sign because it has no model. */
-export function signFor(t: ViewTile): 'camp' | 'wonder' | 'works' | null {
+/** What to mark with a sign: a place to dig, or anything that has no model. */
+export function signFor(t: ViewTile): Sign | null {
+  if (t.dig) return 'dig';
   if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
   if (t.n && !hasModel(`natural/${t.n}`)) return 'wonder';
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;

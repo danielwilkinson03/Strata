@@ -121,6 +121,8 @@ try {
   const slow = [];
   let eras = 0;
   let wonders = 0;
+  let policies = 0;
+  const close = () => button('Close').last().tap();
   // A new era and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
@@ -140,6 +142,14 @@ try {
     if (await page.locator('.sheet').isVisible()) break;
     for (let i = 0; i < 6; i++) {
       const next = await page.locator('.next').textContent();
+      if (next === 'Choose a policy') {
+        await page.locator('.next').tap();
+        if (!policies++) await shot('36-policies');
+        await page.locator('.sheet .pick button.row').last().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.society.goal);
+        await close();
+        continue;
+      }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const city = (await view()).cities.filter((c) => c.own).length;
@@ -210,9 +220,9 @@ try {
   if (!eras) throw new Error('Reaching a new era was never celebrated');
   await celebrate();
   if (!wonders) throw new Error('No world wonder was finished');
+  if (!policies) throw new Error('No policy was ever offered');
 
   // Every screen that can be opened, each closed again before the next.
-  const close = () => button('Close').last().tap();
 
   // Run a city by hand: every tab, a purchase, a specialist and a trade route.
   const first = (await view()).cities.find((c) => c.own && Object.keys(c.own.slots).length);
@@ -302,6 +312,12 @@ try {
   // Even with the biggest text, nothing at the top may cover anything else.
   const [bar, pill] = await Promise.all(['.top', '.research'].map((s) => page.locator(s).boundingBox()));
   if (bar.y + bar.height > pill.y) throw new Error('The research button covers the top bar');
+  await page
+    .locator('.dock')
+    .getByRole('button', { name: /^Culture/ })
+    .tap();
+  await shot('24-culture-largest');
+  await close();
   await button('Country').tap();
   await shot('24-country-largest');
   await close();
@@ -320,6 +336,60 @@ try {
   await page.getByText('While you were away').waitFor();
   await shot('25-away');
   await button('Close').last().tap();
+  // A country further on, with great people to welcome and treasures to show.
+  await reopen(() => {
+    const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+    const state = JSON.parse(save.state);
+    const me = state.players[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    home.buildings.push('museum');
+    me.techs = [...new Set([...me.techs, 'philosophy', 'currency', 'scientific-method'])];
+    me.society.policies = ['corvee', 'scribes', 'coinage'];
+    me.society.active = me.society.chosen = ['corvee'];
+    me.society.faith = 60;
+    me.society.points = { scientist: 9, engineer: 3, merchant: 0, artist: 12, commander: 4.5 };
+    me.society.guests = [
+      { id: 'hokusai', use: null },
+      { id: 'archimedes', use: null },
+    ];
+    for (const id of ['hokusai', 'archimedes']) state.people[id] = { seat: 0, turn: 1 };
+    for (const id of ['rosetta-stone', 'antikythera-mechanism', 'dead-sea-scrolls'])
+      state.treasures[id] = { owner: 0, city: home.id };
+    state.treasures['lewis-chessmen'] = { owner: 0, city: null };
+    state.sites = state.sites.filter((x) => !state.treasures[x.treasure]);
+    localStorage.setItem(
+      'strata.practice.practice',
+      JSON.stringify({ ...save, state: JSON.stringify(state) }),
+    );
+  });
+  await page
+    .locator('.dock')
+    .getByRole('button', { name: /^Culture/ })
+    .tap();
+  await shot('37-rule');
+  await page.locator('.sheet summary').tap();
+  await shot('38-governments');
+  await page.getByRole('tab', { name: 'Beliefs' }).tap();
+  await page.locator('.sheet .pick button.row').first().tap();
+  await shot('39-beliefs');
+  await page.getByRole('tab', { name: /^People/ }).tap();
+  await shot('40-people');
+  await page
+    .getByRole('button', { name: /^Settle in a city/ })
+    .first()
+    .tap();
+  await page.locator('.sheet article .actions button').first().tap();
+  await page.getByText(/^Settles in/).waitFor();
+  await shot('41-settling');
+  await page.getByRole('tab', { name: 'Treasures' }).tap();
+  await page.locator('.sheet .pick button.row').first().tap();
+  await shot('42-treasures');
+  await page.getByRole('button', { name: 'About Lewis Chessmen' }).tap();
+  await shot('43-treasure-entry');
+  await page.keyboard.press('Escape');
+  await close();
+  while (await button('Close').first().isVisible()) await button('Close').first().tap();
+  await shot('44-dig-site');
   // Tapping land with nothing on it explains it.
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   const now = await view();

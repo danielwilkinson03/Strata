@@ -126,7 +126,16 @@ export class UserObject extends DurableObject<Env> {
     else void this.ctx.storage.setAlarm(at);
   }
 
-  override async alarm(): Promise<void> {
+  /** Only one look at a time. Two at once would both see the same news as due, and send it twice. */
+  override alarm(): Promise<void> {
+    this.looking ??= this.look().finally(() => {
+      this.looking = null;
+    });
+    return this.looking;
+  }
+  private looking: Promise<void> | null = null;
+
+  private async look(): Promise<void> {
     const now = Date.now();
     if ((this.read<number>('test') ?? Infinity) <= now) {
       this.ctx.storage.sql.exec("DELETE FROM choices WHERE key = 'test'");

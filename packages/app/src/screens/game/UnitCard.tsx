@@ -128,6 +128,11 @@ export function UnitCard(props: {
                 Found city
               </button>
             )}
+            {def.can?.includes('improve') && !!tile.dig && (
+              <button type="button" className="gold" disabled={locked} onClick={() => order({ do: 'dig' })}>
+                Dig for artifacts ({plural(tile.dig, 'turn')})
+              </button>
+            )}
             {jobs.map((k) => (
               <button
                 type="button"

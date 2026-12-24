@@ -16,6 +16,7 @@ import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
+import { runCountry } from './society.ts';
 
 export type BotPlan = Action[];
 
@@ -32,7 +33,10 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const idle = commandSettlers(m, sites);
   const started = chooseProduction(m, goodSites(sites), idle);
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
-  if (mode === 'play') manageCities(m, started);
+  if (mode === 'play') {
+    manageCities(m, started);
+    runCountry(m);
+  }
 
   m.target = chooseTarget(m);
   const homes = assignGuards(m);

@@ -73,10 +73,19 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
       .filter((o) => o.owner === u.owner && o !== u && o.order?.do !== 'move' && slotOf(o) === slotOf(u))
       .map((o) => o.at),
   );
+  const tiles = new Map<number, ReturnType<typeof knownTile>>();
+  const known = (i: number) => {
+    let t = tiles.get(i);
+    if (t === undefined) {
+      t = knownTile(state, u.owner, i);
+      tiles.set(i, t);
+    }
+    return t;
+  };
   const route = (blocked: (i: number) => boolean) =>
     findPath({
       grid: state.grid,
-      tile: (i) => knownTile(state, u.owner, i),
+      tile: known,
       mover: { def, techs: p.techs },
       from: u.at,
       to,

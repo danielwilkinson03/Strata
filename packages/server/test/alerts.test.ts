@@ -111,6 +111,17 @@ it('tells everyone about each new turn once, on their own phone', async () => {
   expect(sent).toHaveLength(4);
 });
 
+it('sends news once, even if two looks at it overlap', async () => {
+  await newMatch('zoe');
+  await deliver('zoe');
+  sent = [];
+  await runInDurableObject(user('zoe'), async (object, state) => {
+    state.storage.sql.exec("UPDATE watched SET next = 1, last = 0, about = ''");
+    await Promise.all([object.alarm!(), object.alarm!()]);
+  });
+  expect(to('zoe')).toHaveLength(1);
+});
+
 it('reminds only those who have not confirmed, and says nothing about what others did', async () => {
   const id = await newMatch('cat', 'dan');
   await deliver('cat', 'dan');

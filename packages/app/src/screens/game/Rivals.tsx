@@ -1,4 +1,4 @@
-import { CIVS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -62,6 +62,7 @@ export function Rivals({
                 </i>
               </div>
             )}
+            {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {p.offersPeace && p.atWar && p.alive && !offered && (
               <p data-tone="good">{p.name} offers you peace.</p>
             )}

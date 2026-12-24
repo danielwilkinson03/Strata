@@ -10,7 +10,7 @@ import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import type { Mind } from './mind.ts';
 
-const WEIGHT: Yields = { food: 1.6, production: 2, gold: 1.1, science: 1.7, culture: 0.9 };
+const WEIGHT: Yields = { food: 1.6, production: 2, gold: 1.1, science: 1.7, culture: 1.1 };
 /** What a point of score at the end is worth, next to a point of yield every turn. */
 const POINT = 6;
 
@@ -44,6 +44,8 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
       worth(m, b.yields) +
       worth(m, percentOf(city, b.percent)) +
       (b.happiness ?? 0) * happinessWorth(city) +
+      (b.faith ?? 0) * (m.view.you.society.beliefChoices.length ? 1.6 : 0.9) +
+      (b.displays ?? 0) * (m.view.you.society.storage.length ? 5 : 1.2) +
       (b.defence ?? 0) * defence +
       (b.xp ?? 0) * (m.atWar.size ? 0.25 : 0.1) * m.manner.army +
       (b.routes ?? 0) * route +

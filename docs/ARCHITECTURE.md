@@ -17,6 +17,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 3. When the last player confirms, `nextStep` names what is left: each bot's plan, then the end of the turn. Each step is saved whole before the next. `nextStep` works this out from the saved match alone, so after a crash the server carries on where it stopped. An alarm is booked beforehand to make sure it does.
 4. `resolveTurn` in `engine/src/turn/index.ts` lists what happens, in order. To add a system, add a file and call it there.
    How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
+   How a country is run (government, policies, beliefs, great people, treasures) is in `engine/src/society.ts` in the same way, and `engine/src/turn/society.ts` changes it as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
 ## Rules that keep it fair
@@ -27,6 +28,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 - `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
+- What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
+- Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - Live connections stay silent unless that player's own view changed.

@@ -77,6 +77,28 @@ export const TIPS: readonly Tip[] = [
     when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
   },
   {
+    id: 'policy',
+    text: 'Your people have enough culture for a policy. Policies help the whole country, and your government decides how many you can use at once.',
+    hint: 'society',
+    when: (m) =>
+      m.view.you.society.policies.length === 0 && m.view.you.society.culture >= m.view.you.society.policyCost,
+    done: (m) => m.view.you.society.goal !== null || m.view.you.society.policies.length > 0,
+  },
+  {
+    id: 'person',
+    text: 'A great person from history has come to you. Open Culture to decide how they help.',
+    hint: 'society',
+    when: (m) => m.view.you.society.guests.some((g) => !g.use),
+    done: (m) => m.view.you.society.guests.some((g) => g.use),
+  },
+  {
+    id: 'dig',
+    text: 'Your scholars know where real artifacts lie buried. Send a Worker to a marked tile to dig one up, and build a Museum to show it.',
+    hint: 'society',
+    when: (m) => m.view.tiles.some((t) => t?.dig),
+    done: (m) => mine(m).some((u) => u.order?.do === 'dig'),
+  },
+  {
     id: 'trade',
     text: 'You can open a trade route. Select a city, tap its mood, and then tap Trade to choose a partner.',
     when: ({ view }) =>

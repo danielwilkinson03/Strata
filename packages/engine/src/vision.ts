@@ -1,8 +1,9 @@
 import { UNITS } from './content/units.ts';
 import { disc, distance } from './hex.ts';
 import { cityMaxHp } from './rules.ts';
+import { digTurns } from './society.ts';
 import { sightOf } from './strength.ts';
-import type { City, CityGlimpse, GameState, TileMemory, Unit } from './types.ts';
+import type { City, CityGlimpse, GameState, Site, TileMemory, Unit } from './types.ts';
 import { isSeat, isTown, townOf } from './world/owners.ts';
 
 export const glimpse = (state: GameState, c: City): CityGlimpse => ({
@@ -54,6 +55,17 @@ export function seesUnit(state: GameState, seat: number, u: Unit, seen: Uint8Arr
   );
 }
 
+/** Tiles with something buried. The list is replaced whenever a site is dug up, so this can be kept with it. */
+const buriedAt = new WeakMap<readonly Site[], Set<number>>();
+function buried(sites: readonly Site[]): Set<number> {
+  let at = buriedAt.get(sites);
+  if (!at) {
+    at = new Set(sites.map((s) => s.at));
+    buriedAt.set(sites, at);
+  }
+  return at;
+}
+
 function remember(state: GameState, seat: number, i: number, cities: Map<number, City>): void {
   const t = state.tiles[i]!;
   const m: TileMemory = {};
@@ -64,7 +76,9 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;
-  state.players[seat]!.known[i] = m;
+  const { known } = state.players[seat]!;
+  if (state.sites && buried(state.sites).has(i)) m.s = (known[i] || undefined)?.s ?? digTurns(state.speed);
+  known[i] = m;
 }
 
 export const citiesByTile = (state: GameState): Map<number, City> =>

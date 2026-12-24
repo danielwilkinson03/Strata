@@ -1,5 +1,7 @@
 /** What to study next: what a discovery opens up for this country, and where it leads. */
 import { BUILDING_IDS, BUILDINGS } from '../content/buildings.ts';
+import { GOVERNMENT_IDS, GOVERNMENTS } from '../content/governments.ts';
+import { POLICIES, POLICY_IDS } from '../content/policies.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
 import {
   IMPROVEMENTS,
@@ -10,8 +12,10 @@ import {
 } from '../content/terrain.ts';
 import { UNIT_IDS, UNITS } from '../content/units.ts';
 import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
+import { DIG_TECH } from '../society.ts';
 import { worth } from './cities.ts';
 import type { Mind } from './mind.ts';
+import { countryValues } from './society.ts';
 
 const LATER = new Map<TechId, TechId[]>(
   TECH_IDS.map((t) => [t, TECH_IDS.filter((x) => techDef(x).needs.includes(t))]),
@@ -21,7 +25,7 @@ const punch = (id: (typeof UNIT_IDS)[number]): number =>
   Math.max(UNITS[id].strength, UNITS[id].ranged?.strength ?? 0);
 
 /** Rough value of knowing this, in points of yield a turn across the country. */
-export function techWorth(m: Mind, tech: TechId): number {
+export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countryValues>): number {
   const { view, manner } = m;
   const era = techDef(tech).era;
   const cities = Math.max(1, m.myCities.length);
@@ -66,6 +70,15 @@ export function techWorth(m: Mind, tech: TechId): number {
     if (def.tech === tech) v += 2 + spots('waiting') * 6;
     if (def.later?.tech === tech) v += spots('built') * worth(m, def.later.yields) * 0.6;
   }
+  // Culture learns only some policies, and only a few are in force at once.
+  for (const id of POLICY_IDS) if (POLICIES[id].tech === tech) v += price(POLICIES[id].effects) * 0.25;
+  for (const id of GOVERNMENT_IDS) {
+    const g = GOVERNMENTS[id];
+    if (g.tech !== tech) continue;
+    const more = Math.max(0, g.slots - GOVERNMENTS[view.you.society.government].slots);
+    v += price(g.effects) * 0.4 + more * cities * 2;
+  }
+  if (tech === DIG_TECH) v += 6 * scale;
   if (tech === 'sailing') v += 5;
   if (tech === 'currency' || tech === 'compass' || tech === 'economics') v += 6 * manner.trade * scale;
   // Every discovery adds to the score, and older ones are cheap.
@@ -76,9 +89,10 @@ const known = (m: Mind, tech: TechId | undefined): boolean => !tech || m.view.yo
 export function chooseResearch(m: Mind): void {
   const { you } = m.view;
   if (you.research || !you.choices.length) return;
+  const price = countryValues(m);
   const memo = new Map<TechId, number>();
   const value = (t: TechId, depth: number): number => {
-    const own = memo.get(t) ?? techWorth(m, t);
+    const own = memo.get(t) ?? techWorth(m, t, price);
     memo.set(t, own);
     if (!depth || !m.skill.foresight) return own;
     const next = LATER.get(t)!.filter((x) => !known(m, x));

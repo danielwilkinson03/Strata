@@ -1,6 +1,7 @@
 import { inRange, routeLimit, tradeRange } from '../cities.ts';
 import { tell } from '../combat.ts';
 import { atWar } from '../rules.ts';
+import { effectsOf } from '../society.ts';
 import type { City, GameState } from '../types.ts';
 
 /** War cuts routes at once, so traders do not keep reporting from an enemy city. */
@@ -19,7 +20,7 @@ export function resolveTrade(state: GameState): void {
   for (const p of state.players) {
     const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
     const range = tradeRange(p.techs);
-    let left = routeLimit(p.techs, cities);
+    let left = routeLimit(p.techs, cities, effectsOf(p.society, state.turn).routes);
     const open = (from: City, to: City | undefined): to is City =>
       !!to &&
       !!state.players[to.owner] &&

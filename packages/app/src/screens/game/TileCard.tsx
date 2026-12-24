@@ -71,6 +71,9 @@ export function TileCard(props: {
           {plural(tile.x, 'more turn')}.
         </p>
       )}
+      {!!tile.dig && (
+        <p>Something from the past lies buried here. A Worker can dig it up in {plural(tile.dig, 'turn')}.</p>
+      )}
       {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
       {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
