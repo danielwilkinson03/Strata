@@ -1,6 +1,13 @@
 import { seededRng, TURN_LIMIT_MS } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
-import { cleanName, IDLE_TURNS_BEFORE_PAUSE, type MatchUpdate, MemoryStore, Room } from '../src/index.ts';
+import {
+  ACTIONS_PER_TURN,
+  cleanName,
+  IDLE_TURNS_BEFORE_PAUSE,
+  type MatchUpdate,
+  MemoryStore,
+  Room,
+} from '../src/index.ts';
 
 const T0 = 1_000_000;
 
@@ -122,6 +129,31 @@ describe('turns', () => {
     room.advance();
     room.advance();
     expect(view(room, 'ann').turn).toBe(2);
+  });
+
+  it('saves nothing when it refuses, and limits how much one player can send in a turn', () => {
+    const { store, room } = setup(['ann', 'ben']);
+    for (let i = 1; i < ACTIONS_PER_TURN; i++) store.addAction(0, `earlier-${i}`, 1);
+    const before = new Map(store.data);
+    let saves = 0;
+    const write = store.write.bind(store);
+    store.write = (key, value) => {
+      saves++;
+      write(key, value);
+    };
+    expect(send(room, 'ann', { type: 'declare-war', seat: 0, on: true }).ok).toBe(false);
+    expect(saves).toBe(0);
+    expect(store.data).toEqual(before);
+
+    const plan = { type: 'research', tech: 'mining' };
+    expect(send(room, 'ann', plan).ok).toBe(true);
+    expect(send(room, 'ann', plan)).toEqual({ ok: false, error: 'too-many' });
+    // Nobody else is held up by it, and the turn can always be ended.
+    expect(send(room, 'ben', plan).ok).toBe(true);
+    expect(confirm(room, 'ann').ok).toBe(true);
+    confirm(room, 'ben');
+    room.advance();
+    expect(send(room, 'ann', { type: 'research', tech: 'pottery' }).ok).toBe(true);
   });
 
   it('applies a repeated request once, even after the turn has changed', () => {

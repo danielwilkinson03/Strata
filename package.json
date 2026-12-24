@@ -20,6 +20,7 @@
     "build": "npm run build -w @strata/app",
     "shots": "node tools/screenshots.mjs",
     "online-check": "node tools/online-check.mjs",
+    "long-check": "node tools/long-check.ts",
     "combat-check": "node tools/combat-check.ts",
     "talks-check": "node tools/talks-check.ts",
     "audio": "node tools/audio/build.ts",
