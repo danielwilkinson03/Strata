@@ -37,6 +37,9 @@ describe('hidden information', () => {
   it('does not change a view when anything out of sight changes', () => {
     const s = newMatch(5);
     playTo(s, 60);
+    // Deals the bots made: what a partner delivers, and an offer of their own, are the player's to see.
+    s.flows = [];
+    for (const p of s.players) p.proposals = {};
     const before = JSON.stringify(viewFor(s, 0));
     const view = viewFor(s, 0);
     const shown = new Set(view.units.map((u) => u.id));
