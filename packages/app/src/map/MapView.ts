@@ -1109,7 +1109,8 @@ export class MapView {
     const t = this.view!.tiles[a.unit.at];
     const sails = domainOf(a.unit.type) !== 'land';
     if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
-    return unitModel(a.unit.type);
+    const { owner } = a.unit;
+    return unitModel(a.unit.type, this.view!.players.find((p) => p.seat === owner)?.civ);
   }
   private readonly dyes = new Map<string, Color>();
   private dye(owner: number): [Color, Color] {

@@ -73,6 +73,8 @@ const wonders = params.get('wonders');
 if (wonders) home.wonders = wonders.split(',') as NonNullable<typeof home.wonders>;
 if (params.has('walls')) home.own?.buildings.push('walls');
 const unit = params.get('unit');
+const civ = params.get('civ');
+if (civ) Object.assign(view.players.find((p) => p.seat === view.units[0]!.owner)!, { civ });
 if (unit) {
   view.units = view.units.slice(0, 1);
   Object.assign(view.units[0]!, { type: unit, at: land[0]!.i, hp: 100, order: undefined });
