@@ -121,6 +121,106 @@ Each piece mostly owns its own files, so they rarely collide.
 | 15 ✓ | Balance | Hundreds of bot matches at every speed, tuned so no country or start has an edge |
 | 16 ✓ | Release check | Long online matches, a security review, battery and speed checks, a permanently signed Android build |
 
+## The second round: features Daniel chose
+
+On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
+
+### What Daniel decided
+
+| Question | Decision |
+| --- | --- |
+| Do rulers change? | Yes, a few times in a match, and their abilities change too. It does not have to match real lifespans. |
+| Who plays during a holiday? | A bot. There is no option for another person to take over. |
+| How long is a turn on a match night? | The players choose. It starts at 5 minutes. This is the one exception to the 12 hours. |
+| What are discoveries called? | Real landmarks and wonders keep their real names, and the discoverer gets the credit. |
+| How real is the Earth map? | True starting places are an option. A second option makes the power of countries realistic, from their place and history: ancient Rome dominates, and later the United States and China are superpowers. |
+| How should soldiers look? | Made in Blender, as realistic and detailed as reasonably possible, and changing realistically through the eras. |
+| How much vibration? | As much as possible without being annoying. |
+| What was turned down? | Teams, 2 to 8 countries, a weekly challenge, goods made in steps, a map maker, historical scenarios, and changing country every era. Do not build these. |
+
+### What Claude chose
+
+Daniel can change any of these.
+
+| Question | Choice |
+| --- | --- |
+| When do rulers change? | About three times, at moments known beforehand and the same for everyone, so luck gives nobody an edge. Successors are real people. |
+| How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. |
+| Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
+| Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
+| What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
+
+### Wave 4: can start now, side by side
+
+| # | Piece | What it delivers | Mostly touches | Waits for |
+| --- | --- | --- | --- | --- |
+| 17 | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
+| 18 | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
+| 19 | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
+| 20 | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
+| 21 | Match nights and holiday cover | A short turn timer for an evening together, and days on which a bot plays for someone | `packages/match`, `match-object`, `Lobby` | nothing |
+| 22 | Chat and quick reactions | Messages to everyone or to one player, reactions to news, mute and delete | new server and screen files | nothing |
+| 23 | Names and finds | Discoverers name rivers, ranges and deserts, and are credited for real landmarks. Finds for early explorers | `world/discovery.ts`, `mapgen.ts` | nothing |
+| 24 | Weather, seasons and night | Clouds, rain, snow and city lights after dark, with a switch | `packages/app/src/map` | nothing |
+| 25 | Soldiers in national dress | Blender models of soldiers for each part of the world, changing realistically through the eras. Delivered in sets. The special units of piece 17 are the last set | `art`, `map/models`, `formation.ts` | nothing |
+
+### Wave 5
+
+| # | Piece | What it delivers | Mostly touches | Waits for |
+| --- | --- | --- | --- | --- |
+| 26 | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
+| 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
+| 28 | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | new `deeds.ts`, `Research` | 18 |
+| 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
+| 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
+| 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
+| 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
+| 33 | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
+| 34 | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
+| 36 | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
+| 37 | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |
+
+### Wave 6
+
+| # | Piece | What it delivers | Mostly touches | Waits for |
+| --- | --- | --- | --- | --- |
+| 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
+| 38 | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | new `portraits`, `Talk`, `Rivals` | 20, 27 |
+| 39 | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | new `turn/ages.ts` | 28 |
+| 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
+| 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
+| 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
+| 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
+| 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
+| 45 | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
+| 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |
+| 47 | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
+
+### Wave 7
+
+| # | Piece | What it delivers | Mostly touches | Waits for |
+| --- | --- | --- | --- | --- |
+| 48 | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | new `turn/crises.ts` | 34, 39, 40 |
+| 49 | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
+| 50 | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | `cities.ts`, `content/renown.ts`, `turn/society.ts` | 39, 41 |
+| 51 | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
+
+### Wave 8: finishing
+
+| # | Piece | What it delivers | Mostly touches | Waits for |
+| --- | --- | --- | --- | --- |
+| 52 | Advisor | Suggestions with reasons for building, research and danger, from what the player can see | new `advisor.ts`, `packages/engine/src/bots` | all of waves 4 to 7 |
+| 53 | Second balance and release check | Balance, bots, tips, encyclopedia, long matches, speed and battery with everything switched on | everywhere | all others |
+
+### Extra rules for this round
+
+- Matches are being played while this is built. A new system must also work in a match that began without it, or stay off there. Test it with a save from before the change.
+- Every piece brings its bots, its encyclopedia page, its tips and its fairness tests. Piece 53 is not the place to catch up on them.
+- A piece that changes how a match plays runs `npm run balance` before merging, and one that changes the end of a turn or saving also runs `npm run long-check`.
+- Luck may add surprise, but must not decide a match: give everyone the same chances and, where it fits, a warning.
+- Pieces that change a rule in `CLAUDE.md` or `PRODUCT.md`, such as the 12 hours in piece 21, change it there in the same pull request.
+- New models and effects have to stay within the limits in `art/README.md`, and keep the map smooth on a Pixel 9 Pro.
+
 ## Rules for working side by side
 
 - Any new field in a saved match needs a new save version, a migration and a fixture. If two pieces both add one, the second to merge renumbers its own.
