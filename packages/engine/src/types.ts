@@ -3,6 +3,7 @@ import type { Happiness, Jobs } from './cities.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
+import type { DeedId } from './content/deeds.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { World } from './content/maps.ts';
 import type { MissionId } from './content/missions.ts';
@@ -19,10 +20,12 @@ import type { TownId } from './content/towns.ts';
 import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
+import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Grid } from './hex.ts';
 import type { PersonUse, Society } from './society.ts';
+import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Council } from './victory.ts';
 
 export const SEATS = 5;
@@ -276,6 +279,14 @@ export type GameEvent = { turn: number } & (
   | { type: 'pact-ended'; pact: Bond; seat: number }
   /** `ally` was attacked by `seat`, so this country is at war with them too. */
   | { type: 'ally-war'; ally: number; seat: number }
+  /** A city changed hands in a peace deal. Told to both sides. */
+  | { type: 'ceded'; city: string; from: number; to: number; at: number }
+  /** `by` declared war on `on`. Told to everyone else who has met both. */
+  | { type: 'attacked'; by: number; on: number; how: DeedId }
+  /** A promise ran its course or was broken. */
+  | { type: 'promise'; by: number; to: number; what: VowKey; kept: boolean }
+  | { type: 'embargo'; by: number; on: number; start: boolean }
+  | { type: 'statement'; by: number; on: number; say: Say }
   | { type: 'spy-new' }
   | { type: 'spy-home'; city: string }
   | {
@@ -320,6 +331,10 @@ export interface Plan {
   accept: Record<number, number>;
   /** Treaties to end. */
   leave: { seat: number; pact: Bond }[];
+  /** Public statements to make, by the seat they are about. */
+  words: Record<number, Say>;
+  /** Embargoes to start or lift, by seat. */
+  embargo: Record<number, boolean>;
   /** Gold set aside: offers made last turn that may be taken up, and what running deals cost this turn. */
   pledged: number;
   /** Who should lead the World Council, on a turn when it votes. */
@@ -419,6 +434,12 @@ export interface GameState {
   pacts: Pact[];
   /** Goods and gold that go from one country to another each turn. */
   flows: Flow[];
+  /** Promises in force. */
+  vows: Vow[];
+  /** What countries remember of each other, oldest first. */
+  deeds: Deed[];
+  embargoes: Embargo[];
+  statements: Statement[];
   council: Council;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
@@ -447,6 +468,8 @@ export type Action =
   | { type: 'propose'; seat: number; deal: Deal | null }
   | { type: 'accept'; seat: number; on: boolean }
   | { type: 'end-pact'; seat: number; pact: Bond; on: boolean }
+  | { type: 'embargo'; seat: number; on: boolean }
+  | { type: 'statement'; seat: number; say: Say | null }
   | { type: 'vote'; seat: number | null }
   | { type: 'spy'; spy: string; to: { city: string; mission: MissionId } | 'home' | null }
   | { type: 'government'; government: GovernmentId | null }
@@ -475,6 +498,7 @@ export type ActionError =
   | 'no-room'
   | 'all-explored'
   | 'at-peace'
+  | 'embargo'
   | 'treaty';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
@@ -576,12 +600,27 @@ export interface ViewPlayer {
   pacts?: { kind: Bond; until?: number }[];
   /** A deal they offer you, seen from their side. */
   proposal?: Deal;
+  /** What the cities in that offer are called. You may never have seen them. */
+  offered?: { id: string; name: string; size: number }[];
   /** The deal you offered them last turn. */
   sent?: Deal;
   /** What runs between you: `mine` is what you deliver. */
   flows?: { mine: boolean; gold?: number; resource?: ResourceId; until: number }[];
   /** How far they have come towards winning. */
   race?: Race;
+  /** How far they are trusted, from 0 to 100, judged by what you know. For yourself and those you have met. */
+  trust?: number;
+  /** What you know they have done, and what it still adds to or takes from their trust. */
+  deeds?: { to: number | null; what: DeedId; turn: number; points: number }[];
+  /** What they said in public about you and others you know. */
+  statements?: { on: number; say: Say; since: number; until: number }[];
+  /** Whom they refuse to trade with. */
+  embargoes?: number[];
+  /** Promises between you: `mine` are those you made. */
+  vows?: { mine: boolean; what: VowKey; until: number }[];
+  /** Good reasons you have to go to war with them, and what a war begun now would be remembered as. */
+  reasons?: Reason[];
+  warAs?: DeedId;
 }
 /** What everyone who has met a country can tell about its chances to win early. */
 export interface Race {
