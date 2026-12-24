@@ -97,6 +97,13 @@ export const eraByYear = (year: number): number =>
     ERAS.findLastIndex((e) => e.year <= year),
   );
 
+/** What to mark with a sign because it has no model. */
+export function signFor(t: ViewTile): 'camp' | 'wonder' | 'works' | null {
+  if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
+  if (t.n && !hasModel(`natural/${t.n}`)) return 'wonder';
+  return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
+}
+
 export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const t = view.tiles[i] as AnyTile | null;
   if (!t) return [];
@@ -174,6 +181,9 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     if (hasModel(model))
       out.push({ model, copy: copyOf({ x: at.x + x, y: at.y + y, turn, scale, main, trim }) });
   };
+  // Buildings of a later age look like the older ones until they have models.
+  const later = (model: string, x: number, y: number, scale: number) =>
+    hasModel(model) ? put(model, x, y, 0, scale) : put(`${style}/house-b`, x, y, 0, scale);
   const random = chance(c.at * 17 + 3);
   put('cities/square', 0, 0, 0);
   put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
@@ -213,19 +223,18 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
     // Old quarters stay while newer districts replace some of them.
     const modern = random();
     if (era >= 8 && modern < 0.6)
-      put(roll < 0.5 ? 'cities/future/tower-a' : 'cities/future/tower-b', x, y, 0, scale);
+      later(roll < 0.5 ? 'cities/future/tower-a' : 'cities/future/tower-b', x, y, scale);
     else if (era >= 7 && modern < 0.6)
-      put(i < 10 ? 'cities/modern/tower-a' : 'cities/modern/block-a', x, y, 0, scale);
+      later(i < 10 ? 'cities/modern/tower-a' : 'cities/modern/block-a', x, y, scale);
     else if (era >= 5 && modern < 0.6)
-      put(
+      later(
         i < 5 ? 'cities/modern/tower-b' : roll < 0.5 ? 'cities/modern/block-a' : 'cities/modern/block-b',
         x,
         y,
-        0,
         scale,
       );
     else if (era >= 4 && modern < 0.35)
-      put(roll < 0.4 ? 'cities/industrial/factory' : 'cities/industrial/terrace', x, y, 0, scale);
+      later(roll < 0.4 ? 'cities/industrial/factory' : 'cities/industrial/terrace', x, y, scale);
     else
       put(
         roll < 0.4 ? `${style}/house-a` : roll < 0.75 ? `${style}/house-b` : `${style}/house-c`,
