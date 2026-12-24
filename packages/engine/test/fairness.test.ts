@@ -232,6 +232,23 @@ describe('nothing is wasted or stuck', () => {
     expect(p.spareScience).toBe(0);
   });
 
+  it('spends plenty of spare science on the cheapest technologies, then asks for the next one', () => {
+    const { state } = arena([]);
+    act(state, 0, { type: 'research', tech: 'mining' });
+    state.players[0]!.spareScience = 200;
+    state.cities.a = city('a', 0, 1000);
+    endTurn(state);
+    const p = state.players[0]!;
+    const learned = p.events.filter((e) => e.type === 'learned').map((e) => e.tech);
+    expect(learned[0]).toBe('mining');
+    expect(learned.length).toBeGreaterThan(3);
+    expect(new Set(p.techs).size).toBe(p.techs.length);
+    expect(p.research).toBeNull();
+    const cheapest = Math.min(...viewFor(state, 0).you.choices.map((c) => c.cost));
+    expect(p.spareScience).toBeGreaterThanOrEqual(0);
+    expect(p.spareScience).toBeLessThan(cheapest);
+  });
+
   it('asks for new orders when a unit is blocked and gets nowhere', () => {
     const { state, unit } = arena([
       { type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: 1001 } },

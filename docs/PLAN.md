@@ -23,6 +23,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | What do rivers do? | Better farms, one extra move to cross until Engineering, and attacks across them are 20% weaker. |
 | What do raiders do? | They come from camps in unclaimed land, wreck farms and sack cities for gold, but never hold a city. They never take the settlers of a country with no city. |
 | How are towns won over? | Gifts of gold, or clearing raider camps nearby. Standing 25 makes a friend, and the best friend with at least 60 is its one ally. A tie changes nothing. When a town falls, everyone who knew it hears the news. |
+| More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
@@ -34,13 +35,16 @@ Rules engine, four speeds, bots, saved matches, server, first playable app, Andr
 
 Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
 
+## Done: piece 2, history and technology
+
+96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source. Pieces 3 and 4 give the newer technologies something to unlock.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Mostly touches |
 | --- | --- | --- | --- |
-| 2 | History and technology | The full technology tree, more countries and leaders, era stories, with a source for every fact | `engine/src/content/techs.ts`, `civs.ts`, `eras.ts` |
 | 3 | Cities and wonders | Real landmarks as wonders, more buildings, specialists, buying with gold, happiness, trade routes | `content/buildings.ts`, new `content/wonders.ts`, `turn/economy.ts` |
 | 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 ✓ | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
@@ -73,7 +77,7 @@ Each piece mostly owns its own files, so they rarely collide.
 - Build new screens from `packages/app/src/ui` (`Sheet`, `Icon`, `useBack`), and size text in `rem` so the text-size setting works.
 - The encyclopedia (`packages/app/src/guide/book.ts`) reads the content tables. A new kind of content, such as wonders, needs its own section there, and a new system needs a guide page and often a tip in `tips.ts`.
 - Keep `npm run check` passing, including the full-length matches.
-- The technology and era facts in the foundation are a placeholder spine without sources. Piece 2 must add them.
+- Every fact shown to players needs a source beside it, as in `content/techs.ts`. Write only what the source says.
 
 ## Accounts needed
 
