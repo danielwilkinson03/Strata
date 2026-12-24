@@ -234,7 +234,7 @@ describe('abilities', () => {
     state.players[0]!.civ = 'aztec';
     Object.assign(a, { making: 'unit:warrior', stock: { 'unit:warrior': 999 } });
     endTurn(state);
-    expect(Object.values(state.units).find((u) => u.type === 'warrior')!.xp).toBe(5);
+    expect(Object.values(state.units).find((u) => u.type === 'warrior')!.xp).toBe(10);
 
     const army = (type: UnitTypeId) => {
       const r = realm(

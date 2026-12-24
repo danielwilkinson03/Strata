@@ -135,14 +135,14 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Milpa Fields',
     story:
       'A milpa is a field, often newly cleared, where maize, beans and squash grow together. After about two years of crops it is left to rest for eight.',
-    effects: { land: [{ on: 'woods', yields: { food: 1 } }] },
+    effects: { land: [{ on: 'rainforest', yields: { food: 1, gold: 1 } }], growth: 10 },
     sources: wiki('Milpa'),
   },
   aztec: {
     name: 'Flower Wars',
     story:
       'From 1454 to 1519 the Aztec alliance fought “flower wars” against cities such as Tlaxcala, on a day and at a place agreed beforehand. Historians think training soldiers was one purpose.',
-    effects: { training: 5 },
+    effects: { training: 10 },
     prowess: { attack: 5 },
     sources: wiki('Flower_war'),
   },

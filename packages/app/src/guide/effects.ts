@@ -78,7 +78,7 @@ export function wonderEffects(id: WonderId): string {
 const LAND_NAMES: Record<LandKind, string> = {
   'worked-hills': 'a hill with a mine or other improvement',
   tundra: 'tundra',
-  woods: 'forest or rainforest',
+  rainforest: 'rainforest',
   'river-farms': 'a farm beside a river',
 };
 
