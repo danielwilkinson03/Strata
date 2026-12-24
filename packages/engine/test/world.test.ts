@@ -258,6 +258,9 @@ describe('independent towns', () => {
         at: 1002 + seat,
         hp: 100,
         order: { do: 'fortify' },
+        xp: 0,
+        perks: [],
+        pick: null,
       };
     }
     for (const p of state.players) p.gold = 500;
@@ -301,7 +304,17 @@ describe('independent towns', () => {
     state.players[0]!.gold = 50;
     for (let i = 0; i < 12; i++) {
       const id = `army${i}`;
-      state.units[id] = { id, type: 'warrior', owner: 0, at: 1300 + i, hp: 100, order: { do: 'fortify' } };
+      state.units[id] = {
+        id,
+        type: 'warrior',
+        owner: 0,
+        at: 1300 + i,
+        hp: 100,
+        order: { do: 'fortify' },
+        xp: 0,
+        perks: [],
+        pick: null,
+      };
     }
     expect(act(state, 0, gift(50)).ok).toBe(true);
     endTurn(state);
@@ -346,7 +359,17 @@ describe('independent towns', () => {
     endTurn(state);
     for (const u of Object.values(state.units)) if (u.owner === 101) delete state.units[u.id];
     state.cities.town!.hp = 1;
-    state.units.k = { id: 'k', type: 'tank', owner: 0, at: 1001, hp: 100, order: { do: 'move', to: 1000 } };
+    state.units.k = {
+      id: 'k',
+      type: 'tank',
+      owner: 0,
+      at: 1001,
+      hp: 100,
+      order: { do: 'move', to: 1000 },
+      xp: 0,
+      perks: [],
+      pick: null,
+    };
     endTurn(state);
     expect(state.cities.town!.owner).toBe(0);
     expect(viewFor(state, 0).towns).toEqual([]);

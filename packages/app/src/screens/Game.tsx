@@ -89,7 +89,8 @@ export function Game({ match, act, onLeave }: Props) {
         view.cities.some((c) => c.own && c.at === tile);
       if (!own) {
         const shoot = targets(view, mine).includes(tile);
-        void send({ type: 'order', unit: mine.id, order: { do: shoot ? 'shoot' : 'move', to: tile } });
+        const how = !shoot ? 'move' : UNITS[mine.type].nuke ? 'nuke' : 'shoot';
+        void send({ type: 'order', unit: mine.id, order: { do: how, to: tile } });
         return;
       }
     }
@@ -106,24 +107,37 @@ export function Game({ match, act, onLeave }: Props) {
     setSpot(here.length || tile === spot ? null : tile);
   };
 
+  const place = useRef<{ x: number; y: number; zoom: number; match: string } | null>(null);
+  const [mapless, setMapless] = useState(false);
   const top = useRef<HTMLButtonElement>(null);
   const bottom = useRef<HTMLElement>(null);
   const speed = useRef<HTMLParagraphElement>(null);
   const testing = useMemo(() => new URLSearchParams(location.search).has('test'), []);
   useEffect(() => {
-    const m = new MapView(
-      host.current!,
-      (tile) => tap.current(tile),
-      match.id,
-      testing ? 'test' : prefs.light ? 'light' : 'best',
-    );
+    let m: MapView;
+    try {
+      m = new MapView(
+        host.current!,
+        (tile) => tap.current(tile),
+        match.id,
+        testing ? 'test' : prefs.light ? 'light' : 'best',
+      );
+      setMapless(false);
+    } catch (error) {
+      // Without a map a player can still read the news, choose what to build and end the turn.
+      console.warn('The map could not start', error);
+      host.current?.replaceChildren();
+      setMapless(true);
+      return;
+    }
     m.motion = !settings().calm && !testing;
     m.onSpeed = (text) => {
       if (speed.current) speed.current.textContent = text;
     };
     map.current = m;
-    // A fresh map has not been pointed at anything yet.
-    seenTurn.current = 0;
+    // A map that replaces another keeps looking at the same place. A fresh one has not been pointed anywhere.
+    if (place.current?.match === match.id) m.place = place.current;
+    else seenTurn.current = 0;
     if (testing)
       Object.assign(window, {
         strataTest: {
@@ -142,7 +156,9 @@ export function Game({ match, act, onLeave }: Props) {
     watcher.observe(bottom.current!);
     return () => {
       watcher.disconnect();
+      place.current = { ...m.place, match: match.id };
       m.destroy();
+      map.current = null;
     };
   }, [match.id, prefs.light, testing]);
   useEffect(() => {
@@ -398,6 +414,11 @@ export function Game({ match, act, onLeave }: Props) {
           )}
         </button>
 
+        {mapless && (
+          <p className="speed">
+            This phone could not start the 3D map. You can still play your turn. Reopening the app may help.
+          </p>
+        )}
         {prefs.speed && (
           <p className="speed" ref={speed}>
             Move the map to measure

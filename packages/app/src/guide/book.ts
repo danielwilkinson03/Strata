@@ -7,6 +7,7 @@ import {
   ALLY,
   BUILDINGS,
   BUY_RATE,
+  CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
@@ -35,11 +36,13 @@ import {
   techDef,
   terrainDef,
   UNITS,
+  UNITS_PER_SOURCE,
   type View,
   WONDERS,
   type WonderDef,
   type Yields,
 } from '@strata/engine';
+import { capital, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, wonderEffects } from './effects.ts';
 
@@ -87,6 +90,25 @@ const story = (def: object): readonly string[] =>
 const sources = (def: object): readonly string[] =>
   'sources' in def && Array.isArray(def.sources) ? def.sources : [];
 
+const ROLE_NAMES = {
+  city: 'cities',
+  civilian: 'civilians',
+  recon: 'scouts',
+  melee: 'foot soldiers',
+  spear: 'spears and pikes',
+  ranged: 'shooters',
+  siege: 'siege weapons',
+  mounted: 'mounted units',
+  armour: 'tanks',
+  antiair: 'anti-air units',
+  helicopter: 'helicopters',
+  ship: 'ships',
+  submarine: 'submarines',
+  carrier: 'carriers',
+  fighter: 'fighters',
+  bomber: 'bombers',
+  missile: 'missiles',
+};
 const HOURS = TURN_LIMIT_MS / 3_600_000;
 const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
   [
@@ -199,6 +221,34 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'You can only attack countries you are at war with. Send a unit onto an enemy to attack, or tap an enemy in range with a unit that shoots.',
       'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests and fortifying all help the defender.',
       'Units that shoot are not hit back, but are weak if someone reaches them. Units heal when they neither move nor fight, fastest inside a city.',
+      'After you order an attack, the unit’s card shows what will probably happen. You can cancel until you end your turn.',
+    ],
+  ],
+  [
+    'training',
+    'Experience and upgrades',
+    [
+      'Units gain experience by fighting. When one earns a promotion, open its card and choose what it learns. The promotion takes effect when the turn ends.',
+      'On your own land, a unit can be upgraded to a newer kind for gold. It keeps its experience.',
+      `Some units need a resource such as horses, iron or oil. Each improved source supports ${UNITS_PER_SOURCE} units. If you lose the source, those units fight at three quarters strength.`,
+    ],
+  ],
+  [
+    'sieges',
+    'Attacking cities',
+    [
+      'Siege weapons wear a city down, and then a soldier has to walk in to take it. Ships and aircraft can weaken a city but cannot take it.',
+      'A city with walls shoots at one enemy within 2 tiles every turn. With three enemy units at its gates, a city cannot repair itself.',
+      'Citizens cannot work land that an enemy stands on. Soldiers can also pillage enemy improvements for gold.',
+    ],
+  ],
+  [
+    'air',
+    'Aircraft and nuclear weapons',
+    [
+      `Aircraft strike from a city or a carrier and return. Up to ${CITY_AIR_SPACE} fit in a city. To move one, tap another base within its reach.`,
+      'Fighters on patrol and anti-air units meet enemy aircraft first. A plane that is shot down drops nothing.',
+      'A nuclear weapon is used once. It wrecks everything in its blast and leaves fallout for 10 turns. It cannot be aimed at a country you are at peace with, and every country that has met you hears that you used it.',
     ],
   ],
   [
@@ -316,20 +366,33 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ? 'Founds new cities'
         : d.can?.includes('improve')
           ? 'Improves the land'
-          : `Strength ${d.strength}${d.ranged ? `, shoots for ${d.ranged.strength}` : ''}`,
+          : capital(strengthText(id)),
       body: story(d),
       facts: known([
-        ['Strength', d.strength > 0 && `${d.strength}`],
+        ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
         ['Shooting', d.ranged && `${d.ranged.strength}, up to ${d.ranged.range} tiles`],
-        ['Moves', `${d.moves}`],
+        ['Nuclear', d.nuke && `Reaches ${d.nuke.range} tiles, blast of ${d.nuke.blast}`],
+        [
+          'Good against',
+          Object.entries(d.against ?? {})
+            .filter(([, n]) => n > 1)
+            .map(([k, n]) => `${ROLE_NAMES[k as keyof typeof ROLE_NAMES]} +${Math.round((n - 1) * 100)}%`)
+            .join(', '),
+        ],
+        ['Air defence', d.guardsAir && `${d.guardsAir.strength}, up to ${d.guardsAir.range} tiles`],
+        ['Carries', d.carries && `${d.carries} aircraft`],
+        ['Hidden', d.hidden && 'Until a rival is next to it or has sonar'],
+        ['Sonar', d.sonar && 'Finds submarines within 3 tiles'],
+        ['Moves', d.moves > 0 && `${d.moves}`],
         ['Sees', `${d.sight} ${d.sight === 1 ? 'tile' : 'tiles'}`],
         ['Cost', `${itemCost(`unit:${id}`, speed)} production`],
         ['Uses', d.population && `${d.population} citizen`],
-        ['Travels', d.domain === 'sea' && 'At sea'],
+        ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
         ['Borders', d.crossesBorders && 'May cross them in peacetime'],
       ]),
       links: some([
-        ['Needs', tech(d.tech)],
+        ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
+        ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
         ['Outdated by', tech(d.obsolete)],
       ]),
       sources: sources(d),

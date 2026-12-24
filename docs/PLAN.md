@@ -15,6 +15,11 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Several units attack one target | All hits land together. The strongest surviving attacker moves in. |
 | Two archers shoot each other | Both shots land, even if both units are lost. |
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
+| Scarce resources | Each improved source supports 3 units. A country that loses one keeps its units, but they fight at three quarters strength. |
+| Promotions and upgrades | Chosen during the turn, and they take effect as it ends, so rivals learn nothing early. |
+| Cities under attack | A city with walls shoots at one enemy within 2 tiles each turn. With 3 enemy units at its gates it cannot repair itself. Nobody can work land an enemy stands on. |
+| Aircraft | They strike from a city or carrier. Fighters on patrol and anti-air units meet them first, and a plane that is shot down drops nothing. |
+| Nuclear weapons | All launch at once, even if their base is hit the same turn. They never harm a country at peace with whoever launched. Everyone hears who used one. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
 | A player leaves a running match | A bot plays for them from that turn on, so nobody waits 12 hours for them. They can come back from the next turn. If everyone leaves, the match waits. |
 | Who may play online | Anyone who joins a match with its code is added to the friends list. Only Daniel can see the list or remove someone. |
@@ -53,7 +58,7 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Mostly touches |
 | --- | --- | --- | --- |
-| 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
+| 4 ✓ | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 ✓ | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
 | 6 ✓ | Look of the map | A 3D map with models made in Blender, movement and battle animation, turn replay. The remaining models are added in sets, following `art/README.md` | `packages/app/src/map`, `art` |
 | 7 ✓ | Screens and guidance | Technology, diplomacy, recap and score screens, in-game encyclopedia, tutorial, settings, accessibility. | `packages/app/src/screens`, `guide`, `ui` |
@@ -67,7 +72,7 @@ Each piece mostly owns its own files, so they rarely collide.
 | 10 | Government, culture and artifacts | Policies, great people, real artifacts and museums, beliefs | 2, 3 |
 | 11 | Diplomacy and victory | Treaties, alliances, trading, spies, and science, culture and diplomacy victories | 3, 10 |
 | 12 | Smarter bots | Difficulty levels, leader personalities, use of every new system | 3, 4, 5; repeated after 10 and 11 |
-| 13 | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
+| 13 ✓ | Backups | Encrypted copies kept away from the live server, a tested restore, health checks | 1 |
 | 14 | iPhone | A build that runs in the iPhone simulator, plus a home-screen web version for friends with iPhones | 1, 6, 7 |
 
 ## Wave 3: finishing

@@ -656,7 +656,26 @@ export class Land {
   }
 
   async load(): Promise<void> {
-    const [colour, shape] = await Promise.all([layers(colourPicture, true), layers(shapePicture, false)]);
+    // Without the pictures the land is drawn in plain colours, because a match must always be playable.
+    const get = (url: string, colour: boolean, plain: readonly number[]) =>
+      layers(url, colour)
+        .catch(() => layers(url, colour))
+        .catch((error) => {
+          console.warn('Ground pictures did not load', error);
+          const bytes = plain.flatMap((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]);
+          const t = new DataArrayTexture(new Uint8Array(bytes), 1, 1, plain.length);
+          if (colour) t.colorSpace = SRGBColorSpace;
+          t.needsUpdate = true;
+          return t;
+        });
+    const [colour, shape] = await Promise.all([
+      get(
+        colourPicture,
+        true,
+        [0x6f8f3f, 0xb39b57, 0xd9c08c, 0x8a8a6a, 0xe8eef2, 0x857c70, 0x5b6636, 0x6b5a40],
+      ),
+      get(shapePicture, false, new Array(8).fill(0x808080)),
+    ]);
     this.shared.uGroundColour.value = colour;
     this.shared.uGroundShape.value = shape;
   }
@@ -842,17 +861,12 @@ export class Land {
       const tile = i / size;
       const [col, row] = [tile % width, Math.floor(tile / width)];
       // A tile reaches two tiles beyond itself, because edges are blended and bent.
-      for (const [dx, dy] of [
-        [-2.5, -3],
-        [3, -3],
-        [-2.5, 3],
-        [3, 3],
-        [0, 0],
-      ] as const) {
-        const px = Math.floor((((col + dx) / width + 1) % 1) * PARTS_ACROSS);
-        const py = Math.floor(Math.max(0, Math.min(0.999, (row + 1 + dy) / (height + 1))) * PARTS_DOWN);
-        dirty.add(py * PARTS_ACROSS + px);
-      }
+      const left = Math.floor(((col - 2.5) / width) * PARTS_ACROSS);
+      const right = Math.floor(((col + 3) / width) * PARTS_ACROSS);
+      const top = Math.max(0, Math.floor(((row - 2) / (height + 1)) * PARTS_DOWN));
+      const bottom = Math.min(PARTS_DOWN - 1, Math.floor(((row + 4) / (height + 1)) * PARTS_DOWN));
+      for (let y = top; y <= bottom; y++)
+        for (let x = left; x <= right; x++) dirty.add(y * PARTS_ACROSS + ((x + PARTS_ACROSS) % PARTS_ACROSS));
     }
     if (dirty.size > PARTS_ACROSS * PARTS_DOWN * 0.6) return [{ x: 0, y: 0, w: 1, h: 1 }];
     const parts: Part[] = [];
