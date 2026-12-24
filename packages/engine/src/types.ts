@@ -269,7 +269,7 @@ export interface ScoreParts {
   citizens: number;
   buildings: number;
   wonders: number;
-  /** Policies, beliefs, great people and treasures on display. */
+  /** Policies, beliefs, great people and treasures. */
   culture: number;
   land: number;
 }

@@ -308,7 +308,8 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
   }
   const { policies, beliefs, met } = p.society;
   parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
-  for (const t of Object.values(state.treasures)) if (t.owner === p.seat && t.city) parts.culture += 4;
+  // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
+  for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;
   for (const t of state.tiles) if (t.o === p.seat) parts.land += 1;
   return parts;
 }

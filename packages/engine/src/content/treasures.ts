@@ -76,7 +76,8 @@ const DEFS = {
     name: 'Olmec Colossal Head',
     age: 'ancient',
     kind: 'artifact',
-    story: 'Seventeen of these basalt heads are known, some of them 3,000 years old. The largest stands 3.4 m tall, and the stone came from mountains as much as 150 km away.',
+    story:
+      'Seventeen of these basalt heads are known, some of them 3,000 years old. The largest stands 3.4 m tall, and the stone came from mountains as much as 150 km away.',
     sources: wiki('Olmec_colossal_heads'),
   },
   'cyrus-cylinder': {

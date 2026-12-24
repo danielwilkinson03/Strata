@@ -54,6 +54,10 @@ describe('hidden information', () => {
         p.events = [{ turn: 1, type: 'covered' }];
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
+    for (const p of s.players)
+      if (p.seat !== 0)
+        Object.assign(p.society, { culture: 9999, faith: 9999, next: 'republic', goal: 'coinage', met: 9 });
+    s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
     s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
     for (const c of s.camps) c.ready = 1;
@@ -70,7 +74,11 @@ describe('hidden information', () => {
     for (const u of v.units)
       if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
-    for (const p of v.players) if (!p.met) expect(p.score).toBeUndefined();
+    for (const p of v.players)
+      if (!p.met) {
+        expect(p.score).toBeUndefined();
+        expect(p.government).toBeUndefined();
+      }
     v.tiles.forEach((t) => {
       if (t && t.o !== 0) expect(t.c ?? t.w).toBeUndefined();
     });
@@ -96,7 +104,7 @@ describe('hidden information', () => {
     for (const p of v.players)
       expect(
         Object.keys(p)
-          .filter((k) => k !== 'score')
+          .filter((k) => k !== 'score' && k !== 'government')
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
   });
