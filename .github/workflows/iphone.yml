@@ -91,7 +91,8 @@ jobs:
         run: |
           mkdir -p shots
           find "$HOME/.maestro/tests" . -name 'iphone-*.png' -not -path './shots/*' -not -path './node_modules/*' -exec cp {} shots/ \;
-          xcrun simctl io "$PHONE" screenshot shots/last.png
+          # With the real settings, the last screen can be a page of Google's that names people. Everyone can see these.
+          if [ -z "$ONLINE" ]; then xcrun simctl io "$PHONE" screenshot shots/last.png; fi
           test -f shots/iphone-1-home.png
       - name: Show what went wrong
         # In the log itself, because Claude can read the log but cannot download the pictures.
@@ -100,6 +101,7 @@ jobs:
           xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
             '(eventMessage CONTAINS[c] "WebContent" OR eventMessage CONTAINS[c] "WebProcess") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive")' | tail -40 || true
           ls -t "$HOME/Library/Logs/DiagnosticReports" | head -5 || true
+          test -f shots/last.png || exit 0
           sips -Z 900 -s format jpeg -s formatOptions 50 shots/last.png --out "$RUNNER_TEMP/last.jpg" > /dev/null
           echo "PICTURE last.jpg"; xxd -p "$RUNNER_TEMP/last.jpg"; echo "END PICTURE"
       - uses: actions/upload-artifact@v7

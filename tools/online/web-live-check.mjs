@@ -36,10 +36,10 @@ try {
   try {
     await page.getByRole('textbox', { name: 'Email or phone' }).waitFor({ timeout: 30_000 });
   } catch {
-    // Google may name whoever runs the project, and this log is public.
-    const text = (await page.locator('body').innerText()).replace(/\S+@\S+/g, '(email)');
-    const said = text.replace(/\s+/g, ' ').slice(0, 600);
-    throw new Error(`Google's page (${new URL(page.url()).pathname}) says: ${said}`);
+    // Only Google's own error code is repeated. The rest of its page may name people, and this log is public.
+    const text = await page.locator('body').innerText();
+    const code = /Error \d{3}: [a-z_]+/.exec(text)?.[0] ?? 'no error code';
+    throw new Error(`Google's page did not ask for an email address (${code})`);
   }
   console.log('"Sign in with Google" opens Google\'s own page.');
 } finally {
