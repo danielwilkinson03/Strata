@@ -334,6 +334,17 @@ def skin(name, z, colour, rough=0.92, layers=None, steep=(0.62, 0.42), grain=1.0
     return m
 
 
+def towards(o, way):
+    """Makes every face look this way. The map does not draw the back of a sheet."""
+    way = kit.V(way)
+    o.data.update()
+    wrong = [p.index for p in o.data.polygons if p.normal.dot(way) < 0]
+    for i in wrong:
+        o.data.polygons[i].flip()
+    o.data.update()
+    return o
+
+
 def ground(z, mat, triangles, cells_=150, low=-0.42):
     """The shape itself. Parts deeper than `low` are left out, because the land hides them."""
     pick = np.linspace(-REACH * 0.985, REACH * 0.985, cells_ + 1)
@@ -351,7 +362,7 @@ def ground(z, mat, triangles, cells_=150, low=-0.42):
                 faces.append(four)
     used = sorted({k for f in faces for k in f})
     new = {k: i for i, k in enumerate(used)}
-    o = kit.custom([tuple(verts[k]) for k in used], [tuple(new[k] for k in f) for f in faces], mat, smooth=True)
+    o = towards(kit.custom([tuple(verts[k]) for k in used], [tuple(new[k] for k in f) for f in faces], mat, smooth=True), (0, 0, 1))
     d = o.modifiers.new("fewer", "DECIMATE")
     d.ratio = min(1.0, triangles / (len(faces) * 2))
     d.use_collapse_triangulate = True

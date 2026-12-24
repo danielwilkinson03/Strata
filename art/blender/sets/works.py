@@ -5,6 +5,7 @@ import random
 import materials as M
 from city_mediterranean import gable, opening
 from kit import ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
+from relief import towards
 
 
 def thin(o, share):
@@ -12,6 +13,30 @@ def thin(o, share):
     d = o.modifiers.new("fewer", "DECIMATE")
     d.ratio = share
     return o
+
+
+def floor(rx, ry, at, mat, z=0.1, seed=0, around=16):
+    """Bare ground with corners inside as well as on its rim, so that it bends with the land. The rim dips under."""
+    x0, y0 = at
+    verts, faces = [(x0, y0, z)], []
+    for share, h in ((0.36, z), (0.7, z), (0.95, z * 0.8), (1.04, -0.25)):
+        for k in range(around):
+            a = k / around * math.tau
+            r = share * (1 + 0.05 * math.sin(k * 2.3 + seed) + 0.04 * math.cos(k * 1.3))
+            verts.append((x0 + math.cos(a) * rx * r, y0 + math.sin(a) * ry * r, h))
+    for k in range(around):
+        j = (k + 1) % around
+        faces.append((0, 1 + k, 1 + j))
+        for ring in range(3):
+            b = 1 + ring * around
+            faces.append((b + k, b + around + k, b + around + j, b + j))
+    return towards(custom(verts, faces, mat, smooth=True), (0, 0, 1))
+
+
+def gable_ends(w, d, z, rise, mat):
+    """The two walls under a pitched roof, as solid pieces: the map does not draw the back of a loose face."""
+    for x in (-w / 2 + 0.05, w / 2 - 0.05):
+        plate([(-d / 2, 0), (d / 2, 0), (0, rise)], 0.08, mat, at=(x, 0, z), across=(0, 1, 0), bevel=0)
 
 
 def post_fence(points, wood, high=0.5, rails=(0.2, 0.4)):
@@ -70,7 +95,8 @@ def pasture():
             box((0.1, 1.5, 1.5), (x, 0, 0.5), plank, bevel=0)
         for x in (-1.3, 0, 1.3):
             box((0.14, 0.14, 1.6), (x, -0.75, 0.55), wood, bevel=0)
-        gable(2.7, 1.6, 1.25, 0.75, mat=M.thatch(), end=plank)
+        gable(2.7, 1.6, 1.25, 0.75, mat=M.thatch())
+        gable_ends(2.7, 1.6, 1.25, 0.75, plank)
         box((1.1, 0.7, 0.5), (-0.6, 0.3, 0.2), hay, bevel=0)
     moved(g.parts, (-2.4, 2.9, 0), 16)
     lathe([(0.85, -0.2), (0.95, 0.45), (0.6, 1.1), (0, 1.6)], hay, sides=9, at=(1.0, 3.9, 0))
@@ -79,7 +105,7 @@ def pasture():
     brown, cream, black = (M.surface(f"coat {c}", c, 0.85, scale=4, vary=0.25, bump=0.2) for c in ("#8a5230", "#e6dccb", "#33291f"))
     beast(-3.1, -1.1, 40, brown, horns=True, size=1.35)
     beast(-1.4, -3.4, -70, cream, patch=black, horns=True, size=1.35)
-    beast(0.2, 0.7, 120, cream, patch=brown, horns=True, size=1.3)
+    beast(-4.2, 0.9, 200, cream, patch=brown, horns=True, size=1.3)
     beast(2.6, -1.0, 200, brown, 1.0, 0.72, neck=0.36, size=1.4)
     beast(4.0, 0.3, 150, black, 1.0, 0.72, neck=0.3, size=1.35)
     wool = M.surface("wool", "#ece6d8", 0.98, pattern="hammered", scale=8, vary=0.15, bump=0.8, wear=0)
@@ -94,7 +120,7 @@ def plantation():
     berries = M.surface("ripe fruit", "#c0432f", 0.7, pattern="plain", vary=0.3, wear=0)
     rnd = random.Random(5)
     # Curved rows on a raised bed each, like terraces round a slope.
-    for row in range(6):
+    for row in range(5):
         r = 3.6 + row * 1.45
         a0, a1 = (-0.36 - 0.02 * row, 0.36 + 0.02 * row)
         n = 5 + row // 2
@@ -118,7 +144,8 @@ def plantation():
     lime = M.plaster("#e9dcc0")
     with group() as house:
         box((2.6, 1.5, 1.7), (0, 0, 0.6), lime, bevel=0)
-        gable(2.6, 1.5, 1.45, 0.65, over=0.3, end=lime)
+        gable(2.6, 1.5, 1.45, 0.65, over=0.3)
+        gable_ends(2.6, 1.5, 1.45, 0.65, lime)
         opening(0, -0.76, 0.55, 0.5, 0.95, colour="#4a6b4c")
         for x in (-0.85, 0.85):
             opening(x, -0.76, 0.8, 0.34, 0.42, colour="#4a6b4c")
@@ -136,17 +163,16 @@ def quarry():
     face = M.surface("quarry face", "#c3b8a4", 0.9, pattern="bricks", scale=0.95, second="#8f8574", vary=0.3, bump=0.8, wear=0.8)
     rough = M.surface("weathered rock", "#8d8576", 0.95, scale=2.5, vary=0.45, bump=0.8, wear=0.8)
     turf = M.surface("turf", "#6f8a45", 0.97, scale=4, vary=0.4, bump=0.4, wear=0)
-    floor = M.surface("stone dust", "#b3a58a", 0.97, scale=2.5, vary=0.3, bump=0.4, wear=0)
-    n = 30
-    custom([(math.cos(k / n * math.tau) * 4.9 * (1 + 0.09 * math.sin(k * 2.3)), -0.9 + math.sin(k / n * math.tau) * 4.2 * (1 + 0.08 * math.cos(k * 1.9)), 0.09) for k in range(n)], [tuple(range(n))], floor)
+    dust = M.surface("stone dust", "#b3a58a", 0.97, scale=2.5, vary=0.3, bump=0.4, wear=0)
+    floor(4.9, 4.2, (0, -0.9), dust)
     # The hillside, with benches cut into its front.
-    blob((5.0, 2.3, 3.5), (0, 4.0, 0.3), rough, detail=3, rough=0.28, scale=1.1, seed=4, flat=0.38)
-    blob((4.0, 1.7, 0.6), (-0.1, 4.5, 3.1), turf, detail=2, rough=0.3, seed=6)
+    thin(blob((5.0, 2.3, 3.5), (0, 4.0, 0.3), rough, detail=3, rough=0.28, scale=1.1, seed=4, flat=0.38), 0.75)
+    thin(blob((4.0, 1.7, 0.6), (-0.1, 4.5, 3.1), turf, detail=2, rough=0.3, seed=6), 0.6)
     for i, (w, y, h) in enumerate(((6.6, 1.5, 1.0), (5.4, 2.25, 1.95), (4.0, 3.0, 2.85))):
         box((w, 1.6, h + 0.3), (0.15 * i - 0.2, y, h / 2 - 0.15), face, bevel=0)
         box((w, 1.6, 0.08), (0.15 * i - 0.2, y, h + 0.03), pale, bevel=0)
     rnd = random.Random(6)
-    for x, y, z, t in ((-2.0, 1.05, 1.3, 4), (1.9, 1.1, 1.3, -8), (0.9, 1.8, 2.25, 5), (-3.2, -1.9, 0.3, 20), (-3.3, -1.95, 0.95, 26), (-2.1, -2.3, 0.3, 14), (2.3, -3.2, 0.3, -12), (-0.4, -0.3, 0.3, 40)):
+    for x, y, z, t in ((-2.0, 1.05, 1.3, 4), (1.9, 1.1, 1.3, -8), (0.9, 1.8, 2.25, 5), (-3.2, -1.9, 0.3, 20), (-3.3, -1.95, 0.95, 26), (-2.1, -2.3, 0.3, 14), (2.3, -3.2, 0.3, -12), (-3.9, -2.9, 0.3, 40)):
         box((rnd.uniform(0.85, 1.1), 0.66, 0.6), (x, y, z), pale, turn=(0, 0, t), bevel=0.04)
     timber, rope = M.wood("#7a5636"), M.linen("#a98c5c")
     # A treadwheel crane lifting a block.
@@ -181,9 +207,12 @@ def hide_tent(x, y, turn, hide, wood, r=1.15, h=2.1, door="#1d1712"):
             c, s = math.cos(a), math.sin(a)
             tube([(c * 0.12, s * 0.12, h * 0.94), (-c * 0.24, -s * 0.24, h * 1.22)], 0.035, wood, sides=3)
         k = r * 0.9
-        custom([(-0.36, -k - 0.03, 0.02), (0.36, -k - 0.03, 0.02), (0, -k * 0.42 - 0.05, h * 0.56)], [(0, 1, 2)], M.surface(f"doorway {door}", door, 1, pattern="plain", vary=0, wear=0))
-        # The flap, folded back.
-        custom([(0.36, -k - 0.05, 0.02), (0.78, -k - 0.02, 0.02), (0, -k * 0.42 - 0.07, h * 0.56)], [(0, 1, 2)], M.leather("#b08a5a"))
+        # Thin solid pieces that lean with the side of the tent.
+        lean = (0, k * 0.58, h * 0.56)
+        long = math.hypot(*lean)
+        dark = M.surface(f"doorway {door}", door, 1, pattern="plain", vary=0, wear=0)
+        plate([(-0.36, 0), (0.36, 0), (0, long)], 0.04, dark, at=(0, -k - 0.04, 0.02), up=lean, bevel=0)
+        plate([(0.36, 0), (0.78, 0), (0, long)], 0.04, M.leather("#b08a5a"), at=(0, -k - 0.08, 0.02), up=lean, bevel=0)
     moved(g.parts, (x, y, 0), turn)
 
 
@@ -209,12 +238,12 @@ def hunting_camp():
     dark_hide = M.surface("dark hide", "#93683f", 0.9, scale=2.2, vary=0.4, bump=0.4, wear=0.5)
     hide_tent(-2.5, 1.7, 22, hide, wood, 1.35, 2.5)
     hide_tent(0.8, 2.7, -12, dark_hide, wood, 1.2, 2.2)
-    fire(-0.4, -0.6, 1.15)
+    fire(-0.4, -1.9, 1.15)
     # A roast on a spit.
     for x in (-1.15, 0.35):
-        tube([(x, -0.6, -0.2), (x, -0.6, 1.0)], 0.045, wood, sides=4)
-    tube([(-1.25, -0.6, 0.98), (0.45, -0.6, 0.98)], 0.035, wood, sides=4)
-    ball((0.38, 0.17, 0.17), (-0.4, -0.6, 0.98), M.leather("#7b4424"), detail=1)
+        tube([(x, -1.9, -0.2), (x, -1.9, 1.0)], 0.045, wood, sides=4)
+    tube([(-1.25, -1.9, 0.98), (0.45, -1.9, 0.98)], 0.035, wood, sides=4)
+    ball((0.38, 0.17, 0.17), (-0.4, -1.9, 0.98), M.leather("#7b4424"), detail=1)
     # Skins drying on a rack.
     for x in (2.0, 4.6):
         for y in (-0.35, 0.35):
@@ -273,7 +302,7 @@ def building_site():
         box((0.4, 0.36, 0.3), (x, y, z), stone, turn=(0, 0, 18), bevel=0.02)
     lathe([(0.13, 0), (0.18, 0.3), (0.14, 0.3), (0.12, 0.2), (0, 0.2)], timber, sides=8, at=(-0.35, 0.08, 1.03))
     blob((0.5, 0.42, 0.34), (2.1, 0.35, 0.02), M.surface("sand heap", "#d2b27c", 0.97, scale=4, vary=0.25, bump=0.4), detail=1, rough=0.25, seed=2)
-    save("improvements/building-site", texture=512, limit=1500, samples=32)
+    save("improvements/building-site", texture=512, limit=1500, samples=32, info={"drape": 1})
 
 
 def raider_camp():
@@ -283,11 +312,10 @@ def raider_camp():
     bone = M.surface("old bone", "#d8caa8", 0.75, scale=5, vary=0.25)
     rnd = random.Random(8)
     earth = M.surface("trampled ground", "#7d6546", 0.98, scale=2.2, vary=0.4, bump=0.4, wear=0)
-    n = 30
-    custom([(math.cos(k / n * math.tau) * 5.6 * (1 + 0.05 * math.sin(k * 2.9)), math.sin(k / n * math.tau) * 5.4 * (1 + 0.05 * math.cos(k * 2.1)), 0.07) for k in range(n)], [tuple(range(n))], earth)
+    floor(5.6, 5.4, (0, 0), earth)
     # A fence of sharpened stakes with a gap towards the front.
-    for k in range(46):
-        a = math.radians(-66 + k * 312 / 45)
+    for k in range(34):
+        a = math.radians(-66 + k * 312 / 33)
         r, h = 5.35 + rnd.uniform(-0.08, 0.08), rnd.uniform(1.25, 1.65)
         x, y = math.cos(a) * r, math.sin(a) * r * 0.96
         lx, ly = math.cos(a) * 0.12, math.sin(a) * 0.12
@@ -296,7 +324,7 @@ def raider_camp():
     hide_tent(-2.5, 1.5, 35, black, stake, 1.45, 2.5)
     hide_tent(0.3, 3.0, 2, hide, stake, 1.6, 2.9)
     hide_tent(2.9, 1.0, -40, black, stake, 1.3, 2.3)
-    fire(0.1, -0.7, 1.4)
+    fire(0.2, -3.2, 1.4)
     # A lookout tower.
     for x in (-3.9, -2.7):
         for y in (-2.6, -1.4):

@@ -6,7 +6,7 @@ import numpy as np
 
 import materials as M
 from kit import V, ball, blob, box, custom, group, lathe, moved, plate, save, tube
-from relief import A, R, X, Y, apron, billow, blur, cells, eroded, fbm, ground, hollows, facing, lerp, lines, noise, paint, sample, skin, skirt, step
+from relief import A, R, X, Y, apron, billow, blur, cells, eroded, fbm, ground, hollows, facing, lerp, lines, noise, paint, sample, skin, skirt, step, towards
 
 GRASS = "#6f8a45"
 
@@ -101,17 +101,17 @@ def acacia(x, y, z, s=1.0):
 def kilimanjaro():
     # https://en.wikipedia.org/wiki/Mount_Kilimanjaro: three cones, Kibo with its crater and shrinking ice in the
     # middle, ragged Mawenzi to the east and the worn plateau of Shira to the west, rising out of dry grassland.
-    kibo = np.hypot(X * 0.86, Y * 0.95 - 0.4)
-    z = 7.9 - np.maximum(kibo - 1.5, 0) ** 0.8 * 1.75
+    kibo = np.hypot(X, Y - 0.8)
+    z = 7.9 - np.maximum(kibo - 1.45, 0) ** 0.8 * 2.3
     z = np.minimum(z, 7.0)
-    maw = np.hypot(X - 4.6, (Y - 0.3) * 0.85)
-    z = np.maximum(z, 5.9 - maw * 1.55 + (fbm(X * 1.1, Y * 1.1, 5, 4, True) - 0.5) * 2.4 * step(2.2, 0.4, maw))
-    shira = np.hypot((X + 4.5) * 0.7, Y - 0.2)
-    z = np.maximum(z, np.minimum(4.6 - shira * 1.35, 3.1 + 0.25 * noise(X, Y, 3)))
+    maw = np.hypot(X - 4.5, (Y + 0.7) * 0.85)
+    z = np.maximum(z, 6.0 - maw * 2.1 + (fbm(X * 1.1, Y * 1.1, 5, 4, True) - 0.5) * 2.4 * step(2.2, 0.4, maw))
+    shira = np.hypot((X + 4.5) * 0.85, Y + 0.5)
+    z = np.maximum(z, np.minimum(6.2 - shira * 2.1, 3.9 + 0.25 * noise(X, Y, 3)))
     z = np.maximum(z, 1.1 - R * 0.09)
     z = z + fbm(X * 0.5, Y * 0.5, 8, 4) * 1.3 * step(1.2, 3, kibo)
-    z = eroded(apron(z, 7.9, 0.5), 10, 0.045, 2.6)
-    top = np.hypot(X, Y * 1.1 - 0.42)
+    z = eroded(apron(z, 7.9, 1.0), 10, 0.045, 2.6)
+    top = np.hypot(X, (Y - 0.8) * 1.1)
     bowl = step(1.15, 0.75, top)
     z -= bowl * 0.75
     z += np.exp(-((top / 0.4) ** 2)) * 0.3 - np.exp(-((top / 0.17) ** 2)) * 0.35
@@ -121,7 +121,7 @@ def kilimanjaro():
     ice *= 1 - bowl * step(0.85, 0.65, top)
     z += ice * 0.17
     z += n * 0.12
-    z = apron(z, 8.0, 0.55)
+    z = apron(z, 8.0, 1.0)
     forest = step(1.0, 1.4, z + n * 0.7) * step(3.2, 2.5, z + n * 0.9)
     one, two, who = cells(X * 4, Y * 4, 8)
     z += forest * step(0.75, 0.1, one) * 0.16
@@ -246,7 +246,7 @@ def curtain(points, top, bottom, out=(0, -1), seed=0, rows=5, throw=0.35):
         for i in range(n - 1):
             a = j * n + i
             faces.append((a, a + n, a + n + 1, a + 1))
-    custom(verts, faces, white_water(), smooth=True)
+    towards(custom(verts, faces, white_water(), smooth=True), (*out, 0.2))
 
 
 def yellowstone():
@@ -384,7 +384,7 @@ def angel_falls():
         for i in range(2):
             a = j * 3 + i
             faces.append((a, a + 3, a + 4, a + 1))
-    custom(verts, faces, white_water(), smooth=True)
+    towards(custom(verts, faces, white_water(), smooth=True), (0, -1, 0.2))
     y = verts[-2][1]
     billow([(0.0, y - 0.1, foot + 0.1, 0.5), (0.45, y - 0.25, foot - 0.2, 0.42), (-0.5, y - 0.2, foot - 0.15, 0.42), (0.1, y, foot + 0.75, 0.34)], spray(), 300, 1)
     finish("angel-falls")
@@ -469,7 +469,7 @@ def giants_causeway():
             spot[q, r] = (x, y)
     corner = [(s * math.cos(k * math.pi / 3), s * math.sin(k * math.pi / 3)) for k in range(6)]
     beside = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]
-    caps, sides = {}, ([], [])
+    caps, sides, ways = {}, ([], []), []
     for key, h in high.items():
         x, y = spot[key]
         mat = wet if h < 0.55 else tops[rnd.randrange(3)]
@@ -484,9 +484,15 @@ def giants_causeway():
                 b = len(sides[0])
                 sides[0].extend([(x + ax, y + ay, other), (x + bx, y + by, other), (x + bx * 0.95, y + by * 0.95, h), (x + ax * 0.95, y + ay * 0.95, h)])
                 sides[1].append((b, b + 1, b + 2, b + 3))
+                ways.append((ax + bx, ay + by, 0))
     for mat, (vs, fs) in caps.values():
-        custom(vs, fs, mat)
-    custom(*sides, flank)
+        towards(custom(vs, fs, mat), (0, 0, 1))
+    walls = custom(*sides, flank)
+    # Each side looks away from the middle of its own column.
+    for p, out in zip(walls.data.polygons, ways):
+        if p.normal.dot(V(out)) < 0:
+            p.flip()
+    walls.data.update()
     finish("giants-causeway")
 
 
@@ -663,7 +669,7 @@ def great_barrier_reef():
     made = 0
     while made < 34:
         x, y = rnd.uniform(-7, 7), rnd.uniform(-7, 7)
-        if sample(reef, x, y) < 0.9 or math.hypot(x - 2.1, y + 0.9) < 2.5:
+        if sample(reef, x, y) < 0.9 or math.hypot(x - 2.1, y + 0.9) < 2.5 or math.hypot(x, y) < 2.4:
             continue
         coral(x, y, float(sample(z, x, y)), made % 3, tints[rnd.randrange(6)], rnd.uniform(0.75, 1.2), rnd)
         made += 1
@@ -677,7 +683,7 @@ def great_barrier_reef():
             tip = V((x + 0.3 + c * 0.7, y + s * 0.7, g + h - 0.15))
             mid = V((x + 0.3 + c * 0.38, y + s * 0.38, g + h + 0.16))
             side = V((-s, c, 0)) * 0.13
-            custom([(x + 0.3, y, g + h), mid - side, tip, mid + side, mid - V((0, 0, 0.1))], [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)], leaves)
+            custom([(x + 0.3, y, g + h), mid - side, tip, mid + side, mid - V((0, 0, 0.32))], [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)], leaves)
     # A green turtle crossing the shallows.
     shell, skin_ = M.surface("turtle shell", "#6d5a34", 0.5, pattern="scales", scale=5, vary=0.3), M.surface("turtle skin", "#8f8a5c", 0.7, scale=5)
     with group() as turtle:
@@ -709,7 +715,8 @@ def ha_long_bay():
     flute = fbm(X * 1.7, Y * 1.7, 5, 4, True)
     n = fbm(X * 0.9, Y * 0.9, 7, 4)
     z = np.full_like(X, -0.6)
-    towers = [(-1.0, 2.6, 1.55, 6.8), (1.3, 3.8, 1.25, 5.2), (-4.0, 3.6, 1.35, 4.6), (4.6, 2.3, 1.45, 5.6), (-5.3, -0.4, 1.1, 3.8), (2.1, 0.1, 1.05, 3.9), (6.1, -0.9, 0.8, 2.7), (-2.4, -1.7, 1.0, 3.2), (3.9, -3.9, 0.95, 2.6), (-0.6, -5.2, 0.75, 1.9), (-5.0, -4.0, 0.7, 1.7), (3.0, 6.0, 1.0, 3.2), (-2.4, 6.0, 0.95, 2.9), (0.6, -2.0, 0.5, 1.3)]
+    # The middle stays open, because ships can sail through.
+    towers = [(-1.0, 4.5, 1.5, 6.8), (1.6, 5.0, 1.25, 5.2), (-4.1, 3.5, 1.35, 4.9), (4.6, 3.0, 1.45, 5.8), (-5.6, -0.2, 1.05, 3.8), (4.6, 0.2, 0.85, 3.3), (6.4, -0.9, 0.7, 2.5), (-3.9, -2.4, 0.95, 3.0), (4.0, -4.0, 0.95, 2.6), (-0.8, -5.4, 0.75, 1.9), (-5.6, -4.0, 0.7, 1.7), (3.6, 6.0, 0.9, 3.4), (-3.3, 6.2, 0.9, 3.2), (1.6, -3.7, 0.5, 1.2)]
     for i, (x, y, r, h) in enumerate(towers):
         t = i * 1.7
         u, v = (X - x) * math.cos(t) + (Y - y) * math.sin(t), -(X - x) * math.sin(t) + (Y - y) * math.cos(t)
@@ -724,7 +731,7 @@ def ha_long_bay():
     colour = paint("#8f8c82", ("#4f7a35", green), ("#335a29", green * who), ("#7f9c4a", green * step(0.8, 1, who) * 0.6), ("#3d4038", step(0.4, 0.15, z)))
     layers = [(0.0, "#2f322d"), (0.28, "#3f403a"), (0.42, "#b3b0a2"), (1.6, "#928f83"), (3, "#aaa698"), (5, "#949184"), (7, "#7c8566")]
     ground(z, skin("ha long", z, colour, 0.93, layers, (0.5, 0.3), wiggle=0.1, keep=green), 4500, 200, low=-0.2)
-    junk(-0.2, -3.4, 60, 1.05)
+    junk(-1.9, -4.0, 60, 1.05)
     junk(5.4, -5.2, -35, 0.85)
     finish("ha-long-bay")
 
@@ -743,18 +750,20 @@ def krakatoa():
     z = np.maximum(z, 1.9 - sert * 1.6 + n * 0.8)
     pan = lines(X + n * 0.4, Y, [(6.3, -2.2), (5.2, -4.8)])[0]
     z = np.maximum(z, 1.3 - pan * 1.6 + n * 0.6)
-    ax, ay = X + 1.0, Y + 1.4
+    # Off to one side, so that ships have open water in the middle.
+    cx, cy = -3.2, -3.1
+    ax, ay = X - cx, Y - cy
     rr, aa = np.hypot(ax, ay), np.arctan2(ay, ax)
     rills = fbm(np.cos(aa + turn) * 3, np.sin(aa + turn) * 3, 9, 4, True)
-    anak = 4.9 * np.exp(-np.maximum(rr - 0.45, 0) / 1.9) - 0.75 - (1 - rills) * 0.4 * step(0.6, 1.8, rr)
+    anak = 4.9 * np.exp(-np.maximum(rr - 0.45, 0) / 1.5) - 0.75 - (1 - rills) * 0.4 * step(0.6, 1.8, rr)
     anak = np.minimum(anak, 3.75) - step(0.62, 0.25, rr) * 0.7
     z = np.maximum(z, anak)
     z += fbm(X * 2.2, Y * 2.2, 11, 4) * 0.1
     z = lerp(z, -0.8, step(7.2, 8.0, R))
-    own = step(3.8, 3.3, rr) * step(-0.1, 0.1, anak - np.maximum(lerp(-0.9, rakata, cut), 1.9 - sert * 1.6 + n * 0.8) + 0.2)
+    own = step(3.5, 3.0, rr) * step(-0.1, 0.1, anak - np.maximum(lerp(-0.9, rakata, cut), 1.9 - sert * 1.6 + n * 0.8) + 0.2)
     lava = np.zeros_like(X)
-    for path in ([(-1.0, -1.6), (-0.8, -2.6), (-1.3, -3.4), (-1.0, -4.6)], [(-0.7, -1.4), (0.5, -1.9), (1.2, -2.7)], [(-1.4, -1.5), (-2.4, -2.1), (-2.9, -3.1)]):
-        far, t = lines(X + noise(X * 1.5, Y * 1.5, 13) * 0.35, Y, path)
+    for path in ([(0, -0.2), (0.2, -1.1), (-0.2, -1.8), (0, -2.6)], [(0.3, 0), (1.3, -0.4), (1.8, -1.1)], [(-0.4, -0.1), (-1.2, -0.6), (-1.6, -1.4)]):
+        far, t = lines(ax + noise(X * 1.5, Y * 1.5, 13) * 0.35, ay, path)
         lava = np.maximum(lava, step(lerp(0.34, 0.12, t), 0.04, far))
     lava = np.maximum(lava, step(0.55, 0.35, rr))
     z += lava * own * 0.06
@@ -767,11 +776,15 @@ def krakatoa():
     layers = [(0, "#4b433c"), (1, "#75604f"), (2.2, "#5f5249"), (3.2, "#8a6b56"), (4.4, "#65574d"), (6, "#7d6a5a")]
     ground(z, skin("krakatoa", z, colour, np.where(lava * own > 0.5, 0.5, 0.93), layers, (0.55, 0.38), keep=own), 3500, 190, low=-0.25)
     ash = [M.surface(f"ash {c}", c, 1.0, scale=1.2, vary=0.35, bump=0.2, wear=0) for c in ("#4a4543", "#6b6562", "#8f8a86")]
-    billow([(-1.0, -1.4, 3.3, 0.4), (-1.05, -1.4, 3.9, 0.52), (-0.85, -1.35, 4.5, 0.6), (-1.3, -1.3, 5.0, 0.7)], ash[0], 450, 1)
-    billow([(-1.2, -1.2, 5.7, 0.85), (-1.9, -1.1, 6.2, 0.8), (-0.9, -0.9, 6.5, 0.8), (-1.5, -1.0, 7.0, 0.95)], ash[1], 450, 11)
-    billow([(-1.9, -0.8, 7.8, 1.05), (-2.9, -0.6, 8.2, 0.95), (-1.1, -0.7, 8.3, 0.85), (-2.2, -0.6, 8.9, 0.95), (-3.7, -0.4, 8.5, 0.7)], ash[2], 500, 21)
+    plume = (
+        (450, [(0, 0, 3.3, 0.4), (-0.05, 0, 3.9, 0.52), (0.15, 0.05, 4.5, 0.6), (-0.3, 0.1, 5.0, 0.7)]),
+        (450, [(-0.2, 0.2, 5.7, 0.85), (-0.8, 0.3, 6.2, 0.8), (0.2, 0.5, 6.5, 0.8), (-0.4, 0.4, 7.0, 0.95)]),
+        (500, [(-0.5, 0.6, 7.8, 1.05), (-1.4, 0.8, 8.2, 0.95), (0.3, 0.7, 8.3, 0.85), (-0.8, 0.8, 8.9, 0.95), (-2.1, 1.0, 8.5, 0.7)]),
+    )
+    for i, (most, puffs) in enumerate(plume):
+        billow([(cx + x, cy + y, h, r) for x, y, h, r in puffs], ash[i], most, 1 + i * 10)
     for a, d, h in ((0.3, 0.7, 4.6), (2.0, 0.8, 4.3), (4.2, 0.9, 4.5), (5.4, 0.8, 4.0)):
-        blob(0.11, (-1 + math.cos(a) * d, -1.4 + math.sin(a) * d, h), M.surface("lava bomb", "#ff8a2a", 0.6, pattern="plain", vary=0.3, wear=0), detail=1)
+        blob(0.11, (cx + math.cos(a) * d, cy + math.sin(a) * d, h), M.surface("lava bomb", "#ff8a2a", 0.6, pattern="plain", vary=0.3, wear=0), detail=1)
     finish("krakatoa")
 
 
