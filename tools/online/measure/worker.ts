@@ -16,14 +16,11 @@ export default {
     const match = env.MATCHES.getByName('match');
     if (pathname === '/new') {
       await match.create('measure', ME, 'Measure', null, 'quick');
-      return Response.json((await match.start(ME)).result);
+      return Response.json((await match.start(ME)).update);
     }
-    const turn = Number(pathname.slice(1));
-    const { update } = await match.act(ME, {
-      id: `measure-${turn}`,
-      turn,
-      action: { type: 'confirm' },
-    });
-    return Response.json({ turn: update?.kind === 'match' ? update.view.turn : null });
+    const { turn, actions } = (await request.json()) as { turn: number; actions: unknown[] };
+    for (const [n, action] of actions.entries())
+      await match.act(ME, { id: `measure-${turn}-${n}`, turn, action });
+    return Response.json((await match.look(ME)).update);
   },
 } satisfies ExportedHandler<Env>;

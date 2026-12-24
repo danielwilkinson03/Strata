@@ -38,6 +38,19 @@ describe('lobby', () => {
     expect(view(room, 'b').players[1]).toMatchObject({ name: 'B2', civ: 'mali' });
   });
 
+  it('hands the lobby on when the host leaves, and closes it after the last player', () => {
+    const room = new Room(new MemoryStore(), seededRng(1), () => T0);
+    room.create('m', { uid: 'a', name: 'A', civ: 'rome' }, 'quick');
+    room.join({ uid: 'b', name: 'B', civ: null });
+    expect(room.leave('a').ok).toBe(true);
+    expect(room.updateFor('a')).toBeNull();
+    expect(room.updateFor('b')).toMatchObject({ host: true, you: 0 });
+    expect(room.join({ uid: 'c', name: 'C', civ: 'rome' }).ok).toBe(true);
+    room.leave('b');
+    room.leave('c');
+    expect(room.join({ uid: 'a', name: 'A', civ: null })).toEqual({ ok: false, error: 'not-found' });
+  });
+
   it('cleans names', () => {
     expect(cleanName('  Dan \u202e\n x ')).toBe('Dan x');
     expect(cleanName('a'.repeat(500))).toHaveLength(20);
@@ -139,6 +152,47 @@ describe('turns', () => {
     expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
   });
 
+  it('lets a bot play on for someone who leaves, until they come back', () => {
+    const { room, clock, open } = setup(['ann', 'ben', 'cat']);
+    expect(room.leave('ben').ok).toBe(true);
+    expect(room.leave('eve')).toEqual({ ok: false, error: 'not-a-member' });
+    expect(confirm(room, 'ben')).toEqual({ ok: false, error: 'already-confirmed' });
+    expect(room.updateFor('ann')).toMatchObject({ away: [1], waitingFor: [0, 2] });
+    for (let turn = 1; turn < 4; turn++) {
+      confirm(room, 'ann');
+      confirm(room, 'cat');
+      room.advance();
+      expect(view(room, 'ann').turn).toBe(turn + 1);
+    }
+    // Coming back does not reopen the turn the bot already finished.
+    const restarted = open();
+    expect(restarted.join({ uid: 'ben', name: 'Other', civ: null }).ok).toBe(true);
+    expect(confirm(restarted, 'ben')).toEqual({ ok: false, error: 'already-confirmed' });
+    confirm(restarted, 'ann');
+    confirm(restarted, 'cat');
+    restarted.advance();
+    expect(view(restarted, 'ben').turn).toBe(5);
+    expect(restarted.updateFor('ann')).toMatchObject({ away: [], waitingFor: [0, 1, 2] });
+    expect(view(restarted, 'ann').players[1]!.name).toBe('ben');
+    expect(restarted.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
+  });
+
+  it('waits, rather than playing itself out, when everyone has left', () => {
+    const { room, clock } = setup(['ann', 'ben']);
+    room.leave('ann');
+    room.leave('ben');
+    clock.now += TURN_LIMIT_MS * 5;
+    room.advance();
+    expect(room.nextWake()).toBeNull();
+    expect(room.summaryFor('ben')).toMatchObject({ turn: 1, away: true, yourMove: false });
+    // Whoever returns first must not be stuck waiting for the others.
+    expect(room.join({ uid: 'ann', name: 'ann', civ: null }).ok).toBe(true);
+    room.advance();
+    expect(view(room, 'ann').turn).toBe(2);
+    expect(view(room, 'ann').you.confirmed).toBe(false);
+    expect(room.nextWake()).toBe(clock.now + TURN_LIMIT_MS);
+  });
+
   it('never hurries a practice match', () => {
     const clock = { now: T0 };
     const room = new Room(new MemoryStore(), seededRng(1), () => clock.now, null);
@@ -149,6 +203,21 @@ describe('turns', () => {
     expect(view(room, 'me')).toMatchObject({ turn: 1, you: { confirmed: false } });
     expect(send(room, 'me', { type: 'research', tech: 'mining' }).ok).toBe(true);
     expect(room.nextWake()).toBeNull();
+  });
+
+  it('loads a match saved before players could leave', () => {
+    const { store, open } = setup(['ann', 'ben']);
+    const meta = JSON.parse(store.data.get('meta')!);
+    const seats = meta.seats.map(({ uid, name, civ }: Record<string, unknown>) => ({ uid, name, civ }));
+    store.data.set('meta', JSON.stringify({ ...meta, version: 1, seats }));
+    const room = open();
+    expect(room.updateFor('ann')).toMatchObject({ away: [] });
+    confirm(room, 'ann');
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ann').turn).toBe(2);
+    store.data.set('meta', JSON.stringify({ ...meta, version: 99 }));
+    expect(open).toThrow(/newer version/);
   });
 
   it('keeps recent copies of the match', () => {

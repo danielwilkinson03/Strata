@@ -3,8 +3,9 @@ import { exports } from 'cloudflare:workers';
 import type { MatchUpdate, Update } from '@strata/match';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { describe, expect, it } from 'vitest';
-import { verifyFirebase, whoIs } from '../src/auth.ts';
+import { isOwner, verifyFirebase, whoIs } from '../src/auth.ts';
 import type { Env } from '../src/env.ts';
+import worker from '../src/index.ts';
 import config from '../wrangler.jsonc?raw';
 
 const BASE = 'http://localhost';
@@ -23,12 +24,18 @@ async function call(who: string | null, path: string, body?: unknown) {
     at: number;
     update: Update;
     matches: { id: string }[];
+    me: { member: boolean; owner: boolean };
+    people: { id: string; name: string; removed: boolean; you: boolean }[];
   };
   return { status: response.status, ...data };
 }
 const viewOf = (r: { update: Update }) => (r.update as MatchUpdate).view;
 
+/** Everyone in these tests is already on the friends list, except where a test says otherwise. */
+const admit = (who: string) => bindings.PEOPLE.getByName('everyone').admit(`dev:${who}`, who);
+
 async function newMatch(...names: string[]): Promise<string> {
+  await admit(names[0]!);
   const { update } = await call(names[0]!, '/matches', { name: names[0], speed: 'blitz' });
   for (const name of names.slice(1))
     expect((await call(name, `/matches/${update.id}/join`, { name })).status).toBe(200);
@@ -112,10 +119,109 @@ describe('playing online', () => {
   });
 });
 
+describe('the friends list', () => {
+  it('lets people in with a match code, and only then', async () => {
+    expect(await call('ivy', '/matches')).toMatchObject({ me: { member: false, owner: false }, matches: [] });
+    expect((await call('ivy', '/matches', { name: 'Ivy', speed: 'quick' })).error).toBe('not-invited');
+    expect((await call('ivy', '/matches/zzzzzzzzzzzz/join', { name: 'Ivy' })).error).toBe('not-found');
+    expect((await call('ivy', '/matches')).me.member).toBe(false);
+    const { update } = await call('owner', '/matches', { name: 'Owner', speed: 'quick' });
+    expect((await call('ivy', `/matches/${update.id}`)).error).toBe('not-invited');
+    expect((await call('ivy', `/matches/${update.id}/join`, { name: 'Ivy' })).status).toBe(200);
+    expect(await call('ivy', '/matches')).toMatchObject({
+      me: { member: true },
+      matches: [{ id: update.id }],
+    });
+    expect((await call('ivy', '/matches', { name: 'Ivy', speed: 'quick' })).status).toBe(200);
+  });
+
+  it('shows the list to the owner alone, without account details', async () => {
+    await admit('jan');
+    expect((await call('jan', '/people')).status).toBe(404);
+    const { people } = await call('owner', '/people');
+    expect((await call('jan', `/people/${people[0]!.id}`, { removed: true })).status).toBe(404);
+    expect(JSON.stringify(people)).not.toMatch(/dev:|@/);
+    const jan = people.find((p) => p.name === 'jan')!;
+    expect((await call('owner', `/people/${jan.id}`, { removed: 'yes' })).status).toBe(400);
+  });
+
+  it('shuts out a removed person at once, and lets the others play on', async () => {
+    const id = await newMatch('kim', 'lou');
+    const live = await exports.default.fetch(
+      new Request(`${BASE}/api/matches/${id}/live`, {
+        headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'strata, dev.lou' },
+      }),
+    );
+    let closed = 0;
+    live.webSocket!.addEventListener('close', (e) => {
+      closed = e.code;
+    });
+    live.webSocket!.accept();
+    const find = async () => (await call('owner', '/people')).people.find((p) => p.name === 'lou')!;
+    const lou = await find();
+    expect((await call('owner', `/people/${lou.id}`, { removed: true })).status).toBe(200);
+    expect((await find()).removed).toBe(true);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(closed).toBe(4003);
+    expect((await call('lou', `/matches/${id}`)).error).toBe('not-invited');
+    expect((await call('lou', `/matches/${id}/join`, { name: 'lou' })).error).toBe('not-invited');
+    expect((await confirm('lou', id, 1)).error).toBe('not-invited');
+    await confirm('kim', id, 1);
+    expect(viewOf(await call('kim', `/matches/${id}`)).turn).toBe(2);
+    // Let back in, they return to their own seat.
+    await call('owner', `/people/${lou.id}`, { removed: false });
+    expect((await call('lou', `/matches/${id}/join`, { name: 'lou' })).status).toBe(200);
+    expect(viewOf(await call('lou', `/matches/${id}`)).seat).toBe(1);
+  });
+
+  it('never removes the owner', async () => {
+    await call('owner', '/matches', { name: 'Owner', speed: 'quick' });
+    const me = (await call('owner', '/people')).people.find((p) => p.you)!;
+    expect((await call('owner', `/people/${me.id}`, { removed: true })).status).toBe(404);
+  });
+});
+
+describe('leaving', () => {
+  it('forgets a lobby, but keeps a running match so the player can come back', async () => {
+    await admit('mia');
+    const { update } = await call('mia', '/matches', { name: 'mia', speed: 'quick' });
+    expect((await call('mia', `/matches/${update.id}/leave`, {})).status).toBe(200);
+    expect((await call('mia', '/matches')).matches).toEqual([]);
+    const id = await newMatch('mia', 'ned');
+    expect((await call('mia', `/matches/${id}/leave`, {})).status).toBe(200);
+    expect((await call('mia', '/matches')).matches).toMatchObject([{ id, away: true }]);
+    await confirm('ned', id, 1);
+    expect(viewOf(await call('ned', `/matches/${id}`)).turn).toBe(2);
+  });
+});
+
 describe('keeping people out', () => {
+  it('asks an app with other rules to update', async () => {
+    const ask = (path: string) =>
+      worker.fetch(new Request(`${BASE}/api${path}`, { headers: { Authorization: 'Bearer dev.owner' } }), {
+        ...bindings,
+        RULES_VERSION: 'abc',
+      });
+    expect((await ask('/matches')).status).toBe(426);
+    expect((await ask('/matches?rules=old')).status).toBe(426);
+    expect((await ask('/matches?rules=abc')).status).toBe(200);
+    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc' });
+  });
+
+  it('does not set up a database for codes that lead nowhere', async () => {
+    await admit('oli');
+    await call('oli', '/matches/yyyyyyyyyyyy');
+    await call('oli', '/matches/yyyyyyyyyyyy/join', { name: 'Oli' });
+    await runInDurableObject(bindings.MATCHES.getByName('yyyyyyyyyyyy'), (_, state) => {
+      const tables = state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name = 'saved'").toArray();
+      expect(tables).toEqual([]);
+    });
+  });
+
   it('needs sign-in, and tells strangers nothing about a match', async () => {
     const id = await newMatch('fay');
     expect((await call(null, `/matches/${id}`)).status).toBe(401);
+    await admit('gus');
     const stranger = await call('gus', `/matches/${id}`);
     const missing = await call('gus', '/matches/zzzzzzzzzzzz');
     expect(stranger).toMatchObject({ status: 404, error: 'not-found', update: null });
@@ -128,6 +234,7 @@ describe('keeping people out', () => {
   });
 
   it('refuses bad requests', async () => {
+    await admit('hal');
     for (const body of [
       {},
       { name: 'x', speed: 'toString' },
@@ -141,7 +248,9 @@ describe('keeping people out', () => {
   it('only allows test sign-in on this computer, and never in the published settings', async () => {
     const request = (host: string) =>
       new Request(`https://${host}/api/matches`, { headers: { Authorization: 'Bearer dev.ann' } });
-    expect(await whoIs(request('localhost'), { ...bindings, DEV_AUTH: '1' })).toBe('dev:ann');
+    expect(await whoIs(request('localhost'), { ...bindings, DEV_AUTH: '1' })).toMatchObject({
+      uid: 'dev:ann',
+    });
     expect(await whoIs(request('strata.example.workers.dev'), { ...bindings, DEV_AUTH: '1' })).toBeNull();
     expect(await whoIs(request('localhost'), { ...bindings, DEV_AUTH: undefined })).toBeNull();
     expect(config).not.toMatch(/"DEV_AUTH"/);
@@ -150,8 +259,18 @@ describe('keeping people out', () => {
   it('only accepts genuine Google sign-ins for this game', async () => {
     const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
     const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 'RS256', kid: 'k' }] });
-    const token = (project: string, expires = '1h', key: CryptoKey = privateKey) =>
-      new SignJWT({})
+    const token = (
+      project: string,
+      expires = '1h',
+      key: CryptoKey = privateKey,
+      by = 'google.com',
+      verified = true,
+    ) =>
+      new SignJWT({
+        email: 'Some.One@gmail.com',
+        email_verified: verified,
+        firebase: { sign_in_provider: by },
+      })
         .setProtectedHeader({ alg: 'RS256', kid: 'k' })
         .setSubject('person')
         .setAudience(project)
@@ -160,7 +279,25 @@ describe('keeping people out', () => {
         .setExpirationTime(expires)
         .sign(key);
     const forged = (await generateKeyPair('RS256')).privateKey;
-    expect(await verifyFirebase(await token('strata'), 'strata', keys)).toBe('google:person');
+    expect(await verifyFirebase(await token('strata'), 'strata', keys)).toEqual({
+      uid: 'google:person',
+      email: 'Some.One@gmail.com',
+    });
+    expect(
+      await verifyFirebase(await token('strata', '1h', privateKey, 'anonymous'), 'strata', keys),
+    ).toBeNull();
+    const unverified = await verifyFirebase(
+      await token('strata', '1h', privateKey, 'google.com', false),
+      'strata',
+      keys,
+    );
+    expect(unverified?.email).toBeNull();
+    const owner = (email: string | null, setting?: string) =>
+      isOwner({ uid: 'x', email }, { ...bindings, OWNER_EMAIL: setting });
+    expect(owner('Some.One@gmail.com', ' someone@Gmail.com\n')).toBe(true);
+    expect(owner('some.one@example.com', 'someone@example.com')).toBe(false);
+    for (const setting of [undefined, '', ' ']) expect(owner('', setting)).toBe(false);
+    expect(owner(null, 'someone@gmail.com')).toBe(false);
     expect(await verifyFirebase(await token('other-app'), 'strata', keys)).toBeNull();
     expect(await verifyFirebase(await token('strata', '-1h'), 'strata', keys)).toBeNull();
     expect(await verifyFirebase(await token('strata', '1h', forged), 'strata', keys)).toBeNull();

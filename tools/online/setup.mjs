@@ -3,8 +3,8 @@
  * address, and Google's settings file for the Android app. GitHub runs this before each release from main.
  * It is safe to run again. The log is public, so it never prints account names, addresses or keys.
  *
- * Reads CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT. Writes `account`, `server`, `project` and `google`
- * (the settings file in base64) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
+ * Reads CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT, and checks that the other secrets are set. Writes
+ * `server`, `project` and `google` (the settings file in base64) to GITHUB_OUTPUT. If something still needs doing by hand, it says so, writes
  * nothing, and the release goes ahead without online play.
  */
 import { createSign, randomBytes } from 'node:crypto';
@@ -14,7 +14,7 @@ const PACKAGE = 'io.github.danielwilkinson03.strata';
 /** Fingerprint of the shared test signing key. It can be read from the app itself, so it is not a secret. */
 const SHA1 = '78f553ebd146a66168194a85f0d3ce5e0b79970d';
 
-const { CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, GITHUB_OUTPUT } = process.env;
+const { CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, OTHERS_SET, GITHUB_OUTPUT } = process.env;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Something only Daniel can do. */
@@ -43,7 +43,7 @@ async function serverAddress() {
     if (!found.success)
       throw new Error(`Cloudflare refused the address (${found.errors?.map((e) => e.code)})`);
   }
-  return { account, server: `https://strata.${found.result.subdomain}.workers.dev` };
+  return { server: `https://strata.${found.result.subdomain}.workers.dev` };
 }
 
 async function googleToken(key) {
@@ -117,6 +117,8 @@ try {
   // Both are always tried, so that one run reports everything that is missing.
   const results = await Promise.allSettled([serverAddress(), googleSettings()]);
   for (const r of results) if (r.status === 'rejected') throw r.reason;
+  // The owner has to be known before anyone can play, and Google only signs in apps built with the shared key.
+  if (OTHERS_SET !== 'true') throw new Needed('Add the OWNER_EMAIL and TEST_SIGNING_KEY secrets.');
   const found = Object.assign({}, ...results.map((r) => r.value));
   if (GITHUB_OUTPUT)
     for (const [name, value] of Object.entries(found)) appendFileSync(GITHUB_OUTPUT, `${name}=${value}\n`);
