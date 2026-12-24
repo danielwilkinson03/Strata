@@ -184,7 +184,35 @@ function improvement(i: ImprovementId): Graphics {
   return g;
 }
 
-const RESOURCE_ART: Record<ResourceId, [number, (g: Graphics) => void]> = {
+/** A plain marker for natural wonders and raider camps. */
+function landmark(kind: 'wonder' | 'camp'): Graphics {
+  const g = new Graphics();
+  if (kind === 'camp')
+    return g
+      .poly([-16, 13, 0, -15, 16, 13])
+      .fill(0x7a3b2a)
+      .poly([-5, 13, 0, 0, 5, 13])
+      .fill(0x1d1712)
+      .poly([-16, 13, 0, -15, 16, 13])
+      .stroke({ width: 2, color: 0x2b2b30 });
+  return g.star(0, 0, 8, 24, 13).fill(0xd9b8ff).stroke({ width: 2.5, color: 0x5b3a8c });
+}
+
+/** Rivers along the marked sides of a tile. Bits are described on `Tile.rv` in the engine. */
+function river(sides: number): Graphics {
+  const c = corners(HEX);
+  const g = new Graphics();
+  // Corner 0 is at the top and they go clockwise. Sides count anticlockwise from the east.
+  for (let d = 0; d < 6; d++) {
+    if (!((sides >> d) & 1)) continue;
+    const a = (7 - d) % 6;
+    const b = (a + 1) % 6;
+    g.moveTo(c[a * 2]!, c[a * 2 + 1]!).lineTo(c[b * 2]!, c[b * 2 + 1]!);
+  }
+  return g.stroke({ width: 6, color: 0x3585a3, cap: 'round' });
+}
+
+const RESOURCE_ART: Partial<Record<ResourceId, [number, (g: Graphics) => void]>> = {
   wheat: [
     0xf0c542,
     (g) =>
@@ -223,7 +251,7 @@ const RESOURCE_ART: Record<ResourceId, [number, (g: Graphics) => void]> = {
   marble: [0xffffff, (g) => g.rect(-5, -5, 10, 10).moveTo(-5, 1).lineTo(5, -3)],
 };
 function resource(r: ResourceId): Graphics {
-  const [colour, draw] = RESOURCE_ART[r];
+  const [colour, draw] = RESOURCE_ART[r] ?? [0xe8c9ff, (g: Graphics) => g.poly([0, -5, 5, 0, 0, 5, -5, 0])];
   const g = new Graphics();
   g.circle(0, 0, 10).fill(0x1b2530).stroke({ width: 1.8, color: colour });
   draw(g);
@@ -376,6 +404,8 @@ export class Art {
   mountain = () => this.get('mountain', mountain);
   feature = (f: FeatureId) => this.get(`feature:${f}`, () => feature(f));
   improvement = (i: ImprovementId) => this.get(`improvement:${i}`, () => improvement(i));
+  landmark = (k: 'wonder' | 'camp') => this.get(`landmark:${k}`, () => landmark(k));
+  river = (sides: number) => this.get(`river:${sides}`, () => river(sides));
   resource = (r: ResourceId) => this.get(`resource:${r}`, () => resource(r));
   unit = (t: UnitTypeId, main: string, accent: string) =>
     this.get(`unit:${t}:${main}`, () => unit(t, main, accent));

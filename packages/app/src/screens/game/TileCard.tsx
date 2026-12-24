@@ -1,7 +1,9 @@
 import {
-  CIVS,
   FEATURES,
   IMPROVEMENTS,
+  isFloodplain,
+  NATURAL_WONDERS,
+  ownerLook,
   RESOURCES,
   resourceDef,
   terrainDef,
@@ -29,20 +31,30 @@ export function TileCard(props: {
         <p>Nobody from your country has been here yet.</p>
       </section>
     );
+  const wonder = tile.n && NATURAL_WONDERS[tile.n];
   const name = [
     terrainDef(tile.t).name,
     tile.h && 'hills',
     tile.f && FEATURES[tile.f].name.toLowerCase(),
   ].filter(Boolean);
-  const owner = tile.o === undefined ? null : view.players[tile.o]!;
   const resource = tile.r && resourceDef(tile.r);
   const fits = resource && resource.improvement;
   return (
     <section className="card">
       <CardHead
         {...props}
-        title={name.join(', ')}
-        about={tile.r ? `resource:${tile.r}` : tile.f ? `land:${tile.f}` : `land:${tile.t}`}
+        title={tile.camp ? 'Raider camp' : wonder ? wonder.name : name.join(', ')}
+        about={
+          tile.camp
+            ? 'guide:raiders'
+            : tile.n
+              ? `wonder:${tile.n}`
+              : tile.r
+                ? `resource:${tile.r}`
+                : tile.f
+                  ? `land:${tile.f}`
+                  : `land:${tile.t}`
+        }
       />
       <p className="numbers">
         <Yields of={tileYields(tile, view.you.techs)} />
@@ -53,6 +65,8 @@ export function TileCard(props: {
           {fits && tile.i !== fits && `, best used with a ${IMPROVEMENTS[fits].name.toLowerCase()}`}
         </p>
       )}
+      {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
+      {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
       {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
       {tile.w && (
         <p>
@@ -60,11 +74,11 @@ export function TileCard(props: {
         </p>
       )}
       <p>
-        {owner
-          ? owner.seat === view.seat
+        {tile.o === undefined
+          ? 'Belongs to nobody'
+          : tile.o === view.seat
             ? 'Your land'
-            : `Belongs to ${CIVS[owner.civ].name}`
-          : 'Belongs to nobody'}
+            : `Belongs to ${ownerLook(view, tile.o).name}`}
         {!tile.v && '. Not in sight now, so this may have changed'}
       </p>
     </section>

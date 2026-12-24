@@ -1,5 +1,5 @@
-import { CIVS, itemCost, type View, type ViewCity } from '@strata/engine';
-import type { EntryId } from '../../guide/book.ts';
+import { isSeat, itemCost, ownerLook, type View, type ViewCity } from '@strata/engine';
+import { type EntryId, ownerEntry } from '../../guide/book.ts';
 import { itemName, signed } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Yields } from '../../ui/Sheet.tsx';
@@ -19,9 +19,10 @@ export function CityCard(props: {
   if (!own)
     return (
       <section className="card">
-        <CardHead {...props} title={city.name} about={`civ:${view.players[city.owner]!.civ}`} />
+        <CardHead {...props} title={city.name} about={ownerEntry(view, city.owner)} />
         <p>
-          {CIVS[view.players[city.owner]!.civ].name} · size {city.size} · {city.hp}/{city.maxHp} health
+          {isSeat(city.owner) ? ownerLook(view, city.owner).name : 'Independent town'} · size {city.size} ·{' '}
+          {city.hp}/{city.maxHp} health
         </p>
       </section>
     );

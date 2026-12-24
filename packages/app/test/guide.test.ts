@@ -6,12 +6,14 @@ import {
   ERAS,
   type GameEvent,
   IMPROVEMENTS,
+  NATURAL_WONDERS,
   nextStep,
   RESOURCES,
   runStep,
   seededRng,
   TECH_IDS,
   TECHS,
+  TOWNS,
   techDef,
   UNITS,
   viewFor,
@@ -46,6 +48,8 @@ describe('the encyclopedia', () => {
       improvement: IMPROVEMENTS,
       resource: RESOURCES,
       civ: CIVS,
+      wonder: NATURAL_WONDERS,
+      town: TOWNS,
     };
     for (const [kind, table] of Object.entries(tables))
       for (const id of Object.keys(table)) expect([...book.keys()]).toContain(`${kind}:${id}`);
