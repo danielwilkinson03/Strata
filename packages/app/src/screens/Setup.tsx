@@ -187,7 +187,7 @@ export function Countries(props: {
             </button>
             {chosen === c && (
               <div className="chosen">
-                <h3>What makes {CIVS[c].name} special</h3>
+                <h3>{CIVS[c].name}: strengths</h3>
                 <Strengths civ={c} />
               </div>
             )}

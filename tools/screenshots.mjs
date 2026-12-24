@@ -52,7 +52,7 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
-  await page.getByText('What makes Egypt special').scrollIntoViewIfNeeded();
+  await page.getByText('Egypt: strengths').scrollIntoViewIfNeeded();
   await page.getByText('instead of the Granary').scrollIntoViewIfNeeded();
   await shot('02c-country');
   await page.getByRole('button', { name: /^Hard/ }).tap();
