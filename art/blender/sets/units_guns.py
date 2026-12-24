@@ -178,7 +178,7 @@ def gatling_gun():
             "attack": (1.3, flashing(team.play(lambda t: {"gun": kick(t), "barrels": kick(t) @ spin(turns(t) / 3 * 2, "Y", breech), "crank": kick(t) @ spin(turns(t), "X", crank)}, a=firing_a, b=firing_b), team.rig, "gun", front, shots, along=(0, -1, 0))),
             "die": (1.4, team.play(lambda t: {k: spin(curve(t, (0.1, 0), (0.6, 13), (1, 11)), "Y", (0.6, 0, 0)) for k in ("gun", "barrels", "crank", "wheel.R", "wheel.L")}, a=fall(ready_a), b=fall(ready_b))),
         },
-        limit=6000, info={"count": 2, "hit": 0.3, "space": 2.5},
+        limit=5200, info={"count": 2, "hit": 0.3, "space": 2.5},
     )
 
 
@@ -243,7 +243,7 @@ def machine_gun():
             "attack": (1.3, flashing(team.play(lambda t: {"gun": gun(t)}, a=act([(0, {"right": lambda t: held(t, (-0.06, 0.38, 0.68)), "left": lambda t: held(t, (0.06, 0.38, 0.68))}), (0.3, {"chest": (14, 0, 0)}), (1, {"chest": (10, 0, 0)})], ready_a), b=act([(0, {}), (0.3, {"right": belt + V((0, 0, 0.06))}), (0.5, {"right": belt}), (0.7, {"right": belt + V((0, 0, 0.06))}), (1, ready_b)], ready_b)), team.rig, "gun", front, shots, along=(0, -1, 0))),
             "die": (1.3, team.play(lambda t: {"gun": spin(curve(t, (0.1, 0), (0.7, 16), (1, 15)), "X", pivot)}, a=fall(ready_a), b=fall(ready_b))),
         },
-        limit=6000, info={"count": 2, "hit": 0.3, "space": 2.3},
+        limit=5200, info={"count": 2, "hit": 0.33, "space": 2.3},
     )
 
 
@@ -261,7 +261,7 @@ def recoil(t, fire, far, back):
     return far * curve(t, (0, 0), (fire, 0), (fire + 0.035, 1), (fire + 0.08, 1), (back, 0), (1, 0))
 
 
-def field_gun(name, build, pivot, slide, muzzle, team, axle, wheels, posts, fire=0.42, far=0.4, count=2, space=2.6, flash=1.6, up=0.0, walk=1.0, limit=6000, roll=0.0, hop=0.05, moving=None):
+def field_gun(name, build, pivot, slide, muzzle, team, axle, wheels, posts, fire=0.42, far=0.4, count=2, space=2.6, flash=1.6, up=0.0, walk=1.0, limit=5200, roll=0.0, hop=0.05, moving=None):
     """Saves a gun with a sliding barrel. posts: the poses of its two crew in each movement.
 
     slide: which way the barrel moves when it kicks. up: degrees the barrel tips down as the gun is lost.
@@ -503,7 +503,7 @@ def anti_air_gun():
             "attack": (1.3, fired),
             "die": (1.4, team.play(lambda t: aimed(curve(t, (0.1, 42), (0.6, -16), (0.75, -12), (1, -14))), a=off_edge(fall(ready_a), floor, 0.7), b=off_edge(fall(ready_b), floor, 0.45))),
         },
-        limit=6000, info={"count": 1, "hit": 0.31},
+        limit=4700, info={"count": 1, "hit": 0.31},
     )
 
 
@@ -588,7 +588,7 @@ def railgun_battery():
             "attack": (1.3, flashing(team.play(firing, a=act([(0, {}), (0.2, tap), (0.4, cover), (0.62, cover), (1, ready_a)], ready_a), b=act([(0, {}), (0.14, tap), (0.4, cover), (0.6, cover), (1, ready_b)], ready_b)), team.rig, "hull", nose, [(fire, fire + 0.08)], along=nose - pivot)),
             "die": (1.4, team.play(lambda t: aimed(curve(t, (0.1, high), (0.6, -13), (0.75, -9), (1, -11))), a=fall(ready_a), b=fall(ready_b))),
         },
-        limit=6000, info={"count": 1, "hit": fire},
+        limit=5200, info={"count": 1, "hit": fire},
     )
 
 
@@ -685,7 +685,7 @@ def drone_squad():
             "attack": (1.3, volley),
             "die": (1.5, team.play(flown(crash, 1.5), a=fall(ready))),
         },
-        limit=6000, info={"count": 2, "hit": 0.38, "space": 2.7},
+        limit=5200, info={"count": 2, "hit": 0.38, "space": 2.7},
     )
 
 
