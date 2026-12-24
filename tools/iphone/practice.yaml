@@ -20,9 +20,10 @@ appId: io.github.danielwilkinson03.strata
 - extendedWaitUntil:
     visible: "(?s).*4000 BCE.*"
     timeout: 60000
+# The simulator draws the map without a graphics chip, and can stand still for over a minute while it loads.
 - extendedWaitUntil:
     visible: "Got it"
-    timeout: 30000
+    timeout: 180000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: iphone-2-first-turn
