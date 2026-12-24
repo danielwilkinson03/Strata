@@ -83,6 +83,7 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'find':
     case 'policy':
     case 'belief':
+    case 'spy-free':
     case 'government':
       return 'learned';
     case 'person':
@@ -100,6 +101,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.kept ? null : 'warning';
     case 'pact-ending':
       return e.byMe ? null : 'warning';
+    case 'sharing':
+      return e.by !== seat ? null : e.on ? 'learned' : 'warning';
+    case 'pilgrims':
+      return e.arrived ? 'learned' : 'warning';
     case 'spied':
       return e.worked ? 'warning' : 'learned';
     case 'spy-new':

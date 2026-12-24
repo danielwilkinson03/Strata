@@ -33,10 +33,18 @@ function placesFor(view: View, mission: MissionId): ViewCity[] {
     const open = new Set(view.towns.filter((t) => !t.atWar).map((t) => t.owner));
     return view.cities.filter((c) => open.has(c.owner));
   }
+  if (mission === 'rescue') {
+    const held = new Set(view.you.spies.map((s) => s.held?.city));
+    return view.cities.filter((c) => held.has(c.id));
+  }
   const allies = new Set(
     view.players.filter((p) => p.pacts?.some((x) => x.kind === 'alliance')).map((p) => p.seat),
   );
-  return view.cities.filter((c) => !c.own && isSeat(c.owner) && !allies.has(c.owner));
+  const places = view.cities.filter((c) => !c.own && isSeat(c.owner) && !allies.has(c.owner));
+  if (mission !== 'heist') return places;
+  // Cities known to show something first, and those known to be empty last.
+  const shown = (c: ViewCity) => (c.spied ? c.spied.treasures.length || -1 : 0);
+  return places.sort((a, b) => shown(b) - shown(a));
 }
 
 export function Spies(props: Shared) {
@@ -90,9 +98,11 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
             {SKILLS[spy.skill]} spy {number}
           </strong>
           <span>
-            {spy.mission
-              ? `${MISSIONS[spy.mission].name} in ${spy.where?.name ?? 'a lost city'}${left ? ` · ${plural(left, 'turn')} left` : ''}`
-              : 'At home, with nothing to do'}
+            {spy.held
+              ? `Held in ${spy.where?.name ?? 'a lost city'} · ${plural(Math.max(1, spy.held.until - view.turn + 1), 'turn')} left to free them`
+              : spy.mission
+                ? `${MISSIONS[spy.mission].name} in ${spy.where?.name ?? 'a lost city'}${left ? ` · ${plural(left, 'turn')} left` : ''}`
+                : 'At home, with nothing to do'}
           </span>
         </div>
       </header>
@@ -102,30 +112,38 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
           You promised to send no spies there. If this one is caught, you have broken your word.
         </p>
       )}
-      <div className="actions">
-        {spy.next ? (
-          <button type="button" disabled={locked} onClick={() => order(null)}>
-            Cancel
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className={spy.city || picking ? '' : 'gold'}
-              disabled={locked}
-              aria-expanded={picking !== null}
-              onClick={() => setPicking(picking ? null : 'mission')}
-            >
-              {picking ? 'Never mind' : spy.city ? 'New mission' : 'Choose a mission'}
+      {spy.held && (
+        <p>
+          Caught at work. Another spy of yours can free them, with all they have learned. Otherwise someone
+          new takes their place.
+        </p>
+      )}
+      {!spy.held && (
+        <div className="actions">
+          {spy.next ? (
+            <button type="button" disabled={locked} onClick={() => order(null)}>
+              Cancel
             </button>
-            {spy.city && (
-              <button type="button" disabled={locked} onClick={() => order('home')}>
-                Call home
+          ) : (
+            <>
+              <button
+                type="button"
+                className={spy.city || picking ? '' : 'gold'}
+                disabled={locked}
+                aria-expanded={picking !== null}
+                onClick={() => setPicking(picking ? null : 'mission')}
+              >
+                {picking ? 'Never mind' : spy.city ? 'New mission' : 'Choose a mission'}
               </button>
-            )}
-          </>
-        )}
-      </div>
+              {spy.city && (
+                <button type="button" disabled={locked} onClick={() => order('home')}>
+                  Call home
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {picking === 'mission' &&
         MISSION_IDS.map((id) => {
           const m = MISSIONS[id];
@@ -169,6 +187,9 @@ function SpyRow({ view, locked, send, about, spy, number }: Shared & { spy: View
               <strong>{c.name}</strong>
               <span>
                 {c.own ? 'Your city' : ownerLook(view, c.owner).name} · size {c.size}
+                {picking === 'heist' &&
+                  c.spied &&
+                  ` · ${c.spied.treasures.length ? plural(c.spied.treasures.length, 'treasure') : 'no treasures'}`}
               </span>
             </button>
           ))}

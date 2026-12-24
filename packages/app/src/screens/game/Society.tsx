@@ -7,18 +7,25 @@ import {
   type GovernmentId,
   isCollected,
   MOST_BELIEFS,
+  ownerLook,
   PEOPLE,
   PERSON_KIND_IDS,
   PERSON_KINDS,
   type PersonId,
   type PersonUse,
+  PILGRIM_SHARE,
   POLICIES,
   type PolicyId,
   personGift,
+  pilgrimGoals,
+  SHARED_FROM,
+  SHARED_GIFT,
   settlingTurns,
+  shareIn,
   TREASURES,
   type TreasureId,
   type View,
+  type ViewCity,
 } from '@strata/engine';
 import { type ReactNode, useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
@@ -271,7 +278,8 @@ function Beliefs({ view, locked, send, about }: Shared) {
       ))}
       {done ? (
         <p className="note">
-          Your people hold all the beliefs they can. Their faith now adds to your culture.
+          Your people hold all the beliefs they can. Faith is now saved for pilgrims, and the rest adds to
+          your culture.
         </p>
       ) : (
         <>
@@ -305,6 +313,88 @@ function Beliefs({ view, locked, send, about }: Shared) {
           ))}
         </>
       )}
+      {s.beliefs.length > 0 && <Travels {...{ view, locked, send, about }} />}
+    </>
+  );
+}
+
+/** How the country's beliefs do abroad, and pilgrims to spread them. */
+function Travels({ view, locked, send, about }: Shared) {
+  const [picking, setPicking] = useState(false);
+  const s = view.you.society;
+  const { pilgrims } = view.you.plan;
+  const abroad = view.cities
+    .filter((c) => !c.own && shareIn(view, c) > 0)
+    .sort((a, b) => shareIn(view, b) - shareIn(view, a));
+  const goals = pilgrimGoals(view).sort((a, b) => shareIn(view, b) - shareIn(view, a));
+  const able = s.faith >= s.pilgrimCost;
+  const choose = (city: string | null) => {
+    setPicking(false);
+    void send({ type: 'pilgrims', city });
+  };
+  const place = (c: ViewCity) => `${ownerLook(view, c.owner).name} · ${Math.round(shareIn(view, c))}%`;
+  return (
+    <>
+      <h4>Cities abroad that share your beliefs: {s.sharedBy}</h4>
+      <p className="note">
+        A city shares them once {SHARED_FROM}% of its people do, and then brings you{' '}
+        {bonus(SHARED_GIFT).join(' and ')} a turn. Traders win people over along your trade routes, and so do
+        pilgrims. War and embargoes stop both.
+      </p>
+      {abroad.map((c) => (
+        <div key={c.id} className="row">
+          <strong>{c.name}</strong>
+          <span>{place(c)}</span>
+          <Progress
+            share={shareIn(view, c) / 100}
+            note={shareIn(view, c) >= SHARED_FROM ? 'shares them' : ''}
+          />
+        </div>
+      ))}
+      {pilgrims ? (
+        <>
+          <p data-tone="good">
+            Pilgrims leave for {view.cities.find((c) => c.id === pilgrims)?.name ?? 'a lost city'} when the
+            turn ends.
+          </p>
+          <div className="actions">
+            <button type="button" disabled={locked} onClick={() => choose(null)}>
+              Keep them at home
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="actions">
+            <button
+              type="button"
+              disabled={locked || !able || !goals.length}
+              aria-expanded={picking}
+              onClick={() => setPicking(!picking)}
+            >
+              {picking ? 'Never mind' : `Send pilgrims for ${s.pilgrimCost} faith`}
+            </button>
+          </div>
+          <p className="note">
+            {!goals.length
+              ? 'No city abroad is close enough and open to pilgrims.'
+              : able
+                ? `They win over ${PILGRIM_SHARE}% of the people in one city.${s.beliefChoices.length ? ' Your next belief then takes longer.' : ''}`
+                : `You have ${Math.floor(s.faith)} faith.`}
+          </p>
+        </>
+      )}
+      {picking &&
+        !pilgrims &&
+        goals.map((c) => (
+          <button key={c.id} type="button" className="row" disabled={locked} onClick={() => choose(c.id)}>
+            <strong>{c.name}</strong>
+            <span>{place(c)}</span>
+          </button>
+        ))}
+      <button type="button" className="quietlink" onClick={() => about('guide:sharing')}>
+        How beliefs travel
+      </button>
     </>
   );
 }

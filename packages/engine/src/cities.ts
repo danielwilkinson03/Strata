@@ -13,6 +13,7 @@ import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
 import { distance, type Grid } from './hex.ts';
 import { linkBetween, networkOf, roadsIn } from './roads.ts';
+import { sharesWith } from './sharing.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
 import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
 import { sourcesOf } from './supply.ts';
@@ -69,6 +70,8 @@ export interface Empire {
   merchants: number;
   /** Foreign trade routes that end in each city. */
   incoming: Map<string, number>;
+  /** Cities abroad that share its beliefs. */
+  shared: number;
   /** The road or railway each city's own trade route can follow all the way, as far as the country knows. */
   roads: Map<string, RoadGrade>;
 }
@@ -87,6 +90,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     society,
     merchants: player ? merchantRate(trustOf(state, seat)) : 1,
     incoming: new Map(),
+    shared: 0,
     roads: new Map(),
   };
   let net: ReturnType<typeof networkOf> | undefined;
@@ -94,6 +98,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     const end = c.route ? state.cities[c.route] : undefined;
     if (end?.owner === seat && c.owner !== seat)
       out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
+    if (player && sharesWith(state, seat, c)) out.shared += 1;
     if (c.owner !== seat) continue;
     out.cities += 1;
     if (end && player) {

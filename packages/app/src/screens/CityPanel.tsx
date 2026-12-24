@@ -2,6 +2,7 @@ import {
   BUILDINGS,
   CIVS,
   type Happiness,
+  HOST_CULTURE,
   HOST_GOLD,
   type Item,
   isSeat,
@@ -14,8 +15,10 @@ import {
   paceOf,
   parseItem,
   SETTINGS,
+  SHARED_FROM,
   SPECIALIST_IDS,
   SPECIALISTS,
+  shareIn,
   specialistYields,
   TREASURES,
   tradePartners,
@@ -61,6 +64,9 @@ export function CityCard(props: {
           {city.hp}/{city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
+        {city.followers && (
+          <p className="status">{Math.round(shareIn(view, city))}% of its people share your beliefs.</p>
+        )}
         {city.spied && (
           <>
             <p className="status">
@@ -69,6 +75,8 @@ export function CityCard(props: {
                 ? `making ${itemName(city.spied.making)}, ${Math.floor((city.spied.done / city.spied.cost) * 100)}% done`
                 : 'making nothing'}
               . {plural(city.spied.buildings.length, 'building')}.
+              {city.spied.treasures.length > 0 &&
+                ` On display: ${city.spied.treasures.map((id) => TREASURES[id].name).join(', ')}.`}
             </p>
             <p className="numbers">
               <Yields of={city.spied.yields} />
@@ -192,7 +200,7 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
-      {tab === 'about' && <About city={city} own={own} />}
+      {tab === 'about' && <About {...{ view, city, own }} />}
     </Sheet>
   );
 }
@@ -558,7 +566,7 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
   );
 }
 
-function About({ city, own }: { city: ViewCity; own: Own }) {
+function About({ view, city, own }: { view: View; city: ViewCity; own: Own }) {
   return (
     <>
       <p className="note">
@@ -581,6 +589,14 @@ function About({ city, own }: { city: ViewCity; own: Own }) {
       {own.treasures.length > 0 && (
         <p className="note">On display: {own.treasures.map((id) => TREASURES[id].name).join(', ')}.</p>
       )}
+      {city.followers?.map((f, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: several countries not met yet look the same
+        <p key={n} className="note">
+          {Math.round(f.share)}% of the people follow beliefs from{' '}
+          {f.seat === null ? 'a country you have not met' : ownerLook(view, f.seat).name}.
+          {f.share >= SHARED_FROM && ` That brings the city ${HOST_CULTURE} culture.`}
+        </p>
+      ))}
       <h4>Buildings: {own.buildings.length}</h4>
       {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}
       {own.buildings.map((b) => (

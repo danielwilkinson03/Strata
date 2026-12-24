@@ -20,6 +20,7 @@ import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
+import { spreadBeliefs } from './sharing.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
@@ -71,6 +72,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   usePeople(state);
   resolveSpies(state, rng);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
+  spreadBeliefs(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

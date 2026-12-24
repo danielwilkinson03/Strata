@@ -32,11 +32,13 @@ import {
   canImprove,
   canMake,
   canStudy,
+  eraOf,
   firstStep,
   isAircraft,
   itemCost,
   pathTo,
 } from './rules.ts';
+import { mayVisit, pilgrimCost, pilgrimsReach } from './sharing.ts';
 import {
   beliefOptions,
   effectsOf,
@@ -245,6 +247,8 @@ export function parseAction(a: unknown): Action | null {
     }
     case 'belief':
       return isKey(BELIEFS, a.belief) ? { type: 'belief', belief: a.belief } : null;
+    case 'pilgrims':
+      return a.city === null || isId(a.city) ? { type: 'pilgrims', city: a.city } : null;
     case 'person': {
       if (!isKey(PEOPLE, a.person)) return null;
       const { person } = a;
@@ -382,6 +386,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'learn-policy':
     case 'policies':
     case 'belief':
+    case 'pilgrims':
     case 'person':
     case 'display': {
       const error = planSociety(state, p, action);
@@ -486,12 +491,12 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
     case 'spy': {
       const spy = p.spies.find((s) => s.id === action.spy);
       if (!spy) return 'not-yours';
+      if (spy.held) return 'not-allowed';
       const { to } = action;
       if (to && to !== 'home') {
         // Judged by what the player last saw of the city, never by what is hidden.
         const seen = p.known.find((k) => k && k.city?.id === to.city);
-        if (!seen || !seen.city || !missionFits(state, p.seat, to.mission, seen.city.owner))
-          return 'not-allowed';
+        if (!seen || !seen.city || !missionFits(state, p.seat, to.mission, seen.city)) return 'not-allowed';
       }
       spy.next = to && (to === 'home' ? to : { ...to });
       return null;
@@ -501,7 +506,7 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
 
 type SocietyAction = Extract<
   Action,
-  { type: 'government' | 'learn-policy' | 'policies' | 'belief' | 'person' | 'display' }
+  { type: 'government' | 'learn-policy' | 'policies' | 'belief' | 'pilgrims' | 'person' | 'display' }
 >;
 
 /** How the country is run. Everything but the place of a treasure waits until the turn ends. */
@@ -531,6 +536,12 @@ function planSociety(state: GameState, p: Player, action: SocietyAction): Action
       if (!beliefOptions(s.beliefs).includes(action.belief)) return 'not-allowed';
       s.belief = action.belief;
       return null;
+    case 'pilgrims': {
+      const error = action.city && checkPilgrims(state, p, action.city);
+      if (error) return error;
+      p.plan.pilgrims = action.city;
+      return null;
+    }
     case 'person': {
       const guest = s.guests.find((g) => g.id === action.person);
       if (!guest) return 'not-yours';
@@ -566,6 +577,18 @@ function refund(state: GameState, city: City): void {
   const p = state.players[city.owner]!;
   p.gold = Math.round((p.gold + (city.paid ?? 0)) * 10) / 10;
   delete city.paid;
+}
+
+/** Judged by what the player last saw of the city, never by what is hidden. */
+function checkPilgrims(state: GameState, p: Player, to: string): ActionError | null {
+  const at = p.known.findIndex((k) => k && k.city?.id === to);
+  const seen = p.known[at];
+  if (!seen || !seen.city || seen.city.owner === p.seat) return 'not-allowed';
+  const { beliefs, faith } = p.society;
+  if (!beliefs.length || faith < pilgrimCost(eraOf(p.techs), state.speed)) return 'not-allowed';
+  if (!mayVisit(state, p.seat, seen.city.owner)) return 'not-allowed';
+  const homes = Object.values(state.cities).flatMap((c) => (c.owner === p.seat ? [c.at] : []));
+  return pilgrimsReach(state.grid, homes, at, p.techs) ? null : 'cannot-reach';
 }
 
 /** Judges the other city by what the player last saw of it, never by what is hidden. */

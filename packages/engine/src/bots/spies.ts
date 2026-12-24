@@ -13,7 +13,7 @@ export function runSpies(m: Mind): void {
   let guarding = spies.some((s) => s.mission === 'guard');
   const mine = view.players[view.seat]!.score ?? 1;
   for (const spy of spies) {
-    if (spy.next || (spy.city && spy.mission !== 'watch')) continue;
+    if (spy.held || spy.next || (spy.city && spy.mission !== 'watch')) continue;
     // A careless bot often forgets about its spies.
     if (m.rng() > 0.25 + skill.spending * 0.5) continue;
     const options: { city: string; mission: MissionId; value: number }[] = [];
@@ -45,6 +45,11 @@ export function runSpies(m: Mind): void {
       const friend = p.pacts?.some((x) => x.kind === 'research' || x.kind === 'borders') ? 0.5 : 1;
       const ahead = (p.score ?? mine) / Math.max(1, mine);
       if (view.you.choices.length) add(c.id, 'plans', 6 * friend * Math.min(1.6, ahead));
+      // A trained spy is worth more than the new one who would come in time.
+      const held = spies.find((s) => s.held?.city === c.id);
+      if (held) add(c.id, 'rescue', 7 + held.skill * 3);
+      if (c.spied?.treasures.length) add(c.id, 'heist', 9 * friend);
+      if (ahead > 1 || nearlyWon(m, p)) add(c.id, 'rumour', 3.5 * friend * Math.min(1.6, ahead));
       add(c.id, 'gold', 4.5 * friend * manner.trade);
       const making = c.spied?.making;
       const craft = making?.startsWith('project:') || making?.startsWith('wonder:');

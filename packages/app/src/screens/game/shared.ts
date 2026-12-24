@@ -1,4 +1,4 @@
-import type { Action, View, ViewUnit, WonderId } from '@strata/engine';
+import type { Action, View, ViewSpy, ViewUnit, WonderId } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { plural } from '../../text.ts';
 
@@ -61,6 +61,8 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
     return { text: 'Choose a belief', tab: 'beliefs' };
   return null;
 }
+/** A spy at home with nothing to do. */
+export const isIdle = (s: ViewSpy): boolean => !s.city && !s.next && !s.held;
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /**
@@ -77,7 +79,7 @@ export function rivalNeeds(
       return { text: 'Answer an offer', key: `offer:${p.seat}`, panel: { at: 'talk', seat: p.seat } };
   if (votesNow(view) && plan.vote === null && !seen.includes('vote'))
     return { text: 'Vote for a leader', key: 'vote', panel: { at: 'rivals', tab: 'winning' } };
-  if (spies.some((s) => !s.city && !s.next) && !seen.includes('spies'))
+  if (spies.some(isIdle) && !seen.includes('spies'))
     return { text: 'Send your spy', key: 'spies', panel: { at: 'rivals', tab: 'spies' } };
   return null;
 }

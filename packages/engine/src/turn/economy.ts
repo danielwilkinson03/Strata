@@ -41,6 +41,7 @@ import {
   tileYields,
   unitsAt,
 } from '../rules.ts';
+import { HOST_CULTURE, SHARED_GIFT, sharedIn } from '../sharing.ts';
 import {
   displayYields,
   effectsOf,
@@ -120,6 +121,7 @@ export function cityReport(
     );
   total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
   addYields(total, empire.everywhere);
+  total.culture += HOST_CULTURE * sharedIn(city).length;
   const percent = addYields(noYields(), empire.everywherePercent);
   for (const b of city.buildings) {
     addYields(total, BUILDINGS[b].yields);
@@ -140,8 +142,11 @@ export function cityReport(
     if (k !== 'food') percent[k] += mood.work;
     total[k] = round1(total[k] * Math.max(0, 1 + percent[k] / 100));
   }
-  // Help from friendly towns arrives whole: moods and buildings do not change it.
-  if (city.id === home) addYields(total, townGifts(state, city.owner));
+  // Help from friendly towns, and from cities that share the country's beliefs, arrives whole: moods and buildings do not change it.
+  if (city.id === home) {
+    addYields(total, townGifts(state, city.owner));
+    for (const k of ['gold', 'culture'] as const) total[k] += SHARED_GIFT[k] * empire.shared;
+  }
   for (const k of YIELD_KEYS) total[k] = round1(total[k]);
   const spare = total.food - city.size * 2;
   const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
