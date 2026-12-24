@@ -1,6 +1,6 @@
 import { tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
-import { techDef } from '../content/techs.ts';
+import { type TechId, techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNIT_IDS, UNITS, type UnitDef } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
@@ -8,7 +8,7 @@ import { type Rng, randomId, shuffle } from '../rng.ts';
 import {
   CITY_RADIUS,
   canMake,
-  canResearch,
+  canStudy,
   cityMaxHp,
   cultureNeeded,
   eraOf,
@@ -17,12 +17,15 @@ import {
   itemCost,
   MAX_HP,
   parseItem,
-  researchable,
   researchCost,
+  studyOptions,
   tileYields,
   unitsAt,
 } from '../rules.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
+import { isSeat } from '../world/owners.ts';
+import { hasFreshWater } from '../world/rivers.ts';
+import { townGifts } from '../world/towns.ts';
 
 const FREE_UNITS = 4;
 export const WEALTH_RATE = 0.25;
@@ -35,7 +38,7 @@ export function cityYields(state: GameState, city: City): Yields {
   const techs = state.players[city.owner]!.techs;
   const centre = tileYields({ ...state.tiles[city.at]!, i: undefined, f: undefined }, techs);
   const total = addYields(noYields(), {
-    food: Math.max(centre.food, 2),
+    food: Math.max(centre.food, 2) + (hasFreshWater(state, city.at) ? 1 : 0),
     production: Math.max(centre.production, 1),
     gold: centre.gold + 1,
     science: centre.science,
@@ -56,7 +59,15 @@ export function cityYields(state: GameState, city: City): Yields {
     addYields(percent, BUILDINGS[b].percent);
   }
   for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * (1 + percent[k] / 100) * 10) / 10;
+  if (city.id === homeOf(state, city.owner)) addYields(total, townGifts(state, city.owner));
+  for (const k of YIELD_KEYS) total[k] = Math.round(total[k] * 10) / 10;
   return total;
+}
+
+/** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
+function homeOf(state: GameState, seat: number): string | undefined {
+  const mine = Object.values(state.cities).filter((c) => c.owner === seat);
+  return (mine.find((c) => c.capital) ?? mine[0])?.id;
 }
 
 export function upkeep(state: GameState, seat: number): number {
@@ -70,7 +81,9 @@ export function upkeep(state: GameState, seat: number): number {
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 export function resolveEconomy(state: GameState, rng: Rng): void {
-  const all = Object.values(state.cities).map((city) => ({ city, y: cityYields(state, city) }));
+  // Independent towns look after themselves: see world/towns.ts.
+  const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
+  const all = countries.map((city) => ({ city, y: cityYields(state, city) }));
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   for (const { city, y } of all) {
     const t = totals[city.owner]!;
@@ -163,29 +176,35 @@ function goBroke(state: GameState, p: Player): void {
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);
 }
 
-/** One discovery a turn at most, so the player always gets to choose what comes next. */
+/** The player chooses what comes next. Only science that would otherwise pile up is spent for them. */
 function study(state: GameState, p: Player, science: number): void {
-  const options = researchable(p.techs);
-  if (!options.length) return;
-  if (!p.research || !canResearch(p.techs, p.research)) {
-    // Nobody loses science by forgetting to choose: the cheapest option is studied until they do.
-    p.research = options.reduce((a, b) =>
-      researchCost(b, state.speed) < researchCost(a, state.speed) ? b : a,
-    );
-  }
+  const left = (t: TechId) => researchCost(t, state.speed) - (p.progress[t] ?? 0);
+  const quickest = (): TechId | null =>
+    studyOptions(p).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
+  // Nobody loses science by forgetting to choose: the option closest to done is studied until they do.
+  if (!p.research || !canStudy(p, p.research)) p.research = quickest();
   const tech = p.research;
-  const cost = researchCost(tech, state.speed);
-  const total = (p.progress[tech] ?? 0) + p.spareScience + science;
-  p.spareScience = 0;
-  if (total < cost) {
-    p.progress[tech] = round1(total);
+  if (!tech) return;
+  const pool = p.spareScience + science;
+  if (pool < left(tech)) {
+    p.progress[tech] = round1((p.progress[tech] ?? 0) + pool);
+    p.spareScience = 0;
     return;
   }
+  p.spareScience = pool;
+  p.research = null;
+  // One discovery a turn would keep the fastest speed from ever reaching the last era, so a country also
+  // learns whatever else its spare science can finish. Work past the full cost goes back to the spare.
+  for (let t: TechId | null = tech; t && left(t) <= p.spareScience; t = quickest()) {
+    p.spareScience = round1(p.spareScience - left(t));
+    learn(state, p, t);
+  }
+}
+
+function learn(state: GameState, p: Player, tech: TechId): void {
   const before = eraOf(p.techs);
-  p.spareScience = round1(total - cost);
   p.techs.push(tech);
   delete p.progress[tech];
-  p.research = null;
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }

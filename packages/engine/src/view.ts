@@ -11,14 +11,15 @@ import {
   foodNeeded,
   itemCost,
   makeable,
-  researchable,
   researchCost,
   scoreOf,
   scoreParts,
+  studyOptions,
 } from './rules.ts';
 import { cityYields, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
 import { visibleTo } from './vision.ts';
+import { townsFor } from './world/towns.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
 export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
@@ -28,9 +29,12 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   const tile = state.tiles[i]!;
   const out: ViewTile = { t: tile.t };
   if (tile.h) out.h = 1;
+  if (tile.rv) out.rv = tile.rv;
+  if (tile.n) out.n = tile.n;
   if (memory.f) out.f = memory.f;
   if (memory.i) out.i = memory.i;
   if (memory.o !== undefined) out.o = memory.o;
+  if (memory.camp) out.camp = 1;
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
     if (!need || p.techs.includes(need)) out.r = tile.r;
@@ -92,6 +96,7 @@ export function viewFor(state: GameState, seat: number): View {
     turnLimit: state.turnLimit,
     year: yearOf(state.turn, state.turnLimit),
     speed: state.speed,
+    world: { ...state.world },
     grid: { ...state.grid },
     tiles,
     units: Object.values(state.units)
@@ -120,6 +125,7 @@ export function viewFor(state: GameState, seat: number): View {
         ...(met || over ? { score: scoreOf(state, o) } : {}),
       };
     }),
+    towns: townsFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,
@@ -133,8 +139,9 @@ export function viewFor(state: GameState, seat: number): View {
       score: scoreParts(state, p),
       research: p.research,
       progress: { ...p.progress },
-      choices: researchable(p.techs).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
-      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace] },
+      choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
+      plan: { declare: [...p.plan.declare], peace: [...p.plan.peace], gifts: { ...p.plan.gifts } },
+      wonders: [...p.wonders],
       events: p.events.map((e) => ({ ...e })),
     },
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },

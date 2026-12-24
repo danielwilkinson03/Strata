@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTitleMusic } from './audio/useSound.ts';
 import type { Client } from './client/client.ts';
 import { onlineClient } from './client/online.ts';
 import { practiceClient } from './client/practice.ts';
@@ -27,6 +28,7 @@ export function App() {
   }, []);
   const [place, setPlace] = useState<'home' | 'online'>('home');
   const [open, setOpen] = useState<{ client: Client; id: string } | null>(null);
+  useTitleMusic(open === null);
 
   const [arrived, setArrived] = useState<Arrived | null>(null);
   const openId = open && open.client === online?.client ? open.id : null;

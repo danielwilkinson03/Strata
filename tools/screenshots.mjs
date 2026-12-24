@@ -52,6 +52,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByRole('button', { name: /^Pangaea/ }).tap();
+  await page.getByRole('button', { name: /^Small/ }).tap();
+  await shot('02b-map');
   await button('Start').tap();
   await turnIs(1);
   await page.waitForFunction(() => window.strataTest?.view().turn === 1);
@@ -63,6 +66,12 @@ try {
   await button('Got it').tap();
   await tip('Everything starts with a city');
   await shot('03-tip');
+
+  // Music must be coming out of the mixer, and it must be the music of the first era.
+  const heard = () => page.evaluate(() => window.strataSound());
+  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
+  console.log(`Playing "${(await heard()).track}"`);
 
   await button('Choose research').tap();
   await shot('04-research');
@@ -148,6 +157,12 @@ try {
   const close = () => button('Close').last().tap();
   await button('Rivals').tap();
   await shot('10-rivals');
+  const towns = page.getByText('Independent towns');
+  if (await towns.count()) {
+    await towns.scrollIntoViewIfNeeded();
+    await page.locator('.sheet .list').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await shot('11-towns');
+  }
   await close();
   await button('Country').tap();
   await shot('13-country');

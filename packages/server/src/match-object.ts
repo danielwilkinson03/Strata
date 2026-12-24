@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { type CivId, type SpeedId, secureRng } from '@strata/engine';
+import { type CivId, type SpeedId, secureRng, type World } from '@strata/engine';
 import { Room, type RoomResult, SNAPSHOTS_KEPT, type Store, type Summary, type Update } from '@strata/match';
 import type { Env } from './env.ts';
 import { newsKey } from './reminders.ts';
@@ -105,8 +105,15 @@ export class MatchObject extends DurableObject<Env> {
     this.room = new Room(this.store, secureRng(), () => Date.now());
   }
 
-  async create(id: string, uid: string, name: string, civ: CivId | null, speed: SpeedId): Promise<Reply> {
-    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed));
+  async create(
+    id: string,
+    uid: string,
+    name: string,
+    civ: CivId | null,
+    speed: SpeedId,
+    world: World,
+  ): Promise<Reply> {
+    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed, world));
   }
   async join(uid: string, name: string, civ: CivId | null): Promise<Reply> {
     return this.run(uid, () => this.room.join({ uid, name, civ }));

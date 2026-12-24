@@ -51,6 +51,10 @@ describe('hidden information', () => {
         p.plan.declare = [0];
         p.events = [{ turn: 1, type: 'covered' }];
       }
+    for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
+    for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
+    s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
+    for (const c of s.camps) c.ready = 1;
     for (const c of Object.values(s.cities)) if (c.owner !== 0) c.stock = { 'unit:warrior': 5 };
     // Scores of met rivals are public and depend on land and buildings, so compare everything else.
     const strip = (json: string) => json.replace(/"score":\d+/g, '');
@@ -226,6 +230,23 @@ describe('nothing is wasted or stuck', () => {
     endTurn(state);
     expect(p.progress.pottery).toBeGreaterThan(spare);
     expect(p.spareScience).toBe(0);
+  });
+
+  it('spends plenty of spare science on the cheapest technologies, then asks for the next one', () => {
+    const { state } = arena([]);
+    act(state, 0, { type: 'research', tech: 'mining' });
+    state.players[0]!.spareScience = 200;
+    state.cities.a = city('a', 0, 1000);
+    endTurn(state);
+    const p = state.players[0]!;
+    const learned = p.events.filter((e) => e.type === 'learned').map((e) => e.tech);
+    expect(learned[0]).toBe('mining');
+    expect(learned.length).toBeGreaterThan(3);
+    expect(new Set(p.techs).size).toBe(p.techs.length);
+    expect(p.research).toBeNull();
+    const cheapest = Math.min(...viewFor(state, 0).you.choices.map((c) => c.cost));
+    expect(p.spareScience).toBeGreaterThanOrEqual(0);
+    expect(p.spareScience).toBeLessThan(cheapest);
   });
 
   it('asks for new orders when a unit is blocked and gets nowhere', () => {

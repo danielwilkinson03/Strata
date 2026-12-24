@@ -1,0 +1,101 @@
+import { ERAS, type GameEvent, TECHS, UNITS, type UnitTypeId, type View } from '@strata/engine';
+
+/** Every sound effect. When several belong to one new turn, the ones nearer the top are heard. */
+export const CUES = [
+  'victory',
+  'defeat',
+  'triumph',
+  'loss',
+  'era',
+  'war',
+  'peace',
+  'founded',
+  'battle-guns',
+  'battle-steel',
+  'warning',
+  'learned',
+  'met',
+  'built',
+  'new-turn',
+  'end-turn',
+  'order',
+  'tap',
+] as const;
+export type Cue = (typeof CUES)[number];
+
+/** More than this at once is noise. The news panel lists everything. */
+const MOST = 2;
+
+/** Units from this era on fight with gunpowder. */
+const GUNPOWDER = ERAS.findIndex((e) => e.id === 'renaissance');
+
+const usesGuns = (unit: UnitTypeId | null): boolean => {
+  const tech = unit && UNITS[unit].tech;
+  return !!tech && TECHS[tech].era >= GUNPOWDER;
+};
+
+function cueFor(e: GameEvent, seat: number): Cue | null {
+  switch (e.type) {
+    case 'took-city':
+      return 'triumph';
+    case 'lost-city':
+      return 'loss';
+    case 'lost-unit':
+    case 'covered':
+    case 'broke':
+    case 'blocked':
+    case 'found-failed':
+    case 'sacked':
+    case 'pillaged':
+      return 'warning';
+    case 'eliminated':
+      return e.seat === seat ? 'defeat' : null;
+    case 'fight':
+      return usesGuns(e.mine) || usesGuns(e.theirs) ? 'battle-guns' : 'battle-steel';
+    case 'captured':
+    case 'camp-cleared':
+      return 'battle-steel';
+    case 'peace-offer':
+    case 'town-met':
+      return 'met';
+    case 'town-ally':
+      return e.on ? 'peace' : 'warning';
+    case 'wonder':
+      return 'learned';
+    case 'war':
+    case 'peace':
+    case 'era':
+    case 'founded':
+    case 'learned':
+    case 'met':
+    case 'built':
+      return e.type;
+    default:
+      return null;
+  }
+}
+
+const plans = (view: View): string =>
+  JSON.stringify([
+    view.you.research,
+    view.you.plan,
+    view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order]),
+    view.cities.map((c) => c.own?.making),
+  ]);
+
+/**
+ * What to play when a match changes on screen, in order. It only ever sees the player's own view, so a sound
+ * can never give away something the player is not allowed to know.
+ */
+export function cuesFor(before: View | null, after: View): Cue[] {
+  if (!before) return [];
+  if (after.ending) return before.ending ? [] : [after.ending.winner === after.seat ? 'victory' : 'defeat'];
+  if (after.turn !== before.turn) {
+    const heard = new Set(
+      after.you.events.filter((e) => e.turn === after.turn - 1).flatMap((e) => cueFor(e, after.seat) ?? []),
+    );
+    return ['new-turn', ...CUES.filter((c) => heard.has(c)).slice(0, MOST)];
+  }
+  if (after.you.confirmed) return before.you.confirmed ? [] : ['end-turn'];
+  return plans(before) === plans(after) ? [] : ['order'];
+}
