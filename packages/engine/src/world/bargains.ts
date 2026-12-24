@@ -18,7 +18,7 @@ import type { ActionError, Camp, GameState, ViewCamp } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { calendarEra } from './owners.ts';
 import { pirateShip } from './pirates.ts';
-import { isCalm, reinforce } from './raiders.ts';
+import { isCalm, joinCamps, reinforce } from './raiders.ts';
 import { isPaid } from './truces.ts';
 
 /** How far a camp sends its people for pay, in tiles. */
@@ -115,6 +115,8 @@ export function planBargain(
 }
 
 export function resolveBargains(state: GameState, rng: Rng): void {
+  // In a match from before camps had people of their own, raiders have not joined one yet.
+  joinCamps(state);
   const turns = bargainTurns(state.speed);
   const deals = state.players.flatMap((p) =>
     p.alive
@@ -123,6 +125,12 @@ export function resolveBargains(state: GameState, rng: Rng): void {
   );
   const pay = ({ p, gold }: (typeof deals)[number]) => {
     p.gold = Math.round((p.gold - gold) * 10) / 10;
+  };
+  /** Running deals are paid first, so the gold may be gone. */
+  const broke = ({ p, gold }: (typeof deals)[number]) => {
+    if (p.gold >= gold) return false;
+    tell(state, p.seat, { type: 'unpaid', what: 'raiders', gold } as never);
+    return true;
   };
   const refuse = ({ p, at, camp }: (typeof deals)[number]) => {
     tell(state, p.seat, { type: 'raid-refused', at, gone: !camp } as never);
@@ -133,10 +141,8 @@ export function resolveBargains(state: GameState, rng: Rng): void {
   for (const d of deals) {
     if (d.against !== null) continue;
     const { p, camp } = d;
-    if (!camp || p.gold < d.gold) {
-      refuse(d);
-      continue;
-    }
+    if (!camp) refuse(d);
+    if (!camp || broke(d)) continue;
     pay(d);
     camp.truces ??= {};
     const until = Math.max(camp.truces[p.seat] ?? 0, state.turn) + turns;
@@ -149,10 +155,11 @@ export function resolveBargains(state: GameState, rng: Rng): void {
     const { p, camp, against } = d;
     if (against === null) continue;
     const free = camp && !camp.job && !isPaid(camp, against, state.turn);
-    if (!free || sworn(state, p.seat, against) || !state.players[against]!.alive || p.gold < d.gold) {
+    if (!free || sworn(state, p.seat, against) || !state.players[against]!.alive) {
       refuse(d);
       continue;
     }
+    if (broke(d)) continue;
     pay(d);
     const until = state.turn + turns;
     camp.job = { by: p.seat, against, until };

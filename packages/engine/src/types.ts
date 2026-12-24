@@ -274,6 +274,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'hired'; unit: UnitTypeId; city: string; until: number; at: number }
   /** There was no room for them or the city was lost, so the gold came back. */
   | { type: 'hire-failed'; unit: UnitTypeId; city: string; gold: number }
+  /** There was too little gold left when the turn ended, so nothing was paid. */
+  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId; at: number; sea?: true }

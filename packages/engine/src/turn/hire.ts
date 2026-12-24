@@ -80,16 +80,22 @@ export function planStay(state: GameState, seat: number, id: string, on: boolean
 /** Takes the money first thing as a turn ends, before upkeep or robbers can swallow it. */
 export function payHired(state: GameState): void {
   for (const p of state.players) {
-    const pay = (gold: number): boolean => {
-      if (!p.alive || p.gold < gold) return false;
+    if (!p.alive) continue;
+    const pay = (gold: number, unit: UnitTypeId, what: 'hire' | 'stay'): boolean => {
+      // Running deals are paid first, so the gold may be gone.
+      if (p.gold < gold) {
+        tell(state, p.seat, { type: 'unpaid', what, unit, gold } as never);
+        return false;
+      }
       p.gold = Math.round((p.gold - gold) * 10) / 10;
       return true;
     };
     for (const [id, gold] of Object.entries(p.plan.stay)) {
       const u = state.units[id];
-      if (u?.owner === p.seat && u.until !== undefined && pay(gold)) u.until += hireTurns(state.speed);
+      if (u?.owner === p.seat && u.until !== undefined && pay(gold, u.type, 'stay'))
+        u.until += hireTurns(state.speed);
     }
-    p.plan.hire = p.plan.hire.filter((h) => pay(h.gold));
+    p.plan.hire = p.plan.hire.filter((h) => pay(h.gold, h.unit, 'hire'));
   }
 }
 

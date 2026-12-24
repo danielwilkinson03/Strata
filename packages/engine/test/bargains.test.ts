@@ -22,6 +22,7 @@ import {
   type UnitTypeId,
   viewFor,
 } from '../src/index.ts';
+import { resolveInterception } from '../src/turn/air.ts';
 import { upkeep } from '../src/turn/economy.ts';
 import { syncVision } from '../src/vision.ts';
 import { planRaiders, reinforce } from '../src/world/raiders.ts';
@@ -225,6 +226,25 @@ describe('paying raiders to bother a rival', () => {
     expect(news(state, 0, 'raid-refused')).toMatchObject([{ gone: false }]);
   });
 
+  it('holds from the first turn for raiders of an older match, but not for people they caught', () => {
+    const { state, unit } = camped([
+      { type: 'horseman', owner: RAIDERS, at: CAMP + 3 },
+      { type: 'worker', owner: 0, at: CAMP + 4, order: { do: 'wait' } },
+      { type: 'worker', owner: RAIDERS, at: CAMP + 9 },
+      { type: 'warrior', owner: 0, at: CAMP + 10 },
+    ]);
+    const [raider, worker, captive, warrior] = unit.slice(2) as [Unit, Unit, Unit, Unit];
+    delete raider.camp;
+    delete captive.camp;
+    act(state, 0, pay());
+    const rescue: Action = { type: 'order', unit: warrior.id, order: { do: 'move', to: captive.at } };
+    expect(act(state, 0, rescue).ok).toBe(true);
+    endTurn(state);
+    expect(worker.owner).toBe(0);
+    expect(raider.camp).toBe(CAMP);
+    expect(captive.owner).toBe(0);
+  });
+
   it('is not possible early on, against friends, strangers or anyone too far away', () => {
     const { state } = camped();
     expect(act(state, 0, pay(0)).ok).toBe(false);
@@ -315,6 +335,21 @@ describe('soldiers for rent', () => {
     expect(viewFor(state, 0).you.hire.options).toEqual([]);
   });
 
+  it('are not paid for with gold that went to a running deal, and that is said', () => {
+    const { state, unit } = camped([{ type: 'warrior', owner: 0, at: CAMP + 6, order: { do: 'fortify' } }]);
+    const gold = offer(state).cost + raiderPrice(state, false);
+    state.players[0]!.gold = gold;
+    expect(act(state, 0, hire(offer(state).unit)).ok).toBe(true);
+    expect(act(state, 0, pay()).ok).toBe(true);
+    unit[2]!.until = 70;
+    state.players[0]!.plan.stay = { [unit[2]!.id]: 5 };
+    state.flows = [{ from: 0, to: 1, gold: gold - 1, since: 59, until: 70 }];
+    endTurn(state);
+    expect(news(state, 0, 'unpaid').map((e) => e.what)).toEqual(['raiders', 'stay', 'hire']);
+    expect(news(state, 0, 'raid-refused')).toEqual([]);
+    expect(unit[2]!.until).toBe(70);
+  });
+
   it('give the gold back when the city they were meant for has fallen', () => {
     const { state } = camped([
       { type: 'knight', owner: 1, at: CAMP + 8, order: { do: 'move', to: CAMP + 7 } },
@@ -401,6 +436,24 @@ describe('pirates', () => {
     }
   });
 
+  it('never fire at a city, and keep away from walls of countries they were not sent against', () => {
+    const { state, shore } = coast([{ type: 'frigate', owner: RAIDERS, at: CAMP + 1 }]);
+    const ship = pirates(state)[0]!;
+    const cat = { ...city('cat', 2, shore(-4)), buildings: ['walls' as const] };
+    state.cities.cat = cat;
+    Object.assign(state.cities.ben!, { route: 'cat', trade: 'cat' });
+    state.camps[0]!.job = { by: 0, against: 1, until: 90 };
+    state.players[1]!.techs.push('roads');
+    for (let i = 0; i < 10; i++) {
+      if (!state.units[ship.id]) break;
+      planRaiders(state, seededRng(i));
+      expect(ship.order?.do).not.toBe('shoot');
+      endTurn(state, seededRng(i));
+      if (state.units[ship.id]) expect(distance(state.grid, ship.at, cat.at)).toBeGreaterThan(2);
+    }
+    expect(ship.hp).toBe(100);
+  });
+
   it('take transports at sea, but never the settlers of a country with no city', () => {
     const attack = (home: boolean) => {
       const { state, unit } = coast([
@@ -431,6 +484,38 @@ describe('bargains and the rules of a turn', () => {
     expect([1, 2, 3, 4].map((seat) => JSON.stringify(viewFor(state, seat)))).toEqual(others);
     act(state, 0, { type: 'confirm' });
     for (const a of all) expect(act(state, 0, a)).toEqual({ ok: false, error: 'already-confirmed' });
+  });
+
+  it('hold in the air too', () => {
+    const { state, unit } = camped([
+      { type: 'destroyer', owner: RAIDERS, at: CAMP + 3 },
+      { type: 'bomber', owner: 0, at: CAMP + 6 },
+    ]);
+    const strikes = [{ u: unit[3]!, at: CAMP + 4 }];
+    state.camps[0]!.truces = { 0: 99 };
+    resolveInterception(state, strikes, seededRng(1));
+    expect(unit[3]!.hp).toBe(100);
+    state.camps[0]!.truces = {};
+    resolveInterception(state, strikes, seededRng(1));
+    expect(unit[3]!.hp).toBeLessThan(100);
+  });
+
+  it('leave bots free to clear a guarded camp, unless they paid it', () => {
+    const { state } = camped([
+      { type: 'warrior', owner: RAIDERS, at: CAMP },
+      { type: 'swordsman', owner: 0, at: CAMP + 3 },
+      { type: 'swordsman', owner: 0, at: CAMP + 7 },
+    ]);
+    state.bots = 'hard';
+    const goes = () =>
+      [1, 2, 3, 4, 5, 6].some((seed) =>
+        planTurn(viewFor(state, 0), seededRng(seed), 'play').some(
+          (a) => a.type === 'order' && a.order?.do === 'move' && a.order.to === CAMP,
+        ),
+      );
+    expect(goes()).toBe(true);
+    state.camps[0]!.truces = { 0: 99 };
+    expect(goes()).toBe(false);
   });
 
   it('do not let raiders or pirates know what anyone has ordered', () => {

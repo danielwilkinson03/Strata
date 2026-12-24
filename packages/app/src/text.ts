@@ -348,6 +348,11 @@ export function newsFor(e: GameEvent, view: View): News | null {
         text: `A hired ${UNITS[e.unit].name} found no room in ${e.city}. Your ${e.gold} gold came back.`,
         tone: 'bad',
       };
+    case 'unpaid': {
+      const who = e.unit ? UNITS[e.unit].name : '';
+      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
+    }
     case 'hire-over':
       return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
     case 'sacked':

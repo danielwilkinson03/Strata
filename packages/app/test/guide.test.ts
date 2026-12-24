@@ -277,6 +277,8 @@ describe('small things', () => {
       { type: 'hired', unit: 'archer', until: 9, ...place },
       { type: 'hire-failed', unit: 'archer', city: 'Rome', gold: 9 },
       { type: 'hire-over', unit: 'archer', at: 5 },
+      { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
+      { type: 'unpaid', what: 'raiders', gold: 9 },
     ] as const;
     const view = viewFor(newMatch(), 0);
     for (const e of events) {

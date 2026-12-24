@@ -153,7 +153,7 @@ export function planRaiders(state: GameState, rng: Rng): void {
     const ranged = UNITS[u.type].ranged;
     const inRange =
       ranged &&
-      [...prey, ...cities].filter(
+      [...prey, ...(isShip(u) ? [] : cities)].filter(
         (x) => fair(x.owner) && seen[x.at] && distance(grid, u.at, x.at) <= ranged.range,
       );
     if (inRange?.length) {
@@ -274,9 +274,16 @@ export function resolveCamps(state: GameState, rng: Rng): void {
   const most = MAP_SIZES[state.world.size].camps;
   if (state.camps.length < most && rng() < 1 / scaled(NEW_CAMP, state.speed)) pitchCamp(state, rng);
 
-  // Those whose camp is gone join the nearest one. Its bargains then hold for them too.
-  for (const u of raiders)
-    if (state.units[u.id] && !campOf(state, u)) {
+  joinCamps(state);
+}
+
+/**
+ * Raiders whose camp is gone join the nearest one, and its bargains then hold for them too. Captives belong
+ * to no camp, so that whoever paid one can still win their own people back.
+ */
+export function joinCamps(state: GameState): void {
+  for (const u of Object.values(state.units))
+    if (u.owner === RAIDERS && isMilitary(u) && !campOf(state, u)) {
       const next = nearestCamp(state, u.at);
       if (next) u.camp = next.at;
       else delete u.camp;

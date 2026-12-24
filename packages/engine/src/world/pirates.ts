@@ -12,6 +12,7 @@ import { planPath } from '../turn/movement.ts';
 import { hasWalls, WALL_RANGE } from '../turn/siege.ts';
 import type { Camp, City, GameState, Unit } from '../types.ts';
 import { calendarEra, RAIDERS, techsOf } from './owners.ts';
+import { inTruce } from './truces.ts';
 
 /** How near a city pirates must lie to rob the trade that starts or ends there, and how far they sail for it. */
 export const TRADE_REACH = 3;
@@ -86,7 +87,8 @@ export function planPirate(
   rng: Rng,
 ): void {
   const { grid } = state;
-  const guns = Object.values(state.cities).filter((c) => fair(c.owner) && hasWalls(c));
+  // Walls of every country fire at pirates, also those this ship was not sent against.
+  const guns = Object.values(state.cities).filter((c) => !inTruce(state, u, c.owner) && hasWalls(c));
   const safe = (i: number) => !guns.some((c) => distance(grid, c.at, i) <= WALL_RANGE);
   const go = (to: number) => {
     if (to === u.at || !planPath(state, u, to, seen)?.length) return false;

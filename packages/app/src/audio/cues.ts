@@ -58,6 +58,7 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'plundered':
     case 'raid-refused':
     case 'hire-failed':
+    case 'unpaid':
       return 'warning';
     case 'nuke-loss':
       return 'loss';

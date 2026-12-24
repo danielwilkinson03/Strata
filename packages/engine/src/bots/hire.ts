@@ -78,7 +78,7 @@ export function bargainWithRaiders(m: Mind): void {
     }
   }
   const job = raiderPrice(view, true);
-  if (m.gold < job * 2.5 || view.camps.some((c) => c.job)) return;
+  if (m.gold < job * 2 || view.camps.some((c) => c.job)) return;
   for (const camp of camps) {
     if (camp.job) continue;
     // In a random order, or the first seats would suffer more than the rest.
@@ -86,7 +86,7 @@ export function bargainWithRaiders(m: Mind): void {
       const p = view.players[seat]!;
       return !m.talking.has(seat) && (p.atWar || nearlyWon(m, p));
     });
-    if (against === undefined || rng() > 0.2 * skill.daring * Math.max(0.6, manner.war)) continue;
+    if (against === undefined || rng() > 0.35 * skill.daring * Math.max(0.6, manner.war)) continue;
     m.add({ type: 'pay-raiders', camp: camp.at, against, on: true });
     m.gold -= job;
     return;

@@ -256,7 +256,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       (i) =>
         tiles[i]?.camp &&
         !m.claimed.has(i) &&
-        !m.occupied.has(i) &&
+        !view.camps.some((c) => c.at === i && (c.truce !== undefined || c.job)) &&
         m.myCities.some((c) => distance(grid, c.at, i) <= 10) &&
         !foes.some((f) => f.at === i && UNITS[f.type].strength > UNITS[u.type].strength * 1.2),
     );
