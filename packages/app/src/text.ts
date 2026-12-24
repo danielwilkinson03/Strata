@@ -8,6 +8,7 @@ import {
   type Order,
   ownerLook,
   parseItem,
+  RAIDERS,
   TECHS,
   TOWNS,
   UNITS,
@@ -51,6 +52,7 @@ export interface News {
 }
 export function newsFor(e: GameEvent, view: View): News | null {
   const who = (owner: number) => ownerLook(view, owner).name;
+  const whose = (owner: number) => (owner === RAIDERS ? "the raiders'" : `${who(owner)}'s`);
   switch (e.type) {
     case 'founded':
       return { text: `${e.city} was founded.`, tone: 'good', at: e.at };
@@ -64,7 +66,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return { text: `You met ${who(e.seat)}.`, tone: 'plain' };
     case 'fight': {
       const mine = e.mine ? `Your ${UNITS[e.mine].name}` : 'Your city';
-      const theirs = e.theirs ? `${who(e.seat)}'s ${UNITS[e.theirs].name}` : `${who(e.seat)}'s city`;
+      const theirs = e.theirs ? `${whose(e.seat)} ${UNITS[e.theirs].name}` : `${whose(e.seat)} city`;
       const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
       return {
         text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,

@@ -18,7 +18,6 @@ import { addUnit, landSoldiers } from './raiders.ts';
 /** Standing at which a town starts to help, and at which it may choose an ally. */
 export const FRIEND = 25;
 export const ALLY = 60;
-const MOST = 150;
 /** Gold for one point of standing, at standard speed. */
 const GOLD_PER_POINT = 2;
 /** Turns a town stays angry before it accepts peace. */
@@ -127,7 +126,8 @@ export function resolveTowns(state: GameState, rng: Rng): void {
     const standing = free(state, t);
     const city = state.cities[t.city];
     // Goodwill fades either way, so a player far away cannot tell from it that a town has fallen.
-    t.standing = t.standing.map((s) => Math.max(0, round1(s - 1 / pace)));
+    // It fades faster the more there is, so nobody can buy a lead that lasts for the rest of the match.
+    t.standing = t.standing.map((s) => Math.max(0, round1(s - (1 + s * 0.02) / pace)));
     for (const p of state.players) {
       if (!p.alive) {
         t.standing[p.seat] = 0;
@@ -157,7 +157,7 @@ export function resolveTowns(state: GameState, rng: Rng): void {
 }
 
 function raise(t: Town, seat: number, by: number): void {
-  t.standing[seat] = Math.min(MOST, round1(t.standing[seat]! + by));
+  t.standing[seat] = round1(t.standing[seat]! + by);
 }
 
 /** The best friend becomes the ally. A tie changes nothing, so no seat is ever favoured. */

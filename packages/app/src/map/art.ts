@@ -198,6 +198,20 @@ function landmark(kind: 'wonder' | 'camp'): Graphics {
   return g.star(0, 0, 8, 24, 13).fill(0xd9b8ff).stroke({ width: 2.5, color: 0x5b3a8c });
 }
 
+/** Rivers along the marked sides of a tile. Bits are described on `Tile.rv` in the engine. */
+function river(sides: number): Graphics {
+  const c = corners(HEX);
+  const g = new Graphics();
+  // Corner 0 is at the top and they go clockwise. Sides count anticlockwise from the east.
+  for (let d = 0; d < 6; d++) {
+    if (!((sides >> d) & 1)) continue;
+    const a = (7 - d) % 6;
+    const b = (a + 1) % 6;
+    g.moveTo(c[a * 2]!, c[a * 2 + 1]!).lineTo(c[b * 2]!, c[b * 2 + 1]!);
+  }
+  return g.stroke({ width: 6, color: 0x3585a3, cap: 'round' });
+}
+
 const RESOURCE_ART: Partial<Record<ResourceId, [number, (g: Graphics) => void]>> = {
   wheat: [
     0xf0c542,
@@ -391,6 +405,7 @@ export class Art {
   feature = (f: FeatureId) => this.get(`feature:${f}`, () => feature(f));
   improvement = (i: ImprovementId) => this.get(`improvement:${i}`, () => improvement(i));
   landmark = (k: 'wonder' | 'camp') => this.get(`landmark:${k}`, () => landmark(k));
+  river = (sides: number) => this.get(`river:${sides}`, () => river(sides));
   resource = (r: ResourceId) => this.get(`resource:${r}`, () => resource(r));
   unit = (t: UnitTypeId, main: string, accent: string) =>
     this.get(`unit:${t}:${main}`, () => unit(t, main, accent));

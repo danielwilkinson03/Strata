@@ -179,7 +179,7 @@ export class MapView {
       if (!t) return;
       this.put(ground, i, this.sprite(this.art.ground(t.t, (i * 7 + rowOf(view.grid, i)) % 3)));
       if (t.n || t.camp) this.put(land, i, this.sprite(this.art.landmark(t.n ? 'wonder' : 'camp')));
-      if (t.rv) this.put(land, i, this.river(t.rv));
+      if (t.rv) this.put(land, i, this.sprite(this.art.river(t.rv)));
       if (t.t === 'mountain' && !t.n) this.put(land, i, this.sprite(this.art.mountain()));
       if (t.h) this.put(land, i, this.sprite(this.art.hills()));
       if (t.i) this.put(land, i, this.sprite(this.art.improvement(t.i)));
@@ -193,19 +193,6 @@ export class MapView {
       if (!t.v) this.put(land, i, this.sprite(this.art.shadow()));
       if (t.o !== undefined) this.drawBorder(view, i, t.o);
     });
-  }
-
-  private river(sides: number): Graphics {
-    const c = corners(HEX);
-    const g = new Graphics();
-    // Corner 0 is at the top and they go clockwise. Sides count anticlockwise from the east.
-    for (let d = 0; d < 6; d++) {
-      if (!((sides >> d) & 1)) continue;
-      const a = (7 - d) % 6;
-      const b = (a + 1) % 6;
-      g.moveTo(c[a * 2]!, c[a * 2 + 1]!).lineTo(c[b * 2]!, c[b * 2 + 1]!);
-    }
-    return g.stroke({ width: 6, color: 0x3585a3, cap: 'round' });
   }
 
   /** Lines along the edges where a country's land stops. */
