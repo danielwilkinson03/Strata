@@ -5,6 +5,7 @@ import { parseVow, type VowKey } from '../content/vows.ts';
 import { type Deal, dealTurns, knowsPact, noTerms, type Terms } from '../diplomacy.ts';
 import { START_TRUST, tradeOpenIn, WINNING_PROJECTS } from '../standing.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
+import { wish } from './council.ts';
 import { pressure, wantsPeace } from './diplomacy.ts';
 import type { Mind } from './mind.ts';
 
@@ -25,10 +26,24 @@ export const cityWorth = (m: Mind, size: number, giving: boolean): number =>
 
 /** What a promise is worth in gold, to be given or to have to keep. */
 function vowValue(m: Mind, p: ViewPlayer, vow: VowKey, giving: boolean): number {
-  const scale = m.view.you.era + 2;
-  const { kind, on } = parseVow(vow);
+  const { view } = m;
+  const scale = view.you.era + 2;
+  const { kind, on, law, yes } = parseVow(vow);
   // The word of someone who breaks it is worth little.
   const word = (p.trust ?? START_TRUST) / START_TRUST;
+  if (kind === 'vote') {
+    const want = wish(m, law!) * (yes ? 1 : -1);
+    const mine = view.players[view.seat]!.race!.votes;
+    // A vote this country would cast anyway is almost free. One against its wishes is not.
+    if (giving) return (2 + Math.max(0, -want) * 4) * scale * (mine / 2);
+    return Math.max(0, want) * word * scale * 0.6 * ((p.race?.votes ?? 2) / 2);
+  }
+  if (kind === 'elect') {
+    const again = view.council?.leader === on;
+    if (on === view.seat) return giving ? 0 : (again ? 60 : 20) * scale * word;
+    // Nobody sells the vote that ends the match.
+    return giving ? (again ? 100_000 : 30 * scale) : 0;
+  }
   if (kind === 'no-war') return giving ? 14 * scale * m.manner.war : 18 * scale * word;
   if (kind === 'no-spies') return (giving ? 8 : 6 * word) * scale;
   const them = m.view.players[on!]!;
@@ -158,6 +173,9 @@ function idea(m: Mind, p: ViewPlayer): Deal | null {
   if (pacts.length && rng() < 0.6)
     return { give: noTerms(), take: noTerms(), pacts: [pacts[Math.floor(rng() * pacts.length)]!] };
 
+  const favour = askForVote(m, p);
+  if (favour && rng() < 0.5) return favour;
+
   // Neighbours who leave each other alone can both keep a smaller army.
   const vows = (['no-war', 'no-spies'] as const).filter(
     (v) => !p.vows?.some((x) => x.what === v) && vowValue(m, p, v, false) > vowValue(m, p, v, true),
@@ -182,6 +200,23 @@ function idea(m: Mind, p: ViewPlayer): Deal | null {
   if (spare) return { give: { ...noTerms(), resources: [spare] }, take, pacts: [] };
   const price = Math.ceil(wanted.v * 0.7);
   return income.gold > price * 2 ? { give: { ...noTerms(), income: price }, take, pacts: [] } : null;
+}
+
+/** Gold for a vote on something this country cares about, while there is still time to agree. */
+function askForVote(m: Mind, p: ViewPlayer): Deal | null {
+  const { view } = m;
+  const { agenda } = view.laws;
+  // They see the offer next turn, so this is the last chance for it to count.
+  if (!agenda || agenda.turn <= view.turn) return null;
+  const [best] = agenda.laws
+    .map((law) => ({ law, want: wish(m, law) }))
+    .sort((a, b) => Math.abs(b.want) - Math.abs(a.want));
+  if (!best || Math.abs(best.want) < 6) return null;
+  const vow: VowKey = `${best.want > 0 ? 'yes' : 'no'}:${best.law}`;
+  if (p.vows?.some((v) => !v.mine && v.what === vow)) return null;
+  const gold = Math.floor(Math.min(vowValue(m, p, vow, false) * 0.7, m.gold * 0.4));
+  if (gold < 5) return null;
+  return { give: { ...noTerms(), gold }, take: { ...noTerms(), vows: [vow] }, pacts: [] };
 }
 
 /** What a bot offers to end a war that goes badly, or asks to end one that goes well. */
