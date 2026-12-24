@@ -358,7 +358,6 @@ describe('saved matches and content', () => {
   it('adds the new fields to a match saved before they existed', () => {
     const s = JSON.parse(serialize(world()));
     s.version = 2;
-    s.players[0].research = 'computers';
     s.cities.a.making = 'building:castle';
     delete s.wonders;
     for (const c of Object.values<Record<string, unknown>>(s.cities))
@@ -367,7 +366,6 @@ describe('saved matches and content', () => {
     expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.wonders).toEqual({});
     // Choices the current rules do not allow are cleared, so the player is asked again.
-    expect(loaded.players[0]!.research).toBeNull();
     expect(loaded.cities.a!.making).toBeNull();
     expect(loaded.cities.a).toMatchObject({ wonders: [], specialists: {}, trade: null, route: null });
   });

@@ -5,7 +5,7 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
-import { canMake, canResearch } from './rules.ts';
+import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
 export const SAVE_VERSION = 3;
@@ -50,8 +50,7 @@ export function deserialize(json: string): GameState {
   return state;
 }
 
-/** Rules change between versions. Work that is no longer allowed is cleared, so the player is asked again. */
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
 function dropImpossible(state: GameState): void {
-  for (const p of state.players) if (p.research && !canResearch(p.techs, p.research)) p.research = null;
   for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
 }

@@ -23,6 +23,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Buying with gold | 3 gold for each missing point of production, paid at once and refunded if the player changes their mind before confirming. Wonders cannot be bought. |
 | Happiness | Counted per city. Crowding, many cities and war lower it. Luxuries, buildings and wonders raise it. Unhappy cities work and grow more slowly, but never rebel. |
 | Trade routes | One from each city, up to a limit for the country. They start and stop when a turn ends, and war ends them. |
+| More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
@@ -34,6 +35,10 @@ Rules engine, four speeds, bots, saved matches, server, first playable app, Andr
 
 Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
 
+## Done: piece 2, history and technology
+
+96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source.
+
 ## Done: piece 3, cities and wonders
 
 48 wonders, 78 buildings, specialists, happiness, trade routes, buying with gold and the city screen.
@@ -44,7 +49,6 @@ Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Mostly touches |
 | --- | --- | --- | --- |
-| 2 | History and technology | The full technology tree, more countries and leaders, era stories, with a source for every fact | `engine/src/content/techs.ts`, `civs.ts`, `eras.ts` |
 | 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
 | 5 | The world | Rivers, natural wonders, map types and sizes, better resource spread, barbarian camps and independent towns | `mapgen.ts`, `content/terrain.ts` |
 | 6 | Look of the map | Terrain, city and unit art, movement and battle animation, turn replay | `packages/app/src/map` |
@@ -76,7 +80,7 @@ Each piece mostly owns its own files, so they rarely collide.
 - Build new screens from `packages/app/src/ui` (`Sheet`, `Icon`, `useBack`), and size text in `rem` so the text-size setting works.
 - The encyclopedia (`packages/app/src/guide/book.ts`) reads the content tables. A new kind of content, such as wonders, needs its own section there, and a new system needs a guide page and often a tip in `tips.ts`.
 - Keep `npm run check` passing, including the full-length matches.
-- The technology and era facts in the foundation are a placeholder spine without sources. Piece 2 must add them.
+- Every fact shown to players needs a source beside it, as in `content/techs.ts`. Write only what the source says.
 
 ## Accounts needed
 
