@@ -19,6 +19,9 @@ uv pip install --python /opt/blender/bin/python bpy==5.3.1 pillow
 Each model is saved to `packages/app/src/map/models/<name>.glb`, and a picture of it to `shots/models/<name>.png`.
 **Open the picture and look at it.** Fix what looks wrong before going on.
 
+`/opt/blender/bin/python art/blender/backs.py <files.glb>` finds surfaces facing the wrong way. The map leaves
+them out, so they show as holes, but the picture hides them. Keep it under 1%.
+
 Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.html?turn=90&all&zoom=1.7`.
 - `unit=tank` shows that unit in every movement (`clip=walk`, `attack` or `die`), `sampler` puts every
   improvement round the city, and `props=wonders/colosseum,natural/uluru` stands models on nearby tiles.
