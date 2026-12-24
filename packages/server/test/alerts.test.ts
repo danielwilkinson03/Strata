@@ -1,0 +1,193 @@
+import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { exports } from 'cloudflare:workers';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Env } from '../src/env.ts';
+
+const bindings = env as unknown as Env;
+const PHONE = (who: string) => `phone-of-${who}`;
+interface Sent {
+  fid: string;
+  notification: { title: string; body: string };
+  data: { match: string };
+}
+let sent: Sent[] = [];
+/** What Google answers for a phone, when it is not a plain yes. */
+let trouble: Record<string, { status: number; body: object }> = {};
+
+beforeEach(() => {
+  sent = [];
+  trouble = {};
+  const real = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url === 'https://oauth2.googleapis.com/token')
+      return Response.json({ access_token: 'pass', expires_in: 3600 });
+    if (url !== 'https://fcm.googleapis.com/v1/projects/test/messages:send') return real(input, init);
+    const { message } = JSON.parse(init!.body as string) as { message: Sent };
+    const bad = trouble[message.fid];
+    if (bad) return Response.json(bad.body, { status: bad.status });
+    sent.push(message);
+    return Response.json({ name: 'sent' });
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function call(who: string, path: string, body?: unknown) {
+  const response = await exports.default.fetch(
+    new Request(`http://localhost/api${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Authorization: `Bearer dev.${who}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+  // biome-ignore lint/suspicious/noExplicitAny: each test checks the parts it uses
+  return { status: response.status, ...((await response.json()) as any) };
+}
+const user = (who: string) => bindings.USERS.getByName(`dev:${who}`);
+const settle = () => new Promise((done) => setTimeout(done, 50));
+/** Runs what each player's account has due right now. */
+async function deliver(...names: string[]) {
+  await settle();
+  for (const name of names) await runDurableObjectAlarm(user(name));
+}
+const to = (who: string) => sent.filter((m) => m.fid === PHONE(who));
+const confirm = (who: string, id: string, turn: number) =>
+  call(who, `/matches/${id}/act`, { id: `confirm-${who}-${turn}`, turn, action: { type: 'confirm' } });
+
+/** Starts a match. Everyone's phone is registered, with no quiet hours, so the time of day does not matter. */
+async function newMatch(...names: string[]): Promise<string> {
+  for (const name of names) {
+    await bindings.PEOPLE.getByName('everyone').admit(`dev:${name}`, name);
+    expect((await call(name, '/alerts', { phone: PHONE(name), quiet: null })).status).toBe(200);
+  }
+  const { update } = await call(names[0]!, '/matches', { name: names[0], speed: 'blitz' });
+  for (const name of names.slice(1)) await call(name, `/matches/${update.id}/join`, { name });
+  await call(names[0]!, `/matches/${update.id}/start`, {});
+  return update.id;
+}
+/** Makes a player's next look due now, as if the time had passed. */
+const hurry = (who: string) =>
+  runInDurableObject(user(who), async (_, state) => {
+    state.storage.sql.exec('UPDATE watched SET next = 1, last = 1 WHERE next IS NOT NULL');
+    await state.storage.setAlarm(Date.now() + 60_000);
+  });
+
+it('tells everyone about each new turn once, on their own phone', async () => {
+  const id = await newMatch('ann', 'ben');
+  await deliver('ann', 'ben');
+  expect(sent).toHaveLength(2);
+  expect(to('ann')[0]).toMatchObject({
+    notification: {
+      title: 'Turn 1: your move',
+      body: 'Your match with ben has a new turn. You have 12 hours.',
+    },
+    data: { match: id },
+  });
+  await call('ann', `/matches/${id}`);
+  await deliver('ann', 'ben');
+  expect(sent).toHaveLength(2);
+  await confirm('ann', id, 1);
+  await confirm('ben', id, 1);
+  await deliver('ann', 'ben');
+  expect(to('ann').at(-1)!.notification.title).toBe('Turn 2: your move');
+  expect(sent).toHaveLength(4);
+});
+
+it('reminds only those who have not confirmed, and says nothing about what others did', async () => {
+  const id = await newMatch('cat', 'dan');
+  await deliver('cat', 'dan');
+  await confirm('cat', id, 1);
+  await hurry('cat');
+  await hurry('dan');
+  sent = [];
+  await deliver('cat', 'dan');
+  // Real time has not moved, so there are still 12 hours left.
+  expect(sent.map((m) => [m.fid, m.notification])).toEqual([
+    [
+      PHONE('dan'),
+      {
+        title: '12 hours left for turn 1',
+        body: 'Your match with cat is waiting for you. When time runs out, a bot finishes your turn.',
+      },
+    ],
+  ]);
+});
+
+it('still tells a player if the server stopped before it could', async () => {
+  const id = await newMatch('eve');
+  await deliver('eve');
+  sent = [];
+  const match = bindings.MATCHES.getByName(id);
+  await runInDurableObject(match, async (object) => {
+    const broken = object as unknown as { telling: boolean };
+    // Stops the match just before it tells anyone, as a crash would.
+    broken.telling = true;
+  });
+  await confirm('eve', id, 1);
+  await deliver('eve');
+  expect(sent).toEqual([]);
+  await evictDurableObject(match);
+  expect(await runDurableObjectAlarm(match)).toBe(true);
+  await deliver('eve');
+  expect(to('eve').map((m) => m.notification.title)).toEqual(['Turn 2: your move']);
+});
+
+it('keeps trying while Google is unreachable, and forgets phones without the app', async () => {
+  await newMatch('fin');
+  trouble[PHONE('fin')] = { status: 503, body: {} };
+  await deliver('fin');
+  expect(sent).toEqual([]);
+  trouble = {};
+  await runInDurableObject(user('fin'), async (_, state) => {
+    const { next } = state.storage.sql.exec<{ next: number }>('SELECT next FROM watched').one();
+    expect(next).toBeGreaterThan(Date.now() + 5 * 60_000);
+    state.storage.sql.exec('UPDATE watched SET next = 1');
+    await state.storage.setAlarm(Date.now() + 60_000);
+  });
+  await deliver('fin');
+  expect(to('fin')[0]!.notification.title).toBe('Turn 1: your move');
+
+  const gone = { error: { code: 404, details: [{ errorCode: 'UNREGISTERED' }] } };
+  trouble[PHONE('fin')] = { status: 404, body: gone };
+  await hurry('fin');
+  await deliver('fin');
+  await runInDurableObject(user('fin'), (_, state) => {
+    expect(state.storage.sql.exec('SELECT id FROM phones').toArray()).toEqual([]);
+  });
+});
+
+it('respects being switched off, signing out and leaving the match', async () => {
+  const id = await newMatch('gil', 'hal');
+  await deliver('gil', 'hal');
+  sent = [];
+  expect((await call('gil', '/alerts', { on: false })).alerts).toMatchObject({ on: false, ready: true });
+  await call('hal', '/alerts', { forget: PHONE('hal') });
+  await hurry('gil');
+  await hurry('hal');
+  await deliver('gil', 'hal');
+  expect(sent).toEqual([]);
+  await call('gil', '/alerts', { on: true });
+  await call('gil', `/matches/${id}/leave`, {});
+  await hurry('gil');
+  await deliver('gil');
+  expect(sent).toEqual([]);
+});
+
+it('sends a test on request, and keeps choices private to friends', async () => {
+  expect((await call('stranger', '/alerts')).status).toBe(403);
+  expect((await call('stranger', '/alerts', { phone: PHONE('stranger') })).status).toBe(403);
+  await bindings.PEOPLE.getByName('everyone').admit('dev:ida', 'ida');
+  expect((await call('ida', '/alerts')).alerts).toEqual({
+    on: true,
+    pace: 'few',
+    quiet: { from: 22, to: 8 },
+    ready: true,
+  });
+  expect((await call('ida', '/alerts', { pace: 'never' })).status).toBe(400);
+  await call('ida', '/alerts', { phone: PHONE('ida'), test: true });
+  await runInDurableObject(user('ida'), (_, state) => {
+    state.storage.sql.exec("UPDATE choices SET value = '1' WHERE key = 'test'");
+  });
+  await deliver('ida');
+  expect(to('ida').map((m) => m.notification.title)).toEqual(['Notifications work']);
+});

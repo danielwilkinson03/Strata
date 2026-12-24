@@ -9,8 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { OWNER_EMAIL, SERVER, FIREBASE_PROJECT_ID } = process.env;
-if (!OWNER_EMAIL || !SERVER || !FIREBASE_PROJECT_ID) throw new Error('Something the server needs is missing');
+const { OWNER_EMAIL, SERVER, FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT } = process.env;
+if (!OWNER_EMAIL || !SERVER || !FIREBASE_PROJECT_ID || !FIREBASE_SERVICE_ACCOUNT)
+  throw new Error('Something the server needs is missing');
 const path = (p) => fileURLToPath(new URL(p, import.meta.url));
 const rules = execFileSync(process.execPath, [path('rules-version.mjs')])
   .toString()
@@ -18,7 +19,16 @@ const rules = execFileSync(process.execPath, [path('rules-version.mjs')])
 
 const secrets = join(tmpdir(), 'server-secrets.json');
 try {
-  writeFileSync(secrets, JSON.stringify({ OWNER_EMAIL: OWNER_EMAIL.trim() }), { mode: 0o600 });
+  // Only the parts the server uses, on one line.
+  const { client_email, private_key } = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
+  writeFileSync(
+    secrets,
+    JSON.stringify({
+      OWNER_EMAIL: OWNER_EMAIL.trim(),
+      FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email, private_key }),
+    }),
+    { mode: 0o600 },
+  );
   const { status } = spawnSync(
     process.execPath,
     [

@@ -12,6 +12,8 @@ export interface Env {
   OWNER_EMAIL?: string;
   /** The version of the rules this server was built from. Apps with other rules are asked to update. */
   RULES_VERSION?: string;
+  /** The game's own Google account, as JSON. A secret. Without it, no notifications are sent. */
+  FIREBASE_SERVICE_ACCOUNT?: string;
   /** Local testing only: lets anyone sign in as any name. Ignored unless the server runs on this computer. */
   DEV_AUTH?: string;
 }

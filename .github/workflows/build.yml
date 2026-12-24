@@ -124,6 +124,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           SERVER: ${{ needs.online.outputs.server }}
           FIREBASE_PROJECT_ID: ${{ needs.online.outputs.project }}
           WRANGLER_SEND_METRICS: "false"

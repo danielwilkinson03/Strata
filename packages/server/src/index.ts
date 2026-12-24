@@ -4,6 +4,7 @@ import { cleanName, isCiv, isSpeed } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import type { Env } from './env.ts';
 import type { Reply } from './match-object.ts';
+import { readAlertChange } from './reminders.ts';
 
 export { MatchObject } from './match-object.ts';
 export { PeopleObject } from './people-object.ts';
@@ -48,7 +49,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === '/api/health') return json({ ok: true, rules: env.RULES_VERSION ?? null });
 
   const route =
-    /^\/api\/(?:(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
+    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|live))?)?)$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
@@ -60,7 +61,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const owner = isOwner(account, env);
   const people = env.PEOPLE.getByName('everyone');
   const standing = owner ? 'friend' : await people.standing(uid);
-  const [, peoplePath, person, id, verb] = route;
+  const [, alertsPath, peoplePath, person, id, verb] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
   /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
@@ -68,7 +69,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
   };
 
-  const listing = request.method === 'GET' && !id;
+  const listing = request.method === 'GET' && !id && !alertsPath;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
     if (listing) return json({ me: { member: false, owner: false }, matches: [] });
@@ -76,6 +77,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail('not-invited', 403);
   }
   const user = env.USERS.getByName(uid);
+  if (alertsPath) {
+    if (request.method === 'GET') return json({ alerts: await user.alerts() });
+    const change = request.method === 'POST' ? readAlertChange(await readBody(request)) : null;
+    return change ? json({ alerts: await user.changeAlerts(change) }) : fail('bad-request', 400);
+  }
 
   if (request.method === 'GET') {
     if (!id) {

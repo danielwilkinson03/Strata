@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { type CivId, type SpeedId, secureRng } from '@strata/engine';
 import { Room, type RoomResult, SNAPSHOTS_KEPT, type Store, type Summary, type Update } from '@strata/match';
 import type { Env } from './env.ts';
+import { newsKey } from './reminders.ts';
 
 class SqlStore implements Store {
   /**
@@ -61,6 +62,9 @@ export interface Reply {
   update: Update | null;
 }
 
+/** How long to wait before telling a player's account again, if it could not be reached. */
+const RETELL_MS = 30_000;
+
 interface Attachment {
   uid: string;
   /** Fingerprint of the last update sent on this connection. */
@@ -87,12 +91,16 @@ function fingerprint(text: string): string {
  */
 export class MatchObject extends DurableObject<Env> {
   private readonly room: Room;
+  private readonly store: SqlStore;
   private lastAt = 0;
   private failures = 0;
+  private telling = false;
+  private untold = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.room = new Room(new SqlStore(ctx.storage), secureRng(), () => Date.now());
+    this.store = new SqlStore(ctx.storage);
+    this.room = new Room(this.store, secureRng(), () => Date.now());
   }
 
   async create(id: string, uid: string, name: string, civ: CivId | null, speed: SpeedId): Promise<Reply> {
@@ -141,6 +149,7 @@ export class MatchObject extends DurableObject<Env> {
   /** Cloudflare calls this when a turn runs out, or to finish work a restart interrupted. */
   override async alarm(): Promise<void> {
     this.settle();
+    await this.tellPlayers();
   }
   // Live connections only carry news to players. Anything they send is ignored.
   override webSocketMessage(): void {}
@@ -172,12 +181,52 @@ export class MatchObject extends DurableObject<Env> {
       const { uid } = ws.deserializeAttachment() as Attachment;
       this.send(ws, uid);
     }
+    this.ctx.waitUntil(this.tellPlayers());
   }
 
   private bookAlarm(): void {
-    const at = this.room.nextWake();
-    if (at === null) void this.ctx.storage.deleteAlarm();
-    else void this.ctx.storage.setAlarm(at);
+    const next = this.room.nextWake();
+    // Also wakes for a player who has not been told about their turn yet, in case the server stops first.
+    const retell = this.news().length > 0 ? Date.now() + RETELL_MS * 2 ** Math.min(this.untold, 6) : null;
+    if (next === null && retell === null) void this.ctx.storage.deleteAlarm();
+    else void this.ctx.storage.setAlarm(Math.min(next ?? Infinity, retell ?? Infinity));
+  }
+
+  /** Who is due to hear about a new turn or the end of the match, and has not been told. */
+  private news(): { uid: string; about: string }[] {
+    const told = this.told();
+    return this.room.members().flatMap((uid) => {
+      const about = newsKey(this.room.summaryFor(uid)!);
+      return about && told[uid] !== about ? [{ uid, about }] : [];
+    });
+  }
+  private told(): Record<string, string> {
+    return JSON.parse(this.store.read('told') ?? '{}') as Record<string, string>;
+  }
+
+  /**
+   * Lets each player's account know that something needs them. The account decides when to notify them, and
+   * asks this match again just before it does.
+   */
+  private async tellPlayers(): Promise<void> {
+    if (this.telling) return;
+    this.telling = true;
+    try {
+      for (let news = this.news(); news.length > 0; news = this.news()) {
+        const match = this.room.summaryFor(news[0]!.uid)!.id;
+        for (const { uid, about } of news) {
+          await this.env.USERS.getByName(uid).hear(match);
+          this.store.write('told', JSON.stringify({ ...this.told(), [uid]: about }));
+        }
+      }
+      this.untold = 0;
+    } catch (error) {
+      this.untold++;
+      console.error('A player could not be told, will retry', error);
+    } finally {
+      this.telling = false;
+    }
+    this.bookAlarm();
   }
 
   private stamp(): number {
