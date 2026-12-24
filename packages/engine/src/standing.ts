@@ -16,8 +16,8 @@ export interface Deed {
   to: number | null;
   what: DeedId;
   turn: number;
-  /** It has already served as the reason for a war, or was settled in a peace deal. */
-  used?: true;
+  /** Countries that already went to war over it, or settled it in a peace deal. */
+  used?: number[];
 }
 /** A promise in force. */
 export interface Vow {
@@ -128,8 +128,8 @@ export function reasonsFor(state: GameState, seat: number, other: number): Reaso
   };
   const oldest = state.turn - reasonTurns(state.speed);
   for (const d of deedsOf(state, other, seat)) {
-    if (d.turn < oldest || !DEEDS[d.what].reason) continue;
-    if (d.to === null || (d.to === seat && !d.used)) add({ why: d.what });
+    if (d.turn < oldest || !DEEDS[d.what].reason || d.used?.includes(seat)) continue;
+    if (d.to === null || d.to === seat) add({ why: d.what });
     else if (d.what === 'surprise-war' && state.players[d.to]!.alive && atWar(state, other, d.to))
       add({ why: 'defence', whom: d.to });
   }
@@ -159,3 +159,11 @@ export const vowBetween = (
   to: number,
   what: VowKey,
 ): Vow | undefined => state.vows.find((v) => v.by === by && v.to === to && v.what === what);
+
+/** Whom the player promised to leave alone, but would be at war with after attacking `seat`: its allies join in. */
+export const promisesAtRisk = (view: View, seat: number): number[] =>
+  [seat, ...(view.players[seat]!.allies ?? [])].filter((other) => {
+    const p = view.players[other]!;
+    const spared = other !== seat && p.pacts?.some((x) => x.kind === 'alliance' || x.kind === 'truce');
+    return !p.atWar && !spared && p.vows?.some((v) => v.mine && v.what === 'no-war');
+  });

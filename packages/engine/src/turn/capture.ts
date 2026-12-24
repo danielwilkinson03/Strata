@@ -57,11 +57,14 @@ export function cedeCity(state: GameState, city: City, to: number): void {
   // Aircraft last, because the carrier they came with may still be near.
   const guests = unitsAt(state, city.at).filter((u) => u.owner === from);
   for (const u of guests.sort((a, b) => Number(isAircraft(a)) - Number(isAircraft(b)))) moveOut(state, u);
-  // The old owner knows, even if nobody of theirs is near enough to see it.
-  for (const p of state.players) {
-    const known = p.known[city.at];
-    if (known && known.city && (p.seat === from || p.seat === to)) known.city.owner = to;
-  }
+  // Both sides know whose land it is now, even where nobody of theirs is near enough to see it.
+  for (const { known } of [state.players[from]!, state.players[to]!])
+    state.tiles.forEach((t, i) => {
+      const memory = known[i];
+      if (t.c !== city.id || !memory) return;
+      memory.o = to;
+      if (memory.city) memory.city.owner = to;
+    });
   for (const seat of [from, to])
     tell(state, seat, { type: 'ceded', city: city.name, from, to, at: city.at } as never);
 }

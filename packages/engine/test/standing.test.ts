@@ -9,6 +9,7 @@ import {
   deserialize,
   type GameState,
   noTerms,
+  promisesAtRisk,
   START_TRUST,
   seededRng,
   truceTurns,
@@ -78,13 +79,15 @@ describe('cities in peace deals', () => {
       { type: 'worker', owner: 0, at: 1006 },
     ]);
     s.cities.b!.buildings = ['library', 'art-gallery' as never].filter((b) => b === 'library');
-    s.tiles[1007]!.o = 0;
-    s.tiles[1007]!.c = 'b';
+    // One field close by, and one out of sight.
+    for (const at of [1007, 1009]) Object.assign(s.tiles[at]!, { o: 0, c: 'b' });
+    s.players[0]!.known[1009] = { o: 0 };
     s.treasures['narmer-palette'] = { owner: 0, city: 'b' };
     war(s, 0, 1);
     agree(s, 0, 1, deal({ give: { cities: ['b'] }, take: { gold: 50 }, pacts: ['peace'] }));
     expect(s.cities.b).toMatchObject({ owner: 1, size: 3, buildings: ['library'], making: null });
     expect(s.tiles[1007]!.o).toBe(1);
+    expect(viewFor(s, 0).tiles[1009]!.o).toBe(1);
     expect(s.treasures['narmer-palette']!.owner).toBe(0);
     expect(s.treasures['narmer-palette']!.city).not.toBe('b');
     expect(s.wars['0-1']).toBeUndefined();
@@ -140,6 +143,31 @@ describe('cities in peace deals', () => {
     expect(s.wars['0-1']).toBeDefined();
     expect(s.players[1]!.gold).toBeGreaterThanOrEqual(gold);
     expect(news(s, 1)).toContain('deal-failed');
+  });
+
+  it('costs nobody a soldier over gold that was only held back', () => {
+    // Far more soldiers than these cities can pay for.
+    const army = Array.from({ length: 30 }, (_, i) => ({ type: 'tank' as const, owner: 0, at: 1020 + i }));
+    for (const falls of [true, false]) {
+      const { s } = world(army);
+      war(s, 0, 1);
+      s.players[1]!.gold = 5000;
+      s.players[0]!.gold = 1000;
+      const terms = falls
+        ? { give: { cities: ['b'], gold: 900 } }
+        : { give: { cities: ['b'] }, take: { gold: 900 } };
+      act(s, 0, propose(1, deal({ ...terms, pacts: ['peace'] })));
+      endTurn(s);
+      act(s, 1, { type: 'accept', seat: 0, on: true });
+      s.players[0]!.gold = falls ? 900 : 0;
+      const units = Object.keys(s.units).length;
+      // Another country's city now, so it cannot be handed over any more.
+      if (falls) s.cities.b!.owner = 2;
+      endTurn(s);
+      expect(s.wars['0-1'] === undefined).toBe(!falls);
+      expect(Object.keys(s.units)).toHaveLength(units);
+      expect(s.players[0]!.gold).toBeGreaterThan(500);
+    }
   });
 
   it('tells the other side what an offered city is called, and nobody else', () => {
@@ -205,6 +233,46 @@ describe('promises', () => {
     expect(s.vows).toEqual([]);
   });
 
+  it('is safe from a mission that was due the turn it was made', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const { s } = world();
+      const due = { id: 'x', skill: 0, city: 'e', mission: 'gold', due: 1, next: null, report: null };
+      s.players[0]!.spies = [due as GameState['players'][0]['spies'][0]];
+      act(s, 0, propose(1, deal({ give: { vows: ['no-spies'] } })));
+      due.due = s.turn + 1;
+      endTurn(s);
+      act(s, 1, { type: 'accept', seat: 0, on: true });
+      endTurn(s, seededRng(seed));
+      expect(did(s, 0)).toEqual([]);
+      expect(due.city).toBeNull();
+    }
+  });
+
+  it('warns of an ally the player promised to leave alone', () => {
+    const { s } = world();
+    agree(s, 0, 1, deal({ give: { vows: ['no-war'] } }));
+    startPact(s, 1, 2, 'alliance');
+    expect(promisesAtRisk(viewFor(s, 0), 2)).toEqual([1]);
+    expect(promisesAtRisk(viewFor(s, 0), 1)).toEqual([1]);
+    startPact(s, 0, 1, 'alliance');
+    expect(promisesAtRisk(viewFor(s, 0), 2)).toEqual([]);
+  });
+
+  it('about a third country is no news to those who never met it', () => {
+    for (const lift of [true, false]) {
+      const { s } = world();
+      s.players[2]!.met = [0, 1];
+      agree(s, 0, 1, deal({ give: { vows: ['embargo:3'] } }));
+      if (lift) act(s, 0, { type: 'embargo', seat: 3, on: false });
+      else s.vows[0]!.until = s.turn;
+      endTurn(s);
+      expect(did(s, 0)).toEqual([lift ? 'broke-promise' : 'kept-promise']);
+      expect(news(s, 4)).toContain('promise');
+      expect(news(s, 1)).toContain('promise');
+      expect(news(s, 2)).not.toContain('promise');
+    }
+  });
+
   it('to join an embargo starts one, and lifting it early breaks the promise', () => {
     const { s } = world();
     agree(s, 0, 1, deal({ give: { gold: 20 }, take: { vows: ['embargo:2'] } }));
@@ -241,6 +309,17 @@ describe('reasons for war', () => {
     expect(viewFor(s, 4).players[2]!.reasons).toEqual([{ why: 'defence', whom: 3 }]);
     s.wars = {};
     expect(viewFor(s, 0).players[1]).toMatchObject({ reasons: [], warAs: 'surprise-war' });
+  });
+
+  it('from a nuclear weapon serve each country once', () => {
+    const { s } = world();
+    recordDeed(s, 1, null, 'nuke');
+    act(s, 0, { type: 'declare-war', seat: 1, on: true });
+    endTurn(s);
+    expect(did(s, 0)).toEqual(['just-war']);
+    s.wars = {};
+    expect(viewFor(s, 0).players[1]!.reasons).toEqual([]);
+    expect(viewFor(s, 2).players[1]!.reasons).toEqual([{ why: 'nuke' }]);
   });
 
   it('are not needed after a fair warning', () => {
@@ -304,6 +383,18 @@ describe('embargoes', () => {
     act(s, 0, { type: 'embargo', seat: 1, on: false });
     endTurn(s);
     expect(s.embargoes).toEqual([]);
+  });
+
+  it('begun by both in the same turn are held against both', () => {
+    const { s } = world();
+    s.flows = [{ from: 0, to: 1, resource: 'wine', since: 1, until: 99 }];
+    Object.assign(s.tiles[1001]!, { o: 0, c: 'a', r: 'wine', i: 'plantation' });
+    for (const p of s.players) p.techs.push('writing', 'currency', 'law-codes');
+    act(s, 0, { type: 'embargo', seat: 1, on: true });
+    act(s, 1, { type: 'embargo', seat: 0, on: true });
+    endTurn(s);
+    expect(s.flows).toEqual([]);
+    expect([did(s, 0), did(s, 1)]).toEqual([['broke-deal'], ['broke-deal']]);
   });
 
   it('cannot be laid on an ally', () => {

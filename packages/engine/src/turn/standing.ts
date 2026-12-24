@@ -3,14 +3,17 @@ import { tell } from '../combat.ts';
 import { DEEDS, type DeedId } from '../content/deeds.ts';
 import { parseVow, type VowKey } from '../content/vows.ts';
 import { allied, dealTurns } from '../diplomacy.ts';
-import { deedTurns, hears, type Vow, vowBetween, wordTurns } from '../standing.ts';
+import { deedsOf, deedTurns, hears, type Vow, vowBetween, wordTurns } from '../standing.ts';
 import type { GameEvent, GameState } from '../types.ts';
 
 type News = GameEvent extends infer E ? (E extends unknown ? Omit<E, 'turn'> : never) : never;
-/** Tells everyone who has met both countries. */
-export function announce(state: GameState, a: number, b: number, event: News): void {
-  for (const p of state.players)
-    if (p.alive && hears(state, p.seat, a, b)) tell(state, p.seat, event as never);
+/** Tells everyone who has met both countries, and the `third` one if the news is about that too. */
+export function announce(state: GameState, a: number, b: number, event: News, third = a): void {
+  for (const { alive, seat } of state.players) {
+    const party = seat === a || seat === b;
+    if (alive && hears(state, seat, a, b) && (party || hears(state, seat, a, third)))
+      tell(state, seat, event as never);
+  }
 }
 
 export function recordDeed(state: GameState, by: number, to: number | null, what: DeedId): void {
@@ -22,9 +25,14 @@ export function recordDeed(state: GameState, by: number, to: number | null, what
   state.deeds.push({ by, to, what, turn: state.turn });
 }
 
+/** What `by` did no longer gives `seat` a reason for war. Others may still have theirs. */
+export function spendReasons(state: GameState, seat: number, by: number): void {
+  for (const d of deedsOf(state, by, seat)) if (!d.used?.includes(seat)) d.used = [...(d.used ?? []), seat];
+}
 /** The past no longer counts as a reason for war between two countries. */
 export function settleScores(state: GameState, a: number, b: number): void {
-  for (const d of state.deeds) if ((d.by === a && d.to === b) || (d.by === b && d.to === a)) d.used = true;
+  spendReasons(state, a, b);
+  spendReasons(state, b, a);
 }
 
 // ---- Promises ----
@@ -45,39 +53,51 @@ export function makeVow(state: GameState, by: number, to: number, what: VowKey):
   if (kind !== 'no-spies') return;
   for (const spy of state.players[by]!.spies) {
     const there = (city: string | null | undefined) => !!city && state.cities[city]?.owner === to;
+    const id = spy.city!;
     if (spy.next && spy.next !== 'home' && there(spy.next.city)) spy.next = null;
-    if (there(spy.city)) spy.next = 'home';
+    // At once, or a mission that is due this very turn could break the promise.
+    if (there(spy.city)) {
+      Object.assign(spy, { city: null, mission: null, due: null });
+      if (spy.next === 'home') spy.next = null;
+      tell(state, by, { type: 'spy-home', city: state.cities[id]!.name } as never);
+    }
   }
 }
 
 export function breakVow(state: GameState, vow: Vow): void {
   state.vows = state.vows.filter((v) => v !== vow);
   recordDeed(state, vow.by, vow.to, 'broke-promise');
-  announce(state, vow.by, vow.to, {
-    type: 'promise',
-    by: vow.by,
-    to: vow.to,
-    what: vow.what,
-    kept: false,
-  });
+  tellOfVow(state, vow, false);
 }
+
+const tellOfVow = (state: GameState, { by, to, what }: Vow, kept: boolean): void =>
+  announce(state, by, to, { type: 'promise', by, to, what, kept }, parseVow(what).on);
 
 // ---- Embargoes ----
 
-/** Ends all trade in goods and money for goods between two countries. Treaties are left as they are. */
 function startEmbargo(state: GameState, by: number, on: number): void {
   if (state.embargoes.some((e) => e.by === by && e.on === on)) return;
   state.embargoes.push({ by, on, since: state.turn });
   announce(state, by, on, { type: 'embargo', by, on, start: true });
-  const between = (f: { from: number; to: number }) =>
-    (f.from === by && f.to === on) || (f.from === on && f.to === by);
-  // A deal that includes goods ends as a whole.
-  const ended = new Set(state.flows.filter((f) => between(f) && f.resource).map((f) => f.since));
-  if (!ended.size) return;
-  state.flows = state.flows.filter((f) => !between(f) || !ended.has(f.since));
-  recordDeed(state, by, on, 'broke-deal');
-  tell(state, by, { type: 'deal-broken', seat: on, byMe: true } as never);
-  tell(state, on, { type: 'deal-broken', seat: by, byMe: false } as never);
+}
+
+/**
+ * Ends the deals for goods that this turn's embargoes stop. Treaties are left as they are. When two countries
+ * refuse each other in the same turn, both broke the deal: which seat comes first must not matter.
+ */
+function endClosedDeals(state: GameState): void {
+  const { flows } = state;
+  for (const { by, on } of state.embargoes.filter((e) => e.since === state.turn)) {
+    const between = (f: { from: number; to: number }) =>
+      (f.from === by && f.to === on) || (f.from === on && f.to === by);
+    // A deal that includes goods ends as a whole.
+    const ended = new Set(flows.filter((f) => between(f) && f.resource).map((f) => f.since));
+    if (!ended.size) continue;
+    state.flows = state.flows.filter((f) => !between(f) || !ended.has(f.since));
+    recordDeed(state, by, on, 'broke-deal');
+    tell(state, by, { type: 'deal-broken', seat: on, byMe: true } as never);
+    tell(state, on, { type: 'deal-broken', seat: by, byMe: false } as never);
+  }
 }
 
 /** Carries out what was planned this turn, then lets go of what has run its course. */
@@ -108,11 +128,12 @@ export function resolveStanding(state: GameState): void {
         breakVow(state, v);
     }
   }
+  endClosedDeals(state);
   const alive = (seat: number | undefined) => seat === undefined || players[seat]!.alive;
   state.vows = state.vows.filter((v) => alive(v.by) && alive(v.to) && alive(parseVow(v.what).on));
   for (const v of state.vows.filter((v) => v.until <= turn)) {
     recordDeed(state, v.by, v.to, 'kept-promise');
-    announce(state, v.by, v.to, { type: 'promise', by: v.by, to: v.to, what: v.what, kept: true });
+    tellOfVow(state, v, true);
   }
   state.vows = state.vows.filter((v) => v.until > turn);
   state.embargoes = state.embargoes.filter((e) => alive(e.by) && alive(e.on));

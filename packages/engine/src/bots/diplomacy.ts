@@ -2,7 +2,7 @@
 import { UNITS } from '../content/units.ts';
 import { distance } from '../hex.ts';
 import { shuffle } from '../rng.ts';
-import { START_TRUST } from '../standing.ts';
+import { promisesAtRisk, START_TRUST } from '../standing.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
 import { powerOfUnit } from './army.ts';
 import { nearlyWon, peaceTerms } from './deals.ts';
@@ -85,7 +85,7 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     }
     // A promise is kept, and nobody shakes hands and attacks in the same turn.
     const bound = p.pacts?.some((x) => x.kind === 'alliance' || x.kind === 'truce');
-    const word = p.vows?.some((v) => v.mine && v.what === 'no-war');
+    const word = promisesAtRisk(view, p.seat).length > 0;
     if (bound || word || m.talking.has(p.seat)) continue;
     if (atWar.size || m.progress < 0.1 || m.progress > 0.96 || fit.length < 3) continue;
     const close = view.cities.some((c) => c.owner === p.seat && myCities.some((o) => near(m, o, c, 12)));
@@ -95,7 +95,7 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     const mood =
       (p.pacts?.length ? 0.35 : 1) *
       (nearlyWon(m, p) ? 3 : 1) *
-      (p.warAs === 'just-war' ? 1.3 : p.warAs === 'warned-war' ? 1 : 0.8) *
+      (p.warAs === 'just-war' ? 1.8 : p.warAs === 'warned-war' ? 1.4 : 1.1) *
       ((p.trust ?? START_TRUST) < 25 ? 1.3 : 1);
     const chance =
       (0.07 / m.pace ** 0.5) * manner.war * skill.daring * Math.min(2, power / (theirs * 1.5)) * mood;

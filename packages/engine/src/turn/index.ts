@@ -64,7 +64,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTrade(state);
   usePeople(state);
   resolveSpies(state, rng);
-  const harvest = resolveEconomy(state, rng);
+  const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

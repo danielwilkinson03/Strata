@@ -9,7 +9,7 @@ import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
 import { isSeat } from '../world/owners.ts';
 import { sendProposals } from './deals.ts';
-import { announce, breakVow, recordDeed, resolveStanding } from './standing.ts';
+import { announce, breakVow, recordDeed, resolveStanding, spendReasons } from './standing.ts';
 
 export const newPlan = (): Plan => ({
   declare: [],
@@ -97,7 +97,7 @@ export function resolveDiplomacy(state: GameState): void {
 /** What the world will say about a declaration of war. */
 function remember(state: GameState, by: number, on: number, how: DeedId, vow: Vow | undefined): void {
   // Each reason is good for one war.
-  if (how === 'just-war') for (const d of state.deeds) if (d.by === on && d.to === by) d.used = true;
+  if (how === 'just-war') spendReasons(state, by, on);
   if (vow) breakVow(state, vow);
   recordDeed(state, by, on, how);
   announce(state, by, on, { type: 'attacked', by, on, how });

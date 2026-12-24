@@ -25,7 +25,7 @@ import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { cedeCity } from './capture.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
-import { cityReport, upkeep, WEALTH_RATE } from './economy.ts';
+import { cityReport, goBroke, upkeep, WEALTH_RATE } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
 import { canPromise, makeVow, recordDeed, settleScores } from './standing.ts';
@@ -203,6 +203,8 @@ export function finishPeace(state: GameState, held: readonly Agreed[]): void {
     pay(state, a, 1);
     report(state, a, 'deal-failed');
   }
+  // Only now is it clear who is left with too little for this turn's upkeep.
+  for (const p of state.players) if (p.alive) goBroke(state, p);
 }
 
 const report = (state: GameState, { from, to }: Agreed, type: 'deal' | 'deal-failed'): void => {

@@ -3,6 +3,7 @@ import {
   type DeedId,
   merchantRate,
   PRAISE_TRUST,
+  promisesAtRisk,
   type Reason,
   type Say,
   START_TRUST,
@@ -45,9 +46,13 @@ export function warCost(view: View, seat: number): string {
   const p = view.players[seat]!;
   const how: DeedId = p.warAs ?? 'surprise-war';
   const points = Math.abs(DEEDS[how].trust);
-  const broken = p.vows?.some((v) => v.mine && v.what === 'no-war')
-    ? ` You also promised not to attack them. Breaking that costs ${Math.abs(DEEDS['broke-promise'].trust)} more.`
-    : '';
+  const broken = promisesAtRisk(view, seat)
+    .map((other) => {
+      const { name } = view.players[other]!;
+      const joins = other === seat ? '' : `${name} is their ally and joins the war. `;
+      return ` ${joins}You promised ${name} not to attack. Breaking that costs ${Math.abs(DEEDS['broke-promise'].trust)} more.`;
+    })
+    .join('');
   if (how === 'just-war')
     return `You have a good reason: ${reasonText(view, seat, p.reasons![0]!)}. This costs only ${points} trust.${broken}`;
   if (how === 'warned-war')
