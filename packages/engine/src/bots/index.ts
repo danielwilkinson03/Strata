@@ -10,6 +10,7 @@ import type { Action, View } from '../types.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { runDeals } from './deals.ts';
+import { chooseAim } from './deeds.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
@@ -41,6 +42,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     manageCities(m, started);
     runCountry(m, started);
+    chooseAim(m);
   }
 
   m.target = chooseTarget(m);

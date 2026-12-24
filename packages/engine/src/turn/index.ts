@@ -10,6 +10,7 @@ import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { resolveDeals } from './deals.ts';
+import { resolveDeeds } from './deeds.ts';
 import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
@@ -86,6 +87,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     state,
     harvest.map((h) => h.culture),
   );
+  resolveDeeds(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
   checkEnding(state, elected, rng);
   if (state.ending) return;

@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -121,6 +121,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     cities: Object.fromEntries(
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, queue: [] }]),
     ),
+  }),
+  // Deeds, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
+  // have counts when the next turn ends.
+  9: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, honours: [] },
+      deeds: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
   }),
 };
 

@@ -8,6 +8,7 @@ import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
+import { newDeeds } from './deeds.ts';
 import { neighbours } from './hex.ts';
 import { generateMap } from './mapgen.ts';
 import { type Rng, shuffle } from './rng.ts';
@@ -88,6 +89,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         recruits: [],
         projects: [],
         ship: null,
+        deeds: newDeeds(),
         events: [],
       };
     }),

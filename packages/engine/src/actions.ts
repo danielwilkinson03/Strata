@@ -4,6 +4,7 @@
  * against what that player may do and see. A rejected request changes nothing.
  */
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
+import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
@@ -19,6 +20,7 @@ import { TREASURES } from './content/treasures.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
 import { WONDERS } from './content/wonders.ts';
+import { aimTarget, deedCounter } from './deeds.ts';
 import { type Deal, pactBetween, type Terms } from './diplomacy.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
@@ -234,6 +236,8 @@ export function parseAction(a: unknown): Action | null {
     case 'display':
       if (!isKey(TREASURES, a.treasure) || !(a.city === null || isId(a.city))) return null;
       return { type: 'display', treasure: a.treasure, city: a.city };
+    case 'aim':
+      return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -267,6 +271,20 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       // Anything already being studied for this goal is as good a start as any.
       if (tech && !(p.research && pathTo(tech, p.techs).includes(p.research)))
         p.research = firstStep(tech, p.techs, state.speed) ?? p.research;
+      return OK;
+    }
+    case 'aim': {
+      const { deeds } = p;
+      const { aim } = action;
+      // The offer is withdrawn when the turn ends, so a goal cannot be swapped once things have happened.
+      if (aim ? !deeds.offer.includes(aim) : !deeds.offer.length) return no('not-allowed');
+      const have = aim && deedCounter(state, seat)(AIMS[aim].deed);
+      deeds.aim = aim && {
+        id: aim,
+        since: state.turn,
+        from: have!,
+        to: aimTarget(aim, deeds.stage, have!, state.speed),
+      };
       return OK;
     }
     case 'produce': {

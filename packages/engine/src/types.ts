@@ -1,5 +1,6 @@
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
+import type { AimId } from './content/aims.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
@@ -19,6 +20,7 @@ import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Deeds } from './deeds.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Grid } from './hex.ts';
 import type { PersonUse, Society } from './society.ts';
@@ -274,6 +276,11 @@ export type GameEvent = { turn: number } & (
   /** `by` became the favourite in `of`, or stopped being it. Told to both. */
   | { type: 'favourite'; by: number; of: number; on: boolean }
   | { type: 'council'; leader: number | null; again: boolean }
+  /** Deeds that gave a head start on technologies. */
+  | { type: 'head-start'; techs: TechId[] }
+  | { type: 'aim-offer' }
+  | { type: 'aim-reached'; aim: AimId; stage: number }
+  | { type: 'aim-missed'; aim: AimId }
 );
 
 /** Diplomacy chosen for this turn. Seats and towns are both named by their owner number. Hidden until it ends. */
@@ -329,6 +336,7 @@ export interface Player {
   projects: ProjectId[];
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
+  deeds: Deeds;
   events: GameEvent[];
 }
 
@@ -348,6 +356,8 @@ export interface ScoreParts {
   /** Policies, beliefs, great people and treasures. */
   culture: number;
   land: number;
+  /** Personal goals reached. */
+  goals: number;
 }
 
 export interface GameState {
@@ -418,6 +428,8 @@ export type Action =
   | { type: 'belief'; belief: BeliefId }
   | { type: 'person'; person: PersonId; use: PersonUse | null }
   | { type: 'display'; treasure: TreasureId; city: string | null }
+  /** Take on one of the goals on offer, or put it back. It is settled when the turn ends. */
+  | { type: 'aim'; aim: AimId | null }
   | { type: 'confirm' };
 
 export type ActionError =
@@ -559,6 +571,22 @@ export interface ViewSpy extends Omit<Spy, 'report'> {
   /** The city's name and place, as last known. */
   where?: { name: string; at: number };
 }
+/** A player's own deeds, and what they can still bring. */
+export interface ViewDeeds {
+  /** Technologies with a head start. */
+  starts: TechId[];
+  /** How far along the deed for every other technology is, for those not learned yet. */
+  tasks: Partial<Record<TechId, number>>;
+  /** Goals that can be chosen now: what the country has, and what each would take. */
+  offer: { aim: AimId; have: number; to: number }[];
+  /** The goal being worked on. Until the turn it was chosen on ends, `open` says it can still be changed. */
+  aim: { aim: AimId; have: number; from: number; to: number; open: boolean } | null;
+  /** The stage of the match those belong to, and the last turn that counts. */
+  stage: number;
+  ends: number;
+  /** The turn on which goals are offered next, if there is one to come. */
+  next: number | null;
+}
 /** An independent town this player has met. */
 export interface ViewTown {
   id: TownId;
@@ -628,6 +656,7 @@ export interface View {
       /** Treasures with no place in any city. */
       storage: TreasureId[];
     };
+    deeds: ViewDeeds;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];
