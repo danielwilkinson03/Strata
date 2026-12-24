@@ -1,17 +1,22 @@
 import {
+  BELIEFS,
   BUILDINGS,
   ERAS,
   type GameEvent,
+  GOVERNMENTS,
   IMPROVEMENTS,
   type Item,
   NATURAL_WONDERS,
   type Order,
   ownerLook,
+  PEOPLE,
+  POLICIES,
   parseItem,
   RAIDERS,
   resourceDef,
   TECHS,
   TOWNS,
+  TREASURES,
   UNITS,
   type UnitTypeId,
   type View,
@@ -46,6 +51,8 @@ export function orderText(order: Order | null | undefined): string {
       return 'Founding a city when the turn ends';
     case 'improve':
       return `Building a ${IMPROVEMENTS[order.what].name.toLowerCase()}`;
+    case 'dig':
+      return 'Digging for artifacts';
     case 'fortify':
       return 'Dug in and holding';
     case 'wait':
@@ -214,6 +221,32 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'policy':
+      return { text: `Your people learned a policy: ${POLICIES[e.policy].name}.`, tone: 'good' };
+    case 'belief':
+      return { text: `Your people took up a belief: ${BELIEFS[e.belief].name}.`, tone: 'good' };
+    case 'government':
+      return { text: `Your government is now: ${GOVERNMENTS[e.government].name}.`, tone: 'good' };
+    case 'person':
+      return { text: `${PEOPLE[e.person].name} has come to help your country.`, tone: 'good' };
+    case 'person-used': {
+      const { name, kind } = PEOPLE[e.person];
+      return {
+        text: e.settled
+          ? `${name} settled in ${e.city}.`
+          : `${name} ${{ scientist: 'shared a leap in research', engineer: `sped up the work in ${e.city}`, merchant: 'filled your treasury', artist: 'created a masterpiece', commander: 'healed and trained your army' }[kind]}.`,
+        tone: 'good',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'treasure': {
+      const { name, kind } = TREASURES[e.treasure];
+      return {
+        text: `${kind === 'artifact' ? 'You dug up a treasure' : 'You have a new masterpiece'}: ${name}. ${e.city ? `It is on display in ${e.city}.` : 'It is in storage until a city has room for it.'}`,
+        tone: 'good',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
     case 'finished':
       return null;
   }
@@ -232,6 +265,7 @@ export const ERRORS: Record<ClientError, string> = {
   'at-peace': 'You are at peace with them. Declare war first.',
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',
+  'no-room': 'There is no room for that.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the host can start the match.',

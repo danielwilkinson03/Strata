@@ -2,6 +2,7 @@ import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
@@ -16,6 +17,7 @@ import { resolveRanged } from './ranged.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
 import { resolveCityFire } from './siege.ts';
+import { resolveSociety, usePeople } from './society.ts';
 import { endWarRoutes, resolveTrade } from './trade.ts';
 
 /** How many turns of news each player keeps. */
@@ -34,6 +36,7 @@ const woundedSince = (state: GameState, before: Before): string[] =>
 export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
+  buryLate(state, rng);
   const landings = findLandings(state);
   const walls = new Map(Object.values(state.cities).map((c) => [c.id, c.hp]));
 
@@ -50,11 +53,14 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveCamps(state, rng);
   resolveFounding(state, rng);
   resolveWork(state);
+  resolveDigs(state);
   resolveUpgrades(state);
   resolveFallout(state);
   checkEliminated(state);
   resolveTrade(state);
-  resolveEconomy(state, rng);
+  usePeople(state);
+  const harvest = resolveEconomy(state, rng);
+  resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
   const moved = new Set(units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id));

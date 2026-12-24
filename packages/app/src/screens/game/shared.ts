@@ -7,6 +7,9 @@ export type Send = (action: Action) => Promise<boolean>;
 /** The parts of the city screen. */
 export type CityTab = 'build' | 'people' | 'trade' | 'about';
 
+/** The parts of the culture screen. */
+export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
+
 /** The panels that can be open over the map. Opening one from another stacks them. */
 export type Panel =
   | { at: 'research' }
@@ -14,6 +17,7 @@ export type Panel =
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country' }
   | { at: 'rivals' }
+  | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
@@ -34,6 +38,18 @@ export interface Place {
 
 export const needsOrders = (view: View): ViewUnit[] =>
   view.units.filter((u) => u.owner === view.seat && !u.order);
+/** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
+export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
+  const s = view.you.society;
+  if (s.guests.some((g) => !g.use) && view.cities.some((c) => c.own))
+    return { text: 'Great person waiting', tab: 'people' };
+  const { culture } = view.you.income;
+  if (!s.goal && s.policyChoices.length && s.culture + culture >= s.policyCost)
+    return { text: 'Choose a policy', tab: 'rule' };
+  if (!s.belief && s.beliefChoices.length && s.faithIncome > 0 && s.faith + s.faithIncome >= s.beliefCost)
+    return { text: 'Choose a belief', tab: 'beliefs' };
+  return null;
+}
 export const turnsLeft = (cost: number, done: number, rate: number): string =>
   done >= cost
     ? 'ready'

@@ -2,10 +2,16 @@
 import {
   BUILDINGS,
   type BuildingId,
+  type Effects,
   type Item,
+  PERSON_KINDS,
+  type PersonKind,
   parseItem,
+  type personGift,
   SPECIALIST_IDS,
   SPECIALISTS,
+  TREASURES,
+  type TreasureId,
   UNITS,
   WONDERS,
   type WonderDef,
@@ -28,6 +34,8 @@ export function buildingEffects(id: BuildingId): string {
     ...bonus(b.percent, '%'),
     ...plus(b.happiness, 'happiness'),
     ...plus(b.defence, 'defence'),
+    ...plus(b.faith, 'faith'),
+    ...(b.displays ? [`room for ${plural(b.displays, 'treasure')}`] : []),
     ...plus(b.xp, 'experience for new units'),
     ...routes(b.routes),
     ...SPECIALIST_IDS.flatMap((k) =>
@@ -55,6 +63,50 @@ export function wonderEffects(id: WonderId): string {
     ...(w.gift?.gold ? ['a gift of gold'] : []),
     ...(everywhere.length ? [`in every city: ${everywhere.join(', ')}`] : []),
   ].join(', ');
+}
+
+/** What a government, policy or belief does. */
+export function effectText(e: Effects): string {
+  const everywhere = [
+    ...bonus(e.everywhere),
+    ...bonus(e.everywherePercent, '%'),
+    ...plus(e.happiness, 'happiness'),
+    ...plus(e.defence, 'defence'),
+    ...(e.growth ? [`${e.growth}% faster growth`] : []),
+  ];
+  const capitalOnly = bonus(e.capital);
+  const parts = [
+    ...(everywhere.length ? [`In every city: ${everywhere.join(', ')}`] : []),
+    ...(capitalOnly.length ? [`In your capital: ${capitalOnly.join(', ')}`] : []),
+    ...Object.entries(e.jobs ?? {}).map(
+      ([k, y]) =>
+        `Each ${SPECIALISTS[k as keyof typeof SPECIALISTS].name.toLowerCase()}: ${bonus(y).join(', ')}`,
+    ),
+    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${n}% faster`),
+    ...routes(e.routes),
+    ...(e.freeUnits ? [`${plural(e.freeUnits, 'more soldier')} without upkeep`] : []),
+    ...(e.people ? [`Great people come ${e.people}% faster`] : []),
+    ...(e.treasures ? [`Each treasure on display: +${e.treasures} culture`] : []),
+  ];
+  return parts.join('. ');
+}
+
+/** What a great person adds to the city where they settle. */
+export function settleText(kind: PersonKind): string {
+  const { settle } = PERSON_KINDS[kind];
+  return [...bonus(settle.yields), ...bonus(settle.percent, '%'), ...plus(settle.defence, 'defence')].join(
+    ', ',
+  );
+}
+/** What a great person gives all at once. */
+export function giftText(kind: PersonKind, gift: ReturnType<typeof personGift>, work?: TreasureId): string {
+  if (work) return `Creates ${TREASURES[work].name} for your museums`;
+  if (kind === 'commander') return `Heals every soldier, and gives each ${gift.xp} experience`;
+  return kind === 'engineer'
+    ? `+${gift.production} production for what a city is making`
+    : kind === 'scientist'
+      ? `+${gift.science} science`
+      : `+${gift.gold} gold`;
 }
 
 /** One line on what an item does, for the list of things to make. */

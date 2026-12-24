@@ -30,6 +30,8 @@ export function resolveHealing(
   }
   for (const c of Object.values(state.cities)) {
     const max = cityMaxHp(state, c);
+    // Changing policies or government can take away what made a city stronger.
+    c.hp = Math.min(max, c.hp);
     if (c.hp >= max || isBesieged(state, c)) continue;
     c.hp = Math.min(max, c.hp + (c.hp < (walls.get(c.id) ?? 0) ? 5 : 12));
   }

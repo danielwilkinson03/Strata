@@ -1,0 +1,188 @@
+/**
+ * How a country is run: its government, policies, beliefs, great people and treasures. These rules only read
+ * the match, so the server, the bots and the app all get the same answers.
+ */
+import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
+import { BUILDINGS } from './content/buildings.ts';
+import { type Effects, sumEffects, type Totals } from './content/effects.ts';
+import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
+import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
+import { SPEEDS, type SpeedId } from './content/speeds.ts';
+import type { TechId } from './content/techs.ts';
+import { addYields, noYields, type Yields } from './content/terrain.ts';
+import { TREASURES, type TreasureId } from './content/treasures.ts';
+import type { City, GameState } from './types.ts';
+
+/** What to do with a great person: settle in a city for good, or give everything at once. */
+export type PersonUse = { do: 'settle'; city: string } | { do: 'gift'; city: string | null };
+
+export interface Society {
+  /** Culture saved towards the next policy, and faith towards the next belief. */
+  culture: number;
+  faith: number;
+  government: GovernmentId;
+  /** The first turn on which the government's own strengths count. A change takes time to settle in. */
+  settled: number;
+  /** The government to change to when the turn ends. */
+  next: GovernmentId | null;
+  /** Every policy learned, oldest first. */
+  policies: PolicyId[];
+  /** Those in force. */
+  active: PolicyId[];
+  /** Those the player wants in force. Followed when the turn ends. */
+  chosen: PolicyId[];
+  /** The policy to learn once there is enough culture, and the belief once there is enough faith. */
+  goal: PolicyId | null;
+  beliefs: BeliefId[];
+  belief: BeliefId | null;
+  /** Points towards the next great person of each kind. */
+  points: Record<PersonKind, number>;
+  /** Great people who have come so far. */
+  met: number;
+  /** Great people waiting to be told what to do. */
+  guests: { id: PersonId; use: PersonUse | null }[];
+}
+
+export const newSociety = (): Society => ({
+  culture: 0,
+  faith: 0,
+  government: 'chiefdom',
+  settled: 1,
+  next: null,
+  policies: [],
+  active: [],
+  chosen: [],
+  goal: null,
+  beliefs: [],
+  belief: null,
+  points: { scientist: 0, engineer: 0, merchant: 0, artist: 0, commander: 0 },
+  met: 0,
+  guests: [],
+});
+
+const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
+const knows = (techs: readonly TechId[], t: TechId | undefined): boolean => !t || techs.includes(t);
+
+// ---- Government, policies and beliefs ----
+
+/** Turns before a new government's own strengths count. Policies keep working all the while. */
+export const settlingTurns = (speed: SpeedId): number => scaled(6, speed);
+
+export const MOST_BELIEFS = 4;
+/** Culture for the next policy after learning this many, and faith for the next belief. */
+export const policyCost = (learned: number, speed: SpeedId): number =>
+  scaled(15 + 20 * learned ** 1.75, speed);
+export const beliefCost = (held: number, speed: SpeedId): number => scaled(25 + 130 * held ** 1.6, speed);
+
+export const governmentOptions = (techs: readonly TechId[], now: GovernmentId): GovernmentId[] =>
+  GOVERNMENT_IDS.filter((g) => g !== now && knows(techs, GOVERNMENTS[g].tech));
+export const policyOptions = (techs: readonly TechId[], learned: readonly PolicyId[]): PolicyId[] =>
+  POLICY_IDS.filter((id) => !learned.includes(id) && techs.includes(POLICIES[id].tech));
+export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
+  held.length >= MOST_BELIEFS ? [] : BELIEF_IDS.filter((id) => !held.includes(id));
+
+/** Everything at work in a country on this turn. */
+export function effectsOf(
+  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
+  turn: number,
+): Totals {
+  const all: Effects[] = [
+    ...s.active.map((id) => POLICIES[id].effects),
+    ...s.beliefs.map((id) => BELIEFS[id].effects),
+  ];
+  if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
+  return sumEffects(all);
+}
+
+/** The part of `effectsOf` that every look at a city needs. */
+export function defenceOf(
+  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
+  turn: number,
+): number {
+  let sum = turn >= s.settled ? (GOVERNMENTS[s.government].effects.defence ?? 0) : 0;
+  for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
+  for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
+  return sum;
+}
+
+export const faithOf = (city: Pick<City, 'buildings'>): number =>
+  city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].faith ?? 0), 0);
+
+// ---- Great people ----
+
+/** Points for the next great person, after this many have come. */
+export const personCost = (met: number, speed: SpeedId): number => scaled(25 + 30 * met ** 1.4, speed);
+/** Points a turn from each citizen with a job and each building that trains soldiers, and from a battle won. */
+export const JOB_POINTS = 1;
+export const SCHOOL_POINTS = 0.5;
+export const BATTLE_POINTS = 4;
+
+/** What a great person gives when they give it all at once, by the era of the country. */
+export function personGift(
+  kind: PersonKind,
+  era: number,
+  speed: SpeedId,
+): { science?: number; production?: number; gold?: number; health?: number; xp?: number } {
+  switch (kind) {
+    case 'scientist':
+      return { science: scaled(30 + 25 * (era + 1) ** 1.8, speed) };
+    case 'engineer':
+      return { production: scaled(60 + 40 * (era + 1) ** 1.5, speed) };
+    case 'merchant':
+      return { gold: scaled(100 + 80 * era, speed) };
+    case 'commander':
+      return { health: 100, xp: 10 };
+    case 'artist':
+      return {};
+  }
+}
+
+/** What settled people make for their city, and what they add to its percentages. */
+export function residentYields(people: readonly PersonId[]): { yields: Yields; percent: Yields } {
+  const out = { yields: noYields(), percent: noYields() };
+  for (const id of people) {
+    const { settle } = PERSON_KINDS[PEOPLE[id].kind];
+    addYields(out.yields, settle.yields);
+    addYields(out.percent, settle.percent);
+  }
+  return out;
+}
+export const residentDefence = (people: readonly PersonId[]): number =>
+  people.reduce((sum, id) => sum + (PERSON_KINDS[PEOPLE[id].kind].settle.defence ?? 0), 0);
+
+/** The kind that is closest to a new great person. Ties go to the first in the list. */
+export const nearestKind = (points: Record<PersonKind, number>): PersonKind =>
+  PERSON_KIND_IDS.reduce((a, b) => (points[b] > points[a] ? b : a));
+
+// ---- Treasures ----
+
+/** The technology that teaches people to look for what is buried. */
+export const DIG_TECH: TechId = 'scientific-method';
+export const digTurns = (speed: SpeedId): number => scaled(5, speed);
+
+export const treasureRoom = (city: Pick<City, 'buildings' | 'capital'>): number =>
+  city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].displays ?? 0), 0) + (city.capital ? 1 : 0);
+export const treasuresIn = (state: Pick<GameState, 'treasures'>, city: string): TreasureId[] =>
+  (Object.keys(state.treasures) as TreasureId[]).filter((id) => state.treasures[id]!.city === city);
+
+/** What each treasure on display gives, before policies and beliefs. */
+export const ON_DISPLAY = { culture: 4, gold: 2 } as const;
+/** This many from one age make a collection, and each piece in it gives half as much again. */
+export const COLLECTION = 3;
+const COLLECTED = 1.5;
+
+export const isCollected = (id: TreasureId, together: readonly TreasureId[]): boolean =>
+  together.filter((t) => TREASURES[t].age === TREASURES[id].age).length >= COLLECTION;
+
+/** What a city's treasures make, before the city's percentages. `bonus` is extra culture for each. */
+export function displayYields(together: readonly TreasureId[], bonus: number): Partial<Yields> {
+  let culture = 0;
+  let gold = 0;
+  for (const id of together) {
+    const share = isCollected(id, together) ? COLLECTED : 1;
+    culture += (ON_DISPLAY.culture + bonus) * share;
+    gold += ON_DISPLAY.gold * share;
+  }
+  return { culture, gold };
+}
