@@ -17,6 +17,20 @@ const MAX_PHONES = 10;
 /** Time to close the app and see the test arrive. */
 const TEST_DELAY_MS = 10_000;
 const RETRY_MS = 10 * 60_000;
+const ANSWER_MS = 20_000;
+
+/** Gives up on a match that never answers, because every later notification waits for the current ones. */
+async function inTime<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error('The match did not answer')), ANSWER_MS);
+  });
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** What the app shows on its notifications page. */
 export interface Alerts {
@@ -172,7 +186,7 @@ export class UserObject extends DurableObject<Env> {
   }
 
   private async remind(row: Watched): Promise<{ heard: Heard; next: number | null }> {
-    const summary = await this.env.MATCHES.getByName(row.match).summary(this.ctx.id.name!);
+    const summary = await inTime(this.env.MATCHES.getByName(row.match).summary(this.ctx.id.name!));
     if (!summary) return { heard: row, next: null };
     const { heard, note, next } = plan(summary, row, this.choices(), Date.now());
     if (note) await this.send(note);
