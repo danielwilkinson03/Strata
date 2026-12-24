@@ -6,6 +6,7 @@ Heights are stretched a little where the true shape would look flat beside the h
 import math
 import random
 
+import kit
 import materials as M
 from kit import V, ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
 from mathutils import noise
@@ -18,6 +19,12 @@ def shadow():
 
 
 def finish(name, limit=5000):
+    """Shrinks a wonder that spills over its plot of 5.5 by 5.5, keeping its foot in the ground, and saves it."""
+    parts = list(kit._parts)
+    reach = max(max(abs(v.co.x), abs(v.co.y)) for o in parts for v in o.data.vertices)
+    if reach > 2.75:
+        k = 2.75 / reach
+        moved(parts, (0, 0, -0.3 * (1 - k)), 0, k)
     save(f"wonders/{name}", texture=1024, limit=limit, samples=32)
 
 
@@ -801,11 +808,11 @@ def great_wall():
     half, tall = 0.36, 0.82
     path = []
     for i in range(steps + 1):
-        x = -2.7 + 5.4 * i / steps
+        x = -2.42 + 4.84 * i / steps
         d = V((1, (line(x + 0.01) - line(x - 0.01)) / 0.02, 0)).normalized()
         path.append((V((x, line(x), 0)), V((-d.y, d.x, 0)), ridge(x) + tall))
     # Across one side: footing, face, outer parapet, its top, inside, and half the walkway.
-    shape = [(half + 0.1, -tall - 0.35), (half + 0.07, -tall * 0.55), (half + 0.03, -tall * 0.55), (half, 0.13), (half - 0.09, 0.13), (half - 0.09, 0.0), (0, 0.0)]
+    shape = [(half + 0.1, -tall - 0.9), (half + 0.07, -tall * 0.55), (half + 0.03, -tall * 0.55), (half, 0.13), (half - 0.09, 0.13), (half - 0.09, 0.0), (0, 0.0)]
     for s in (-1, 1):
         for a, b, mat in ((0, 2, footing), (2, 6, brick)):
             v, f = [], []
@@ -819,7 +826,7 @@ def great_wall():
             sheet(v, f, mat)
         # The cut ends of the wall.
         for (c, side, z), way in ((path[0], -1), (path[-1], 1)):
-            v = [c + side * s * o + V((0, 0, z + h)) for o, h in shape[2:] + [(0, -tall - 0.35), shape[0]]]
+            v = [c + side * s * o + V((0, 0, z + h)) for o, h in shape[2:] + [(0, -tall - 0.9), shape[0]]]
             o = sheet(v, [tuple(range(len(v)))], brick)
             if o.data.polygons[0].normal.x * way < 0:
                 o.data.polygons[0].flip()
