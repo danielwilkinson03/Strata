@@ -129,6 +129,7 @@ try {
   let eras = 0;
   let wonders = 0;
   let policies = 0;
+  let goals = 0;
   const close = () => button('Close').last().tap();
   // A new era and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
@@ -157,6 +158,15 @@ try {
         await close();
         continue;
       }
+      if (next === 'Choose a goal') {
+        await page.locator('.next').tap();
+        if (!goals++) await shot('50-goals');
+        await page.locator('.sheet button.row').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.feats.aim);
+        if (goals === 1) await shot('51-goal-chosen');
+        await close();
+        continue;
+      }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const now = await view();
@@ -166,6 +176,9 @@ try {
       const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
+      // Enough soldiers that no rival can simply walk in.
+      const soldiers = now.units.filter((u) => u.owner === now.seat && u.type !== 'settler').length;
+      const soldier = rows.filter({ hasText: /strength \d/i }).last();
       // The one that takes the fewest turns, because rivals race for the same wonders.
       const offered = page.locator('.sheet [data-kind=wonder]');
       const waits = (await offered.allTextContents()).map((t) =>
@@ -189,14 +202,16 @@ try {
             : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
               ? wonder
               : next === 'Choose production'
-                ? (await jobs.count())
-                  ? jobs
-                  : rows.first()
+                ? soldiers < city * 3 && (await soldier.count())
+                  ? soldier
+                  : (await jobs.count())
+                    ? jobs
+                    : rows.first()
                 : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
-    // Send settlers to the nearest free land, and found a city there.
+    // Soldiers dig in. Settlers go to the nearest free land, and found a city there.
     await page.evaluate(async () => {
       const { view, send } = window.strataTest;
       const v = view();
@@ -215,7 +230,10 @@ try {
         .filter(({ i }) => [1, -1, width, -width].some((d) => v.tiles[i + d] === null))
         .sort((a, b) => gap(a.i, scout?.at ?? 0) - gap(b.i, scout?.at ?? 0))[0];
       if (scout && edge) await send({ type: 'order', unit: scout.id, order: { do: 'move', to: edge.i } });
-      for (const u of v.units.filter((x) => x.owner === v.seat && x.type === 'settler' && !x.order)) {
+      const idle = v.units.filter((x) => x.owner === v.seat && !x.order);
+      for (const u of idle.filter((x) => x.type !== 'settler' && x.type !== 'scout'))
+        await send({ type: 'order', unit: u.id, order: { do: 'fortify' } });
+      for (const u of idle.filter((x) => x.type === 'settler')) {
         const near = v.cities.some((c) => gap(c.at, u.at) < 5);
         if (!near && (await send({ type: 'order', unit: u.id, order: { do: 'found' } }))) continue;
         const free = v.tiles
@@ -247,6 +265,8 @@ try {
   await celebrate();
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
+  if (!goals) throw new Error('No goal was ever offered');
+  if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
 
@@ -331,10 +351,13 @@ try {
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
   await shot('14-units');
+  await page.getByRole('tab', { name: /^Goals/ }).tap();
+  await shot('52-goals-later');
   await page.getByRole('tab', { name: /^Score/ }).tap();
   await shot('15-score');
   await close();
   await page.locator('.research').tap();
+  await shot('53-research-later');
   await page.getByRole('tab', { name: 'Technology tree' }).tap();
   await shot('16-tree');
   await page.locator('[data-tech="flight"]').tap();
@@ -405,13 +428,15 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  // A wonder finished in those turns is announced first, on top.
+  // A new era or a wonder finished in those turns is announced first, on top.
   const away = page.getByText('While you were away');
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  while (!(await away.isVisible()) && (await wonder.isVisible())) {
-    await button('Close').last().tap();
+  const era = page.locator('.moment');
+  while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
+    if (await era.isVisible()) await button('Continue').tap();
+    else await button('Close').last().tap();
     await page.waitForTimeout(600);
   }
   await away.waitFor();

@@ -5,6 +5,8 @@
  */
 import {
   AGES,
+  AIM_SCORE,
+  AIMS,
   ALLY,
   BELIEFS,
   BUILDINGS,
@@ -29,6 +31,7 @@ import {
   flightTurns,
   GOVERNMENTS,
   GUARD_ODDS,
+  HEAD_START,
   HILL_YIELDS,
   HOST_GOLD,
   hireTurns,
@@ -78,6 +81,7 @@ import {
   SPEEDS,
   SPY_TECHS,
   type SpeedId,
+  STAGES,
   START_TRUST,
   scaled,
   TECHS,
@@ -87,6 +91,7 @@ import {
   TRADE_REACH,
   TREASURES,
   TURN_LIMIT_MS,
+  taskOf,
   techDef,
   terrainDef,
   truceTurns,
@@ -104,7 +109,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, strengthText } from '../text.ts';
+import { capital, featName, featText, strengthText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
 
@@ -346,6 +351,27 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'feats',
+    'Learning by doing',
+    [
+      `Every technology has a small task that fits it. Do it before you learn the technology, and ${HEAD_START * 100}% of the work is done for you. Have a city beside the sea, for example, and Sailing comes sooner.`,
+      'Research shows the task for whatever you can study now, and each technology’s own page shows it too. Everything you have done since the match began counts, and you can finish tasks long before you need them.',
+      'Head starts are counted when the turn ends. Nobody else sees yours.',
+    ],
+  ],
+  [
+    'goals',
+    'Personal goals',
+    [
+      `${STAGES.length} times in a match your people suggest three goals that suit your country: one about land and people, one about ideas, and one about the wider world. Take one on under Country, then Goals. Once that turn ends it cannot be swapped.`,
+      `Each goal has to be reached within its part of the match. If you do, you get a lasting reward and ${AIM_SCORE} points. If you do not, you lose nothing, and new goals come with the next part.`,
+      'What a goal takes depends on what you have when you choose it, so waiting does not make it easier. Other countries do not see your goals.',
+      `All the goals there are: ${Object.values(AIMS)
+        .map((a) => `${a.name} (${featName(a.feat)})`)
+        .join(', ')}.`,
+    ],
+  ],
+  [
     'moving',
     'Moving units',
     [
@@ -531,7 +557,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
-      'Score comes from technologies, cities, citizens, buildings, wonders, culture and land. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land and personal goals. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -668,7 +694,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
   for (const [id, name, body, sources = []] of GUIDE)
     add({ id: `guide:${id}`, name, brief: body[0]!, body, sources });
 
-  for (const [id, d] of listOf(TECHS))
+  for (const [id, d] of listOf(TECHS)) {
+    const task = taskOf(id, speed);
     add({
       id: `tech:${id}`,
       name: d.name,
@@ -677,6 +704,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [
         ['Era', ERAS[d.era]!.name],
         ['Cost', `${researchCost(id, speed)} science`],
+        ...(task ? [['Head start', featText(task.feat, task.n)] as const] : []),
       ],
       links: some([
         ['Unlocks', unlockedBy(id)],
@@ -694,6 +722,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       ]),
       sources: sources(d),
     });
+  }
 
   for (const [id, d] of listOf(UNITS))
     add({
