@@ -1,0 +1,199 @@
+/**
+ * Plays the web version the way a friend with an iPhone would: from the built files, under the same browser rules as
+ * the real site. Checks a practice match, opening it without a connection, the way to Google's sign-in page, and a
+ * notification. Pictures go to shots/. Nothing leaves this computer.
+ * Usage: npm run web-check, or with "webkit" after it for the browser iPhones use.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { headersFor } from './online/web.mjs';
+
+const playwright = createRequire(import.meta.url)('playwright');
+const kind = process.argv[2] ?? 'chromium';
+const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+mkdirSync(path('shots'), { recursive: true });
+const dist = mkdtempSync(join(tmpdir(), 'strata-web-'));
+const SERVER = 'https://game.invalid';
+const SIGN_IN = 'strata-check.firebaseapp.com';
+const PORT = 4197;
+const MATCH = 'abcdefghijkl';
+
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.mp3': 'audio/mpeg',
+};
+const rules = headersFor(SERVER);
+const fits = (glob, url) =>
+  glob === url ||
+  (glob.endsWith('/**') && url.startsWith(glob.slice(0, -2))) ||
+  (glob.startsWith('/@(') && glob.slice(3, -1).split('|').includes(url.slice(1)));
+const site = createServer((request, response) => {
+  const url = new URL(request.url, 'http://localhost').pathname;
+  const file = join(dist, url === '/' ? 'index.html' : url);
+  if (!existsSync(file)) return response.writeHead(404).end();
+  for (const { glob, headers } of rules)
+    if (fits(glob, url)) for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
+  response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  response.end(readFileSync(file));
+});
+
+const problems = [];
+let browser;
+let page;
+const step = (what) => console.log(`${kind}: ${what}`);
+try {
+  execFileSync(process.execPath, [path('node_modules/vite/bin/vite.js'), 'build', '--outDir', dist], {
+    cwd: path('packages/app'),
+    stdio: ['ignore', 'ignore', 'inherit'],
+    env: {
+      ...process.env,
+      VITE_SERVER_URL: SERVER,
+      VITE_FIREBASE: JSON.stringify({
+        apiKey: 'check',
+        appId: '1:1:web:1',
+        authDomain: SIGN_IN,
+        messagingSenderId: '1',
+        projectId: 'strata-check',
+      }),
+    },
+  });
+  await new Promise((done) => site.listen(PORT, done));
+  // The lighter Chromium that Playwright normally starts cannot show notifications.
+  browser = await playwright[kind].launch(kind === 'chromium' ? { channel: 'chromium' } : {});
+  const context = await browser.newContext({
+    ...playwright.devices['iPhone 15 Pro'],
+    ...(kind === 'chromium' ? { permissions: ['notifications'] } : {}),
+  });
+  page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  page.on('pageerror', (e) => problems.push(e.message));
+  let online = true;
+  // Anything the browser rules above forbid is always a fault. Other trouble is, except where it is on purpose.
+  page.on('console', (m) => {
+    if (m.type() === 'error' && (online || /Content Security Policy/.test(m.text())))
+      problems.push(`${m.text()} (${m.location().url})`);
+  });
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const HOME = `http://localhost:${PORT}/`;
+
+  await page.goto(`${HOME}?test`);
+  await page.getByText('Put Strata on your home screen').waitFor();
+  await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`) });
+  await page.getByRole('button', { name: /^New practice match/ }).tap();
+  await page.getByRole('button', { name: /^Small/ }).tap();
+  await button('Start').tap();
+  await page.getByText('Turn 1/').waitFor();
+  await button('Got it').tap();
+  await button('End turn now').tap();
+  await button('End turn anyway').tap();
+  await page.getByText('Turn 2/').waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path(`shots/web-${kind}-2-match.png`) });
+  step('a practice match works');
+
+  // Open it once more, so that every file has passed through the helper. Then again with no connection at all.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+  await page.goto(`${HOME}?test`);
+  await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  await page.getByText('Turn 2/').waitFor();
+  await page.waitForLoadState('networkidle');
+  // Closing the site is a more honest test than the browser's own offline switch, which not every browser applies
+  // to the helper.
+  online = false;
+  site.closeAllConnections();
+  await new Promise((done) => site.close(done));
+  await page.goto(`${HOME}?test`);
+  await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  await page.getByText('Turn 2/').waitFor();
+  step('it opens without a connection, and the match is still there');
+  await new Promise((done) => site.listen(PORT, done));
+
+  // The way to Google and back. Google itself is not part of this.
+  online = false;
+  await context.route('https://identitytoolkit.googleapis.com/**', (route) =>
+    route.fulfill({ json: { authorizedDomains: ['localhost'] } }),
+  );
+  let asked;
+  await context.route(`https://${SIGN_IN}/**`, (route) => {
+    asked = new URL(route.request().url());
+    return route.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' });
+  });
+  await context.route('https://apis.google.com/**', (route) => route.abort());
+  await page.goto(HOME);
+  await page.getByRole('button', { name: /^Play with friends/ }).tap();
+  await button('Sign in with Google').tap();
+  await page.getByRole('heading', { name: 'Google' }).waitFor();
+  if (asked.pathname !== '/__/auth/handler' || asked.searchParams.get('providerId') !== 'google.com')
+    throw new Error('Signing in did not lead to Google');
+  step('"Sign in with Google" leads to Google');
+  await page.goto(HOME);
+  await page.getByRole('heading', { name: 'Play with friends' }).waitFor();
+  step('coming back from Google opens "Play with friends"');
+
+  if (kind === 'chromium') {
+    // Exactly what Google hands to a browser.
+    await page.goto(HOME);
+    const devtools = await context.newCDPSession(page);
+    const registered = new Promise((done) =>
+      devtools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+        if (registrations[0]) done(registrations[0].registrationId);
+      }),
+    );
+    await devtools.send('ServiceWorker.enable');
+    const registrationId = await registered;
+    const deliver = (data) =>
+      devtools.send('ServiceWorker.deliverPushMessage', { origin: HOME.slice(0, -1), registrationId, data });
+    const shown = () =>
+      page.evaluate(async () =>
+        (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.tag]),
+      );
+    const settle = async (count) => {
+      for (let i = 0; (await shown()).length !== count; i++) {
+        if (i > 50)
+          throw new Error(`Expected ${count} notifications, found ${JSON.stringify(await shown())}`);
+        await page.waitForTimeout(100);
+      }
+    };
+    const note = (title) =>
+      JSON.stringify({ notification: { title, body: 'You have 12 hours to play.' }, data: { match: MATCH } });
+    await deliver(note('Turn 3: your move'));
+    await settle(1);
+    await page.locator('.news-bar', { hasText: 'Turn 3' }).waitFor();
+    await deliver(note('Turn 3: 1 hour left'));
+    await page.locator('.news-bar', { hasText: '1 hour left' }).waitFor();
+    await settle(1);
+    step('a notification arrives, and a reminder replaces it');
+    // Something unreadable must still show, or an iPhone withdraws the permission.
+    await deliver('nonsense');
+    await settle(2);
+    const helper = context.serviceWorkers()[0];
+    const moved = page.waitForRequest((r) => r.url().includes(`/api/matches/${MATCH}`), { timeout: 5000 });
+    await helper.evaluate(async (match) => {
+      const [notification] = await self.registration.getNotifications({ tag: match });
+      self.dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+    }, MATCH);
+    await settle(1);
+    await moved.catch(() => page.locator('.game, main').first().waitFor());
+    step('tapping it closes it and opens its match');
+  }
+} catch (error) {
+  problems.push(String(error));
+  await page?.screenshot({ path: path(`shots/web-${kind}-stuck.png`) }).catch(() => {});
+} finally {
+  await browser?.close();
+  site.close();
+  rmSync(dist, { recursive: true, force: true });
+}
+if (problems.length) console.error(problems.join('\n'));
+process.exit(problems.length ? 1 : 0);

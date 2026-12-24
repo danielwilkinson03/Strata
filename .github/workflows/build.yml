@@ -45,6 +45,23 @@ jobs:
         if: always()
         with: { name: screenshots, path: shots, retention-days: 14 }
 
+  web-app:
+    name: Play the web version at iPhone size
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run web-check
+      - run: npm run web-check webkit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: web-screenshots, path: shots, retention-days: 14 }
+
   online:
     name: Prepare online play
     # Only for main, so that no other branch ever changes the real accounts.
@@ -55,6 +72,9 @@ jobs:
       server: ${{ steps.setup.outputs.server }}
       project: ${{ steps.setup.outputs.project }}
       google: ${{ steps.setup.outputs.google }}
+      iphone: ${{ steps.setup.outputs.iphone }}
+      web: ${{ steps.setup.outputs.web }}
+      site: ${{ steps.setup.outputs.site }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -85,10 +105,12 @@ jobs:
         env:
           SERVER: ${{ needs.online.outputs.server }}
           GOOGLE: ${{ needs.online.outputs.google }}
+          SITE: ${{ needs.online.outputs.site }}
         run: |
           test -n "$GOOGLE" || { echo "::error::The Google settings did not arrive"; exit 1; }
           printf '%s' "$GOOGLE" | xxd -r -p > packages/app/android/app/google-services.json
           echo "VITE_SERVER_URL=$SERVER" >> "$GITHUB_ENV"
+          echo "VITE_WEB_URL=$SITE" >> "$GITHUB_ENV"
           echo "VITE_RULES_VERSION=$(node tools/online/rules-version.mjs)" >> "$GITHUB_ENV"
       - run: npm run build:android
       - name: Use the shared test key, if it has been set up
@@ -108,6 +130,16 @@ jobs:
       - run: mv packages/app/android/app/build/outputs/apk/debug/app-debug.apk Strata.apk
       - uses: actions/upload-artifact@v7
         with: { name: android, path: Strata.apk, retention-days: 14 }
+
+  iphone:
+    name: iPhone
+    needs: online
+    # Nothing waits for this, so trouble with it never holds back a release.
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/iphone.yml
+    with:
+      server: ${{ needs.online.outputs.server }}
+      settings: ${{ needs.online.outputs.iphone }}
 
   server:
     name: Update the game server
@@ -129,6 +161,30 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TEST_SIGNING_KEY: ${{ secrets.TEST_SIGNING_KEY }}
           WRANGLER_SEND_METRICS: "false"
+
+  website:
+    name: Publish the web version
+    needs: [web-app, server, online]
+    # Only once Daniel has said yes. See PUBLISH_WEB in tools/online/setup.mjs.
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.site != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SERVER: ${{ needs.online.outputs.server }}
+      SETTINGS: ${{ needs.online.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: |
+          VITE_SERVER_URL="$SERVER" \
+          VITE_RULES_VERSION="$(node tools/online/rules-version.mjs)" \
+          VITE_FIREBASE="$(printf '%s' "$SETTINGS" | xxd -r -p)" \
+          npm run build
+      - run: node tools/online/web.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
   download:
     name: Publish the test build

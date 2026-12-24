@@ -10,6 +10,8 @@ interface Sent {
   fid: string;
   notification: { title: string; body: string };
   data: { match: string };
+  apns: { headers: Record<string, string> };
+  webpush: { headers: Record<string, string> };
 }
 let sent: Sent[] = [];
 /** What Google answers for a phone, when it is not a plain yes. */
@@ -100,7 +102,14 @@ it('tells everyone about each new turn once, on their own phone', async () => {
       body: 'You have 12 hours to play. Your match with ben.',
     },
     data: { match: id },
+    // An iPhone that was switched off must not hear about a turn that is over.
+    apns: { headers: { 'apns-collapse-id': id } },
   });
+  const seconds = Number(to('ann')[0]!.webpush.headers.TTL);
+  expect(seconds).toBeGreaterThan(0);
+  expect(seconds).toBeLessThanOrEqual(12 * 3600);
+  const until = Number(to('ann')[0]!.apns.headers['apns-expiration']);
+  expect(Math.abs(until - Date.now() / 1000 - seconds)).toBeLessThan(60);
   await call('ann', `/matches/${id}`);
   await deliver('ann', 'ben');
   expect(sent).toHaveLength(2);

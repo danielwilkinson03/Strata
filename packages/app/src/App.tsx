@@ -26,7 +26,7 @@ export function App() {
       online: session && client && { session, client, alerts: new PhoneAlerts(params.get('as'), client) },
     };
   }, []);
-  const [place, setPlace] = useState<'home' | 'online'>('home');
+  const [place, setPlace] = useState<'home' | 'online'>(online?.session.returned ? 'online' : 'home');
   const [open, setOpen] = useState<{ client: Client; id: string } | null>(null);
   useTitleMusic(open === null);
 
@@ -62,9 +62,11 @@ export function App() {
   }, [online, openId]);
   useEffect(() => {
     if (!arrived) return;
+    // A browser shows the notification even while its match is on screen.
+    if (arrived.match === openId) void online?.alerts.clear(arrived.match).catch(() => {});
     const timer = setTimeout(() => setArrived(null), 8000);
     return () => clearTimeout(timer);
-  }, [arrived]);
+  }, [arrived, online, openId]);
 
   /** News about another match while the app is open. The phone shows nothing itself in that case. */
   const news = arrived && arrived.match !== openId && (

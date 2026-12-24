@@ -5,39 +5,30 @@
  * It is safe to run again. The log is public, so it never prints account names, addresses or keys.
  *
  * Reads CLOUDFLARE_API_TOKEN and FIREBASE_SERVICE_ACCOUNT, and checks that the other secrets are set. Writes
- * `server`, `project`, and the settings `google` (Android), `iphone` and `web` to GITHUB_OUTPUT. The settings are
+ * `server`, `project`, and the settings `google` (Android), `iphone` and `web`, and `site` (the
+ * web version's address, if it may be published) to GITHUB_OUTPUT. The settings are
  * in hex, because GitHub withholds base64 text that looks like part of a secret. If something still needs doing by
  * hand, it says so, writes nothing, and the release goes ahead without online play.
  */
-import { createSign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { serverAddress } from './cloudflare.mjs';
+import { googleToken } from './google.mjs';
 
 const PACKAGE = 'io.github.danielwilkinson03.strata';
 /** Fingerprint of the shared test signing key. It can be read from the app itself, so it is not a secret. */
 const SHA1 = '78f553ebd146a66168194a85f0d3ce5e0b79970d';
+
+/**
+ * Whether main also puts the web version on the internet, where anyone with the address can open it. Daniel decides
+ * this. Until it is true, nothing is published and no invitation mentions it.
+ */
+const PUBLISH_WEB = false;
 
 const { CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, OTHERS_SET, GITHUB_OUTPUT } = process.env;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Something only Daniel can do. */
 class Needed extends Error {}
-
-async function googleToken(key) {
-  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const aud = 'https://oauth2.googleapis.com/token';
-  const scope = 'https://www.googleapis.com/auth/cloud-platform';
-  const claim = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ iss: key.client_email, scope, aud, iat: now, exp: now + 600 })}`;
-  const assertion = `${claim}.${createSign('RSA-SHA256').update(claim).sign(key.private_key, 'base64url')}`;
-  const grant_type = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
-  const response = await fetch(aud, {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type, assertion }),
-  });
-  if (!response.ok) throw new Error(`Google refused the service account key (${response.status})`);
-  return (await response.json()).access_token;
-}
 
 async function googleSettings() {
   let key;
@@ -111,6 +102,7 @@ async function googleSettings() {
     const web = await app('webApps', (a) => a.displayName === 'Strata', {});
     const { apiKey, appId, authDomain, messagingSenderId, projectId } = await firebase(`${web.name}/config`);
     others.web = hex(JSON.stringify({ apiKey, appId, authDomain, messagingSenderId, projectId }));
+    if (PUBLISH_WEB) others.site = `https://${authDomain}`;
   } catch (error) {
     // Trouble with these must not hold back the Android app.
     console.log(`::warning title=The iPhone or web version has no online play::${error.message}`);

@@ -11,6 +11,8 @@ export interface Session {
   token(): Promise<string>;
   /** The player's first name, to save typing it. */
   suggestedName(): Promise<string>;
+  /** The player has just come back from Google's page, so carry on where they left. */
+  returned?: boolean;
 }
 
 const google: Session = {
@@ -44,6 +46,36 @@ function tester(name: string): Session {
   };
 }
 
-/** Browsers have no Google sign-in yet: it comes with the iPhone version, piece 14 of docs/PLAN.md. */
+/** In a browser, Google's page takes the place of the game and then comes back to it. */
+function browser(): Session {
+  const LEFT = 'strata.left-for-google';
+  const returned = sessionStorage.getItem(LEFT) !== null;
+  sessionStorage.removeItem(LEFT);
+  const load = () => import('../web/firebase.ts');
+  const user = async () => (await (await load()).signedInAuth()).currentUser;
+  return {
+    returned,
+    signedIn: async () => (await user()) !== null,
+    async signIn() {
+      const { leaveForGoogle } = await load();
+      sessionStorage.setItem(LEFT, '1');
+      return leaveForGoogle();
+    },
+    signOut: async () => (await (await load()).signedInAuth()).signOut(),
+    async token() {
+      const token = await (await user())?.getIdToken();
+      return token ?? '';
+    },
+    suggestedName: async () => (await user())?.displayName?.split(' ')[0] ?? '',
+  };
+}
+
+/** Browsers can only sign in where the web version was built with Google's settings. */
 export const openSession = (testName: string | null): Session | null =>
-  testName ? tester(testName) : Capacitor.isNativePlatform() ? google : null;
+  testName
+    ? tester(testName)
+    : Capacitor.isNativePlatform()
+      ? google
+      : import.meta.env.VITE_FIREBASE
+        ? browser()
+        : null;

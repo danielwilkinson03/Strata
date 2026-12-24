@@ -23,6 +23,7 @@ Daniel and his friends, on their own phones, connected to a shared game server. 
 | A key leaks through the public repo | Keep keys in environment variables or GitHub secrets. If one is ever committed, replace it at once; deleting it is not enough. |
 | An outsider's pull request runs our automation | Never give secrets to automation triggered by outside contributions. Give each workflow the least access it needs. |
 | A notification reveals something | It shows on a locked phone, so it says only what everyone in the match knows. Signing out stops them, so the next person to use the phone never gets them. |
+| Someone slips code into the web version | The page may only run its own code and Google's sign-in helper, and only talk to the game server and Google. `tools/online/web.mjs` sets this. |
 | Personal details are exposed | Collect only what sign-in and notifications need. Ask for no phone permission the game does not use. |
 
 ## Accepted risks

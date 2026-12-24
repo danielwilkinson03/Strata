@@ -64,6 +64,8 @@ Losing a phone's address or a player's choices is harmless: the app sends the ad
 ## Going live
 Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
 
+The same run builds the iPhone app and plays it in Apple's simulator. No release waits for that. Once `PUBLISH_WEB` in `setup.mjs` is `true`, it also puts the web version online.
+
 Both sides are built with `rules-version.mjs`, a code that changes whenever `packages/engine/src` or `packages/match/src` does. The server asks an app with a different code to update, because it could misread the match.
 
 | GitHub secret | What for |
@@ -72,6 +74,20 @@ Both sides are built with `rules-version.mjs`, a code that changes whenever `pac
 | `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings, sending notifications, and filing backups |
 | `OWNER_EMAIL` | Who runs the group |
 | `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. The key that locks the backups is also made from it. |
+
+## iPhone
+There are two ways onto an iPhone, both made from the same code as the Android app.
+
+**The web version** is the app as a web page, which a player adds to their home screen. It is free.
+- `src/web` holds what differs in a browser. `public/sw.js` runs beside the page: it keeps the files so the game opens without a connection, and shows notifications. It must show something for every message, or the iPhone withdraws the permission. iPhones only allow notifications from a page on the home screen, from iOS 16.4.
+- Google sign-in leaves for Google's page and comes back. On an iPhone that only works if the game shares an address with Firebase's sign-in helper, so the page lives on Firebase Hosting, at the project's own address, and not on Cloudflare.
+- `tools/online/web.mjs` publishes it and sets which code and servers the page may use. `npm run web-check` plays under those same rules, so a new outside address must be added there.
+
+**The iPhone app** is in `packages/app/ios`. It runs in the simulator now. Putting it on a real phone needs the paid Apple Developer Program. After joining:
+1. Create a push key in the Apple account and upload it to Firebase, under Cloud Messaging. Without it, everything but notifications works.
+2. Add the team's signing certificate as a GitHub secret and a job that signs the app and sends it to TestFlight.
+
+Google's settings file and the address Google hands the player back to are added by `iphone.yml` while building, because they belong to the Firebase project and not to this repository.
 
 ## Practice matches
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.

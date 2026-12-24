@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AlertChange, Alerts } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import { ON_IPHONE } from '../web/browser.ts';
 import type { Permission, PhoneAlerts } from './alerts.ts';
 
 const PACES = [
@@ -117,8 +118,15 @@ export function Notifications({ alerts, onBack }: { alerts: PhoneAlerts; onBack:
       {permission === 'ask' && <OfferNotifications alerts={alerts} onAnswer={setPermission} />}
       {permission === 'denied' && (
         <p>
-          Your phone is blocking notifications from Strata. To allow them, open your phone’s settings, then
-          Apps, Strata, Notifications, and switch them on.
+          Your phone is blocking notifications from Strata. To allow them, open your phone’s settings, then{' '}
+          {ON_IPHONE ? 'Notifications, Strata' : 'Apps, Strata, Notifications'}, and switch them on.
+        </p>
+      )}
+      {permission === 'install' && (
+        <p>
+          {ON_IPHONE
+            ? 'An iPhone only allows notifications from Strata once it is on your home screen. Tap the Share button, then “Add to Home Screen”, and open Strata from its new icon. This needs iOS 16.4 or newer.'
+            : 'This browser cannot show notifications.'}
         </p>
       )}
       {now && !now.ready && <p>The game server cannot send notifications yet.</p>}
