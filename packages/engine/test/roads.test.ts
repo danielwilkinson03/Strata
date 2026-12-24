@@ -17,7 +17,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { layRoad } from '../src/roads.ts';
-import { syncVision } from '../src/vision.ts';
+import { reveal, syncVision } from '../src/vision.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
 
 const row = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, k) => from + k);
@@ -158,6 +158,17 @@ describe('workers', () => {
     expect(state.players[0]!.events.filter((e) => e.type === 'road')).toEqual([
       expect.objectContaining({ to: 'b', gap: true }),
     ]);
+  });
+
+  it('join cities by themselves when told to work alone, and finish each tile they begin', () => {
+    const { state, unit } = twoCities([{ type: 'worker', owner: 0, at: 1000 }]);
+    reveal(state, 0, 1003, 5);
+    act(state, 0, { type: 'automate', unit: 'u0', on: true });
+    for (let turn = 0; turn < 7 * scaled(ROADS.road.turns, state.speed); turn++) {
+      expect(unit[0]!.auto).toBe(true);
+      endTurn(state);
+    }
+    expect(linkBetween(networkOf(state.grid, state.tiles), 1000, 1006)).toBe(1);
   });
 
   it('leave a half-built farm as it was, to be finished later', () => {

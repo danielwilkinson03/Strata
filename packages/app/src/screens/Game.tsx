@@ -430,7 +430,10 @@ export function Game({ match, act, onLeave }: Props) {
         >
           {you.research ? (
             <>
-              <span>{TECHS[you.research].name}</span>
+              <span>
+                {TECHS[you.research].name}
+                {you.goal && you.goal !== you.research && <small> towards {TECHS[you.goal].name}</small>}
+              </span>
               <Progress
                 share={(you.progress[you.research] ?? 0) / researchCost(you.research, view.speed)}
                 note={studyTime(

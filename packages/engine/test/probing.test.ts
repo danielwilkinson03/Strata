@@ -52,6 +52,9 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'research', tech: key(TECHS) },
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
+      { type: 'goal', tech: maybe(key(TECHS)) },
+      { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
+      { type: 'automate', unit: unit?.id, on },
       { type: 'trade', city, to: maybe(anyCity) },
       { type: 'specialists', city, jobs: { scientist: randomInt(rng, 3) } },
       order({ do: 'move', to: near }),
@@ -98,7 +101,7 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
   for (const p of s.players)
     if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {} });
   for (const c of Object.values(s.cities))
-    if (!known.has(c.id)) Object.assign(c, { making: null, stock: {} });
+    if (!known.has(c.id)) Object.assign(c, { making: null, queue: [], stock: {} });
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
     if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';

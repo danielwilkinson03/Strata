@@ -118,7 +118,8 @@ describe('saved matches', () => {
 
   const fixtures = readdirSync(new URL('./fixtures', import.meta.url));
   it('has a saved match from every version of the format', () => {
-    expect(fixtures.sort()).toEqual(
+    const version = (file: string) => Number(file.match(/\d+/)?.[0]);
+    expect(fixtures.sort((a, b) => version(a) - version(b))).toEqual(
       Array.from({ length: SAVE_VERSION }, (_, i) => `match-v${i + 1}.json.gz`),
     );
   });
@@ -133,7 +134,7 @@ describe('saved matches', () => {
   });
 
   it('lays roads in a match that began without them', () => {
-    const file = new URL('./fixtures/match-v8.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v9.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.tiles.some((t) => t.rd)).toBe(false);
     for (const p of s.players) p.kind = 'bot';

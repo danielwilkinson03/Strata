@@ -65,7 +65,7 @@ export function separateSites(m: Mind, sites: readonly Site[], most: number): Si
 const inDanger = (m: Mind, at: number): boolean => m.skill.teamwork && m.perilous.has(at);
 
 /** Steps away from danger, towards home if possible. Returns whether it found anywhere better. */
-function flee(m: Mind, u: ViewUnit): boolean {
+export function flee(m: Mind, u: ViewUnit): boolean {
   const { grid } = m.view;
   const safe = [...neighbours(grid, u.at)]
     .filter((i) => m.canStand(u, i) && !inDanger(m, i))

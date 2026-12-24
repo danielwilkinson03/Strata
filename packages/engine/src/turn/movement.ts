@@ -218,7 +218,8 @@ export function resolveMovement(state: GameState, rng: Rng): void {
   for (const [u, at] of started)
     if (state.units[u.id] && (u.order?.do === 'move' || u.order?.do === 'road') && u.at === at) {
       u.order = null;
-      tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
+      // One that works alone finds another way by itself.
+      if (!u.auto) tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
     }
 }
 
@@ -246,6 +247,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         const from = other.owner;
         other.owner = u.owner;
         other.order = null;
+        delete other.auto;
         tell(state, u.owner, { type: 'captured', unit: other.type, at: u.at } as never);
         tell(state, from, { type: 'lost-unit', unit: other.type, at: u.at } as never);
       }

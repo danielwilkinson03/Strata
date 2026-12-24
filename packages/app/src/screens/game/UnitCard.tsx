@@ -1,5 +1,6 @@
 import {
   type Action,
+  autoTask,
   bestRoad,
   canImprove,
   hostile,
@@ -18,7 +19,7 @@ import {
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { roadsFor } from '../../map/reach.ts';
-import { orderText, plural, workName } from '../../text.ts';
+import { plural, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
 import type { Send } from './shared.ts';
@@ -99,6 +100,8 @@ export function UnitCard(props: {
   const [sure, setSure] = useState(false);
   const order = (o: Extract<Action, { type: 'order' }>['order']) =>
     props.send({ type: 'order', unit: unit.id, order: o });
+  const alone = autoTask(unit.type);
+  const automate = (on: boolean) => props.send({ type: 'automate', unit: unit.id, on });
   const inCity = view.cities.some((c) => c.at === unit.at);
   const jobs =
     def.can?.includes('improve') && tile.o === view.seat && !inCity
@@ -111,13 +114,17 @@ export function UnitCard(props: {
     <section className="card">
       <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
       <Numbers unit={unit} />
-      <p className="status">{orderText(unit.order)}</p>
+      <p className="status">{unitText(unit)}</p>
       {tile.x && (
         <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
       )}
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
-        {unit.order ? (
+        {unit.auto ? (
+          <button type="button" disabled={locked} onClick={() => automate(false)}>
+            Call back
+          </button>
+        ) : unit.order ? (
           <>
             {roads.along !== null && (
               <button
@@ -174,6 +181,11 @@ export function UnitCard(props: {
                 Build {road} to {c.name}
               </button>
             ))}
+            {alone && (
+              <button type="button" data-hint="alone" disabled={locked} onClick={() => automate(true)}>
+                {alone === 'explore' ? 'Explore alone' : 'Work alone'}
+              </button>
+            )}
             <ServiceOrders view={view} unit={unit} locked={locked} order={order} />
             <button type="button" disabled={locked} onClick={() => order({ do: 'wait' })}>
               Wait
