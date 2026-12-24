@@ -26,7 +26,7 @@ export const ERAS = [
     name: 'Classical Era',
     year: -800,
     story:
-      'Iron replaces bronze. Coins change hands in Lydia, Confucius, the Buddha and Plato leave ideas that still shape the world, and Rome lays roads and aqueducts built to last.',
+      'Iron replaces bronze. Coins change hands in Lydia. Confucius, the Buddha and Plato leave ideas that still shape the world. Rome lays roads and aqueducts built to last.',
     sources: [
       'https://en.wikipedia.org/wiki/Coin',
       'https://en.wikipedia.org/wiki/Axial_Age',

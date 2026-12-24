@@ -64,7 +64,7 @@ const DEFS = {
     leader: 'Mansa Musa',
     story:
       'Mansa Musa ruled the Mali Empire from about 1312 to 1337 and made a famous pilgrimage to Mecca in 1324. Historians still argue over where his capital stood; Niani is one candidate.',
-    colours: ['#2f8f5b', '#ffe08a'],
+    colours: ['#349964', '#04170c'],
     cities: [
       'Niani',
       'Timbuktu',
@@ -85,7 +85,7 @@ const DEFS = {
     leader: 'Tokugawa Ieyasu',
     story:
       'Ieyasu seized power after the Battle of Sekigahara in 1600 and became shogun in 1603. The shogunate he founded lasted until 1868.',
-    colours: ['#e8e4dc', '#c0392b'],
+    colours: ['#e8e4dc', '#a82315'],
     cities: [
       'Edo',
       'Kyoto',
@@ -127,7 +127,7 @@ const DEFS = {
     leader: 'Elizabeth I',
     story:
       'Elizabeth reigned from 1558 to 1603. She never married, settled the Church of England under the crown and saw off the Spanish Armada in 1588.',
-    colours: ['#c94f7c', '#ffffff'],
+    colours: ['#d9608c', '#35081b'],
     cities: [
       'London',
       'Canterbury',
@@ -160,7 +160,7 @@ const DEFS = {
     leader: 'Ashoka',
     story:
       'Ashoka came to the throne in about 268 BC. After a brutal war in Kalinga his edicts spoke of remorse, and he gave himself to dhamma, the path of right living.',
-    colours: ['#1f9aa8', '#fff1c9'],
+    colours: ['#1f9aa8', '#04252a'],
     cities: [
       'Pataliputra',
       'Takshashila',
@@ -266,7 +266,7 @@ const DEFS = {
     leader: 'Louis XIV',
     story:
       'Louis became king in 1643 and reigned for 72 years. He ruled from Versailles, founded the French Academy of Sciences and had the Canal du Midi dug across the south.',
-    colours: ['#1f5fbf', '#f6e27a'],
+    colours: ['#1467d6', '#ffffff'],
     cities: [
       'Paris',
       'Versailles',
@@ -380,7 +380,7 @@ const DEFS = {
     leader: 'Catherine the Great',
     story:
       'Catherine overthrew her husband in 1762 and reigned until 1796. She founded new cities in the south, began the Hermitage collection and was inoculated against smallpox to promote it.',
-    colours: ['#8a8f98', '#b01020'],
+    colours: ['#9a9fa8', '#4a0810'],
     cities: [
       'Saint Petersburg',
       'Moscow',
@@ -404,7 +404,7 @@ const DEFS = {
     leader: 'Pedro II',
     story:
       'Pedro was emperor of Brazil from 1831 to 1889 and a supporter of science and schools. Slavery was abolished in 1888, near the end of his reign.',
-    colours: ['#b8379e', '#ffe14d'],
+    colours: ['#677411', '#f7ffd8'],
     cities: [
       'Rio de Janeiro',
       'Salvador',

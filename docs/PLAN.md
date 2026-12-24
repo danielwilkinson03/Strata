@@ -24,7 +24,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | A player leaves a running match | A bot plays for them from that turn on, so nobody waits 12 hours for them. They can come back from the next turn. If everyone leaves, the match waits. |
 | Who may play online | Anyone who joins a match with its code is added to the friends list. Only Daniel can see the list or remove someone. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
-| More science than one discovery needs | The rest is kept. If it can fully pay for the cheapest technologies left, those are learned at once, so the fastest speed still reaches the last era. |
+| More science than one discovery needs | The rest is kept for the next choice. If it is enough to finish other technologies, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
@@ -32,12 +32,13 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 
 Rules engine, four speeds, bots, saved matches, server, first playable app, Android build and automatic checks.
 
-## Done since
-- Piece 2, history and technology: 96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source. The stories are in `content/`. Piece 7 shows them on screen. Pieces 3 and 4 give the newer technologies something to unlock.
-
 ## Done: piece 1, going online
 
 Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
+
+## Done: piece 2, history and technology
+
+96 technologies, 20 countries with leaders, and a story for every technology, country and era, each with its source. Pieces 3 and 4 give the newer technologies something to unlock.
 
 ## Wave 1: can all start now, side by side
 

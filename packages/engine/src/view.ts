@@ -11,10 +11,10 @@ import {
   foodNeeded,
   itemCost,
   makeable,
-  researchable,
   researchCost,
   scoreOf,
   scoreParts,
+  studyOptions,
 } from './rules.ts';
 import { supplyOf } from './supply.ts';
 import { cityYields, upkeep, WEALTH_RATE } from './turn/economy.ts';
@@ -137,7 +137,7 @@ export function viewFor(state: GameState, seat: number): View {
       score: scoreParts(state, p),
       research: p.research,
       progress: { ...p.progress },
-      choices: researchable(p.techs).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
+      choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
       plan: { declare: [...p.plan.declare], peace: [...p.plan.peace] },
       supply,
       events: p.events.map((e) => ({ ...e })),

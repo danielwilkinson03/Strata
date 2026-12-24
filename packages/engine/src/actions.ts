@@ -9,7 +9,7 @@ import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, terrainDef } from './content/terrain.ts';
 import { UNITS } from './content/units.ts';
 import { disc, distance, inGrid } from './hex.ts';
-import { atWar, CITY_SPACING, canImprove, canMake, canResearch, isAircraft } from './rules.ts';
+import { atWar, CITY_SPACING, canImprove, canMake, canStudy, isAircraft } from './rules.ts';
 import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
@@ -97,7 +97,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       p.confirmed = true;
       return OK;
     case 'research':
-      if (!canResearch(p.techs, action.tech)) return no('not-allowed');
+      if (!canStudy(p, action.tech)) return no('not-allowed');
       p.research = action.tech;
       return OK;
     case 'produce': {
