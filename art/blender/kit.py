@@ -16,6 +16,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils import noise as mnoise
 
 import materials as M
+from slim import slim
 
 V = Vector
 FPS = 30
@@ -402,6 +403,7 @@ def save(name, rig=None, clips=None, texture=512, limit=None, samples=24, info=N
         export_tangents=False,
         export_yup=True,
     )
+    slim(path)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"{name}: {tris} triangles, {os.path.getsize(path) // 1024} KB")
     return o

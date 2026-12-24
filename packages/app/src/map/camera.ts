@@ -138,6 +138,15 @@ export class Camera {
     this.changed();
   }
 
+  /** Starts out looking where another map was. */
+  jump(to: { x: number; y: number; zoom: number }): void {
+    this.x = to.x;
+    this.y = to.y;
+    this.zoom = to.zoom;
+    this.aimed = true;
+    this.changed();
+  }
+
   /** Moves the camera on by some milliseconds. */
   advance(ms: number): void {
     if (this.glide) {
