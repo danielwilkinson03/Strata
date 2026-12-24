@@ -220,9 +220,10 @@ describe('small things', () => {
       '12 h',
       '2 h 30 min',
       '1 h',
-      '0 min',
-      '0 min',
+      '0:00',
+      '0:00',
     ]);
+    expect([at(10), at(9.98), at(1.1), at(0.05)]).toEqual(['10 min', '9:59', '1:06', '0:03']);
   });
   it('says what is still undecided before a turn ends early', () => {
     const s = newMatch();

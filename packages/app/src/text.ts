@@ -148,7 +148,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'peace-offer':
       return { text: `${who(e.seat)} offers you peace.`, tone: 'plain' };
     case 'covered':
-      return { text: 'You ran out of time, so a bot finished that turn for you.', tone: 'bad' };
+      return { text: 'You did not end this turn yourself, so a bot finished it for you.', tone: 'bad' };
     case 'eliminated':
       return e.seat === view.seat
         ? { text: 'Your country has fallen.', tone: 'bad' }
@@ -413,6 +413,8 @@ export const ERRORS: Record<ClientError, string> = {
   'match-full': 'That match is full.',
   'country-taken': 'Someone already picked that country.',
   'too-many': 'That is more than one turn can hold. You can still end your turn.',
+  'night-on': 'A match night is already on. End it first to choose another length.',
+  'night-gone': 'That match night is no longer on offer.',
   'too-fast': 'You are writing very fast. Wait a moment and try again.',
   'sign-in-needed': 'Please sign in again.',
   'not-invited': 'You need a match code from a friend to play online.',

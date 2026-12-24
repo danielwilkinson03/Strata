@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
 import { useBack } from '../ui/back.ts';
 import { invite } from './invite.ts';
+import { NightChoice, type SetNight } from './Night.tsx';
 
 /** Where players gather before a match starts. */
 export function Lobby(props: {
@@ -11,6 +12,7 @@ export function Lobby(props: {
   onStart: () => void;
   onBack: () => void;
   onChange: (name: string, civ: CivId | null) => void;
+  onNight?: SetNight | undefined;
   /** Shown below the seats, such as the offer to turn on notifications. */
   note?: ReactNode;
 }) {
@@ -80,6 +82,17 @@ export function Lobby(props: {
         </button>
       ) : (
         <p className="note">{lobby.seats[0]!.name} starts the match.</p>
+      )}
+      {props.onNight && (
+        <section className="night">
+          <h3>Match night</h3>
+          <NightChoice
+            night={lobby.night}
+            you={lobby.you}
+            names={lobby.seats.map((s) => s.name)}
+            onNight={props.onNight}
+          />
+        </section>
       )}
       {props.note}
     </main>
