@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'rules',
-          include: ['packages/{engine,match}/test/**/*.test.ts'],
+          include: ['packages/{engine,match,app}/test/**/*.test.ts'],
           testTimeout: 60_000,
         },
       },

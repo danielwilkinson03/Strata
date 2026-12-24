@@ -6,6 +6,7 @@ import { yearOf } from './content/eras.ts';
 import { resourceDef } from './content/terrain.ts';
 import {
   atWar,
+  cultureNeeded,
   eraOf,
   foodNeeded,
   itemCost,
@@ -13,6 +14,7 @@ import {
   researchable,
   researchCost,
   scoreOf,
+  scoreParts,
 } from './rules.ts';
 import { cityYields, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
@@ -74,6 +76,8 @@ export function viewFor(state: GameState, seat: number): View {
         foodNeeded: foodNeeded(own.size, state.speed),
         yields,
         surplus: Math.round((yields.food - own.size * 2) * 10) / 10,
+        culture: own.culture,
+        cultureNeeded: cultureNeeded(own.claimed, state.speed),
         making: own.making,
         stock: { ...own.stock },
         buildings: [...own.buildings],
@@ -126,6 +130,7 @@ export function viewFor(state: GameState, seat: number): View {
       },
       techs: [...p.techs],
       era: eraOf(p.techs),
+      score: scoreParts(state, p),
       research: p.research,
       progress: { ...p.progress },
       choices: researchable(p.techs).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
@@ -133,5 +138,6 @@ export function viewFor(state: GameState, seat: number): View {
       events: p.events.map((e) => ({ ...e })),
     },
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
+    ...(over ? { history: state.history.map((h) => [...h]) } : {}),
   };
 }

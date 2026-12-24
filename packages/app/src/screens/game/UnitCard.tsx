@@ -1,0 +1,152 @@
+import {
+  type Action,
+  CIVS,
+  canImprove,
+  IMPROVEMENTS,
+  type ImprovementId,
+  terrainDef,
+  UNITS,
+  type View,
+  type ViewUnit,
+} from '@strata/engine';
+import { useState } from 'react';
+import type { EntryId } from '../../guide/book.ts';
+import { orderText } from '../../text.ts';
+import { Icon } from '../../ui/Icon.tsx';
+import { Amount } from '../../ui/Sheet.tsx';
+import type { Send } from './shared.ts';
+
+export const CardHead = (props: {
+  title: string;
+  about: EntryId;
+  explain: (id: EntryId) => void;
+  onClose: () => void;
+}) => (
+  <header>
+    <h3>{props.title}</h3>
+    <button
+      type="button"
+      className="icon"
+      aria-label={`About ${props.title}`}
+      onClick={() => props.explain(props.about)}
+    >
+      <Icon name="info" />
+    </button>
+    <button type="button" className="icon" aria-label="Deselect" onClick={props.onClose}>
+      ×
+    </button>
+  </header>
+);
+
+const Numbers = ({ unit }: { unit: ViewUnit }) => {
+  const def = UNITS[unit.type];
+  return (
+    <p className="numbers">
+      <Amount icon="health" label="of 100 health" value={unit.hp} />
+      <Amount icon="moves" label="moves" value={def.moves} />
+      {def.strength > 0 && <Amount icon="strength" label="strength" value={def.strength} />}
+      {def.ranged && (
+        <Amount
+          icon="ranged"
+          label="shooting strength and range"
+          value={`${def.ranged.strength} at ${def.ranged.range} tiles`}
+        />
+      )}
+    </p>
+  );
+};
+
+export function RivalUnitCard(props: {
+  view: View;
+  unit: ViewUnit;
+  explain: (id: EntryId) => void;
+  onClose: () => void;
+}) {
+  const { view, unit } = props;
+  const owner = view.players[unit.owner]!;
+  return (
+    <section className="card">
+      <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />
+      <p>
+        {owner.name} · {CIVS[owner.civ].name} · {owner.atWar ? 'at war with you' : 'at peace with you'}
+      </p>
+      <Numbers unit={unit} />
+    </section>
+  );
+}
+
+export function UnitCard(props: {
+  view: View;
+  unit: ViewUnit;
+  locked: boolean;
+  send: Send;
+  explain: (id: EntryId) => void;
+  onClose: () => void;
+}) {
+  const { view, unit, locked } = props;
+  const def = UNITS[unit.type];
+  const tile = view.tiles[unit.at]!;
+  const [sure, setSure] = useState(false);
+  const order = (o: Extract<Action, { type: 'order' }>['order']) =>
+    props.send({ type: 'order', unit: unit.id, order: o });
+  const inCity = view.cities.some((c) => c.at === unit.at);
+  const jobs =
+    def.can?.includes('improve') && tile.o === view.seat && !inCity
+      ? (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter((k) => canImprove(tile, k, view.you.techs))
+      : [];
+  return (
+    <section className="card">
+      <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
+      <Numbers unit={unit} />
+      <p className="status">{orderText(unit.order)}</p>
+      <div className="actions">
+        {unit.order ? (
+          <button type="button" disabled={locked} onClick={() => order(null)}>
+            Cancel
+          </button>
+        ) : (
+          <>
+            {def.can?.includes('found') && !terrainDef(tile.t).water && (
+              <button
+                type="button"
+                className="gold"
+                data-hint="found"
+                disabled={locked}
+                onClick={() => order({ do: 'found' })}
+              >
+                Found city
+              </button>
+            )}
+            {jobs.map((k) => (
+              <button
+                type="button"
+                key={k}
+                className="gold"
+                disabled={locked}
+                onClick={() => order({ do: 'improve', what: k })}
+              >
+                Build {IMPROVEMENTS[k].name.toLowerCase()}
+              </button>
+            ))}
+            {def.kind === 'military' && (
+              <button type="button" disabled={locked} onClick={() => order({ do: 'fortify' })}>
+                Fortify
+              </button>
+            )}
+            <button type="button" disabled={locked} onClick={() => order({ do: 'wait' })}>
+              Wait
+            </button>
+            <button
+              type="button"
+              className={sure ? 'danger' : ''}
+              disabled={locked}
+              onClick={() => (sure ? order({ do: 'disband' }) : setSure(true))}
+            >
+              {sure ? 'Tap again to dismiss' : 'Dismiss'}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

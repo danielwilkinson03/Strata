@@ -7,12 +7,15 @@
  */
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type Saved = Record<string, unknown> & { version: number };
 
 /** MIGRATIONS[n] turns a version n match into version n + 1. */
-export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {};
+export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
+  // Scores from before this version were never kept, so the graph starts from the upgrade.
+  1: (old) => ({ ...old, history: [] }),
+};
 
 export const serialize = (state: GameState): string => JSON.stringify(state);
 
