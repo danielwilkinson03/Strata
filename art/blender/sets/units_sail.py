@@ -348,7 +348,7 @@ def galleon():
     bow_wave(h, high=0.17)
     broadside(h, ports, 0.57)
     rig = skeleton(hull=(None, (0, 0, 0)), flag=("hull", (0, 0.02, 3.6)), ensign=("hull", (0, 2.4, 2.45)), wake=(None, (0, 0, -DEEP)), fireA=("hull", (0, 0, -DEEP)), fireB=("hull", (0, 0, -DEEP)))
-    finish("galleon", rig, lambda t: bobbing(t, 2.4, 1.1), lambda t: sailing(t, 1.6, 1.8), broadside_attack(62), hit=0.34, limit=7200)
+    finish("galleon", rig, lambda t: bobbing(t, 2.4, 1.1), lambda t: sailing(t, 1.6, 1.8), broadside_attack(62), hit=0.34, limit=6700)
 
 
 def frigate():
@@ -411,7 +411,7 @@ def frigate():
     bow_wave(h, high=0.16)
     broadside(h, ports, 0.65, 0.32)
     rig = skeleton(hull=(None, (0, 0, 0)), flag=("hull", (0, 0.07, 3.7)), ensign=("hull", (0, 2.3, 2.4)), wake=(None, (0, 0, -DEEP)), fireA=("hull", (0, 0, -DEEP)), fireB=("hull", (0, 0, -DEEP)))
-    finish("frigate", rig, lambda t: bobbing(t, 2.0, 1.0), lambda t: sailing(t, 1.6, 1.6), broadside_attack(68), hit=0.31, limit=7200)
+    finish("frigate", rig, lambda t: bobbing(t, 2.0, 1.0), lambda t: sailing(t, 1.6, 1.6), broadside_attack(68), hit=0.31, limit=6700)
 
 
 ALL = {f"units/{f.__name__}": f for f in (galley, trireme, cog, galleon, frigate)}
