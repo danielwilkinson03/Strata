@@ -32,14 +32,21 @@ try {
   const deployed = wrangler('deploy', '--secrets-file', secrets);
   const url = /https:\/\/strata-measure\.[\w.-]+/.exec(deployed.stdout)?.[0];
   if (!url) throw new Error(`Could not put up the server: ${deployed.stderr.slice(-600)}`);
+  /** Why the last request got no good answer. */
+  let trouble = '';
   const send = async (path, body = {}) => {
+    trouble = '';
     const response = await fetch(url + path, {
       method: 'POST',
       headers: { 'X-Key': key },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
-    return response?.ok ? response.json() : null;
+    }).catch((error) => {
+      trouble = String(error);
+    });
+    if (response?.ok) return response.json();
+    if (response) trouble = `HTTP ${response.status} ${(await response.text()).slice(0, 200)}`;
+    return null;
   };
   let view;
   for (let i = 0; !view; i++) {
@@ -69,6 +76,7 @@ try {
       view = update.view;
     } else {
       failures++;
+      say(`Turn ${turn} did not end: ${trouble || JSON.stringify(update?.refused ?? 'no reason given')}`);
       await pause(1000);
     }
   }
@@ -89,6 +97,11 @@ try {
     ([k, v]) => `${k} ${v.length}`,
   );
   say(`Events: ${events.length}, of which ${matches.length} in the match. Outcomes: ${outcomes.join(', ')}.`);
+  const errors = events.flatMap((e) => [
+    ...(e.exceptions ?? []).map((x) => `${x.name}: ${x.message}`),
+    ...(e.logs ?? []).filter((l) => l.level === 'error').map((l) => l.message.map(String).join(' ')),
+  ]);
+  for (const error of new Set(errors)) say(`The server logged: ${error.slice(0, 400)}`);
   // Ending a turn is by far the heaviest thing a match does, so the heaviest events are the turns.
   const heavy = matches.map((e) => e.cpuTime).sort((x, y) => y - x);
   if (heavy.length) say(`Computing time per turn: ${spread(heavy.slice(0, waits.length))}.`);
