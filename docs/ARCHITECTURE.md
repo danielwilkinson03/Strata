@@ -132,6 +132,14 @@ A notification shows on a locked phone and passes through Google, so it only say
 
 Losing a phone's address or a player's choices is harmless: the app sends the address again each time it opens.
 
+## Home screen widget
+The widget shows whose turn it is in each match and the time left. The phone draws it while the app is closed, so it is written in the phone's own language: `TurnWidget` and `WidgetJob` for Android, `ios/App/StrataWidget` for the iPhone app. The web version has none.
+
+- `server/src/widget.ts` decides what it shows and in which words. Installed apps read its answer without knowing the rules, so only ever add to it. It is the one request that works for an app with other rules.
+- A signed-in app fetches a key for its phone (`POST /api/widget`) and hands it to the widget. The key can only read that list. The server keeps a hash of it, for at most 10 phones a player. Signing out empties the widget and cancels the key. Losing a key is harmless: the app fetches another.
+- The clock runs by itself. The widget asks again when a notification arrives (Android only), when the player leaves the app, when a turn runs out, and every half hour. So with notifications off, or on an iPhone, a turn that ended early can show up to half an hour late, or later if the phone is saving power.
+- On Android, `npm run widget-check` tries it on a virtual phone, and `WidgetGallery` (test builds only) shows every size. For the iPhone app, `tools/iphone/picture` draws them.
+
 ## Chat
 `match/src/chat.ts` holds what a message is and what counts as a valid request, for the server and the app. `server/src/chat.ts` keeps the messages, and `app/src/chat` shows them.
 
@@ -170,6 +178,7 @@ There are two ways onto an iPhone, both made from the same code as the Android a
 **The iPhone app** is in `packages/app/ios`. It runs in the simulator now. Putting it on a real phone needs the paid Apple Developer Program. After joining:
 1. Create a push key in the Apple account and upload it to Firebase, under Cloud Messaging. Without it, everything but notifications works.
 2. Add the team's signing certificate as a GitHub secret and a job that signs the app and sends it to TestFlight.
+3. Register the app group `group.io.github.danielwilkinson03.strata`, through which the app hands the widget its key, for both the app and `io.github.danielwilkinson03.strata.widget`.
 
 Google's settings file and the address Google hands the player back to are added by `iphone.yml` while building, because they belong to the Firebase project and not to this repository.
 

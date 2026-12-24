@@ -7,6 +7,7 @@ import { type Arrived, PhoneAlerts } from './online/alerts.ts';
 import { OfferNotifications, OnlineAlerts } from './online/Notifications.tsx';
 import { Online } from './online/Online.tsx';
 import { openSession } from './online/session.ts';
+import { PhoneWidget } from './online/widget.ts';
 import { Home } from './screens/Home.tsx';
 import { Match } from './screens/Match.tsx';
 
@@ -22,14 +23,21 @@ function connect() {
   const client = session && onlineClient(SERVER, RULES, session.token);
   return {
     practice: practiceClient(seed === null ? null : Number(seed)),
-    online: session && client && { session, client, alerts: new PhoneAlerts(params.get('as'), client) },
+    online: session &&
+      client && {
+        session,
+        client,
+        alerts: new PhoneAlerts(params.get('as'), client),
+        widget: new PhoneWidget(params.get('as'), client, SERVER),
+      },
   };
 }
 
 export function App() {
   const { practice, online } = useMemo(connect, []);
   const forSettings = useMemo(
-    () => online && { alerts: online.alerts, signedIn: () => online.session.signedIn() },
+    () =>
+      online && { alerts: online.alerts, widget: online.widget, signedIn: () => online.session.signedIn() },
     [online],
   );
   return (
@@ -49,14 +57,16 @@ function Places({ practice, online }: ReturnType<typeof connect>) {
 
   useEffect(() => {
     if (!online) return;
-    online.alerts.listen((match, chat) => {
+    const go = (match: string, chat = false) => {
       setPlace('online');
       setArrived(null);
       if (match) setOpen({ client: online.client, id: match, chat: chat ? Date.now() : undefined });
-    }, setArrived);
+    };
+    online.alerts.listen(go, setArrived);
+    online.widget.listen(go);
     const sync = async () => {
       if (document.visibilityState === 'visible' && (await online.session.signedIn()))
-        await online.alerts.sync();
+        await Promise.all([online.alerts.sync(), online.widget.sync()]);
     };
     // Not being able to is harmless: it is tried again each time the app is opened.
     const trySync = () => void sync().catch(() => {});
