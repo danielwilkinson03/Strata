@@ -122,10 +122,13 @@ def horseman():
         E.brim(bronze, 1.825, 0.13, 0.225, 0.06, 0.016)
         E.plume([(0, 0.0, 1.97), (0, 0.05, 2.07), (0, 0.16, 2.07), (0, 0.26, 1.94), (0, 0.3, 1.78)], M.trim_cloth(), thick=0.045)
         E.spear(-0.85, 1.35, 0.3, thick=0.022)
+    horseman_moves("horseman", mount, rider)
 
+
+def horseman_moves(name, mount, rider):
     sit = {**REINS, "hand_R": (-0.36, -0.2, -0.22), "tool_R": (-0.06, -0.12, 1), "chest": (4, 0, -5), "head": (0, 0, 5)}
     ridden(
-        "horseman", mount, rider, sit,
+        name, mount, rider, sit,
         [
             (0, {}),
             (0.26, {"hand_R": (-0.38, 0.14, 0.2), "tool_R": (0.05, -1, 0.0), "elbow_R": (-1, 0.5, 0.4), "chest": (-4, 0, -26), "head": (0, 0, 22)}),
@@ -188,10 +191,13 @@ def knight():
         lathe([(0.025, 0.24), (0.11, 0.1), (0.12, 0.1), (0.03, 0.27)], steel, "tool.R", 12, R)
         lathe([(0.026, 0), (0.03, 0.05), (0, 0.24)], steel, "tool.R", 7, R + UP * 1.72)
         plate([(0, 0), (0.4, -0.02), (0.26, -0.11), (0.4, -0.2), (0, -0.22)], 0.014, M.trim_cloth(), "tool.R", R + V((0.02, 0, 1.66)), bevel=0)
+    knight_moves("knight", mount, rider)
 
+
+def knight_moves(name, mount, rider):
     sit = {"hand_L": (0.22, -0.34, -0.2), "elbow_L": (0.8, 0.3, -0.7), "face_L": (0.35, -1, 0), "hand_R": (-0.38, -0.2, -0.24), "tool_R": (-0.05, -0.1, 1), "chest": (3, 0, -4), "head": (0, 0, 4)}
     ridden(
-        "knight", mount, rider, sit,
+        name, mount, rider, sit,
         [
             (0, {}),
             (0.24, {"hand_R": (-0.32, -0.02, -0.16), "tool_R": (0.1, -1, 0.06), "chest": (8, 0, -10), "head": (-4, 0, 8)}),

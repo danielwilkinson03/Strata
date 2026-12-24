@@ -70,10 +70,13 @@ def cavalry():
         tube([(0.09, 0.21, 1.18), (-0.24, 0.2, 1.72)], [0.03, 0.02], S.gunmetal(), "chest", 7)
         tube([(0.21, 0.0, 1.06), (0.27, 0.16, 0.8), (0.29, 0.36, 0.62)], [0.03, 0.028, 0.02], M.steel(), "hips", 6)
         sabre()
+    cavalry_moves("cavalry", mount, rider)
 
+
+def cavalry_moves(name, mount, rider):
     sit = {**REINS, "hand_R": (-0.36, -0.22, -0.16), "tool_R": (0.12, -0.3, 1), "chest": (4, 0, -5), "head": (0, 0, 5)}
     ridden(
-        "cavalry", mount, rider, sit,
+        name, mount, rider, sit,
         [
             (0, {}),
             (0.26, {"hand_R": (-0.32, 0.06, 0.4), "tool_R": (-0.1, 0.5, 0.85), "elbow_R": (-1, 0.4, 0.2), "chest": (-6, 0, -28), "head": (0, 0, 24)}),
