@@ -92,6 +92,23 @@ def strut(a, b, r, mat, sides=3):
     return tube([a, b], r, mat, sides=sides, caps=False)
 
 
+def outward(o, centre):
+    """Turns the surface of an open shape so that it faces away from a point."""
+    c = V(centre)
+    if sum((p.center - c).dot(p.normal) * p.area for p in o.data.polygons) < 0:
+        o.data.flip_normals()
+    return o
+
+
+def two_sided(o):
+    """Gives a thin open shape a back, because the map only draws the outside of a surface."""
+    mesh = o.data
+    back = custom([tuple(v.co - v.normal * 0.012) for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons], mesh.materials[0])
+    if mesh.polygons[0].normal.dot(back.data.polygons[0].normal) > 0:
+        back.data.flip_normals()
+    return o
+
+
 def palm(x, y, tall, mat_leaf, mat_trunk):
     tube([(x, y, -0.1), (x + 0.05, y, tall)], [0.06, 0.035], mat_trunk, sides=5)
     for k in range(7):
@@ -99,7 +116,7 @@ def palm(x, y, tall, mat_leaf, mat_trunk):
         c, s = math.cos(a), math.sin(a)
         mid, tip = (x + 0.05 + c * 0.3, y + s * 0.3, tall + 0.1), (x + 0.05 + c * 0.58, y + s * 0.58, tall - 0.14)
         n = (-s * 0.09, c * 0.09)
-        custom([(x + 0.05, y, tall), (mid[0] + n[0], mid[1] + n[1], mid[2]), tip, (mid[0] - n[0], mid[1] - n[1], mid[2])], [(0, 1, 2, 3)], mat_leaf)
+        two_sided(custom([(x + 0.05, y, tall), (mid[0] + n[0], mid[1] + n[1], mid[2]), tip, (mid[0] - n[0], mid[1] - n[1], mid[2])], [(0, 1, 2, 3)], mat_leaf))
 
 
 # ---- The wonders ----
@@ -782,16 +799,18 @@ def sydney_opera_house():
         w = ribs + 1
         for s in (-1, 1):
             side = lambda p: (p.x * s, p.y, p.z)
-            custom([side(spot(i, j, 0)) for i in range(steps + 1) for j in range(w)], [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(steps) for j in range(ribs - 1)] + [(i * w + ribs - 1, i * w + ribs, (i + 1) * w + ribs - 1) for i in range(steps)], tile, smooth=True)
+            sail = custom([side(spot(i, j, 0)) for i in range(steps + 1) for j in range(w)], [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(steps) for j in range(ribs - 1)] + [(i * w + ribs - 1, i * w + ribs, (i + 1) * w + ribs - 1) for i in range(steps)], tile, smooth=True)
+            outward(sail, (0, y + turn * reach * 0.4, tall * 0.2))
             # The thick edge of concrete round the mouth.
             back = V((0, turn * 0.1, 0))
             rim = [spot(i, 0, 0) for i in range(steps + 1)] + [spot(i, 0, 0.08) for i in range(steps + 1)] + [spot(i, 0, 0.08) + back for i in range(steps + 1)]
             m = steps + 1
-            custom([side(p) for p in rim], [(k * m + i, k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i) for k in (0, 1) for i in range(steps)], inside)
+            two_sided(custom([side(p) for p in rim], [(k * m + i, k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i) for k in (0, 1) for i in range(steps)], inside))
         # Glass a little way inside the mouth, with bronze bars.
         edge = [spot(i, 0, 0.05) + V((0, turn * 0.14, 0)) for i in range(steps + 1)]
         m = steps + 1
-        custom([(p.x, p.y, p.z) for p in edge] + [(-p.x, p.y, p.z) for p in edge], [(i, i + 1, m + i + 1, m + i) for i in range(steps)], pane)
+        front = custom([(p.x, p.y, p.z) for p in edge] + [(-p.x, p.y, p.z) for p in edge], [(i, i + 1, m + i + 1, m + i) for i in range(steps)], pane)
+        outward(front, (0, y + turn * 5, 0))
         for f in (-0.6, -0.2, 0.2, 0.6):
             tube([(f * p.x, p.y - turn * 0.02, p.z) for p in edge[:-1:2] + [edge[-1]]], 0.02, M.bronze(), sides=3, caps=False)
 

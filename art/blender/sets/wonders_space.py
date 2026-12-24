@@ -4,7 +4,7 @@ import random
 
 import materials as M
 from kit import V, ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
-from wonders_modern import block, circle, concrete, ease, glass, grass, land, paint, palm, rough, slab, strut, water, windows
+from wonders_modern import block, circle, concrete, ease, glass, grass, land, outward, paint, palm, rough, slab, strut, water, windows
 
 STEEL = "#c3c8cc"
 
@@ -66,7 +66,7 @@ def earth():
             shift = 0.05 * math.sin(t * 6 + seed)
             for off, up in ((-w, 0.0), (0, 0.045), (w, 0.0)):
                 verts.append(over((q + shift + off) * math.cos(b), (q + shift + off) * math.sin(b), up))
-        custom(verts, [(k * 3 + j, k * 3 + j + 1, k * 3 + j + 4, k * 3 + j + 3) for k in range(n) for j in (0, 1)], cloud, smooth=True)
+        outward(custom(verts, [(k * 3 + j, k * 3 + j + 1, k * 3 + j + 4, k * 3 + j + 3) for k in range(n) for j in (0, 1)], cloud, smooth=True), (0, 0, -3))
 
 
 # https://apollomaniacs.com/apollo/mobile_launcher_en.htm and https://en.wikipedia.org/wiki/Apollo_program
@@ -98,7 +98,7 @@ def apollo_program():
         for k in range(n + 1):
             t = math.radians(a0 + (a1 - a0) * k / n)
             verts += [(cx + (r + 0.008) * math.cos(t), (r + 0.008) * math.sin(t), z + z0), (cx + (r1 + 0.008) * math.cos(t), (r1 + 0.008) * math.sin(t), z + z1)]
-        custom(verts, [(2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1) for k in range(n)], mat, smooth=True)
+        outward(custom(verts, [(2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1) for k in range(n)], mat, smooth=True), (cx, 0, z + z0))
 
     for k in range(4):
         panel(0.44, 0.0, 0.52, k * 90 + 9, k * 90 + 45)
@@ -218,7 +218,7 @@ def hubble_telescope():
     turned = lambda profile, mat, sides=24: lathe(profile, mat, sides=sides, axis=(-1, 0, 0))
     with group() as craft:
         turned([(0, -1.75), (0.72, -1.75), (0.8, -1.68), (0.8, -0.35), (0.6, -0.1), (0.6, 2.15), (0.54, 2.15), (0.54, 1.2), (0, 1.2)], foil)
-        turned([(0.535, 1.22), (0.535, 2.14)], dark)
+        turned([(0.535, 1.22), (0.535, 2.14)], dark).data.flip_normals()
         for h, r in ((-1.2, 0.815), (-0.7, 0.815), (0.0, 0.615), (0.75, 0.615), (1.45, 0.615), (2.1, 0.615)):
             turned([(r - 0.03, h), (r + 0.015, h), (r + 0.015, h + 0.06), (r - 0.03, h + 0.06)], white)
         turned([(0.815, -0.62), (0.815, -0.42)], gold)
