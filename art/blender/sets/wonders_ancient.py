@@ -17,8 +17,8 @@ def shadow():
     return M.surface("deep shade", DARK, 0.95, pattern="plain", vary=0.1, bump=0, wear=0)
 
 
-def finish(name):
-    save(f"wonders/{name}", texture=1024, limit=5000, samples=32)
+def finish(name, limit=5000):
+    save(f"wonders/{name}", texture=1024, limit=limit, samples=32)
 
 
 # ---- Shapes shared by several wonders ----
@@ -616,7 +616,7 @@ def lighthouse():
     trim = M.surface("pharos trim", "#f0e8d4", 0.6, scale=3, vary=0.12, bump=0.1, wear=0.4)
     granite = M.surface("aswan granite", "#b98a74", 0.6, scale=6, vary=0.35, bump=0.2)
     rock = M.surface("shore rock", "#9c8e74", 0.95, scale=2, vary=0.45, bump=0.8, wear=0.7)
-    fire = M.surface("beacon fire", "#ffb03a", 0.6, pattern="thatch", scale=5, second="#ff6a1c", vary=0.1, bump=0, wear=0, glow=2)
+    fire = M.surface("beacon fire", "#ffb03a", 0.6, pattern="thatch", scale=5, second="#ff8a24", vary=0.1, bump=0, wear=0, glow=2)
     crag((5.1, 5.0, 0.62), (0, 0.05, -0.3), rock, (8, 8, 2), 0.3, 5, 1.0, crop=lambda p: V((p.x, p.y, min(p.z, 0.3))))
     # A walled court with corner turrets.
     c = 1.95
@@ -630,7 +630,7 @@ def lighthouse():
             block(0.5, 0.5, 0.0, 1.05, stone, (x, y + 0.2), taper=0.92)
             pitched(0.56, 0.56, 1.05, 0.2, trim, (x, y + 0.2))
     # The first storey, with rows of small windows.
-    b, t, z0, z1 = 1.3, 1.08, 0.62, 4.35
+    b, t, z0, z1 = 1.3, 1.08, 0.62, 3.95
     block(2 * b + 0.24, 2 * b + 0.24, z0, z0 + 0.22, granite, (0, 0.2))
     block(2 * b, 2 * b, z0, z1, stone, (0, 0.2), taper=t / b)
     for row in range(5):
@@ -667,12 +667,12 @@ def lighthouse():
     lathe([(0.5, 0), (0.46, 0.85), (0.6, 0.9), (0.6, 1.0), (0, 1.0)], stone, sides=14, at=(0, 0.2, z), smooth=False)
     z += 1.0
     lathe([(0.2, 0), (0.3, 0.12), (0.26, 0.14), (0, 0.14)], M.bronze(), sides=10, at=(0, 0.2, z))
-    loft([((0, 0.2, z + 0.1), 0.24, 0.24), ((0.02, 0.2, z + 0.3), 0.2, 0.2), ((-0.02, 0.2, z + 0.5), 0.09, 0.09), ((0, 0.2, z + 0.6), 0.01, 0.01)], fire, sides=8)
+    loft([((0, 0.2, z + 0.1), 0.25, 0.25), ((0.02, 0.17, z + 0.35), 0.27, 0.27), ((-0.03, 0.18, z + 0.6), 0.16, 0.16), ((0, 0.2, z + 0.8), 0.01, 0.01)], fire, sides=8)
     for k in range(6):
         a = (k + 0.5) / 6 * math.tau
-        tube([(math.cos(a) * 0.46, 0.2 + math.sin(a) * 0.46, z), (math.cos(a) * 0.46, 0.2 + math.sin(a) * 0.46, z + 0.64)], 0.055, trim, sides=6, caps=False)
-    lathe([(0, 0.62), (0.56, 0.62), (0.56, 0.72), (0.42, 0.86), (0.18, 0.96), (0, 0.97)], trim, sides=14, at=(0, 0.2, z))
-    z += 0.94
+        tube([(math.cos(a) * 0.46, 0.2 + math.sin(a) * 0.46, z), (math.cos(a) * 0.46, 0.2 + math.sin(a) * 0.46, z + 0.84)], 0.05, trim, sides=6, caps=False)
+    lathe([(0, 0.82), (0.56, 0.82), (0.56, 0.92), (0.42, 1.04), (0.18, 1.12), (0, 1.13)], trim, sides=14, at=(0, 0.2, z))
+    z += 1.1
     # Zeus on the summit, one arm out with a staff.
     y = 0.2
     loft([((0, y, z), 0.12, 0.1), ((0, y, z + 0.3), 0.09, 0.075), ((0, y, z + 0.5), 0.12, 0.08), ((0, y, z + 0.58), 0.045, 0.045)], M.gold(), sides=8)
@@ -948,7 +948,7 @@ def terracotta_army():
         tube([(x, 2.6, 1.4), (x, 2.6 - long, 1.4)], 0.085, timber, sides=6)
     block(5.1, 1.2, 1.46, 1.52, mats, (0, 2.03))
     crag((5.2, 0.95, 0.3), (0, 2.15, 1.5), earth, (10, 3, 1), 0.1, 2, 1.4)
-    finish("terracotta-army")
+    finish("terracotta-army", 4700)
 
 
 # https://en.wikipedia.org/wiki/Petra and https://en.wikipedia.org/wiki/Al-Khazneh
