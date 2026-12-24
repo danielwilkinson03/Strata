@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for tools/widget-check.mjs. The app that players download has none of this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The game server on the same computer has no certificate. -->
+    <application android:usesCleartextTraffic="true">
+        <activity android:name=".WidgetGallery" android:exported="true" android:theme="@style/AppTheme.NoActionBar" />
+    </application>
+</manifest>

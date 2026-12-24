@@ -1,6 +1,9 @@
 import {
+  canResearch,
   ERAS,
   firstStep,
+  HEAD_START,
+  headStart,
   pathTo,
   researchCost,
   TECHS,
@@ -11,7 +14,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type EntryId, unlockedBy } from '../../guide/book.ts';
 import { layoutTree } from '../../guide/tree.ts';
-import { plural } from '../../text.ts';
+import { plural, taskText } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Progress, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import type { Book } from '../Book.tsx';
@@ -95,6 +98,7 @@ export function Research({
                 <span>
                   {ERAS[TECHS[c.tech].era]!.name} · {studyTime(view, c.cost, you.progress[c.tech] ?? 0)}
                 </span>
+                <TaskLine view={view} tech={c.tech} />
                 <em>{unlockText(book, c.tech)}</em>
               </button>
               <button
@@ -111,6 +115,14 @@ export function Research({
       )}
     </Sheet>
   );
+}
+
+/** What would give a head start on a technology, or that there is one already. */
+function TaskLine({ view, tech }: { view: View; tech: TechId }) {
+  if (view.you.feats.starts.includes(tech))
+    return <span className="start">Head start earned: {HEAD_START * 100}% done</span>;
+  const task = taskText(view, tech);
+  return task && <span>For a head start: {task}</span>;
 }
 
 /** Sizes in rem, so the tree grows with the text. */
@@ -183,11 +195,12 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
               data-tech={tech}
               data-state={state}
               data-way={way.has(tech) || undefined}
-              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}${tech === goal ? ', your goal' : way.has(tech) ? ', on the way to your goal' : ''}`}
+              aria-label={`${TECHS[tech].name}, ${SPOKEN[state]}${state !== 'known' && view.you.feats.starts.includes(tech) ? ', with a head start' : ''}${tech === goal ? ', your goal' : way.has(tech) ? ', on the way to your goal' : ''}`}
               style={{ left: `${x(col)}rem`, top: `${y(row)}rem`, width: `${W}rem`, height: `${H}rem` }}
               onClick={() => open(`tech:${tech}`)}
             >
               {TECHS[tech].name}
+              {state !== 'known' && view.you.feats.starts.includes(tech) && <Icon name="up" size={14} />}
               {state === 'known' && <Icon name="done" size={14} />}
               {state === 'studying' && <Icon name="science" size={14} />}
               {tech === goal && state !== 'studying' && <Icon name="rivals" size={14} />}
@@ -203,7 +216,14 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
 function distanceTo(view: View, tech: TechId): string {
   const { science } = view.you.income;
   const path = pathTo(tech, view.you.techs);
-  const total = path.reduce((sum, t) => sum + researchCost(t, view.speed) - (view.you.progress[t] ?? 0), 0);
+  const { progress, feats } = view.you;
+  // A head start counts from when the technology can be studied, and is already part of the work after that.
+  const waiting = (t: TechId) => feats.starts.includes(t) && !canResearch(view.you.techs, t);
+  const total = path.reduce(
+    (sum, t) =>
+      sum + researchCost(t, view.speed) - (progress[t] ?? 0) - (waiting(t) ? headStart(t, view.speed) : 0),
+    0,
+  );
   const time =
     science > 0
       ? `about ${plural(Math.max(1, Math.ceil(total / science)), 'turn')} at your current pace`
@@ -226,12 +246,20 @@ export function studyPanel(
   const { goal, research, techs } = view.you;
   const cost = researchCost(tech, view.speed);
   const done = view.you.progress[tech] ?? 0;
-  const extra =
+  const standing =
     state === 'studying' ? (
       <Progress share={done / cost} note={studyTime(view, cost, done)} />
     ) : (
       <p className="status">{distanceTo(view, tech)}</p>
     );
+  const extra = (
+    <>
+      {standing}
+      <p className="note">
+        <TaskLine view={view} tech={tech} />
+      </p>
+    </>
+  );
   if (goal === tech)
     return {
       extra: (

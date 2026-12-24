@@ -2,6 +2,7 @@
  * How a country is run: its government, policies, beliefs, great people and treasures. These rules only read
  * the match, so the server, the bots and the app all get the same answers.
  */
+import { type AimId, aimReward } from './content/aims.ts';
 import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
@@ -46,6 +47,15 @@ export interface Society {
   met: number;
   /** Great people waiting to be told what to do. */
   guests: { id: PersonId; use: PersonUse | null }[];
+  /** Personal goals reached, oldest first. */
+  honours: Honour[];
+}
+/** A goal reached. Its reward lasts for the rest of the match. */
+export interface Honour {
+  aim: AimId;
+  /** The stage of the match it belonged to, which sets the size of the reward. */
+  stage: number;
+  turn: number;
 }
 
 export const newSociety = (): Society => ({
@@ -65,6 +75,7 @@ export const newSociety = (): Society => ({
   points: { scientist: 0, engineer: 0, merchant: 0, artist: 0, commander: 0 },
   met: 0,
   guests: [],
+  honours: [],
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -90,12 +101,13 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 
 /** Everything at work in a country on this turn. */
 export function effectsOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
+  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours'>,
   turn: number,
 ): Totals {
   const all: Effects[] = [
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
+    ...s.honours.map((h) => aimReward(h.aim, h.stage)),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);
@@ -103,12 +115,13 @@ export function effectsOf(
 
 /** The part of `effectsOf` that every look at a city needs. */
 export function defenceOf(
-  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs'>,
+  s: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours'>,
   turn: number,
 ): number {
   let sum = turn >= s.settled ? (GOVERNMENTS[s.government].effects.defence ?? 0) : 0;
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
+  for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
   return sum;
 }
 

@@ -23,6 +23,7 @@ const match = (over: Partial<Summary> = {}): Summary => ({
   turn: 7,
   turnLimit: 160,
   yourMove: true,
+  waitingFor: [],
   away: false,
   holidayUntil: null,
   night: null,

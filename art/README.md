@@ -28,6 +28,8 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
 - `unit=archer&civ=japan` shows it in that country's dress.
 - `style=desert&era=5&size=14` shows a city in that style, era and size. `wonders=petra,colosseum` puts wonders
   in it, and `walls` surrounds it.
+- `wonders=petra&film=petra` films that wonder being built. The film comes four times as close as a player can, and shows
+  walls from the inside while they rise.
 - `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.
 - `hour=0` shows midnight (0.5 is noon), `year=0` midwinter in the north, `wind=300` other clouds, and `clear` no weather.
 
@@ -46,6 +48,7 @@ closest thing it has.
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |
 | Trees and stones | `nature/<name>` | tile units |
+| Things only a wonder's film shows | `film/<name>` | tile units |
 
 City styles are `mediterranean`, `desert`, `east-asian`, `south-asian`, `mesoamerican` and `northern`.
 `scenery.ts` says which country uses which.
@@ -104,6 +107,9 @@ Units need four clips, which `save` takes as name to (seconds, pose function):
 - A unit has the same movements in every dress: `dress_*.py` calls the `..._moves` functions of the shared unit.
   `dress_common.py` has the clothes, armour, hats, shields and weapons. Its `strap`, `cloak` and `over` lie on what is
   already worn, so make them after the clothes. Look at every soldier from behind too.
+- The unit that only one country has is made in `own_*.py`, and saved under its own name in `units/`. What flies from
+  a unit that strikes from a distance is chosen in `packages/app/src/map/shots.ts`.
+- Elephants and their riders use `elephant.py`, which takes the poses and gaits of `horse.py`.
 - Anything else has its own skeleton: `{bone: (parent or None, head, tail)}`, and a pose function that takes
   0 to 1 and returns `{bone: 4x4 matrix}` in model space for each bone that moves. Give each part its `bones`.
 - Buildings and nature have no clips.

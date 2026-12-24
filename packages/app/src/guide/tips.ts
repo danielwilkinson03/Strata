@@ -291,6 +291,20 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.goal !== null,
   },
   {
+    id: 'aim',
+    text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
+    hint: 'country',
+    when: (m) => m.view.you.feats.offer.length > 0,
+    done: (m) => !!m.view.you.feats.aim,
+  },
+  {
+    id: 'head-start',
+    text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
+    hint: 'research',
+    when: (m) => m.view.turn > 6,
+    done: (m) => m.view.you.feats.starts.length > 3,
+  },
+  {
     id: 'hurt',
     text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
     when: (m) => !!m.unit && m.unit.hp < 60,

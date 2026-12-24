@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -166,8 +166,18 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       plan: { ...p.plan, join: {}, laws: {} },
     })),
   }),
+  // Feats, head starts and personal goals. Everyone's record starts from the upgrade, and what they already
+  // have counts when the next turn ends.
+  13: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, honours: [] },
+      feats: { tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null },
+    })),
+  }),
   // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
-  13: (old) => old,
+  14: (old) => old,
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

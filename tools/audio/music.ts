@@ -762,8 +762,56 @@ function gunsOfWar(): Piece {
 }
 
 /** Each piece by the name of its file. */
+/**
+ * Played over the film of a finished wonder. It starts with the film, and the tune breaks through after four bars,
+ * 9.2 seconds in, just as the last stone is laid: `BUILT` in packages/app/src/map/film.ts.
+ */
+function wonder(): Piece {
+  const p = new Piece({ bpm: 104.35, beats: 4, home: D, scale: 'major' });
+  const strings = p.part({ sound: STRINGS, volume: 88 });
+  const violins = p.part({ sound: STRINGS, volume: 94, pan: -0.4 });
+  const plucked = p.part({ sound: PLUCKED, volume: 88, pan: -0.3 });
+  const low = p.part({ sound: LOW_STRINGS, volume: 94, pan: 0.4 });
+  const harp = p.part({ sound: HARP, volume: 86, pan: 0.5 });
+  const horn = p.part({ sound: HORN, volume: 100, pan: -0.2 });
+  const trumpet = p.part({ sound: TRUMPET, volume: 78, pan: 0.2 });
+  const brass = p.part({ sound: TROMBONE, volume: 78, pan: 0.3 });
+  const choir = p.part({ sound: CHOIR, volume: 76 });
+  const bells = p.part({ sound: TUBULAR_BELLS, volume: 74, pan: 0.3 });
+  const drum = p.part({ sound: TIMPANI, volume: 94 });
+  const deep = p.part({ sound: TAIKO, volume: 78 });
+  const drums = p.part({ sound: 'drums', volume: 66 });
+  // The work: a steady beat that gathers instruments and climbs.
+  const build = '1:4 6:4 4:4 5s:2 5:2';
+  plucked.arp(0, build, '0 2 1 2 3 2 1 2', 0.5, { around: 57, loud: 72 });
+  strings.pad(0, build, { loud: 50 });
+  low.bass(0, build, 'o...', 1, { loud: 66 });
+  deep.beat(0, 4, 0.5, { 38: 'x...o.x.' }, 74);
+  horn.line(1, '5,:1 1:1 2:1 3:1 | 4:2 6:2 | 5:4', { octave: -1, loud: 78, swell: true });
+  harp.arp(2, '4:4 5s:2 5:2', '0 1 2 3 4 5 6 7', 0.25, { around: 57, loud: 62 });
+  violins.line(2, "4:1 5:1 6:1 1':1 | 2':1 3':1 4':1 7:1", { loud: 78, swell: true });
+  choir.pad(3, '5s:2 5:2', { loud: 64, around: 62 });
+  drum.roll(3, 4, 45, 26, 104);
+  // The tune, whole and shining.
+  const chords = '1:4 6:4 4:2 5:2 1:8';
+  const tune = '5,:1 1:1 2:1 3:1 | 2:1.5 1:0.5 6,:2 | 4:1 3:1 2:1 7,:1 | 1:8';
+  violins.line(4, tune, { octave: 1, loud: 96, swell: true });
+  horn.line(4, tune, { loud: 94, swell: true });
+  trumpet.line(4, tune, { loud: 86 });
+  strings.pad(4, chords, { loud: 80, around: 62 });
+  choir.pad(4, chords, { loud: 80, around: 65 });
+  brass.pad(4, chords, { loud: 74, around: 52 });
+  low.bass(4, chords, 'o.o5', 1, { loud: 88 });
+  harp.arp(4, chords, '0 1 2 3 4 3 2 1', 0.5, { around: 62, loud: 72 });
+  bells.line(4, '1:4 r:4 r:4 1:4', { loud: 84, hold: 2 });
+  drum.line(4, '1,:2 5,,:2 6,,:2 6,,:2 4,,:2 5,,:2 1,:4', { loud: 98 });
+  drums.beat(4, 1, 4, { 49: 'X' }, 84).beat(7, 1, 4, { 49: 'x' }, 80);
+  return p;
+}
+
 export const MUSIC: Record<string, () => Piece> = {
   title,
+  wonder,
   'first-fires': firstFires,
   'river-valley': riverValley,
   marble,

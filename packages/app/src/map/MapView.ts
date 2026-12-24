@@ -1,12 +1,15 @@
 import {
   hostile,
   inTrench,
+  techDef,
   terrainDef,
   UNITS,
   type UnitTypeId,
   type View,
   type ViewCity,
   type ViewUnit,
+  WONDERS,
+  type WonderId,
 } from '@strata/engine';
 import {
   ACESFilmicToneMapping,
@@ -23,8 +26,21 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Icons, type Picture } from './art/index.ts';
-import { Camera, MARGIN, POINTS } from './camera.ts';
+import { Camera, MARGIN, type Orbit, POINTS } from './camera.ts';
 import { Effects } from './effects.ts';
+import {
+  BUILT,
+  builtAt,
+  hourAt,
+  inTheWay,
+  orbitAt,
+  REST,
+  type Stage,
+  scaffoldAt,
+  stageFor,
+  VEIL,
+  widest,
+} from './film.ts';
 import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
 import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
@@ -44,6 +60,7 @@ import {
 } from './playback.ts';
 import { reachable, routeOf, targets } from './reach.ts';
 import { eraByYear, type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
+import { type Shot, shotOf } from './shots.ts';
 import { type Hold, lampAt, lightAt, NOON, Sky } from './sky.ts';
 import { CLOUD_HEIGHT, Weather } from './weather.ts';
 
@@ -54,6 +71,11 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
+/** The longest a film waits for the wonder, and for everything round it. */
+const FILM_MS = 7000;
+const SCAFFOLD = 'film/scaffold';
+/** Until this era people build scaffolds from wood, and later from steel. */
+const TIMBER_ERA = 4;
 /** Zoomed out further than this, names of rivers and mountains would only be in the way. */
 const PLACE_ZOOM = 0.42;
 const PLACE_COLOURS = { river: '#c3e6ff', range: '#f3ead7', desert: '#ffe0a6', wonder: '#ffe28a' } as const;
@@ -93,6 +115,24 @@ interface Spark {
   y: number;
   rise: number;
   alpha: number;
+}
+
+/** Something in a playback that a player could feel. */
+export type Beat = 'hit' | 'boom' | 'quake' | 'stone';
+/** `dark` once the map has faded out, `film` when it starts, `built` when the wonder is whole. */
+export type FilmStep = 'dark' | 'film' | 'built' | 'failed';
+interface Film {
+  wonder: WonderId;
+  tell: (step: FilmStep) => void;
+  /** It waits for a playback to end, then for the models, and then it runs. */
+  state: 'wait' | 'load' | 'run';
+  at: number;
+  /** When it began to load. Real time, because a phone that struggles must not wait any longer. */
+  since: number;
+  frames: number;
+  stage: Stage | null;
+  /** The next puff of dust. */
+  puff: number;
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -145,7 +185,7 @@ export class MapView {
   private routes: { points: Point[]; chosen: boolean; attack: boolean }[] = [];
   private sparks: Spark[] = [];
   private readonly effects = new Effects();
-  private missiles: { x: number; y: number; height: number; tail: Point; kind: string }[] = [];
+  private missiles: { x: number; y: number; height: number; tail: Point; kind: Shot }[] = [];
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
@@ -347,6 +387,179 @@ export class MapView {
   /** Holds every unit in one movement. Only the gallery does so. */
   pose: string | null = null;
 
+  // ---- The film of a finished wonder ----
+
+  private film: Film | null = null;
+  /** How black the picture is, from 0 to 1. */
+  private veil = 0;
+
+  /** The player's own city with this wonder, if it can be filmed. */
+  private filmCity(wonder: WonderId, view = this.view): ViewCity | undefined {
+    return hasModel(`wonders/${wonder}`)
+      ? view?.cities.find((c) => c.owner === view.seat && c.wonders?.includes(wonder))
+      : undefined;
+  }
+  /** `view` may be one that the map is about to be given. */
+  canFilm(wonders: readonly WonderId[], view = this.view): boolean {
+    return this.motion && wonders.length > 0 && wonders.every((w) => this.filmCity(w, view));
+  }
+  /** Films a wonder being built, as soon as any playback is over. Call `stop` to go back to the map. */
+  startFilm(wonder: WonderId, tell: (step: FilmStep) => void): { skip: () => void; stop: () => void } {
+    const film: Film = { wonder, tell, state: 'wait', at: 0, since: 0, frames: 0, stage: null, puff: 0 };
+    this.film = film;
+    this.wake();
+    // A map that cannot draw must not keep the player waiting.
+    const late = setTimeout(() => !this.ready && film === this.film && tell('failed'), FILM_MS);
+    return {
+      skip: () => {
+        if (this.film !== film) return;
+        if (film.state === 'wait') {
+          if (this.playing) this.finish();
+          else if (!this.ready) tell('failed');
+        } else if (film.state === 'run' && film.at < BUILT) {
+          film.at = BUILT;
+          this.veil = 1;
+        }
+        this.wake();
+      },
+      stop: () => {
+        clearTimeout(late);
+        if (this.film !== film) return;
+        this.film = null;
+        if (film.state === 'wait' || this.destroyed) return;
+        this.veil = 1;
+        this.effects.clear();
+        this.beats = [];
+        this.library.peek(`wonders/${wonder}`)?.set([]);
+        this.library.peek(SCAFFOLD)?.set([]);
+        const star = this.library.peek(`wonders/${wonder}`);
+        if (star) star.hollow = false;
+        this.items.clear();
+        this.camera.release();
+        this.redraw();
+      },
+    };
+  }
+
+  /** Moves the film on. */
+  private roll(ms: number): void {
+    const { film, camera } = this;
+    const dark = film && film.state !== 'run' && !this.playing;
+    this.veil = Math.max(0, Math.min(1, this.veil + (dark ? ms : -ms) / VEIL));
+    if (!film || this.playing) return;
+    if (film.state === 'wait') {
+      if (this.veil < 1) return;
+      film.state = 'load';
+      film.since = performance.now();
+      this.items.clear();
+      this.redraw();
+      film.tell('dark');
+    }
+    const star = this.library.get(`wonders/${film.wonder}`);
+    const scaffold = this.library.get(SCAFFOLD);
+    if (film.state === 'load') {
+      const held = performance.now() - film.since;
+      const put = this.starCopy(film.wonder);
+      if (star && put && !film.stage) {
+        const tall = star.tall * put.scale;
+        film.stage = stageFor(put, tall, 2.9 * put.scale, camera, (x, y) => this.land.heightAt(x, y));
+        camera.circle(widest(film.stage));
+        star.hollow = true;
+        this.drawnFrom = null;
+      }
+      const all = scaffold && this.library.ready;
+      if (star && film.stage && (all || held > MOMENT_MS)) film.frames++;
+      if (held > FILM_MS && !film.stage) {
+        film.tell('failed');
+        return;
+      }
+      // A few pictures are drawn in the dark first, because the first ones take a phone the longest.
+      if (film.frames > 4) {
+        film.state = 'run';
+        film.tell('film');
+      }
+      return;
+    }
+    const before = film.at;
+    film.at = Math.min(REST, film.at + ms);
+    const { at, stage } = film;
+    if (!stage) return;
+    camera.circling = orbitAt(stage, at);
+    if (at > film.puff && at < BUILT - 300) {
+      film.puff = at + 750;
+      const angle = at * 0.0047;
+      const high = stage.tall * builtAt(at);
+      this.effects.burst('chips', stage.x + Math.cos(angle) * 2, stage.y + Math.sin(angle) * 2, high);
+      if (at > 900) this.beat('stone');
+    }
+    if (at < BUILT || before > BUILT) return;
+    film.at = Math.max(at, BUILT + 1);
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = [Math.cos((i * Math.PI) / 4) * 2.6, Math.sin((i * Math.PI) / 4) * 2.6];
+      this.effects.burst('chips', stage.x + x, stage.y + y, 0.4, 0.5 + (i % 3) * 0.25);
+      if (i % 2)
+        this.effects.burst('cheer', stage.x + x * 0.7, stage.y + y * 0.7, stage.tall * 0.6, i * 0.06);
+    }
+    film.tell('built');
+  }
+  /** Where the wonder stands in its city. */
+  private starCopy(wonder: WonderId): Copy | undefined {
+    const city = this.filmCity(wonder);
+    if (!city) return undefined;
+    return itemsInCity(this.view!, city, wonder).find((i) => i.model === `wonders/${wonder}`)?.copy;
+  }
+  /** Draws the wonder as far as it is built, with the scaffold round it. */
+  private raise(ms: number): void {
+    const { film } = this;
+    if (!film?.stage) return;
+    const star = this.library.peek(`wonders/${film.wonder}`);
+    const scaffold = this.library.peek(SCAFFOLD);
+    const put = this.starCopy(film.wonder);
+    if (!star || !put) return;
+    // A picture that had to be loaded again starts out with only its outside.
+    star.hollow = film.at < BUILT;
+    const built = builtAt(film.at);
+    star.set([{ ...put, cut: built < 1 ? Math.max(0.01, built * star.tall + 0.3) : 0 }]);
+    const wooden = techDef(WONDERS[film.wonder].tech).era <= TIMBER_ERA;
+    const up = scaffoldAt(film.at);
+    const cut = Math.max(0.01, up * (star.tall + 1.3));
+    const main = this.colour(wooden ? '#a8733c' : '#9aa5ad');
+    scaffold?.set(up > 0 ? [{ ...put, cut, main, trim: main }] : []);
+    // Before the film starts nobody sees them go.
+    this.part(film.stage, orbitAt(film.stage, film.at), film.state === 'run' ? ms / 380 : 1);
+  }
+  /** What stands near the screen, by model. */
+  private standing: ReadonlyMap<string, Copy[]> = new Map();
+  /** Takes the houses between the camera and the wonder out of the picture. */
+  private part({ x, y }: Stage, orbit: Orbit, step: number): void {
+    const changed = new Set<string>();
+    for (const { model, copy } of this.items.get(this.filmCity(this.film!.wonder)?.at ?? -1) ?? []) {
+      if (!/^(cities|wonders)\//.test(model) || /square|walls/.test(model)) continue;
+      if (model === `wonders/${this.film!.wonder}`) continue;
+      const tall = (this.library.peek(model)?.tall ?? 0) * copy.scale;
+      const to = inTheWay(orbit, copy.x - x, copy.y - y, tall) ? 0 : 1;
+      const fade = copy.fade + Math.max(-step, Math.min(step, to - copy.fade));
+      if (fade === copy.fade) continue;
+      copy.fade = fade;
+      changed.add(model);
+    }
+    for (const model of changed) this.library.peek(model)?.set(this.standing.get(model) ?? []);
+  }
+
+  /** Called when something in a playback lands. */
+  onBeat: ((beat: Beat) => void) | null = null;
+  private beats: { beat: Beat; left: number }[] = [];
+  private beat(beat: Beat, late = 0): void {
+    this.beats.push({ beat, left: late * 1000 });
+  }
+  private tick(ms: number): void {
+    if (!this.beats.length) return;
+    for (const b of this.beats) b.left -= ms;
+    const due = this.beats.filter((b) => b.left <= 0);
+    this.beats = this.beats.filter((b) => b.left > 0);
+    if (due[0]) this.onBeat?.(due[0].beat);
+  }
+
   get canReplay(): boolean {
     return !!this.before && !!this.view && scenesBetween(this.before, this.view).length > 0;
   }
@@ -356,6 +569,10 @@ export class MapView {
     this.redraw();
   }
 
+  /** Whether the picture belongs to a film rather than the map. */
+  private get filming(): boolean {
+    return !!this.film && this.film.state !== 'wait';
+  }
   private get key(): string {
     return `${this.match}:${this.view?.seat}`;
   }
@@ -424,6 +641,7 @@ export class MapView {
     this.stage = null;
     this.sparks = [];
     this.missiles = [];
+    this.beats = [];
     this.effects.clear();
     this.actors.clear();
     this.items.clear();
@@ -471,6 +689,7 @@ export class MapView {
             const p = tilePoint(g, at);
             this.effects.cloud(p.x, p.y);
           }
+          this.beat('quake');
         },
       });
     const shots = s.fights.filter((f) => f.ranged);
@@ -637,21 +856,7 @@ export class MapView {
       const to = tilePoint(g, f.at);
       const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
       const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
-      // Aircraft and rocket launchers show the shot leaving as part of their own model.
-      const own =
-        !!type &&
-        (domainOf(type) === 'air' ||
-          (/^(rocket-artillery|missile-launcher)$/.test(type) && hasModel(`units/${type}`)));
-      const kind = own
-        ? 'own'
-        : /archer|crossbow/.test(type)
-          ? 'arrow'
-          : /rocket|missile/.test(type)
-            ? 'rocket'
-            : /rail|drone|robot/.test(type)
-              ? 'beam'
-              : 'ball';
-      const powder = kind !== 'arrow' && !/catapult|trebuchet/.test(type);
+      const { kind, powder } = shotOf(type);
       return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind, leaves: 0.37, powder };
     });
     /** Seconds since this one's shot left. */
@@ -669,6 +874,8 @@ export class MapView {
         });
         part.ms = 1330 + 1000 * Math.max(...flights.map((f) => f.leaves));
         this.square(fights);
+        const first = flights.reduce((a, b) => (a.leaves < b.leaves ? a : b));
+        this.beat(first.powder ? 'boom' : 'hit', first.leaves + 0.43);
         for (const f of flights) {
           const end = { x: f.from.x + f.dx, y: f.from.y + f.dy };
           // These wait until the shot leaves and lands, as timed below.
@@ -686,16 +893,18 @@ export class MapView {
         this.missiles = flights.flatMap((f, n) => {
           const fly = since(n, t) / 0.44;
           if (fly <= 0 || fly >= 1) return [];
-          return (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
-            const here = at(f, fly, i);
-            const past = at(f, Math.max(0, fly - 0.07), i);
-            const tail = this.camera.toScreen(
-              past.x,
-              past.y,
-              past.height + this.land.heightAt(past.x, past.y),
-            );
-            return { ...here, tail, kind: f.kind };
-          });
+          return (f.kind === 'arrow' || f.kind === 'volley' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map(
+            (i) => {
+              const here = at(f, fly, i);
+              const past = at(f, Math.max(0, fly - 0.07), i);
+              const tail = this.camera.toScreen(
+                past.x,
+                past.y,
+                past.height + this.land.heightAt(past.x, past.y),
+              );
+              return { ...here, tail, kind: f.kind };
+            },
+          );
         });
         this.numbers(fights, (i) => (since(i, t) - 0.44) / 0.88);
       },
@@ -714,6 +923,8 @@ export class MapView {
       ms: 1500,
       start: () => {
         this.square(fights);
+        this.beat('hit', 0.46);
+        this.beat('hit', 0.85);
         for (const f of fights) {
           if (!f.attacker) continue;
           const from = tilePoint(g, f.attacker.from);
@@ -811,7 +1022,7 @@ export class MapView {
   private setMarks(view: View): void {
     this.routes = [];
     // During a playback the marks would point at things that have not happened yet.
-    if (this.playing) {
+    if (this.playing || this.filming) {
       this.land.mark({ reach: [], danger: [], chosen: [] });
       return;
     }
@@ -886,7 +1097,7 @@ export class MapView {
       this.lastFrame = now;
       this.sharpen();
       this.draw(ms);
-      const quick = !!this.playing || this.camera.busy || this.effects.busy || this.passing;
+      const quick = !!this.playing || this.camera.busy || this.effects.busy || this.passing || this.showing;
       // Loading makes any phone stutter, which says nothing about how fast it draws.
       if (quick && this.library.ready) this.learn(gap);
       if (quick) this.ask();
@@ -895,6 +1106,9 @@ export class MapView {
     });
   }
 
+  private get showing(): boolean {
+    return this.veil > 0 || (!!this.film && this.film.at < REST);
+  }
   /** Whether the sky is moving on because a turn ended. */
   private get passing(): boolean {
     return this.motion && (this.weatherOn || this.nightOn) && this.sky.busy;
@@ -968,6 +1182,8 @@ export class MapView {
     }
     if (this.motion) this.sky.advance(ms);
     this.advance(ms);
+    this.roll(ms);
+    this.tick(ms);
     this.effects.advance(ms);
     const { camera } = this;
     camera.advance(ms);
@@ -977,7 +1193,8 @@ export class MapView {
     this.land.frame(camera.x, (w.top + w.bottom) / 2, width + 12, depth + 24, camera.unit, this.clock);
     this.lightUp();
     this.weather.frame(
-      this.weatherOn && this.motion,
+      // The film is shot from below the clouds.
+      this.weatherOn && this.motion && !this.filming,
       this.level.clouds && !lean,
       camera.x,
       (w.top + w.bottom) / 2,
@@ -986,8 +1203,9 @@ export class MapView {
       camera.zoom,
       camera.pitch,
     );
-    this.shine(w);
+    this.shine(this.filming ? closeTo(camera) : w);
     this.stand(w);
+    this.raise(ms);
     this.muster(w);
     this.renderer.render(this.scene, camera.lens);
     this.paintSigns(w);
@@ -1024,7 +1242,8 @@ export class MapView {
   private lightUp(): void {
     const { sky, sun, heaven, shining } = this;
     const { uSun, uSky, uWind, uCast, uTint, uLamp, uWorld } = this.land.shared;
-    const light = lightAt(this.nightOn && this.motion ? sky.hour : 0.5);
+    const hour = this.nightOn && this.motion ? sky.hour : 0.5;
+    const light = lightAt(this.film && this.filming ? hourAt(this.film.at) : hour);
     shining.copy(light.from);
     sun.color.copy(light.colour);
     sun.intensity = light.strength;
@@ -1035,7 +1254,12 @@ export class MapView {
     uTint.value.copy(light.tint);
     // A rival's own era is secret, so all lamps follow the calendar.
     uLamp.value.copy(lampAt(light.night, eraByYear(this.view!.year)));
-    uSky.value.set(this.weatherOn && this.motion ? 1 : 0, light.shade, sky.year, this.weatherOn ? 1 : 0);
+    uSky.value.set(
+      this.weatherOn && this.motion && !this.filming ? 1 : 0,
+      light.shade,
+      sky.year,
+      this.weatherOn ? 1 : 0,
+    );
     // The pattern of the clouds repeats after one trip round the globe, and small numbers stay exact.
     uWind.value.set(-sky.wind % uWorld.value.x, (sky.wind * 0.3) % uWorld.value.x);
     uCast.value.set(shining.x, shining.z).multiplyScalar(CLOUD_HEIGHT / shining.y);
@@ -1095,7 +1319,10 @@ export class MapView {
         let items = this.items.get(i);
         if (!items) {
           const c = cities.get(i);
-          items = [...itemsOnTile(view, i, !!c, trenches.has(i)), ...(c ? itemsInCity(view, c) : [])];
+          items = [
+            ...itemsOnTile(view, i, !!c, trenches.has(i)),
+            ...(c ? itemsInCity(view, c, this.film?.wonder) : []),
+          ];
           this.items.set(i, items);
         }
         items.forEach(({ model, copy }, n) => {
@@ -1106,6 +1333,7 @@ export class MapView {
           else lists.set(model, [copy]);
         });
       }
+    this.standing = lists;
     this.library.fill(lists, (n) => !n.startsWith('units/'));
   }
 
@@ -1113,7 +1341,8 @@ export class MapView {
   private muster(w: Camera['window']): void {
     const lists = new Map<string, Copy[]>();
     const view = this.view!;
-    if (this.camera.zoom >= FLAG_ZOOM) {
+    // Close to the ground, people as big as houses would only be in the way of a film.
+    if (this.camera.zoom >= FLAG_ZOOM && !this.filming) {
       const cities = new Set((this.stage ? [...this.stage.cities.values()] : view.cities).map((c) => c.at));
       const half = (w.right - w.left) / 2 + MARGIN;
       for (const a of this.actors.values()) {
@@ -1181,14 +1410,14 @@ export class MapView {
     return unitModel(a.unit.type, this.view!.players.find((p) => p.seat === owner)?.civ);
   }
   private readonly dyes = new Map<string, Color>();
+  private colour(c: string): Color {
+    const d = this.dyes.get(c) ?? new Color(c);
+    this.dyes.set(c, d);
+    return d;
+  }
   private dye(owner: number): [Color, Color] {
-    const get = (c: string) => {
-      const d = this.dyes.get(c) ?? new Color(c);
-      this.dyes.set(c, d);
-      return d;
-    };
     const [a, b] = coloursOf(this.view!, owner);
-    return [get(a), get(b)];
+    return [this.colour(a), this.colour(b)];
   }
 
   // ---- Flags, names and numbers ----
@@ -1208,6 +1437,11 @@ export class MapView {
       const size = this.icons.sizeOf(c) * scale;
       pen.drawImage(c, x - size / 2, y - size / 2, size, size);
     };
+    if (this.filming) {
+      this.effects.draw(pen, spot, POINTS);
+      this.paintVeil();
+      return;
+    }
     const cities = this.stage ? [...this.stage.cities.values()] : view.cities;
     const cityTiles = new Set(cities.map((c) => c.at));
     const near = Math.max(0.55, Math.min(1.1, 0.55 + camera.zoom * 0.45));
@@ -1251,7 +1485,7 @@ export class MapView {
           ? '#3a2a1a'
           : m.kind === 'ball'
             ? 'rgba(60,56,52,0.55)'
-            : m.kind === 'rocket'
+            : m.kind === 'rocket' || m.kind === 'volley'
               ? '#ffb04a'
               : '#8df3ff';
       pen.stroke();
@@ -1314,6 +1548,12 @@ export class MapView {
       pen.fillText(k.text, s.x, s.y);
       pen.globalAlpha = 1;
     }
+    this.paintVeil();
+  }
+  private paintVeil(): void {
+    if (!this.veil) return;
+    this.pen.fillStyle = `rgba(8,13,18,${ease(this.veil)})`;
+    this.pen.fillRect(0, 0, this.camera.width, this.camera.height);
   }
 
   /** Names of rivers, ranges, deserts and wonders. One that would cover a city's name or another is left out. */
@@ -1436,6 +1676,9 @@ export class MapView {
     if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
   }
 }
+
+/** The part of a film that needs sharp shadows. */
+const closeTo = ({ x, y }: Camera) => ({ left: x - 34, right: x + 34, top: y - 34, bottom: y + 34 });
 
 /** A soft sky for metal and water to reflect. */
 function skyLight(renderer: WebGLRenderer) {
