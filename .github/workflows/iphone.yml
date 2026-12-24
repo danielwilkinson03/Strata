@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 45
     env:
       MAESTRO_CLI_NO_ANALYTICS: 1
+      # Milliseconds. On a slow Mac the tapping tool needs longer than its usual two minutes to start.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
