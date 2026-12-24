@@ -92,8 +92,7 @@ def arcade(p0, p1, z0, z1, bays, mat, inside=None, wide=0.6, high=0.82, deep=0.1
         wall_faces.append((e, *range(s, s + k), e + 1, e + 2, e + 3))
         for j in range(k):
             m = (j + 1) % k
-            if j < k - 1 or low > 0:
-                wall_faces.append((s + j, s + k + j, s + k + m, s + m))
+            wall_faces.append((s + j, s + k + j, s + k + m, s + m))
         if low > 0:
             f = len(wall)
             wall += [put(-w / 2, 0), put(w / 2, 0)]
@@ -134,7 +133,7 @@ def pitched(w, d, z, rise, mat, at=(0, 0), along="x", ends=None, turn=0.0):
 
 
 def column(x, y, z, h, r, mat, sides=8, cap=True):
-    lathe([(r, 0), (r * 0.98, h * 0.35), (r * 0.8, h * 0.93), (r * 1.3, h)], mat, sides=sides, at=(x, y, z))
+    lathe([(r, 0), (r * 0.98, h * 0.35), (r * 0.8, h * 0.93), (r * 1.3, h), (0, h)], mat, sides=sides, at=(x, y, z))
     if cap:
         block(r * 2.8, r * 2.8, z + h, z + h + r * 0.45, mat, (x, y))
 
