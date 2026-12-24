@@ -1,6 +1,6 @@
 /**
  * Puts a staged late-game battle into the built app at the Pixel 9 Pro's size and plays it by tapping: an
- * attack with its preview, an air strike, a promotion, an upgrade and a nuclear launch. Pictures go to
+ * attack from two sides with its preview, a fort, an air strike, a promotion, an upgrade and a nuclear launch. Pictures go to
  * shots/. Usage: npm run build && npm run combat-check
  */
 import { mkdirSync } from 'node:fs';
@@ -17,6 +17,7 @@ import {
   seededRng,
   serialize,
   TECH_IDS,
+  TRENCH_TURNS,
   terrainDef,
   type UnitTypeId,
   viewFor,
@@ -66,7 +67,20 @@ function stage() {
   const bomber = place('stealth-bomber', 0, home.at);
   const bomb = place('atomic-bomb', 0, home.at);
   place('jet-fighter', 0, home.at);
-  return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb };
+  // A friend on another side of the enemy, a fort with a garrison, and a Worker about to build another.
+  const free = own.filter((i) => !Object.values(s.units).some((u) => u.at === i));
+  const round = land.filter((i) => distance(s.grid, i, foe.at) === 1 && distance(s.grid, i, tank.at) > 1);
+  const friend = place('infantry', 0, round.find((i) => !Object.values(s.units).some((u) => u.at === i))!);
+  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r);
+  const fort = place('rifleman', 0, plain[0]!);
+  s.tiles[fort.at]!.i = 'fort';
+  // A player's map shows what they last saw, which is only refreshed as a turn ends.
+  Object.assign(s.players[0]!.known[fort.at]!, { i: 'fort' });
+  const worker = place('worker', 0, plain[1]!);
+  delete s.tiles[worker.at]!.i;
+  delete s.players[0]!.known[worker.at]!.i;
+  Object.assign(foe, { dug: TRENCH_TURNS, order: { do: 'fortify' } });
+  return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb, fort, worker };
 }
 
 const scene = stage();
@@ -148,11 +162,22 @@ try {
   await tapTile(scene.foe.at);
   await expectOrder(scene.tank.id, 'move');
   await page.locator('.preview').waitFor();
+  // It shows that a friend helps, and what the enemy stands in.
+  await page.locator('.preview', { hasText: 'Flanking' }).waitFor();
+  await page.locator('.preview', { hasText: 'trenches' }).waitFor();
   await shot('20-attack-preview');
   await button('Promote').tap();
   await shot('21-promotions');
   await button(/^Assault/).tap();
   await page.getByText('Learning Assault').waitFor();
+
+  await select(scene.fort.at, 'Rifle');
+  await page.getByText(/^In a fort/).waitFor();
+  await shot('28-fort');
+  await select(scene.worker.at, 'Worker');
+  await button('Build fort').tap();
+  await expectOrder(scene.worker.id, 'improve');
+  await shot('29-build-fort');
 
   await select(scene.archer.at, 'Archer');
   await shot('22-upgrade');
@@ -206,5 +231,7 @@ if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log('Attack, promotion, upgrade, air strike and nuclear launch all worked. Pictures are in shots/.');
+console.log(
+  'Attack, flanking, fort, promotion, upgrade, air strike and nuclear launch all worked. Pictures are in shots/.',
+);
 process.exit(0);

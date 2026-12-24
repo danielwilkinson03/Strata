@@ -23,12 +23,10 @@ export function frontOf(m: Mind): { city: ViewCity; rival: ViewCity; d: number }
   return best;
 }
 
-/** A finished fort near the front with nobody in it, that this unit could hold. */
-export function emptyFort(m: Mind, u: ViewUnit, city: ViewCity): number | undefined {
-  const { grid, tiles } = m.view;
-  return disc(grid, city.at, REACH).find(
-    (i) => tiles[i]?.i === 'fort' && tiles[i].o === m.view.seat && m.canStand(u, i),
-  );
+/** The country's own fort near a city, if it has one. */
+export function fortAt(m: Mind, city: ViewCity): number | undefined {
+  const { grid, tiles, seat } = m.view;
+  return disc(grid, city.at, REACH).find((i) => tiles[i]?.i === 'fort' && tiles[i].o === seat);
 }
 
 /** The best place for a fort between the front city and its rival, or null if there is one or no need. */

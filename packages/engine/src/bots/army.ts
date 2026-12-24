@@ -6,7 +6,7 @@ import { type Preview, previewFight } from '../preview.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { ViewCity, ViewUnit } from '../types.ts';
 import { bestShot, expectDamage, goodAttack, shoot } from './forces.ts';
-import { emptyFort, frontOf } from './forts.ts';
+import { fortAt, frontOf } from './forts.ts';
 import { closest, type Mind } from './mind.ts';
 import { explore } from './scouting.ts';
 
@@ -103,7 +103,12 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     for (const c of m.foeCities) if (c !== target && tiles[c.at]?.v && c.hp < c.maxHp * 0.5) storm(c, true);
   }
 
+  const garrison = keepFort(strike);
   for (const u of ready()) {
+    if (u.id === garrison?.u.id && u.hp >= 45) {
+      if (u.at === garrison.at || !m.go(u, garrison.at)) m.dig(u);
+      continue;
+    }
     const home = homes.get(u.id);
     const under = tiles[u.at]!;
     if (under.i && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
@@ -292,14 +297,23 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     );
   }
 
+  /** One soldier holds the fort at the front, unless every one is needed to attack. */
+  function keepFort(able: readonly ViewUnit[]): { u: ViewUnit; at: number } | null {
+    const front = m.skill.teamwork && (!target || able.length > 4) ? frontOf(m) : null;
+    const at = front && fortAt(m, front.city);
+    if (at === null || at === undefined) return null;
+    const u = closest(
+      view,
+      able.filter((x) => distance(grid, x.at, at) <= 10 && (x.at === at || m.canStand(x, at))),
+      at,
+    );
+    return u ? { u, at } : null;
+  }
+
   /** With nothing else to do, stands near the border with the closest neighbour, ready for either side to act. */
   function wait(u: ViewUnit): boolean {
     const front = frontOf(m)?.city;
     if (!front) return false;
-    const here = tiles[u.at];
-    if (here?.i === 'fort' && here.o === view.seat) return false;
-    const fort = emptyFort(m, u, front);
-    if (fort !== undefined && m.go(u, fort)) return true;
     if (distance(grid, u.at, front.at) <= 3) return false;
     const spot = disc(grid, front.at, 2).find(
       (i) => tiles[i]?.o === view.seat && !terrainDef(tiles[i]!.t).water && m.canStand(u, i),
