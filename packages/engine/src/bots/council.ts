@@ -1,4 +1,5 @@
 /** What a bot wants from the World Council's rules, and when it joins others against a threat. */
+import { MOODS } from '../cities.ts';
 import { LAW_NUMBERS, type LawId } from '../content/laws.ts';
 import { resourceDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
@@ -10,6 +11,10 @@ import { powerOfUnit } from './army.ts';
 import { dislikes, nearlyWon } from './deals.ts';
 import { rivalPower } from './diplomacy.ts';
 import type { Mind } from './mind.ts';
+
+/** Whether shorter working days would put a city in a better mood. */
+const touched = (total: number): boolean =>
+  Object.values(MOODS).some(({ from }) => total < from && total + LAW_NUMBERS.happiness >= from);
 
 /** What a law is worth to this country in gold a turn, while it is in force. */
 function worthOf(m: Mind, law: LawId): number {
@@ -46,7 +51,7 @@ function worthOf(m: Mind, law: LawId): number {
       return hungry * 4 * scale + m.atWar.size * 4 * scale - N.reliefDues * scale;
     }
     case 'work-hours': {
-      const sad = m.myCities.filter((c) => c.own!.happiness.total < 0 || c.own!.happiness.total === 3).length;
+      const sad = m.myCities.filter((c) => touched(c.own!.happiness.total)).length;
       const made = m.myCities.reduce((sum, c) => sum + c.own!.yields.production, 0);
       return sad * 3 * scale - (made * N.production) / 100;
     }

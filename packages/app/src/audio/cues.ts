@@ -112,6 +112,15 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return (e.by === seat) === e.on ? 'triumph' : 'warning';
     case 'council':
       return e.leader === seat ? 'triumph' : e.leader === null ? null : 'warning';
+    case 'call':
+      return 'warning';
+    case 'law':
+      return e.passed ? 'learned' : null;
+    case 'joined':
+      return e.on && e.against === seat ? 'warning' : null;
+    case 'coalition':
+      if (e.mine) return e.end === 'won' ? 'triumph' : e.end === 'failed' ? 'warning' : null;
+      return e.against !== seat ? null : e.end === 'formed' || e.end === 'won' ? 'warning' : 'peace';
     case 'war':
     case 'peace':
     case 'era':

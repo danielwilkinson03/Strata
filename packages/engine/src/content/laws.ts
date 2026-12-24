@@ -15,9 +15,9 @@ export interface LawDef {
 export const LAW_NUMBERS = {
   /** Gold a turn for each different luxury, and culture in every city. */
   luxuryTax: 1,
-  luxuryCulture: 2,
+  luxuryCulture: 4,
   /** Gold a turn from every country. */
-  reliefDues: 2,
+  reliefDues: 1,
   scienceDues: 3,
   scienceGift: 7,
   /** Percentage added to foreign trade routes. */
@@ -27,7 +27,7 @@ export const LAW_NUMBERS = {
   wonderCulture: 3,
   wonderGold: 2,
   happiness: 2,
-  production: 8,
+  production: 5,
 } as const;
 const N = LAW_NUMBERS;
 
