@@ -128,8 +128,8 @@ def oasis():
 
     rows = [(4.9, -0.25, grass), (4.2, 0.22, grass), (3.4, 0.26, sand), (2.9, 0.1, None)]
     for (r1, z1, mat), (r2, z2, _) in zip(rows, rows[1:]):
-        custom(ring(r1, z1, 0) + ring(r2, z2, 0), [(k, (k + 1) % 24, 24 + (k + 1) % 24, 24 + k) for k in range(24)], mat, smooth=True)
-    custom(ring(3.1, 0.14, 0), [tuple(range(24))], water)
+        custom(ring(r1, z1, 0) + ring(r2, z2, 0), [(k, (k + 1) % 24, 24 + (k + 1) % 24, 24 + k) for k in range(24)], mat, smooth=True, facing=(0, 0, 1))
+    custom(ring(3.1, 0.14, 0), [tuple(range(24))], water, facing=(0, 0, 1))
     save("nature/oasis", texture=512, limit=400, samples=32)
 
 
