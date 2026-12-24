@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Answer, OnlineClient, Person } from '../client/client.ts';
+import type { OnlineClient, Person } from '../client/client.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 
@@ -9,25 +9,30 @@ export function People({ client, onBack }: { client: OnlineClient; onBack: () =>
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const show = (reply: Answer<{ people: Person[] }>) => {
-    if (reply.ok) setPeople(reply.people);
-    setError(reply.ok ? '' : ERRORS[reply.error]);
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `show` only sets state
+  /** People whose change is still on its way to the server. */
+  const [saving, setSaving] = useState<string[]>([]);
   useEffect(() => {
     let gone = false;
-    void client.people().then((reply) => gone || show(reply));
+    void client.people().then((reply) => {
+      if (gone) return;
+      if (reply.ok) setPeople(reply.people);
+      else setError(ERRORS[reply.error]);
+    });
     return () => {
       gone = true;
     };
   }, [client]);
-  // One change at a time, so that an answer never closes a question about somebody else.
-  const change = async (person: Person, removed: boolean) => {
-    setBusy(true);
-    show(await client.setRemoved(person.id, removed));
-    setAsking(null);
-    setBusy(false);
+  // Answers can arrive late and out of order, so each one only touches the person it is about.
+  const change = async ({ id }: Person, removed: boolean) => {
+    setSaving((ids) => [...ids, id]);
+    setError('');
+    const reply = await client.setRemoved(id, removed);
+    if (reply.ok) {
+      const now = reply.people.find((p) => p.id === id);
+      setPeople((old) => old?.map((p) => (p.id === id && now ? now : p)) ?? null);
+    } else setError(ERRORS[reply.error]);
+    setSaving((ids) => ids.filter((other) => other !== id));
+    setAsking((asked) => (asked === id ? null : asked));
   };
 
   return (
@@ -52,26 +57,25 @@ export function People({ client, onBack }: { client: OnlineClient; onBack: () =>
           </div>
           {!p.you && (
             <div className="actions">
-              {p.removed ? (
-                <button type="button" disabled={busy} onClick={() => void change(p, false)}>
+              {saving.includes(p.id) ? (
+                <button type="button" disabled>
+                  Saving…
+                </button>
+              ) : p.removed ? (
+                <button type="button" onClick={() => void change(p, false)}>
                   Let back in
                 </button>
               ) : asking === p.id ? (
                 <>
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={busy}
-                    onClick={() => void change(p, true)}
-                  >
+                  <button type="button" className="danger" onClick={() => void change(p, true)}>
                     Remove {p.name}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setAsking(null)}>
+                  <button type="button" onClick={() => setAsking(null)}>
                     Keep
                   </button>
                 </>
               ) : (
-                <button type="button" disabled={busy} onClick={() => setAsking(p.id)}>
+                <button type="button" onClick={() => setAsking(p.id)}>
                   Remove
                 </button>
               )}
