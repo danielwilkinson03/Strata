@@ -1,0 +1,131 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  CIVS,
+  createMatch,
+  deserialize,
+  ERAS,
+  eraOf,
+  isMilitary,
+  nextStep,
+  runStep,
+  SAVE_VERSION,
+  SPEEDS,
+  type SpeedId,
+  secureRng,
+  seededRng,
+  serialize,
+  TECHS,
+  terrainDef,
+  UNITS,
+  viewFor,
+  yearOf,
+} from '../src/index.ts';
+import { endTurn, newMatch } from './helpers.ts';
+
+describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots', (speed) => {
+  it('plays to the end, reaches the future and stays small enough to save', () => {
+    const rng = seededRng(2024);
+    const s = createMatch({ speed, seats: [] }, rng);
+    let resolved = 0;
+    for (let step = nextStep(s); step; step = nextStep(s)) {
+      runStep(s, step, rng);
+      if (step.do === 'resolve') {
+        resolved++;
+        for (const u of Object.values(s.units)) {
+          expect(u.hp > 0 && u.hp <= 100).toBe(true);
+          if (terrainDef(s.tiles[u.at]!.t).impassable) throw new Error(`${u.type} is on a mountain`);
+        }
+        for (const p of s.players) expect(Number.isFinite(p.gold) && p.gold >= 0).toBe(true);
+      }
+    }
+    expect(s.ending).not.toBeNull();
+    expect(resolved).toBe(SPEEDS[speed].turns);
+    // Even the fastest speed must reach every era.
+    expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBeGreaterThanOrEqual(ERAS.length - 2);
+    expect(Object.keys(s.cities).length).toBeGreaterThan(15);
+    // Also the most a single write may cost: the database refuses rows over 2 MB on some plans.
+    expect(serialize(s).length).toBeLessThan(1_000_000);
+  });
+});
+
+describe('starting a match', () => {
+  it('fills empty seats with bots and gives everyone a separate country and start', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const s = newMatch(2, seed);
+      expect(s.players.map((p) => p.kind)).toEqual(['human', 'human', 'bot', 'bot', 'bot']);
+      expect(new Set(s.players.map((p) => p.civ)).size).toBe(5);
+      for (const p of s.players) {
+        const units = Object.values(s.units).filter((u) => u.owner === p.seat);
+        expect(units).toHaveLength(3);
+        expect(units.filter(isMilitary)).toHaveLength(2);
+      }
+    }
+  });
+
+  it('works with real randomness', () => {
+    const s = createMatch({ speed: 'blitz', seats: [] }, secureRng());
+    expect(s.players).toHaveLength(5);
+  });
+});
+
+describe('saved matches', () => {
+  it('survives saving and loading in the middle of a turn', () => {
+    const play = (reload: boolean) => {
+      let s = newMatch(0, 3, 'blitz');
+      const rng = seededRng(4);
+      for (let i = 0; i < 120; i++) {
+        runStep(s, nextStep(s)!, rng);
+        if (reload) s = deserialize(serialize(s));
+      }
+      return serialize(s);
+    };
+    expect(play(true)).toBe(play(false));
+  });
+
+  const fixtures = readdirSync(new URL('./fixtures', import.meta.url));
+  it('has a saved match from every version of the format', () => {
+    expect(fixtures.sort()).toEqual(
+      Array.from({ length: SAVE_VERSION }, (_, i) => `match-v${i + 1}.json.gz`),
+    );
+  });
+  it.each(fixtures)('loads %s and keeps playing', (file) => {
+    const json = gunzipSync(readFileSync(new URL(`./fixtures/${file}`, import.meta.url))).toString();
+    const s = deserialize(json);
+    expect(s.version).toBe(SAVE_VERSION);
+    const from = s.turn;
+    expect(viewFor(s, 0).units.length).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) endTurn(s);
+    expect(s.turn).toBe(from + 3);
+  });
+
+  it('refuses a match from a newer version instead of damaging it', () => {
+    expect(() => deserialize(JSON.stringify({ version: SAVE_VERSION + 1 }))).toThrow(/newer version/);
+    expect(() => deserialize('{}')).toThrow();
+  });
+});
+
+describe('content', () => {
+  it('has a technology tree that never needs a later era', () => {
+    for (const [id, t] of Object.entries(TECHS))
+      for (const n of t.needs) {
+        expect(TECHS, `${id} needs ${n}`).toHaveProperty(n);
+        expect(TECHS[n as keyof typeof TECHS].era).toBeLessThanOrEqual(t.era);
+      }
+  });
+  it('only refers to things that exist', () => {
+    for (const u of Object.values(UNITS))
+      for (const t of [u.tech, u.obsolete]) if (t) expect(TECHS).toHaveProperty(t);
+  });
+  it('records a source for every country', () => {
+    for (const c of Object.values(CIVS)) {
+      expect(c.sources.length).toBeGreaterThan(0);
+      for (const s of c.sources) expect(s).toMatch(/^https:\/\//);
+    }
+  });
+  it('moves the calendar forward every turn at every speed', () => {
+    for (const { turns } of Object.values(SPEEDS))
+      for (let t = 2; t <= turns; t++) expect(yearOf(t, turns)).toBeGreaterThanOrEqual(yearOf(t - 1, turns));
+  });
+});

@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+import { planTurn } from '../src/bots/index.ts';
+import { applyAction, deserialize, parseAction, seededRng, serialize, viewFor } from '../src/index.ts';
+import { resolveTurn } from '../src/turn/index.ts';
+import { act, arena, endTurn, newMatch, playTo, war } from './helpers.ts';
+
+describe('hidden information', () => {
+  it("does not change a player's view when rivals plan their turn", () => {
+    const s = newMatch(5);
+    playTo(s, 90);
+    const before = JSON.stringify(viewFor(s, 0));
+    let planned = 0;
+    for (const seat of [1, 2, 3, 4])
+      for (const a of planTurn(viewFor(s, seat), seededRng(seat), 'play')) if (act(s, seat, a).ok) planned++;
+    for (const u of Object.values(s.units))
+      if (u.owner !== 0 && act(s, u.owner, { type: 'order', unit: u.id, order: { do: 'disband' } }).ok)
+        planned++;
+    for (const seat of [1, 2, 3, 4]) act(s, seat, { type: 'confirm' });
+    expect(planned).toBeGreaterThan(20);
+    expect(JSON.stringify(viewFor(s, 0))).toBe(before);
+  });
+
+  it('does not change a view when anything out of sight changes', () => {
+    const s = newMatch(5);
+    playTo(s, 60);
+    const before = JSON.stringify(viewFor(s, 0));
+    const view = viewFor(s, 0);
+    const shown = new Set(view.units.map((u) => u.id));
+    for (const u of Object.values(s.units)) if (!shown.has(u.id)) u.hp = 7;
+    s.tiles.forEach((t, i) => {
+      if (!view.tiles[i]?.v) {
+        t.i = 'farm';
+        delete t.o;
+        delete t.w;
+      }
+      if (!view.tiles[i]) t.t = 'desert';
+    });
+    for (const p of s.players)
+      if (p.seat !== 0) {
+        p.gold = 9999;
+        p.research = 'masonry';
+        p.progress = { masonry: 3 };
+        p.plan.declare = [0];
+        p.events = [{ turn: 1, type: 'covered' }];
+      }
+    for (const c of Object.values(s.cities)) if (c.owner !== 0) c.stock = { 'unit:warrior': 5 };
+    // Scores of met rivals are public and depend on land and buildings, so compare everything else.
+    const strip = (json: string) => json.replace(/"score":\d+/g, '');
+    expect(strip(JSON.stringify(viewFor(s, 0)))).toBe(strip(before));
+  });
+
+  it("never includes a rival's private details", () => {
+    const s = newMatch(5);
+    playTo(s, 120);
+    const v = viewFor(s, 0);
+    for (const u of v.units)
+      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'type']);
+    for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
+    for (const p of v.players) if (!p.met) expect(p.score).toBeUndefined();
+    v.tiles.forEach((t) => {
+      if (t && t.o !== 0) expect(t.c ?? t.w).toBeUndefined();
+    });
+  });
+
+  it('hides resources until the technology that reveals them is known', () => {
+    const s = newMatch(1);
+    const at = Object.values(s.units).find((u) => u.owner === 0)!.at;
+    s.tiles[at]!.r = 'uranium';
+    expect(viewFor(s, 0).tiles[at]!.r).toBeUndefined();
+    s.players[0]!.techs.push('nuclear-fission');
+    expect(viewFor(s, 0).tiles[at]!.r).toBe('uranium');
+  });
+
+  it('gives the same refusal whether or not a hidden rival is there', () => {
+    const { state, unit } = arena([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'warrior', owner: 1, at: 1012 },
+    ]);
+    const move = { type: 'order', unit: unit[0]!.id, order: { do: 'move', to: 1012 } } as const;
+    const withRival = act(state, 0, move);
+    delete state.units[unit[1]!.id];
+    expect(act(state, 0, move)).toEqual(withRival);
+  });
+});
+
+describe('turn rules', () => {
+  it('refuses actions after confirming, for another turn, for another player and after the end', () => {
+    const s = newMatch(2);
+    const mine = Object.values(s.units).find((u) => u.owner === 0)!.id;
+    const order = { type: 'order', unit: mine, order: { do: 'wait' } } as const;
+    expect(applyAction(s, 1, 1, order)).toEqual({ ok: false, error: 'not-yours' });
+    expect(applyAction(s, 0, 2, order)).toEqual({ ok: false, error: 'wrong-turn' });
+    expect(applyAction(s, 0, 0, { type: 'confirm' })).toEqual({ ok: false, error: 'wrong-turn' });
+    expect(applyAction(s, 7, 1, order)).toEqual({ ok: false, error: 'bad-request' });
+    expect(applyAction(s, 0, 1, order).ok).toBe(true);
+    expect(applyAction(s, 0, 1, { type: 'confirm' }).ok).toBe(true);
+    expect(applyAction(s, 0, 1, order)).toEqual({ ok: false, error: 'already-confirmed' });
+    expect(applyAction(s, 0, 1, { type: 'confirm' })).toEqual({ ok: false, error: 'already-confirmed' });
+    s.ending = { reason: 'time', winner: 0, scores: [] };
+    expect(applyAction(s, 1, 1, { type: 'confirm' })).toEqual({ ok: false, error: 'match-over' });
+  });
+
+  it('changes nothing when it refuses', () => {
+    const s = newMatch(2);
+    const before = serialize(s);
+    const theirs = Object.values(s.units).find((u) => u.owner === 1)!;
+    act(s, 0, { type: 'order', unit: theirs.id, order: { do: 'disband' } });
+    act(s, 0, { type: 'research', tech: 'mars-settlement' });
+    act(s, 0, { type: 'declare-war', seat: 1, on: true });
+    act(s, 0, { type: 'declare-war', seat: 0, on: true });
+    expect(serialize(s)).toBe(before);
+  });
+
+  it('does not depend on the order players submit or confirm in', () => {
+    const base = newMatch(5);
+    playTo(base, 80);
+    const saved = serialize(base);
+    const outcome = (seats: number[]) => {
+      const s = deserialize(saved);
+      const plans = seats.map((seat) => ({
+        seat,
+        plan: planTurn(viewFor(s, seat), seededRng(seat), 'play'),
+      }));
+      for (const { seat, plan } of plans) {
+        for (const a of plan) act(s, seat, a);
+        act(s, seat, { type: 'confirm' });
+      }
+      resolveTurn(s, seededRng(3));
+      return serialize(s);
+    };
+    expect(outcome([4, 2, 0, 3, 1])).toBe(outcome([0, 1, 2, 3, 4]));
+  });
+
+  it('rejects malformed and hostile requests', () => {
+    for (const bad of [
+      null,
+      1,
+      'confirm',
+      [],
+      {},
+      { type: 'constructor' },
+      { type: 'research', tech: 'constructor' },
+      { type: 'research', tech: '__proto__' },
+      { type: 'produce', city: 'abc', item: 'unit:toString' },
+      { type: 'produce', city: 'abc', item: 'unit:warrior:x' },
+      { type: 'produce', city: '__proto__', item: null },
+      { type: 'order', unit: 'abc', order: { do: 'move', to: -1 } },
+      { type: 'order', unit: 'abc', order: { do: 'move', to: 1.5 } },
+      { type: 'order', unit: 'abc', order: { do: 'improve', what: 'valueOf' } },
+      { type: 'declare-war', seat: '1', on: true },
+    ])
+      expect(parseAction(bad)).toBeNull();
+    expect(parseAction({ type: 'confirm', extra: 1 })).toEqual({ type: 'confirm' });
+    const s = newMatch(1);
+    expect(act(s, 0, { type: 'produce', city: 'constructor', item: null }).ok).toBe(false);
+  });
+
+  it('keeps what a player already chose when a bot finishes their turn', async () => {
+    const { coverSeat } = await import('../src/index.ts');
+    const s = newMatch(1);
+    const settler = Object.values(s.units).find((u) => u.owner === 0 && u.type === 'settler')!;
+    act(s, 0, { type: 'order', unit: settler.id, order: { do: 'wait' } });
+    act(s, 0, { type: 'research', tech: 'mining' });
+    coverSeat(s, 0, seededRng(1));
+    expect(settler.order).toEqual({ do: 'wait' });
+    expect(s.players[0]).toMatchObject({ research: 'mining', confirmed: true });
+    expect(s.players[0]!.events.at(-1)?.type).toBe('covered');
+  });
+});
+
+describe('clashes', () => {
+  const both = (state: ReturnType<typeof arena>['state'], seed: number) => endTurn(state, seededRng(seed));
+
+  it('settles a peaceful race for a tile by chance, evenly', () => {
+    const wins = [0, 0];
+    for (let seed = 0; seed < 200; seed++) {
+      const { state, unit } = arena([
+        { type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: 1001 } },
+        { type: 'warrior', owner: 1, at: 1002, order: { do: 'move', to: 1001 } },
+      ]);
+      both(state, seed);
+      const there = unit.filter((u) => u.at === 1001);
+      expect(there).toHaveLength(1);
+      expect(unit.every((u) => u.hp === 100)).toBe(true);
+      wins[there[0]!.owner]!++;
+    }
+    expect(Math.min(...wins)).toBeGreaterThan(70);
+  });
+
+  it('makes enemies fight when they reach the same tile or try to swap', () => {
+    for (const [start, a, b] of [
+      [1002, 1001, 1001],
+      [1001, 1001, 1000],
+    ] as const) {
+      const { state, unit } = arena([
+        { type: 'warrior', owner: 0, at: 1000, order: { do: 'move', to: a } },
+        { type: 'warrior', owner: 1, at: start, order: { do: 'move', to: b } },
+      ]);
+      war(state, 0, 1);
+      both(state, 1);
+      expect(unit[0]!.hp).toBeLessThan(100);
+      expect(unit[1]!.hp).toBeLessThan(100);
+      expect(new Set(unit.map((u) => u.at)).size).toBe(2);
+    }
+  });
+
+  it('lands all shots together, so two archers can defeat each other', () => {
+    const { state, unit } = arena([
+      { type: 'archer', owner: 0, at: 1000, hp: 5, order: { do: 'shoot', to: 1002 } },
+      { type: 'archer', owner: 1, at: 1002, hp: 5, order: { do: 'shoot', to: 1000 } },
+    ]);
+    war(state, 0, 1);
+    both(state, 1);
+    expect(unit.filter((u) => state.units[u.id])).toHaveLength(0);
+  });
+
+  it('captures a lone civilian and stops it from finishing its own move', () => {
+    const { state, unit } = arena([
+      { type: 'horseman', owner: 0, at: 1000, order: { do: 'move', to: 1001 } },
+      { type: 'worker', owner: 1, at: 1001, order: { do: 'move', to: 1006 } },
+    ]);
+    war(state, 0, 1);
+    both(state, 1);
+    expect(unit[1]).toMatchObject({ owner: 0, at: 1001 });
+  });
+
+  it('keeps units of different owners off the same tile, and one of each kind per owner', () => {
+    const s = newMatch(5);
+    playTo(s, 200);
+    const seen = new Map<number, string[]>();
+    for (const u of Object.values(s.units)) {
+      const kind = ['settler', 'worker'].includes(u.type) ? 'civilian' : 'military';
+      seen.set(u.at, [...(seen.get(u.at) ?? []), `${u.owner} ${kind}`]);
+    }
+    for (const here of seen.values()) {
+      expect(new Set(here).size).toBe(here.length);
+      expect(new Set(here.map((h) => h[0])).size).toBe(1);
+    }
+  });
+
+  it('gives a full turn of warning before war, and peace only when both agree', () => {
+    const { state, unit } = arena([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'warrior', owner: 1, at: 1001 },
+    ]);
+    expect(act(state, 0, { type: 'declare-war', seat: 1, on: true }).ok).toBe(true);
+    const attack = { type: 'order', unit: unit[0]!.id, order: { do: 'move', to: 1001 } } as const;
+    expect(act(state, 0, attack)).toEqual({ ok: false, error: 'at-peace' });
+    endTurn(state);
+    expect(viewFor(state, 1).players[0]!.atWar).toBe(true);
+    expect(act(state, 0, attack).ok).toBe(true);
+    act(state, 0, { type: 'offer-peace', seat: 1, on: true });
+    endTurn(state);
+    expect(viewFor(state, 1).players[0]).toMatchObject({ atWar: true, offersPeace: true });
+    act(state, 1, { type: 'offer-peace', seat: 0, on: true });
+    endTurn(state);
+    expect(viewFor(state, 0).players[1]!.atWar).toBe(false);
+  });
+});

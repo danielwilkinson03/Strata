@@ -1,0 +1,124 @@
+import { applyAction } from './actions.ts';
+import { type BotPlan, planTurn } from './bots/index.ts';
+import { CIV_IDS, type CivId } from './content/civs.ts';
+import { SPEEDS, type SpeedId } from './content/speeds.ts';
+import { STARTING_TECHS } from './content/techs.ts';
+import { terrainDef } from './content/terrain.ts';
+import type { UnitTypeId } from './content/units.ts';
+import { type Grid, neighbours } from './hex.ts';
+import { DEFAULT_GRID, generateMap } from './mapgen.ts';
+import { type Rng, randomId, shuffle } from './rng.ts';
+import { MAX_HP } from './rules.ts';
+import { SAVE_VERSION } from './save.ts';
+import { resolveTurn } from './turn/index.ts';
+import { type GameState, SEATS } from './types.ts';
+import { viewFor } from './view.ts';
+import { syncVision } from './vision.ts';
+
+export interface SeatSetup {
+  kind: 'human' | 'bot';
+  name: string;
+  civ?: CivId;
+}
+export interface MatchSetup {
+  speed: SpeedId;
+  /** Real players, in seat order. Bots fill the rest. */
+  seats: readonly SeatSetup[];
+  grid?: Grid;
+}
+
+const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
+
+export function createMatch(setup: MatchSetup, rng: Rng): GameState {
+  if (setup.seats.length > SEATS) throw new Error(`A match has ${SEATS} seats`);
+  const grid = setup.grid ?? DEFAULT_GRID;
+  const { tiles, starts } = generateMap(grid, rng, SEATS);
+  const taken = new Set(setup.seats.map((s) => s.civ));
+  const free = shuffle(
+    rng,
+    CIV_IDS.filter((c) => !taken.has(c)),
+  );
+  const state: GameState = {
+    version: SAVE_VERSION,
+    speed: setup.speed,
+    turnLimit: SPEEDS[setup.speed].turns,
+    turn: 1,
+    grid: { ...grid },
+    tiles,
+    players: Array.from({ length: SEATS }, (_, seat) => {
+      const s = setup.seats[seat] ?? { kind: 'bot' as const, name: '' };
+      return {
+        seat,
+        kind: s.kind,
+        name: s.name || `Bot ${seat + 1}`,
+        civ: s.civ ?? free.pop()!,
+        alive: true,
+        confirmed: false,
+        gold: 20,
+        techs: [...STARTING_TECHS],
+        research: null,
+        progress: {},
+        met: [],
+        known: tiles.map(() => 0 as const),
+        plan: { declare: [], peace: [] },
+        offers: {},
+        events: [],
+      };
+    }),
+    units: {},
+    cities: {},
+    wars: {},
+    ending: null,
+  };
+  starts.forEach((start, seat) => {
+    const near = neighbours(grid, start).filter((i) => {
+      const t = terrainDef(tiles[i]!.t);
+      return !t.water && !t.impassable;
+    });
+    START_UNITS.forEach((type, n) => {
+      const id = randomId(rng);
+      const at = n === 0 ? start : (near[n - 1] ?? start);
+      state.units[id] = { id, type, owner: seat, at, hp: MAX_HP, order: null };
+    });
+  });
+  syncVision(state);
+  return state;
+}
+
+export type Step = { do: 'bot'; seat: number } | { do: 'resolve' };
+
+/**
+ * What the server should do next, or null if it is waiting for players. This is worked out from the saved
+ * match alone, so after a restart the server carries on from exactly where it stopped.
+ */
+export function nextStep(state: GameState): Step | null {
+  if (state.ending) return null;
+  const waiting = state.players.filter((p) => p.alive && !p.confirmed);
+  if (waiting.some((p) => p.kind === 'human')) return null;
+  return waiting[0] ? { do: 'bot', seat: waiting[0].seat } : { do: 'resolve' };
+}
+
+export function runStep(state: GameState, step: Step, rng: Rng): void {
+  if (step.do === 'resolve') resolveTurn(state, rng);
+  else coverSeat(state, step.seat, rng);
+}
+
+/**
+ * Lets a bot finish a seat's turn and confirms it. Bots get the same view a player gets and send the same
+ * actions. For a player who ran out of time, everything they already chose is kept.
+ */
+export function coverSeat(state: GameState, seat: number, rng: Rng): void {
+  const p = state.players[seat]!;
+  if (p.alive && !p.confirmed) {
+    let plan: BotPlan = [];
+    try {
+      plan = planTurn(viewFor(state, seat), rng, p.kind === 'human' ? 'cover' : 'play');
+    } catch (error) {
+      // A confused bot skips its turn. It must never stop everyone else's match.
+      console.error('Bot could not plan its turn', error);
+    }
+    for (const action of plan) applyAction(state, seat, state.turn, action);
+    if (p.kind === 'human') p.events.push({ turn: state.turn, type: 'covered' });
+  }
+  p.confirmed = true;
+}
