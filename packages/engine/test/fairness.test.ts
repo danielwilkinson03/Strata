@@ -44,6 +44,7 @@ describe('hidden information', () => {
     s.tiles.forEach((t, i) => {
       if (!view.tiles[i]?.v) {
         t.i = 'farm';
+        t.rd = 2;
         delete t.o;
         delete t.w;
       }
@@ -61,6 +62,7 @@ describe('hidden information', () => {
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
         // And what they are about to say and do in public.
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
+        Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
         const spy = {
@@ -100,8 +102,12 @@ describe('hidden information', () => {
         expect(p.score).toBeUndefined();
         expect(p.government).toBeUndefined();
       }
-    v.tiles.forEach((t) => {
-      if (t && t.o !== 0) expect(t.c ?? t.w).toBeUndefined();
+    const mine = new Set(v.units.filter((u) => u.owner === 0).map((u) => u.at));
+    v.tiles.forEach((t, i) => {
+      if (!t || t.o === 0) return;
+      expect(t.c).toBeUndefined();
+      // Where one of your own Workers builds a road on land nobody owns, you see how far it is.
+      if (t.o !== undefined || !mine.has(i)) expect(t.w).toBeUndefined();
     });
   });
 

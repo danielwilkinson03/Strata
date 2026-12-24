@@ -1,6 +1,7 @@
 /** A soldier's career: pillaging, promotions and upgrades. */
 import { tell } from '../combat.ts';
 import { levelOf, PERK_IDS, PERKS, type PerkId } from '../content/perks.ts';
+import { roadOf } from '../content/roads.ts';
 import { UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
 import { atWar, isMilitary, MAX_HP, scaled } from '../rules.ts';
 import { type Supply, supplyOf } from '../supply.ts';
@@ -119,13 +120,13 @@ export function resolveUpgrades(state: GameState): void {
   }
 }
 
-/** Soldiers may wreck what an enemy built on the land they stand on. */
+/** Soldiers may wreck what an enemy built on the land they stand on. City streets cannot be wrecked. */
 export const canPillage = (state: GameState, u: Unit): boolean => {
   const tile = state.tiles[u.at]!;
   return (
     isMilitary(u) &&
     UNITS[u.type].domain === 'land' &&
-    !!tile.i &&
+    (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
     tile.o !== undefined &&
     atWar(state, u.owner, tile.o)
   );
@@ -137,11 +138,14 @@ export function resolvePillage(state: GameState): void {
     u.order = null;
     if (!canPillage(state, u)) continue;
     const tile = state.tiles[u.at]!;
-    const [what, seat] = [tile.i!, tile.o!];
-    const gold = scaled(25, state.speed);
-    delete tile.i;
+    // Whatever stands there goes first, and the road the next time. There is nothing to loot on a road.
+    const what = tile.i ?? roadOf(tile.rd!);
+    const seat = tile.o!;
+    const gold = tile.i ? scaled(25, state.speed) : 0;
+    if (tile.i) u.hp = Math.min(MAX_HP, u.hp + 20);
+    if (tile.i) delete tile.i;
+    else delete tile.rd;
     delete tile.w;
-    u.hp = Math.min(MAX_HP, u.hp + 20);
     const p = state.players[u.owner];
     if (p) p.gold = Math.round((p.gold + gold) * 10) / 10;
     tell(state, u.owner, { type: 'wrecked', what, at: u.at, seat, gold } as never);
