@@ -29,7 +29,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     m.mine.some((u) => u.type === 'settler' && m.free(u)) ||
     (m.progress < 0.75 && m.myCities.length < wantedCities(m));
   const sites = settling ? findSites(m) : new Map<number, number>();
-  const started = chooseProduction(m, goodSites(sites));
+  const idle = commandSettlers(m, sites);
+  const started = chooseProduction(m, goodSites(sites), idle);
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
   if (mode === 'play') manageCities(m, started);
 
@@ -37,7 +38,6 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const homes = assignGuards(m);
   if (mode === 'play') runDiplomacy(m, homes);
   improveForces(m, [...m.army, ...m.ships, ...m.planes]);
-  commandSettlers(m, sites);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);

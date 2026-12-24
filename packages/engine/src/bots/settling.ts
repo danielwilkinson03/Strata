@@ -1,6 +1,5 @@
 /** Where to found cities, how settlers get there safely, and what workers build. */
 import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
-import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
 import type { View, ViewUnit } from '../types.ts';
@@ -12,6 +11,8 @@ export interface Site {
 }
 /** Land worth less than this is not worth a city. */
 const GOOD_ENOUGH = 20;
+/** How far from home a settler usually goes. */
+export const NEARBY = 14;
 
 /** Every known tile that could hold a city, with how good the land around it is. */
 export function findSites(m: Mind): Map<number, number> {
@@ -60,7 +61,8 @@ function flee(m: Mind, u: ViewUnit): boolean {
   return safe.some((i) => m.go(u, i));
 }
 
-export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): void {
+/** Sends settlers on their way. Returns how many found nowhere to go, so that nobody trains more of them. */
+export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): number {
   const { grid } = m.view;
   const best = goodSites(sites);
   const avoid = m.skill.teamwork && m.myCities.length ? m.perilous : undefined;
@@ -69,29 +71,36 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): vo
   const claimSite = (at: number) => {
     for (const i of disc(grid, at, CITY_SPACING - 1)) taken.add(i);
   };
+  let idle = 0;
   for (const u of m.mine) {
     if (u.type !== 'settler' || !m.free(u)) continue;
     const settled = m.myCities.length > 0;
     const here = sites.get(u.at) ?? null;
     if (settled && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     // The first city matters most and every lost turn hurts, so settle close to the start.
-    const range = settled ? 14 : 2;
-    const site = best
-      .filter((s) => !taken.has(s.at) && !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
-      .filter((s) => !settled || !inDanger(m, s.at))
-      .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? 1.2 : 4) }))
-      .sort((a, b) => b.v - a.v)
-      .slice(0, 6)
-      .find((s) => s.at === u.at || m.reach(u, s.at, avoid));
+    const pick = (range: number) =>
+      best
+        .filter((s) => !taken.has(s.at) && !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
+        .filter((s) => !settled || !inDanger(m, s.at))
+        .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? 1.2 : 4) }))
+        .sort((a, b) => b.v - a.v)
+        .slice(0, 6)
+        .find((s) => s.at === u.at || m.reach(u, s.at, avoid));
+    const site = pick(settled ? NEARBY : 2) ?? (settled ? pick(NEARBY * 2) : undefined);
     if (here !== null && (!site || site.at === u.at || here >= site.v)) {
       m.order(u, { do: 'found' });
       claimSite(u.at);
     } else if (site && m.sneak(u, site.at)) {
       claimSite(site.at);
       if (u.order?.do === 'move') m.convoys.push(u.order.to);
-    } else if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
-    else m.order(u, { do: 'wait' });
+    } else {
+      idle++;
+      if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
+
+      m.order(u, { do: 'wait' });
+    }
   }
+  return idle;
 }
 
 /** Land a worker could still improve, as far as the bot cares about it. */

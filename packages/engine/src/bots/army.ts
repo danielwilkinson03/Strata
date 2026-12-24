@@ -40,7 +40,14 @@ export function assignGuards(m: Mind): Map<string, ViewCity> {
     return near;
   };
   const cities = [...m.myCities].sort((a, b) => danger.get(b.id)! - danger.get(a.id)! || b.size - a.size);
+  // While there is a war to win, cities deep inside the country can do without a guard.
+  const quiet = (c: ViewCity) =>
+    m.skill.teamwork &&
+    m.atWar.size > 0 &&
+    !danger.get(c.id) &&
+    !m.view.cities.some((o) => !o.own && m.view.players[o.owner] && distance(grid, o.at, c.at) <= 8);
   for (const c of cities) {
+    if (quiet(c)) continue;
     let held = 0;
     const need = m.skill.teamwork ? danger.get(c.id)! * 0.9 * Math.sqrt(m.manner.defence) : 0;
     for (let first = true; first || held < need; first = false) {
@@ -121,7 +128,9 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     if (rangeOf(u)) return false;
     const moves = movesOf(u);
     const prey = foes
-      .filter((f) => distance(grid, u.at, f.at) <= (home ? Math.max(2, moves - 1) : Math.max(4, moves)))
+      .filter(
+        (f) => distance(grid, u.at, f.at) <= (home ? Math.max(2, moves - 1) : m.skill.teamwork ? moves : 4),
+      )
       .filter((f) => !home || distance(grid, f.at, home.at) <= 4)
       .filter((f) => !m.cityAt.has(f.at) && UNITS[f.type].domain === 'land')
       .filter((f) => !terrainDef(tiles[f.at]?.t ?? 'plains').water)
@@ -141,20 +150,29 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     return previewFight(view, { ...u, order: { do: 'move', to: at } }, at, m.enemies);
   }
 
-  /** Everyone near the city goes in at once, if together they can take it this turn. */
+  /**
+   * Everyone near the city goes in at once, if together they can take it or at least break its walls. A city
+   * can only fight off so many at a time, so an attack by many costs each of them far less.
+   */
   function storm(city: ViewCity): void {
     const able = ready()
-      .filter((u) => !rangeOf(u) && u.hp >= 35 && distance(grid, u.at, city.at) <= movesOf(u))
+      .filter((u) => !rangeOf(u) && u.hp >= 35)
+      .filter((u) => distance(grid, u.at, city.at) <= Math.max(1, movesOf(u) - 1))
       .filter((u) => !homes.has(u.id) || distance(grid, u.at, city.at) <= 2)
       .flatMap((u) => {
         const p = preview(u, city.at);
-        return p?.target.city ? [{ u, dealt: p.dealt[0] * 0.8 + p.dealt[1] * 0.2 }] : [];
+        return p?.target.city ? [{ u, dealt: p.dealt[0] * 0.7 + p.dealt[1] * 0.3, taken: p.taken[1] }] : [];
       })
       .sort((a, b) => b.dealt - a.dealt);
-    if (able.reduce((sum, x) => sum + x.dealt, 0) < city.hp) return;
+    const total = able.reduce((sum, x) => sum + x.dealt, 0);
+    const share = Math.sqrt(able.length);
+    const fall = total >= city.hp;
+    const group = fall ? able : able.filter((x) => x.taken / share < x.u.hp - 20);
+    if (!fall && (group.length < 4 || total < city.hp * 0.4)) return;
     let left = city.hp;
-    for (const { u, dealt } of able) {
-      if (left <= -15) break;
+    for (const { u, dealt } of group) {
+      // A few more than it takes, in case luck is against them.
+      if (left <= -city.hp * 0.3 - 10) break;
       if (m.go(u, city.at)) left -= dealt;
     }
   }
@@ -167,7 +185,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       // Wait just out of reach until enough of the army has caught up.
       const here = strike.filter((x) => distance(grid, x.at, city.at) <= 7);
       const force = here.reduce((sum, x) => sum + middle(siegePreview(x, city)?.dealt ?? [0, 0]), 0);
-      if (force * 3 < city.hp && here.length < strike.length * 0.75) {
+      if ((force * 2 < city.hp || here.length < 4) && here.length < strike.length * 0.75) {
         m.dig(u);
         return true;
       }

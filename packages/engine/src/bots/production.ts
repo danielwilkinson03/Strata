@@ -5,7 +5,7 @@ import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import { bestProject } from './cities.ts';
 import type { Mind } from './mind.ts';
-import { jobsLeft, type Site } from './settling.ts';
+import { jobsLeft, NEARBY, type Site } from './settling.ts';
 
 const punch = (id: UnitTypeId): number =>
   Math.max(UNITS[id].strength, (UNITS[id].ranged?.strength ?? 0) * 0.95);
@@ -26,7 +26,7 @@ export function wantedArmy(m: Mind): number {
   return calm * manner.army * late * (m.atWar.size ? 1.7 : 1);
 }
 
-export function chooseProduction(m: Mind, sites: readonly Site[]): Map<string, Item> {
+export function chooseProduction(m: Mind, sites: readonly Site[], idle: number): Map<string, Item> {
   const { view, myCities, rng, skill, progress, atWar, foes } = m;
   const { grid } = view;
   const count = { settlers: 0, workers: 0, soldiers: 0, siege: 0, navy: 0, wings: 0, carriers: 0, nukes: 0 };
@@ -50,6 +50,7 @@ export function chooseProduction(m: Mind, sites: readonly Site[]): Map<string, I
     if (unit) tally(unit);
   }
   const wantCities = wantedCities(m);
+  const places = sites.filter((s) => myCities.some((c) => distance(grid, c.at, s.at) <= NEARBY)).length;
   const armyGoal = wantedArmy(m);
   const poor = view.you.income.gold < 1 && view.you.gold < 150;
   const jobs = jobsLeft(m).length;
@@ -94,10 +95,14 @@ export function chooseProduction(m: Mind, sites: readonly Site[]): Map<string, I
     const can = (i: Item) => options.some((o) => o.item === i);
     const soldier = bestSoldier(city);
     if (soldier && (exposed(city) || (guard(city) === 0 && count.soldiers < myCities.length))) return soldier;
-    const settlersAtOnce = skill.teamwork ? 1 + Math.floor((myCities.length * skill.growth) / 3) : 1;
+    const settlersAtOnce = idle
+      ? 0
+      : skill.teamwork
+        ? 1 + Math.floor((myCities.length * skill.growth) / 3)
+        : 1;
     if (
       can('unit:settler') &&
-      count.settlers < Math.min(settlersAtOnce, sites.length) &&
+      count.settlers < Math.min(settlersAtOnce, places) &&
       myCities.length + count.settlers < wantCities &&
       progress < 0.75 &&
       city.own!.happiness.total >= -1
@@ -128,8 +133,8 @@ export function chooseProduction(m: Mind, sites: readonly Site[]): Map<string, I
           if (kind !== 'military' || domain !== 'land' || role === 'recon') return [];
           const wanted =
             role === 'siege'
-              ? !exposed(city) && count.siege < count.soldiers / 3
-                ? 1.35
+              ? !exposed(city) && count.siege < count.soldiers * (skill.teamwork ? 0.4 : 0.25)
+                ? 1.6
                 : 0.5
               : role === 'antiair'
                 ? planes
