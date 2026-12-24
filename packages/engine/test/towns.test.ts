@@ -6,6 +6,7 @@ import {
   type GameState,
   guardTurns,
   loanTurns,
+  noTerms,
   parseAction,
   seededRng,
   TOWNS,
@@ -16,7 +17,7 @@ import {
 import { sourcesOf } from '../src/supply.ts';
 import { syncVision } from '../src/vision.ts';
 import { type Ask, resolveAsk } from '../src/world/asks.ts';
-import { act, arena, city, endTurn, newMatch, playTo, town } from './helpers.ts';
+import { act, arena, city, endTurn, newMatch, playTo, town, war } from './helpers.ts';
 
 const TOWN = 1000;
 const asks = (wish: Wish, until = 99): Ask => ({ ...wish, until, done: [], watch: [0, 0, 0, 0, 0] });
@@ -139,6 +140,29 @@ describe('what towns ask for', () => {
     endTurn(state);
     endTurn(state);
     expect(state.flows).toEqual([]);
+  });
+
+  it('comes after deals, so a favour never spoils a peace or breaks a promise', () => {
+    const { state, t } = scene({ kind: 'goods', resource: 'silk' });
+    silk(state, 0, 1011);
+    war(state, 0, 1);
+    state.players[0]!.proposals = {
+      1: { give: noTerms(), take: { ...noTerms(), resources: ['silk'] }, pacts: ['peace'] },
+    };
+    expect(act(state, 0, aid()).ok).toBe(true);
+    expect(act(state, 0, { type: 'accept', seat: 1, on: true }).ok).toBe(true);
+    endTurn(state);
+    expect(viewFor(state, 0).players[1]!.atWar).toBe(false);
+    expect(state.flows).toMatchObject([{ from: 0, to: 1, resource: 'silk' }]);
+    expect(t.ask!.done).toEqual([]);
+    expect(state.players[0]!.events.some((e) => e.type === 'aid-failed')).toBe(true);
+
+    // With one source left for an older loan and a newer deal, the loan is what ends.
+    state.flows.unshift({ from: 0, to: 101, resource: 'silk', since: 1, until: 99 });
+    expect(sourcesOf(state, 1).silk).toBe(1);
+    endTurn(state);
+    expect(state.flows).toMatchObject([{ from: 0, to: 1 }]);
+    expect(state.deeds.some((d) => d.what === 'broke-deal')).toBe(false);
   });
 
   it('is a building, a great person or the end of a camp', () => {

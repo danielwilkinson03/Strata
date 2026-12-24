@@ -270,6 +270,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
   | { type: 'town-asks'; town: TownId; wish: Wish; at: number }
   | { type: 'town-thanks'; town: TownId; amount: number; at: number }
+  /** The luxury meant for a town went elsewhere, or was lost. */
+  | { type: 'aid-failed'; town: TownId; resource: ResourceId; at: number }
   | { type: 'policy'; policy: PolicyId }
   | { type: 'belief'; belief: BeliefId }
   | { type: 'government'; government: GovernmentId }

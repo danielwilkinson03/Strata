@@ -78,7 +78,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolvePromotions(state);
 
-  resolveTowns(state, rng);
+  resolveTowns(state, rng, peace);
   const elected = resolveCouncil(state);
   finishPeace(state, peace);
   resolveDiplomacy(state);

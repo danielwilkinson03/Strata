@@ -13,6 +13,7 @@ import { distance } from '../hex.ts';
 import { type Rng, randomInt } from '../rng.ts';
 import { atWar, isMilitary, scaled } from '../rules.ts';
 import { goodsOf } from '../supply.ts';
+import type { Agreed } from '../turn/deals.ts';
 import type { ActionError, GameState, Town, ViewTown } from '../types.ts';
 import { calendarEra, townOf } from './owners.ts';
 
@@ -125,7 +126,7 @@ export function planAid(state: GameState, seat: number, owner: number, on: boole
 }
 
 /** Whether a country did what the town asked as this turn ends. */
-function fulfilled(state: GameState, t: Town, ask: Ask, seat: number): boolean {
+function fulfilled(state: GameState, t: Town, ask: Ask, seat: number, peace: readonly Agreed[]): boolean {
   const p = state.players[seat]!;
   const news = p.events.filter((e) => e.turn === state.turn);
   switch (ask.kind) {
@@ -148,8 +149,22 @@ function fulfilled(state: GameState, t: Town, ask: Ask, seat: number): boolean {
       return ask.watch[seat]! >= guardTurns(state.speed);
     }
     case 'goods': {
-      // Deals were settled earlier this turn, and may have taken the last source.
-      if (!p.plan.aid.includes(t.owner) || !(goodsOf(state, seat)[ask.resource]! > 0)) return false;
+      if (!p.plan.aid.includes(t.owner)) return false;
+      // Deals go first, those that end a war included. They may have taken the last source.
+      const promised = peace.filter((a) =>
+        (a.from === seat ? a.deal.give : a.to === seat ? a.deal.take : null)?.resources.includes(
+          ask.resource,
+        ),
+      ).length;
+      if ((goodsOf(state, seat)[ask.resource] ?? 0) <= promised) {
+        tell(state, seat, {
+          type: 'aid-failed',
+          town: t.id,
+          resource: ask.resource,
+          at: state.cities[t.city]!.at,
+        } as never);
+        return false;
+      }
       const until = state.turn + loanTurns(state.speed);
       state.flows.push({ from: seat, to: t.owner, resource: ask.resource, since: state.turn, until });
       return true;
@@ -190,13 +205,13 @@ function wishes(state: GameState, t: Town, rng: Rng): Wish[] {
 }
 
 /** Thanks those who helped this town, ends a request that ran out, and lets the town ask for something new. */
-export function resolveAsk(state: GameState, t: Town, rng: Rng): void {
+export function resolveAsk(state: GameState, t: Town, rng: Rng, peace: readonly Agreed[] = []): void {
   const { ask } = t;
   if (ask) {
     for (const { seat } of state.players) {
       if (ask.done.includes(seat)) continue;
       if (!concerns(state, t, seat)) ask.watch[seat] = 0;
-      else if (fulfilled(state, t, ask, seat)) thank(state, t, seat);
+      else if (fulfilled(state, t, ask, seat, peace)) thank(state, t, seat);
     }
     const gone = ask.kind === 'camp' && !state.camps.some((c) => c.at === ask.at);
     if (!gone && state.turn < ask.until) return;

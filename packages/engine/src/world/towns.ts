@@ -13,6 +13,7 @@ import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
 import { townFade, trustOf } from '../standing.ts';
+import type { Agreed } from '../turn/deals.ts';
 import { freeGold } from '../turn/service.ts';
 import type { Action, ActionError, City, GameState, Town, ViewTown } from '../types.ts';
 import { askFor, CAMP_NEAR, campCleared, gratefulUntil, nextAsk, raise, resolveAsk } from './asks.ts';
@@ -162,7 +163,8 @@ export function deliverGifts(state: GameState): void {
     }
 }
 
-export function resolveTowns(state: GameState, rng: Rng): void {
+/** `peace` holds the deals that wait for the fighting to be over: what they promise cannot be lent to a town. */
+export function resolveTowns(state: GameState, rng: Rng, peace: readonly Agreed[]): void {
   const pace = SPEEDS[state.speed].cost;
   // The fall of a town is public: everyone who knew it hears the news, though not who did it.
   state.towns = state.towns.filter((t) => {
@@ -197,7 +199,7 @@ export function resolveTowns(state: GameState, rng: Rng): void {
         tell(state, p.seat, { type: 'peace', seat: t.owner } as never);
       }
     }
-    resolveAsk(state, t, rng);
+    resolveAsk(state, t, rng, peace);
     chooseAlly(state, t);
     city.size = Math.max(city.size, 3 + calendarEra(state.turn, state.turnLimit));
     const guarded = unitsAt(state, city.at).some((u) => u.owner === t.owner && isMilitary(u));

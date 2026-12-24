@@ -346,6 +346,12 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'good',
         at: e.at,
       };
+    case 'aid-failed':
+      return {
+        text: `You could not lend ${TOWNS[e.town].name} any ${resourceDef(e.resource).name.toLowerCase()}, because you had none left. The town still hopes for it.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'policy':
       return { text: `Your people learned a policy: ${POLICIES[e.policy].name}.`, tone: 'good' };
     case 'belief':

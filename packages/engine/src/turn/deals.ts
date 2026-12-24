@@ -20,7 +20,7 @@ import {
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar } from '../rules.ts';
 import { tradeOpen, vowBetween } from '../standing.ts';
-import { goodsOf, ownSources, type Sources } from '../supply.ts';
+import { goodsOf, loansLast, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { isSeat, townOf } from '../world/owners.ts';
@@ -287,7 +287,7 @@ function payFlows(state: GameState): void {
   for (const f of state.flows)
     if (f.until < state.turn && isSeat(f.to) && there(f.from) && there(f.to))
       recordDeed(state, f.from, f.to, 'kept-deal');
-  state.flows = state.flows.filter((f) => f.until >= state.turn && there(f.from) && there(f.to));
+  state.flows = loansLast(state.flows.filter((f) => f.until >= state.turn && there(f.from) && there(f.to)));
   const broken = new Set<string>();
   const key = (f: { from: number; to: number; since: number }) =>
     `${Math.min(f.from, f.to)}-${Math.max(f.from, f.to)}-${f.since}`;
