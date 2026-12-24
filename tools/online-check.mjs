@@ -253,6 +253,21 @@ try {
   await ann.getByRole('button', { name: 'Remind me after 3 hours' }).tap();
   await ann.getByRole('button', { name: 'Remind me after 4 hours' }).tap();
   await ann.getByText('After 1, 4, 6, 9 and 11 hours').waitFor();
+  // The home screen widget is offered until it is there, and its key lets it look up her matches.
+  await ann.getByRole('button', { name: 'Add the widget' }).scrollIntoViewIfNeeded();
+  await ann.screenshot({ path: path('shots/18-widget.png') });
+  const widgetKey = await ann.evaluate(() => localStorage.getItem('strata.pretend-widget'));
+  const widget = async () => {
+    const response = await fetch(`${SERVER}/api/widget`, {
+      headers: { Authorization: `Bearer widget.${widgetKey}` },
+    });
+    return { status: response.status, ...(await response.json()) };
+  };
+  const [shown] = (await widget()).matches;
+  if (shown.title !== 'Ben' || shown.status !== 'Your move' || shown.turn !== 3)
+    throw new Error(`The widget shows ${JSON.stringify(shown)}`);
+  await ann.getByRole('button', { name: 'Add the widget' }).tap();
+  await ann.getByRole('button', { name: 'Add the widget' }).waitFor({ state: 'detached' });
   await news({ tapped: false });
   await ann.locator('.news-bar').waitFor();
   await ann.waitForTimeout(400);

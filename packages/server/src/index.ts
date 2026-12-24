@@ -15,6 +15,7 @@ import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
 import type { Reply } from './match-object.ts';
 import { readAlertChange } from './reminders.ts';
+import { forWidget, isWidgetKey, WIDGET } from './widget.ts';
 
 export { BackupObject } from './backup-object.ts';
 export { MatchObject } from './match-object.ts';
@@ -67,13 +68,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const chore = /^\/api\/backups\/(status|check|restore)$/.exec(pathname)?.[1];
   if (chore) return manageBackups(request, env, chore);
 
+  // The widget has a key of its own, which opens nothing else.
+  const pass = /^Bearer (.*)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (pathname === '/api/widget' && request.method === 'GET') return showWidget(env, pass);
+
   const route =
-    /^\/api\/(?:(alerts)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday))$/.exec(
+    /^\/api\/(?:(alerts|widget)|(people)(?:\/([a-z0-9]{10}))?|matches(?:\/([a-z0-9]{12})(?:\/(join|leave|start|act|chat|live|night))?)?|(holiday))$/.exec(
       pathname,
     );
   if (!route) return fail('not-found', 404);
   // An app with other rules could show nonsense or crash, so it is told to update before anything else. It can
-  // still sign its phone out of notifications.
+  // still sign its phone out of notifications and its widget.
   if (!route[1] && env.RULES_VERSION && searchParams.get('rules') !== env.RULES_VERSION)
     return fail('update-needed', 426);
   const account = await whoIs(request, env);
@@ -82,7 +87,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const owner = isOwner(account, env);
   const people = env.PEOPLE.getByName('everyone');
   const standing = owner ? 'friend' : await people.standing(uid);
-  const [, alertsPath, peoplePath, person, id, verb, holidayPath] = route;
+  const [, phonePath, peoplePath, person, id, verb, holidayPath] = route;
   if (peoplePath) return owner ? managePeople(request, env, uid, person) : fail('not-found', 404);
 
   /** The owner may remove someone while their request is on its way. Removing drops matches it can already see. */
@@ -90,7 +95,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner && (await people.standing(uid)) === 'removed') await match.drop(uid);
   };
 
-  const listing = request.method === 'GET' && !id && !alertsPath && !holidayPath;
+  const listing = request.method === 'GET' && !id && !phonePath && !holidayPath;
   if (standing !== 'friend') {
     // Strangers can do two things: learn that they need a code, and join a match with one.
     if (listing) return json({ me: { member: false, owner: false, holiday: null }, matches: [] });
@@ -98,7 +103,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail('not-invited', 403);
   }
   const user = env.USERS.getByName(uid);
-  if (alertsPath) {
+  if (phonePath === 'widget') {
+    const body = request.method === 'POST' ? await readBody(request) : null;
+    if (!body || (body.forget !== undefined && !isWidgetKey(body.forget))) return fail('bad-request', 400);
+    if (body.forget === undefined) return json({ key: await people.addWidget(uid) });
+    await people.dropWidget(body.forget, uid);
+    return json({ key: null });
+  }
+  if (phonePath) {
     if (request.method === 'GET') return json({ alerts: await user.alerts() });
     const change = request.method === 'POST' ? readAlertChange(await readBody(request)) : null;
     if (!change) return fail('bad-request', 400);
@@ -190,6 +202,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
       : fail(reply.error, STATUS[reply.error] ?? 409);
   }
   return fail('not-found', 404);
+}
+
+/** What a phone's home screen shows: only the player's own matches, and only what everyone in them knows. */
+async function showWidget(env: Env, pass: string | undefined): Promise<Response> {
+  const key = pass?.startsWith(WIDGET) ? pass.slice(WIDGET.length) : null;
+  const people = env.PEOPLE.getByName('everyone');
+  const uid = isWidgetKey(key) ? await people.widgetOwner(key) : null;
+  if (!uid) return fail('sign-in-needed', 401);
+  const ids = await env.USERS.getByName(uid).matches();
+  // One match that cannot be opened must not hide the others.
+  const found = await Promise.allSettled(ids.map((m) => env.MATCHES.getByName(m).summary(uid)));
+  const summaries = found.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+  if (summaries.length === 0 && found.some((r) => r.status === 'rejected')) return fail('server-error', 500);
+  return json({ at: Date.now(), matches: forWidget(summaries) });
 }
 
 /**

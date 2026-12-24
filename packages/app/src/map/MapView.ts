@@ -61,6 +61,7 @@ import {
 } from './playback.ts';
 import { reachable, routeOf, targets } from './reach.ts';
 import { eraByYear, type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
+import { type Shot, shotOf } from './shots.ts';
 import { type Hold, lampAt, lightAt, NOON, Sky } from './sky.ts';
 import { CLOUD_HEIGHT, Weather } from './weather.ts';
 
@@ -191,7 +192,7 @@ export class MapView {
   private readonly fumes = new Effects();
   private craters: Crater[] = [];
   private sinceFume = 0;
-  private missiles: { x: number; y: number; height: number; tail: Point; kind: string }[] = [];
+  private missiles: { x: number; y: number; height: number; tail: Point; kind: Shot }[] = [];
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
@@ -882,21 +883,7 @@ export class MapView {
       const to = tilePoint(g, f.at);
       const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
       const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
-      // Aircraft and rocket launchers show the shot leaving as part of their own model.
-      const own =
-        !!type &&
-        (domainOf(type) === 'air' ||
-          (/^(rocket-artillery|missile-launcher)$/.test(type) && hasModel(`units/${type}`)));
-      const kind = own
-        ? 'own'
-        : /archer|crossbow/.test(type)
-          ? 'arrow'
-          : /rocket|missile/.test(type)
-            ? 'rocket'
-            : /rail|drone|robot/.test(type)
-              ? 'beam'
-              : 'ball';
-      const powder = kind !== 'arrow' && !/catapult|trebuchet/.test(type);
+      const { kind, powder } = shotOf(type);
       return { from, dx: wrap(g, to.x - from.x), dy: to.y - from.y, kind, leaves: 0.37, powder };
     });
     /** Seconds since this one's shot left. */
@@ -933,16 +920,18 @@ export class MapView {
         this.missiles = flights.flatMap((f, n) => {
           const fly = since(n, t) / 0.44;
           if (fly <= 0 || fly >= 1) return [];
-          return (f.kind === 'arrow' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map((i) => {
-            const here = at(f, fly, i);
-            const past = at(f, Math.max(0, fly - 0.07), i);
-            const tail = this.camera.toScreen(
-              past.x,
-              past.y,
-              past.height + this.land.heightAt(past.x, past.y),
-            );
-            return { ...here, tail, kind: f.kind };
-          });
+          return (f.kind === 'arrow' || f.kind === 'volley' ? [0, 1, 2] : f.kind === 'own' ? [] : [1]).map(
+            (i) => {
+              const here = at(f, fly, i);
+              const past = at(f, Math.max(0, fly - 0.07), i);
+              const tail = this.camera.toScreen(
+                past.x,
+                past.y,
+                past.height + this.land.heightAt(past.x, past.y),
+              );
+              return { ...here, tail, kind: f.kind };
+            },
+          );
         });
         this.numbers(fights, (i) => (since(i, t) - 0.44) / 0.88);
       },
@@ -1541,7 +1530,7 @@ export class MapView {
           ? '#3a2a1a'
           : m.kind === 'ball'
             ? 'rgba(60,56,52,0.55)'
-            : m.kind === 'rocket'
+            : m.kind === 'rocket' || m.kind === 'volley'
               ? '#ffb04a'
               : '#8df3ff';
       pen.stroke();
