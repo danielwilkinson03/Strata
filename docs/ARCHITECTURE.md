@@ -22,6 +22,15 @@ One language and one set of rules everywhere means the server, the bots and the 
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
+## Match nights and days away
+Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.ts` applies them.
+
+- `Room.arrange` fits a running match to who is here: it starts or ends a match night, lets bots cover everyone who left or has days away, and starts or stops the clock. Call it after any change to who takes part.
+- `Room.catchUp` applies whatever became due since the last request: a proposal that lapsed, days away that began or ended, and a turn that ran out. `nextWake` books the alarm for the first of these.
+- Starting a match night can only shorten the turn being played, and ending one leaves that turn as it is. So neither is a way to gain time.
+- A match night ends by itself when someone here has not agreed to it, when fewer than two real players are left, after a restored backup, or when someone misses 3 turns in a row, because they may have fallen asleep. A proposal lapses after an hour.
+- Days away belong to the player. `UserObject` keeps them, and the server passes them on to each match, which then acts on them by itself. Friends see until when a bot plays for someone, but never plans for later days.
+
 ## Lists and units that work alone
 - `queue.ts` holds what a city makes next. `followList` runs after everything else in the economy, so a list starts its next item exactly when a player could have chosen it by hand.
 - `Player.goal` is a technology to work towards. `study` in `turn/economy.ts` takes the cheapest step towards it each time something is learned.

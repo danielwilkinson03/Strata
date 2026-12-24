@@ -24,6 +24,8 @@ const match = (over: Partial<Summary> = {}): Summary => ({
   turnLimit: 160,
   yourMove: true,
   away: false,
+  holidayUntil: null,
+  night: null,
   deadline: at('09:00') + TURN_LIMIT_MS,
   ...over,
 });
@@ -45,6 +47,18 @@ function follow(s: Summary, choices: SavedChoices, start: number, heard = NEW) {
 const hours = (r: { sent: { hour: number }[] }) => r.sent.map((n) => n.hour);
 
 describe('when to remind', () => {
+  it('announces each turn of a match night once, with the time there is', () => {
+    const night = match({ night: 5, deadline: at('09:05') });
+    const all = follow(night, readChoices({ hours: [1, 11] }), at('09:00'));
+    expect(hours(all)).toEqual([0]);
+    expect(all.sent[0]).toMatchObject({
+      title: 'Turn 7: your move',
+      body: 'Match night: you have 5 minutes to play. Your match with Ben and Cat.',
+    });
+    // One that could not go out in time is dropped rather than sent about a turn that is over.
+    expect(hours(follow(night, USUAL, at('09:06')))).toEqual([]);
+  });
+
   it('announces a turn at once, then repeats until the time is up', () => {
     const all = follow(match(), USUAL, at('09:00'));
     expect(hours(all)).toEqual([0, 1, 3, 6, 9, 11]);

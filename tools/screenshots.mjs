@@ -161,6 +161,9 @@ try {
       const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
+      // Later on, a Scout or a Worker is sent to work alone, and raiders may have taken the first ones.
+      const worker = rows.filter({ hasText: 'Worker' }).first();
+      const alone = now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       // The one that takes the fewest turns, because rivals race for the same wonders.
       const offered = page.locator('.sheet [data-kind=wonder]');
       const waits = (await offered.allTextContents()).map((t) =>
@@ -168,20 +171,22 @@ try {
       );
       const wonder = offered.nth(Math.max(0, waits.indexOf(Math.min(...waits))));
       const pick =
-        next === 'Choose production' &&
-        !waiting &&
-        city < 3 &&
-        turn > 15 &&
-        turn % 4 === 0 &&
-        (await settler.count())
-          ? settler
-          : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-            ? wonder
-            : next === 'Choose production'
-              ? (await jobs.count())
-                ? jobs
-                : rows.first()
-              : rows.last();
+        next === 'Choose production' && turn > 60 && !alone && (await worker.count())
+          ? worker
+          : next === 'Choose production' &&
+              !waiting &&
+              city < 3 &&
+              turn > 15 &&
+              turn % 4 === 0 &&
+              (await settler.count())
+            ? settler
+            : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
+              ? wonder
+              : next === 'Choose production'
+                ? (await jobs.count())
+                  ? jobs
+                  : rows.first()
+                : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }

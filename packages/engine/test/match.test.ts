@@ -118,9 +118,8 @@ describe('saved matches', () => {
 
   const fixtures = readdirSync(new URL('./fixtures', import.meta.url));
   it('has a saved match from every version of the format', () => {
-    expect(fixtures.sort()).toEqual(
-      Array.from({ length: SAVE_VERSION }, (_, i) => `match-v${i + 1}.json.gz`),
-    );
+    const all = Array.from({ length: SAVE_VERSION }, (_, i) => `match-v${i + 1}.json.gz`);
+    expect(fixtures.sort()).toEqual(all.sort());
   });
   it.each(fixtures)('loads %s and keeps playing', (file) => {
     const json = gunzipSync(readFileSync(new URL(`./fixtures/${file}`, import.meta.url))).toString();
