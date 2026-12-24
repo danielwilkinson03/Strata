@@ -3,6 +3,7 @@
  * server, the bots and the app all get the same answers.
  */
 import { BUILDINGS } from './content/buildings.ts';
+import type { DisasterKind } from './content/disasters.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
 import { RESEARCH_BONUS } from './content/pacts.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
@@ -131,6 +132,10 @@ export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'
     if (c.owner === city.owner) for (const w of c.wonders) sum += WONDERS[w].defenceEverywhere ?? 0;
   return sum;
 }
+
+/** Whether a city and its land are spared by a kind of disaster. */
+export const guards = (city: Pick<City, 'buildings'>, kind: DisasterKind): boolean =>
+  city.buildings.some((b) => BUILDINGS[b].guards === kind);
 
 // ---- Citizens ----
 

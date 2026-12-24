@@ -142,6 +142,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     const def = BUILDINGS[building];
     if (city.buildings.includes(building) || !has(techs, def.tech)) return false;
     if (def.needs && !(city.buildings as string[]).includes(def.needs)) return false;
+    if (def.river && !disc(state.grid, city.at, 1).some((i) => state.tiles[i]!.rv)) return false;
     return !def.coastal || coastal();
   }
   if (wonder) {
@@ -180,6 +181,8 @@ export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yie
     if (tile.i === 'farm' && tile.rv && techs.includes('irrigation')) addYields(out, { food: 1 });
     if (def.later && techs.includes(def.later.tech)) addYields(out, def.later.yields);
   }
+  if (tile.rs) out.food += tile.rs;
+  if (tile.dr) out.food -= Math.ceil(out.food / 3);
   return out;
 }
 

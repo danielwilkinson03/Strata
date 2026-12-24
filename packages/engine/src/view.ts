@@ -58,6 +58,9 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.i) out.i = memory.i;
   if (memory.o !== undefined) out.o = memory.o;
   if (memory.x) out.x = memory.x;
+  if (tile.vo) out.vo = tile.vo;
+  if (memory.dr) out.dr = memory.dr;
+  if (memory.rs) out.rs = memory.rs;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -251,6 +254,12 @@ export function viewFor(state: GameState, seat: number): View {
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    disasters:
+      state.disasters &&
+      state.disasters.coming.flatMap(({ kind, tiles, strikes }) => {
+        const near = tiles.filter((i) => seen[i]);
+        return near.length ? [{ kind, tiles: near, strikes }] : [];
+      }),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,

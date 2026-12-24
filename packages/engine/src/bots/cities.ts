@@ -14,6 +14,8 @@ import type { Mind } from './mind.ts';
 const WEIGHT: Yields = { food: 1.6, production: 2, gold: 0.8, science: 1.7, culture: 1.1 };
 /** What a point of score at the end is worth, next to a point of yield every turn. */
 const POINT = 6;
+/** What it is worth to be spared one kind of disaster. */
+const SAFETY = 1.5;
 
 export function worth(m: Mind, y: Partial<Yields> | undefined): number {
   if (!y) return 0;
@@ -60,6 +62,7 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
       (b.defence ?? 0) * defence +
       (b.xp ?? 0) * (m.atWar.size ? 0.25 : 0.1) * m.manner.army +
       (b.routes ?? 0) * route +
+      (b.guards && m.view.disasters ? SAFETY : 0) +
       slots * (city.size > 6 ? 2 : 0.5) -
       b.upkeep * 1.1
     );

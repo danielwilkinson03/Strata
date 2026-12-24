@@ -1,3 +1,4 @@
+import type { DisasterKind } from './disasters.ts';
 import type { SpecialistId } from './specialists.ts';
 import type { TechId } from './techs.ts';
 import type { YieldKey, Yields } from './terrain.ts';
@@ -25,6 +26,10 @@ export interface BuildingDef {
   xp?: number;
   needs?: string;
   coastal?: true;
+  /** Only for a city beside a river. */
+  river?: true;
+  /** Disasters that spare the city and its land. */
+  guards?: DisasterKind;
 }
 
 const DEFS = {
@@ -95,7 +100,23 @@ const DEFS = {
     faith: 3,
     needs: 'shrine',
   },
-  aqueduct: { name: 'Aqueduct', cost: 120, tech: 'engineering', upkeep: 1, yields: { food: 4 } },
+  levees: {
+    name: 'Levees',
+    cost: 80,
+    tech: 'irrigation',
+    upkeep: 1,
+    yields: { food: 2 },
+    river: true,
+    guards: 'flood',
+  },
+  aqueduct: {
+    name: 'Aqueduct',
+    cost: 120,
+    tech: 'engineering',
+    upkeep: 1,
+    yields: { food: 4 },
+    guards: 'drought',
+  },
   caravanserai: { name: 'Caravanserai', cost: 110, tech: 'roads', upkeep: 1, yields: { gold: 2 }, routes: 1 },
   harbour: {
     name: 'Harbour',

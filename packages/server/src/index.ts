@@ -149,14 +149,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
-    // Apps from before there was a choice of map, bots or ways to win do not send one.
+    // Apps from before there was a choice of map, bots, ways to win or disasters do not send one.
     const world = body.world === undefined ? DEFAULT_WORLD : parseWorld(body.world);
     const bots = body.bots ?? DEFAULT_DIFFICULTY;
     const wins = body.wins === undefined ? VICTORY_IDS : parseVictories(body.wins);
-    if (!world || !wins || !isDifficulty(bots)) return fail('bad-request', 400);
+    const disasters = body.disasters ?? true;
+    if (!world || !wins || !isDifficulty(bots) || typeof disasters !== 'boolean')
+      return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, body.speed, world, bots, wins)
+        ? await match.create(matchId, uid, name, civ, body.speed, world, bots, wins, disasters)
         : await match.join(uid, name, civ);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.

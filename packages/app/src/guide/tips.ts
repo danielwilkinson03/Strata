@@ -1,4 +1,13 @@
-import { autoTask, CIVS, knowsPact, tradePartners, UNITS, type View, type ViewUnit } from '@strata/engine';
+import {
+  autoTask,
+  CIVS,
+  DISASTERS,
+  knowsPact,
+  tradePartners,
+  UNITS,
+  type View,
+  type ViewUnit,
+} from '@strata/engine';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
@@ -171,6 +180,12 @@ export const TIPS: readonly Tip[] = [
     text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
     hint: 'rivals',
     when: (m) => m.view.wins.length > 0 && m.view.turn > m.view.turnLimit / 2,
+  },
+  {
+    id: 'disaster',
+    text: ({ view }) =>
+      `Nature gives a warning: ${DISASTERS[view.disasters![0]!.kind].name.toLowerCase()} is coming. The marked land is in danger. Move units off it, or into a city, before it strikes.`,
+    when: (m) => !!m.view.disasters?.length,
   },
   {
     id: 'worker',

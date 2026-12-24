@@ -11,6 +11,7 @@ import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { runDeals } from './deals.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
+import { takeShelter } from './disasters.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
 import { chooseProduction, wantedCities } from './production.ts';
@@ -47,6 +48,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const homes = assignGuards(m);
   if (mode === 'play') runDiplomacy(m, homes);
   improveForces(m, [...m.army, ...m.ships, ...m.planes]);
+  takeShelter(m);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);

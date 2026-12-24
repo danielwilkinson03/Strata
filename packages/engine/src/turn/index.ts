@@ -13,6 +13,7 @@ import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { resolveDeals } from './deals.ts';
 import { checkEnding, makePeace, resolveDiplomacy } from './diplomacy.ts';
+import { brewDisasters, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveHealing } from './healing.ts';
 import { resolveMovement } from './movement.ts';
@@ -65,6 +66,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveDigs(state);
   resolveUpgrades(state);
   resolveFallout(state);
+  strikeDisasters(state, rng);
   checkEliminated(state);
   resolveTrade(state);
   usePeople(state);
@@ -96,6 +98,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   if (state.ending) return;
 
   writeReports(state);
+  brewDisasters(state, rng);
   state.turn += 1;
   for (const p of state.players) {
     p.confirmed = !p.alive;
