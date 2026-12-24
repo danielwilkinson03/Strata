@@ -1,6 +1,7 @@
 import type { Summary } from '@strata/match';
 import { useCallback, useEffect, useState } from 'react';
 import type { ClientError, OnlineClient } from '../client/client.ts';
+import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
@@ -138,7 +139,13 @@ export function Online(props: {
             type="button"
             className="big quiet"
             onClick={() =>
-              void session.signOut().then(refresh, () => setProblem('Signing out did not work.'))
+              void session.signOut().then(
+                () => {
+                  replays.clear();
+                  refresh();
+                },
+                () => setProblem('Signing out did not work.'),
+              )
             }
           >
             Sign out
