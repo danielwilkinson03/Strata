@@ -73,7 +73,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 ## Drawing the map
 Everything is in `packages/app/src/map`, and works only from the view the player was sent.
 
-- `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
+- `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them. The ground already reads 14 of the 16 pictures a phone allows at once, so put new facts about tiles into spare room in an old one.
 - `glsl.ts` draws roads and railways straight onto the ground, so they cost no triangles. `roads.ts` says which sides of a tile they leave by, and `scenery.ts` clears trees out of their way and puts bridges over rivers.
 - `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands and which dress a country's soldiers wear. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
