@@ -106,7 +106,11 @@ class Hull:
         for i in range(slices + 1):
             y = start + (end - start) * (1 - math.cos(math.pi * i / slices)) / 2
             row = self.at(y)
-            side = [self._point(row, 0.0)] + [self._point(row, self._share(row, up)) for up, _ in bands]
+            # A band at a fixed height may reach below the one before it where the keel rises. It is then squeezed.
+            shares = [0.0]
+            for up, _ in bands:
+                shares.append(min(1.0, max(shares[-1] + 0.004, self._share(row, up))))
+            side = [self._point(row, t) for t in shares]
             top = row[2]
             if wall:
                 x = max(0.004, side[-1].x - wall)
@@ -402,6 +406,22 @@ def sinking(t, side=1, roll=68, down=2.0, bow=16):
     """Hit, rolls over and goes under."""
     lean = track(t, (0, 0), (0.12, -7), (0.85, roll), (1, roll + 8))
     return {"hull": ((0, 0, track(t, (0, 0), (0.35, -0.12), (1, -down))), (track(t, (0, 0), (0.15, -4), (1, bow)), side * lean, track(t, (0, 0), (1, 10))))}
+
+
+def broadside_attack(yaw):
+    """Swings round to show its side to the enemy, fires, rolls back and returns."""
+
+    def at(t):
+        turn = track(t, (0, 0), (0.29, yaw), (0.6, yaw), (1, 0))
+        kick = track(t, (0, 0), (0.29, 0), (0.37, 7), (0.55, -3), (0.75, 1), (1, 0))
+        out = {"hull": ((0, 0, 0), (0, -kick, -turn)), "flag": ((0, 0, 0), (0, 0, turn * 0.6)), "ensign": ((0, 0, 0), (0, 0, turn * 0.6))}
+        for name, start in (("fireA", 0.3), ("fireB", 0.37)):
+            if start <= t < start + 0.17:
+                k = (t - start) / 0.17
+                out[name] = ((0.3 * k, 0, DEEP + 0.12 * k), (0, 0, 0))
+        return out
+
+    return at
 
 
 def finish(name, rig, idle, walk, attack, die=sinking, hit=0.31, seconds=(3.0, 1.1, 1.2, 1.5), limit=8000):

@@ -4,7 +4,7 @@ import math
 import materials as M
 from kit import V, box, custom, lathe, loft, plate, tube
 from ships_common import (
-    DEEP, SIDES, Hull, blast, bobbing, bow_wave, cannon, canvas, deck_wood, finish, hull_wood, mast, pennant,
+    DEEP, SIDES, Hull, blast, bobbing, bow_wave, broadside_attack, cannon, canvas, deck_wood, finish, hull_wood, mast, pennant,
     sail, sailing, sailor, show, shrouds, skeleton, square_sail, stay, track,
 )
 
@@ -196,7 +196,7 @@ def castle(y0, y1, wide0, wide1, z, high, planks, wall, posts=3):
         for i in range(posts):
             t = i / (posts - 1)
             x, y = wide0 + (wide1 - wide0) * t, y0 + (y1 - y0) * t
-            tube([(s * x * (0.72 if x > 0.35 else 0.2), y + 0.1 * (x < 0.35), z - 0.42), (s * x * 0.95, y, z - 0.02)], 0.03, M.wood("#5b3b22"), "hull", 5)
+            tube([(s * x * (0.72 if x > 0.35 else 0.2), max(-2.18, min(1.72, y)), z - 0.42), (s * x * 0.95, y, z - 0.02)], 0.03, M.wood("#5b3b22"), "hull", 5)
 
 
 def cog():
@@ -221,7 +221,7 @@ def cog():
             box((0.14, 0.13, 0.12), h.side(y, 0.68, s, 0.02), M.wood("#4b3220"), "hull", 0.01)
     # Stem, sternpost and the rudder hung on it, which cogs were among the first to have.
     tube([h.side(-2.35, 0.0, 1), h.side(-2.35, 0.5, 1), h.side(-2.35, 1.0, 1) + V((0, -0.1, 0.18))], [0.06, 0.065, 0.06], M.wood("#5b3b22"), "hull", 6)
-    plate([(-0.05, -0.25), (0.3, -0.25), (0.26, 0.3), (0.1, 1.25), (-0.05, 1.25)], 0.07, M.wood("#6b4426"), "hull", (0, 2.02, -0.1), (0, 1, 0), (0, 0.08, 1), 0.01)
+    plate([(-0.05, -0.25), (0.3, -0.25), (0.26, 0.3), (0.1, 1.25), (-0.05, 1.25)], 0.07, M.wood("#6b4426"), "hull", (0, 1.9, -0.1), (0, 1, 0), (0, 0.208, 1), 0.01)
     castle(-2.28, -1.4, 0.3, 0.58, 1.38, 0.24, deck_wood(), M.trim_paint(), 3)
     castle(1.05, 2.3, 0.74, 0.62, 1.42, 0.27, deck_wood(), M.main_paint(), 4)
     for s in SIDES:
@@ -267,22 +267,6 @@ def broadside(h, spots, t, size=0.34):
         blast(h.side(y, t, 1, 0.16), (1, 0, 0.08), size, "fireA" if i % 2 == 0 else "fireB")
 
 
-def broadside_attack(yaw):
-    """Swings round to show its side to the enemy, fires, rolls back and returns."""
-
-    def at(t):
-        turn = track(t, (0, 0), (0.29, yaw), (0.6, yaw), (1, 0))
-        kick = track(t, (0, 0), (0.29, 0), (0.37, 7), (0.55, -3), (0.75, 1), (1, 0))
-        out = {"hull": ((0, 0, 0), (0, -kick, -turn)), "flag": ((0, 0, 0), (0, 0, turn * 0.6)), "ensign": ((0, 0, 0), (0, 0, turn * 0.6))}
-        for name, start in (("fireA", 0.3), ("fireB", 0.37)):
-            if start <= t < start + 0.17:
-                k = (t - start) / 0.17
-                out[name] = ((0.3 * k, 0, DEEP + 0.12 * k), (0, 0, 0))
-        return out
-
-    return at
-
-
 def galleon():
     """A Spanish war galleon of about 1590: high stern castle, low beakhead and four working sails.
 
@@ -311,15 +295,15 @@ def galleon():
     box((0.9, 0.54, 0.04), (0, -1.36, 1.03), M.main_paint(), "hull", 0.01)
     crenels(-0.42, -1.12, 0.42, -1.12, 1.04, 0.13, M.gold(), 6, thick=0.03)
     back = h.at(2.15)
-    for z, w in ((1.0, 0.36), (1.28, 0.38)):
-        box((w * 2, 0.05, 0.17), (0, 2.21, z), M.gold(), "hull", 0.01)
+    for y, z, w in ((2.03, 1.0, 0.36), (2.085, 1.28, 0.38)):
+        box((w * 2, 0.05, 0.17), (0, y, z), M.gold(), "hull", 0.01)
         for i in range(4):
-            box((0.12, 0.04, 0.12), ((i - 1.5) * w * 0.47, 2.235, z), M.surface("lit", "#e8b45a", 0.3, pattern="plain", wear=0), "hull", 0.0)
+            box((0.12, 0.04, 0.12), ((i - 1.5) * w * 0.47, y + 0.025, z), M.surface("lit", "#e8b45a", 0.3, pattern="plain", wear=0), "hull", 0.0)
     plate([(-0.46, 0), (0.46, 0), (0.4, 0.2), (0.2, 0.32), (0, 0.38), (-0.2, 0.32), (-0.4, 0.2)], 0.06, M.main_paint(), "hull", (0, 2.17, back[2] - 0.04), (1, 0, 0), (0, 0.1, 1), 0.012)
     lathe([(0.12, 0), (0.09, 0.03), (0, 0.04)], M.gold(), "hull", 8, (0, 2.21, back[2] + 0.12), (0, 1, 0))
     for x in (-0.36, 0, 0.36):
         lathe([(0.03, 0), (0.055, 0.03), (0.055, 0.12), (0, 0.18)], M.gold(), "hull", 6, (x, 2.2, back[2] + (0.32 if not x else 0.16)))
-    plate([(-0.02, -0.3), (0.24, -0.3), (0.16, 0.7), (-0.02, 0.7)], 0.05, M.wood("#5b3b22"), "hull", (0, 1.95, 0.0), (0, 1, 0), (0, 0.24, 1), 0.0)
+    plate([(-0.02, -0.3), (0.24, -0.3), (0.16, 0.7), (-0.02, 0.7)], 0.05, M.wood("#5b3b22"), "hull", (0, 1.83, 0.0), (0, 1, 0), (0, 0.197, 1), 0.0)
     # Deck: hatch, boat and crew.
     box((0.36, 0.42, 0.06), (0, 0.32, 0.64), M.wood("#5b3b22"), "hull", 0.01)
     for i, (x, y) in enumerate(((-0.35, -0.5), (0.36, -0.2), (-0.3, 0.55), (0.25, 1.3), (-0.12, 1.85), (0.3, -1.3))):
@@ -374,10 +358,10 @@ def frigate():
     lathe([(0, 0), (0.06, 0.04), (0.05, 0.14), (0, 0.2)], M.gold(), "hull", 7, (0, -2.44, 0.76), (0, -0.7, 0.7))
     tube([(0, -1.95, 0.82), (0, -2.98, 1.32)], [0.05, 0.022], M.wood(), "hull", 7)
     # Stern windows.
-    box((0.6, 0.05, 0.13), (0, 2.24, 0.62), M.gold(), "hull", 0.01)
+    box((0.6, 0.05, 0.13), (0, 2.135, 0.62), M.gold(), "hull", 0.01)
     for i in range(5):
-        box((0.08, 0.04, 0.09), ((i - 2) * 0.115, 2.262, 0.62), M.surface("lit", "#e8b45a", 0.3, pattern="plain", wear=0), "hull", 0.0)
-    plate([(-0.02, -0.35), (0.2, -0.35), (0.14, 0.45), (-0.02, 0.45)], 0.045, black, "hull", (0, 2.0, 0.02), (0, 1, 0), (0, 0.2, 1), 0.0)
+        box((0.08, 0.04, 0.09), ((i - 2) * 0.115, 2.157, 0.62), M.surface("lit", "#e8b45a", 0.3, pattern="plain", wear=0), "hull", 0.0)
+    plate([(-0.02, -0.35), (0.2, -0.35), (0.14, 0.45), (-0.02, 0.45)], 0.045, black, "hull", (0, 1.975, 0.02), (0, 1, 0), (0, 0.258, 1), 0.0)
     # Deck: hatches, wheel, boats and guns behind the rail.
     for y in (-0.75, 0.55, 1.05):
         box((0.26, 0.3, 0.05), (0, y, h.deck(y) + 0.045), M.wood("#5b3b22"), "hull", 0.01)

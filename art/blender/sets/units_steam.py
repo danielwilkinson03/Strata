@@ -6,7 +6,7 @@ import materials as M
 from kit import V, ball, box, custom, lathe, loft, moved, plate, tube
 from mathutils import Matrix
 from ships_common import (
-    DEEP, SIDES, Hull, blast, bobbing, bow_wave, finish, foam, flame, main_deck, paint, pennant, recolour, sailing,
+    DEEP, SIDES, Hull, blast, bobbing, bow_wave, broadside_attack, finish, foam, flame, main_deck, paint, pennant, recolour, sailing,
     sailor, show, sinking, skeleton, smoke, track, wave, window_band,
 )
 
@@ -93,7 +93,7 @@ def railings(h, y0, y1, mat, high=0.09, count=9, t=1.0):
 
 
 def steel_hull(rows, side=GREY, slices=20, deck=None):
-    return Hull(rows, [(0.12, paint(RED)), (0.3, paint(RED)), (("z", 0.0), paint(RED)), (("z", 0.075), paint(BLACK)), (0.88, paint(side)), (1.0, paint(side))], deck or M.main_paint(), wall=0.0, slices=slices)
+    return Hull(rows, [(0.08, paint(RED)), (("z", -0.15), paint(RED)), (("z", 0.0), paint(RED)), (("z", 0.075), paint(BLACK)), (0.88, paint(side)), (1.0, paint(side))], deck or M.main_paint(), wall=0.0, slices=slices)
 
 
 def spin(t, turns=1):
@@ -169,20 +169,11 @@ def ironclad():
     tube([(0, -2.2, 0.2), (0, -2.25, 0.9)], 0.018, M.wood(), "hull", 6)
     pennant((0, -2.24, 0.88), 0.4, 0.22, "flag")
     bow_wave(h, high=0.2)
-    muzzle = V((0, 0.05 - 1.84, 0.43))
-    blast(muzzle, (0, -1, 0.05), 0.46, "fireA")
-    for y in guns[:3]:
-        blast((0.84, y, 0.43), (1, 0, 0.05), 0.4, "fireB")
+    for i, y in enumerate(guns):
+        blast((0.84, y, 0.43), (1, 0, 0.05), 0.42, "fireB" if i % 2 else "fireA")
     rig = skeleton(hull=(None, (0, 0, 0)), flag=("hull", (0, -2.24, 0.8)), ensign=("hull", (0, 2.43, 1.2)), wake=(None, (0, 0, -DEEP)), fireA=("hull", (0, 0, -DEEP)), fireB=("hull", (0, 0, -DEEP)))
 
-    def attack(t):
-        out = {"hull": ((0, track(t, (0, 0), (0.28, -0.25), (0.42, 0.05), (1, 0)), 0), (track(t, (0, 0), (0.3, 0), (0.4, 3), (0.6, -1), (1, 0)), 0, 0))}
-        for name, start in (("fireA", 0.3), ("fireB", 0.42)):
-            if (k := between(t, start, start + 0.16)) is not None:
-                out[name] = ((0, 0, DEEP + 0.1 * k), (0, 0, 0))
-        return out
-
-    finish("ironclad", rig, lambda t: bobbing(t, 1.6, 0.7), lambda t: sailing(t, 1.0, 1.0), attack, lambda t: sinking(t, 1, 38, 1.9, 14))
+    finish("ironclad", rig, lambda t: bobbing(t, 1.6, 0.7), lambda t: sailing(t, 1.0, 1.0), broadside_attack(62), lambda t: sinking(t, 1, 38, 1.9, 14), hit=0.34)
 
 
 def warship_die(t):
