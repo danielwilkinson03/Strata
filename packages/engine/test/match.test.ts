@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   CIVS,
+  canResearch,
   createMatch,
   deserialize,
   ERAS,
@@ -45,7 +46,7 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
     expect(s.ending).not.toBeNull();
     expect(resolved).toBe(SPEEDS[speed].turns);
     // Even the fastest speed must reach every era.
-    expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBeGreaterThanOrEqual(ERAS.length - 2);
+    expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBe(ERAS.length - 1);
     expect(Object.keys(s.cities).length).toBeGreaterThan(15);
     // Also the most a single write may cost: the database refuses rows over 2 MB on some plans.
     expect(serialize(s).length).toBeLessThan(1_000_000);
@@ -100,6 +101,17 @@ describe('saved matches', () => {
     expect(viewFor(s, 0).units.length).toBeGreaterThan(0);
     for (let i = 0; i < 3; i++) endTurn(s);
     expect(s.turn).toBe(from + 3);
+  });
+
+  it('keeps research that was chosen before the technology tree changed', () => {
+    const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
+    const s = deserialize(gunzipSync(readFileSync(file)).toString());
+    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research));
+    expect(moved.length).toBeGreaterThan(0);
+    const before = moved.map((p) => ({ p, tech: p.research!, done: p.progress[p.research!] ?? 0 }));
+    endTurn(s);
+    for (const { p, tech, done } of before)
+      expect(p.techs.includes(tech) || p.progress[tech]! > done, tech).toBe(true);
   });
 
   it('refuses a match from a newer version instead of damaging it', () => {

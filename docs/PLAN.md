@@ -17,6 +17,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
+| More science than one discovery needs | The rest is kept. If it can fully pay for the cheapest technologies left, those are learned at once, so the fastest speed still reaches the last era. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 

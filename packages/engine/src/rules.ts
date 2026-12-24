@@ -31,7 +31,8 @@ export const eraOf = (techs: readonly TechId[]): number =>
 export const scaled = (cost: number, speed: SpeedId): number =>
   Math.max(1, Math.round(cost * SPEEDS[speed].cost));
 
-export const researchCost = (tech: TechId, speed: SpeedId): number => scaled(techCost(tech), speed);
+export const researchCost = (tech: TechId, speed: SpeedId): number =>
+  scaled(techCost(tech) * SPEEDS[speed].research, speed);
 
 export const canResearch = (known: readonly TechId[], tech: TechId): boolean =>
   !known.includes(tech) && techDef(tech).needs.every((n) => known.includes(n));
