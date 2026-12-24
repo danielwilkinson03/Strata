@@ -12,6 +12,7 @@ import { pactBetween } from '../diplomacy.ts';
 import { distance, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { findPath, scaled } from '../rules.ts';
+import { vowBetween } from '../standing.ts';
 import { freeGold } from '../turn/service.ts';
 import type { ActionError, Camp, GameState, ViewCamp } from '../types.ts';
 import { knownTile } from '../view.ts';
@@ -32,6 +33,12 @@ export const raiderPrice = (s: Clock, job: boolean): number => {
   return scaled(job ? 50 + 45 * era : 25 + 25 * era, s.speed);
 };
 
+/** Whether a treaty or a promise forbids a country to send anyone against another. */
+const sworn = (state: GameState, by: number, against: number): boolean =>
+  !!pactBetween(state, by, against, 'truce') ||
+  !!pactBetween(state, by, against, 'alliance') ||
+  !!vowBetween(state, by, against, 'no-war');
+
 /** Rivals this camp could be sent against, judged only by what the player knows. */
 function targetsOf(state: GameState, seat: number, at: number): number[] {
   if (isCalm(state)) return [];
@@ -47,7 +54,7 @@ function targetsOf(state: GameState, seat: number, at: number): number[] {
     if (!k || !k.city || out.has(k.city.owner) || !met.includes(k.city.owner)) return;
     const { owner } = k.city;
     if (distance(grid, at, i) > JOB_RANGE || !state.players[owner]!.alive) return;
-    if ((['truce', 'alliance'] as const).some((p) => pactBetween(state, seat, owner, p))) return;
+    if (sworn(state, seat, owner)) return;
     const byLand = () =>
       findPath({
         grid,
@@ -141,9 +148,8 @@ export function resolveBargains(state: GameState, rng: Rng): void {
   for (const d of shuffle(rng, deals)) {
     const { p, camp, against } = d;
     if (against === null) continue;
-    const bound = (['truce', 'alliance'] as const).some((k) => pactBetween(state, p.seat, against, k));
     const free = camp && !camp.job && !isPaid(camp, against, state.turn);
-    if (!free || bound || !state.players[against]!.alive || p.gold < d.gold) {
+    if (!free || sworn(state, p.seat, against) || !state.players[against]!.alive || p.gold < d.gold) {
       refuse(d);
       continue;
     }
@@ -175,9 +181,8 @@ export function endBargains(state: GameState): void {
     const { job } = camp;
     if (job) {
       const { by, against, until } = job;
-      const bound = (['truce', 'alliance'] as const).some((k) => pactBetween(state, by, against, k));
       if (until <= state.turn) endJob(state, camp, 'time');
-      else if (bound || !state.players[against]!.alive || !state.players[by]!.alive)
+      else if (sworn(state, by, against) || !state.players[against]!.alive || !state.players[by]!.alive)
         endJob(state, camp, 'early');
     }
     for (const [seat, until] of Object.entries(camp.truces ?? {})) {

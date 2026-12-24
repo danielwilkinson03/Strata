@@ -11,6 +11,7 @@ import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomInt } from '../rng.ts';
 import { cityMaxHp, isAircraft, isMilitary, makeUnit, scaled, unitsAt } from '../rules.ts';
 import { planPath } from '../turn/movement.ts';
+import { recordDeed } from '../turn/standing.ts';
 import type { Camp, City, GameState, Unit } from '../types.ts';
 import { seesUnit, visibleTo } from '../vision.ts';
 import { endBargains, JOB_RANGE, loseCamp } from './bargains.ts';
@@ -230,6 +231,7 @@ export function resolveCamps(state: GameState, rng: Rng): void {
     p.gold = Math.round((p.gold + gold) * 10) / 10;
     // Whoever these raiders were sent against finds out who paid them, if they take the camp themselves.
     const by = camp.job?.against === p.seat && p.met.includes(camp.job.by) ? { by: camp.job.by } : {};
+    if (by.by !== undefined) recordDeed(state, by.by, p.seat, 'sent-raiders');
     tell(state, p.seat, { type: 'camp-cleared', gold, at: camp.at, ...by } as never);
     loseCamp(state, camp, p.seat);
     befriendNear(state, p.seat, camp.at);

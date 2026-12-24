@@ -11,9 +11,12 @@ import {
   MOST_HIRED,
   RAIDERS,
   raiderPrice,
+  reasonsFor,
+  START_TRUST,
   seededRng,
   serialize,
   TRADE_REACH,
+  trustOf,
   UNITS,
   type Unit,
   type UnitTypeId,
@@ -179,6 +182,10 @@ describe('paying raiders to bother a rival', () => {
       state.camps[0]!.job = { by: 0, against: 1, until: 90 };
       endTurn(state);
       expect(news(state, taker, 'camp-cleared')[0]!.by).toBe(by);
+      // Being found out costs trust, and gives the victim a reason for war.
+      const reasons = reasonsFor(state, 1, 0).map((x) => x.why);
+      expect(reasons).toEqual(taker === 1 ? ['sent-raiders'] : []);
+      expect(trustOf(state, 0)).toBe(taker === 1 ? START_TRUST - 15 : START_TRUST);
       expect(news(state, 0, 'raid-over')).toMatchObject([{ seat: 1, why: 'gone' }]);
       expect(viewFor(state, 0).camps).toEqual([]);
     }
@@ -230,6 +237,10 @@ describe('paying raiders to bother a rival', () => {
     state.pacts = [{ kind: 'alliance', pair: [0, 1], since: 1 }];
     expect(act(state, 0, pay(1)).ok).toBe(false);
     state.pacts = [];
+    state.vows = [{ by: 0, to: 1, what: 'no-war', since: 50, until: 80 }];
+    expect(act(state, 0, pay(1)).ok).toBe(false);
+    state.vows = [];
+    expect(act(state, 0, pay(1)).ok).toBe(true);
     state.players[0]!.met = [2, 3, 4];
     expect(act(state, 0, pay(1)).ok).toBe(false);
   });

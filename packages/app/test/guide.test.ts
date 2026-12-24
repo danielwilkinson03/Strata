@@ -28,6 +28,7 @@ import {
   techDef,
   UNITS,
   VICTORIES,
+  VOWS,
   viewFor,
   WONDERS,
 } from '@strata/engine';
@@ -71,6 +72,7 @@ describe('the encyclopedia', () => {
       person: PEOPLE,
       treasure: TREASURES,
       pact: PACTS,
+      promise: VOWS,
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
