@@ -81,6 +81,8 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   if (t.i) m.i = t.i;
   if (t.o !== undefined) m.o = t.o;
   if (t.x) m.x = t.x;
+  if (t.dr) m.dr = t.dr;
+  if (t.rs) m.rs = t.rs;
   if (t.rd) m.rd = t.rd;
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city);

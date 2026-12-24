@@ -18,6 +18,8 @@ export interface Client {
     world: World;
     bots: Difficulty;
     wins: VictoryId[];
+    /** Whether nature strikes. */
+    disasters: boolean;
   }): Promise<Reply>;
   join(id: string, options: { name: string; civ: CivId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
