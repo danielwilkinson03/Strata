@@ -267,7 +267,7 @@ export function fastestStep(tiles: readonly ({ rd?: RoadGrade } | null | 0)[]): 
 
 export interface Line {
   held: ReadonlySet<number>;
-  /** What stopping there costs: a whole turn of movement. */
+  /** A whole turn of movement. Stopping costs whatever is left of it. */
   cost: number;
   /** The way ends in an attack, which nobody has to stop for. */
   attack: boolean;
@@ -331,7 +331,8 @@ export function findPath(q: PathQuery): number[] | null {
         return path.reverse();
       }
       const here = q.tile(at);
-      const halt = at !== q.from && q.line?.held.has(at) ? q.line.cost : 0;
+      const turn = at !== q.from && q.line?.held.has(at) ? q.line.cost : 0;
+      const halt = turn && (turn - (best[at]! % turn)) % turn;
       for (const n of neighbours(grid, at)) {
         if (stamp[n] === closed) continue;
         const tile = q.tile(n);

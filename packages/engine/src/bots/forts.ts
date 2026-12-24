@@ -29,7 +29,10 @@ export function fortAt(m: Mind, city: ViewCity): number | undefined {
   return disc(grid, city.at, REACH).find((i) => tiles[i]?.i === 'fort' && tiles[i].o === seat);
 }
 
-/** The best place for a fort between the front city and its rival, or null if there is one or no need. */
+/**
+ * The best place for a fort between the front city and its rival, or null if there is one or no need.
+ * One that a Worker had to leave half built comes first.
+ */
 function fortSite(m: Mind): number | null {
   const { view } = m;
   const { grid, tiles } = view;
@@ -37,7 +40,9 @@ function fortSite(m: Mind): number | null {
   if (!front || front.d > CLOSE) return null;
   const { city, rival } = front;
   const near = (i: number) => distance(grid, i, city.at);
-  if (tiles.some((t, i) => near(i) <= REACH && (t?.i === 'fort' || t?.w?.i === 'fort'))) return null;
+  if (fortAt(m, city) !== undefined) return null;
+  const begun = disc(grid, city.at, REACH).find((i) => tiles[i]?.w?.i === 'fort' && tiles[i].o === view.seat);
+  if (begun !== undefined) return begun;
   let best: { at: number; v: number } | null = null;
   tiles.forEach((t, at) => {
     if (!t || near(at) < 2 || near(at) > REACH || t.o !== view.seat) return;

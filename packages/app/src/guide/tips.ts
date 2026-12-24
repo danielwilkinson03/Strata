@@ -7,6 +7,7 @@ import {
   hostile,
   knowsPact,
   missingLinks,
+  terrainDef,
   tradePartners,
   UNITS,
   type View,
@@ -35,6 +36,12 @@ const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
 const cities = (m: Moment) => m.view.cities.filter((c) => c.own);
 const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
 const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
+
+/** Where trenches can be dug: on land, outside cities and forts. */
+const openGround = (view: View, at: number) => {
+  const tile = view.tiles[at];
+  return !!tile && tile.i !== 'fort' && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at);
+};
 
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
 export const TIPS: readonly Tip[] = [
@@ -167,7 +174,7 @@ export const TIPS: readonly Tip[] = [
       !!m.unit &&
       !m.unit.order &&
       digsTrenches(m.unit.type) &&
-      UNITS[m.unit.type].kind === 'military',
+      openGround(m.view, m.unit.at),
     done: (m) => mine(m).some((u) => !!u.dug),
   },
   {

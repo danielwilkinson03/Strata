@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { planTurn } from '../src/bots/index.ts';
 import { unitStrength } from '../src/combat.ts';
 import {
+  disc,
   FLANK,
+  findPath,
   flankBonus,
   type GameState,
   IN_FORT,
   IN_TRENCH,
   inTrench,
+  MOVE_PARTS,
   neighbours,
   type Order,
   parseAction,
@@ -14,6 +18,7 @@ import {
   RAIDERS,
   seededRng,
   serialize,
+  type TechId,
   TRENCH_TURNS,
   UNITS,
   type UnitTypeId,
@@ -162,6 +167,22 @@ describe('holding the line', () => {
     // Straight ahead it would stop after one step.
     expect(unit[0]!.at).not.toBe(MID + 1);
   });
+  it('does not go around where a unit would end its turn anyway', () => {
+    const { state } = arena([]);
+    const mover = { def: UNITS.warrior, techs: [] as TechId[] };
+    const way = (held: number, moves: number) =>
+      findPath({
+        grid: state.grid,
+        tile: (i) => state.tiles[i]!,
+        mover,
+        from: MID,
+        to: MID + 4,
+        line: { held: new Set([held]), cost: moves * MOVE_PARTS, attack: false },
+      })!;
+    expect(way(MID + 2, 2)).toHaveLength(4);
+    // Stopping after the first of three moves wastes two, so going around is quicker.
+    expect(way(MID + 1, 3)).not.toContain(MID + 1);
+  });
 });
 
 describe('trenches', () => {
@@ -284,5 +305,48 @@ describe('forts', () => {
     expect(wreck(1)).toEqual({ gone: true, loot: true });
     expect(wreck()).toEqual({ gone: true, loot: false });
     expect(wreck(0).gone).toBe(false);
+  });
+});
+
+describe('bots at a border', () => {
+  /** A city of the bot with a rival's nearby, and a fort between them. */
+  const border = (units: Parameters<typeof arena>[0], tile: object) => {
+    const { state } = arena(units);
+    for (const c of [city('c0', 0, MID), city('c1', 1, MID + 7)]) state.cities[c.id] = c;
+    // The bot has to know of the other city.
+    state.units.eye = { ...state.units.home0!, id: 'eye', type: 'scout', at: MID + 6 };
+    for (const i of disc(state.grid, MID, 3)) state.tiles[i]!.o = 0;
+    Object.assign(state.tiles[MID + 2]!, tile);
+    state.players[0]!.techs = ['masonry'];
+    state.bots = 'hard';
+    war(state, 0, 1);
+    syncVision(state);
+    return planTurn(viewFor(state, 0), seededRng(1), 'play');
+  };
+  it('finish a fort that a Worker had to leave', () => {
+    const plan = border(
+      [
+        { type: 'worker', owner: 0, at: MID + 2 },
+        { type: 'worker', owner: 0, at: MID - 1 },
+      ],
+      { w: { i: 'fort', left: 3 } },
+    );
+    expect(plan).toContainEqual({ type: 'order', unit: 'u0', order: { do: 'improve', what: 'fort' } });
+  });
+  it('send a healthy soldier to an empty fort, even if a hurt one is closer', () => {
+    const plan = border(
+      [
+        { type: 'warrior', owner: 0, at: MID },
+        { type: 'warrior', owner: 0, at: MID + 1, hp: 20 },
+        { type: 'warrior', owner: 0, at: MID - 1 },
+        { type: 'warrior', owner: 0, at: MID - 1 },
+        { type: 'warrior', owner: 0, at: MID - 2 },
+        { type: 'warrior', owner: 0, at: MID - 3 },
+      ],
+      { i: 'fort' },
+    );
+    const sent = plan.filter((a) => a.type === 'order' && a.order?.do === 'move' && a.order.to === MID + 2);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toMatchObject({ unit: 'u1' });
   });
 });

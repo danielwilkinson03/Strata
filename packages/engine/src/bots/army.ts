@@ -112,7 +112,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
 
   const garrison = keepFort(strike);
   for (const u of ready()) {
-    if (u.id === garrison?.u.id && u.hp >= 45) {
+    if (u.id === garrison?.u.id) {
       if (u.at === garrison.at || !m.go(u, garrison.at)) m.dig(u);
       continue;
     }
@@ -311,7 +311,10 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     if (at === null || at === undefined) return null;
     const u = closest(
       view,
-      able.filter((x) => distance(grid, x.at, at) <= 10 && (x.at === at || m.canStand(x, at))),
+      able.filter(
+        (x) =>
+          m.free(x) && x.hp >= 45 && distance(grid, x.at, at) <= 10 && (x.at === at || m.canStand(x, at)),
+      ),
       at,
     );
     return u ? { u, at } : null;
