@@ -190,6 +190,7 @@ export class MapView {
         badge.x -= 17;
         badge.y += 14;
       }
+      if (t.x) this.put(land, i, this.sprite(this.art.fallout()));
       if (!t.v) this.put(land, i, this.sprite(this.art.shadow()));
       if (t.o !== undefined) this.drawBorder(view, i, t.o);
     });
@@ -306,7 +307,9 @@ export class MapView {
       box.addChild(new Graphics().circle(13, -14, 6).fill(0xffe28a).stroke({ width: 2, color: 0x0f1820 }));
     this.put(this.layers.pieces, u.at, box);
     const index = sharing.indexOf(u);
-    if (sharing.length > 1) box.x += index === 0 ? -13 : 13;
+    // A city can hold several units, so they sit closer together the more there are.
+    const gap = Math.min(26, 60 / sharing.length);
+    if (sharing.length > 1) box.x += (index - (sharing.length - 1) / 2) * gap;
     if (inCity) box.y += 25;
   }
 

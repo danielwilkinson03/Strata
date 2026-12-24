@@ -47,9 +47,19 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'found-failed':
     case 'wonder-missed':
     case 'trade-ended':
+    case 'upgrade-failed':
+    case 'no-supply':
+    case 'lost-land':
     case 'sacked':
     case 'pillaged':
       return 'warning';
+    case 'nuke-loss':
+      return 'loss';
+    case 'nuke':
+      return e.stopped ? 'warning' : 'battle-guns';
+    case 'level':
+    case 'upgraded':
+      return 'built';
     case 'wonder-built':
       return e.seat === seat ? 'triumph' : null;
     case 'eliminated':

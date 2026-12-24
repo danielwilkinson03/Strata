@@ -145,8 +145,10 @@ describe('content', () => {
       }
   });
   it('only refers to things that exist', () => {
-    for (const u of Object.values(UNITS))
+    for (const u of Object.values(UNITS)) {
       for (const t of [u.tech, u.obsolete]) if (t) expect(TECHS).toHaveProperty(t);
+      if (u.upgrade) expect(UNITS).toHaveProperty(u.upgrade);
+    }
   });
   it('makes every technology worth something: each one before the last era leads to another', () => {
     const used = new Set<string>(Object.values(TECHS).flatMap((t) => t.needs));

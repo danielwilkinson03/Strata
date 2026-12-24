@@ -89,7 +89,8 @@ export function Game({ match, act, onLeave }: Props) {
         view.cities.some((c) => c.own && c.at === tile);
       if (!own) {
         const shoot = targets(view, mine).includes(tile);
-        void send({ type: 'order', unit: mine.id, order: { do: shoot ? 'shoot' : 'move', to: tile } });
+        const how = !shoot ? 'move' : UNITS[mine.type].nuke ? 'nuke' : 'shoot';
+        void send({ type: 'order', unit: mine.id, order: { do: how, to: tile } });
         return;
       }
     }
