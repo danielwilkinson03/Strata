@@ -477,7 +477,7 @@ def modern_tank():
     flames(m, "flash", 0.62)
     blast(m, 0.8)
     save("units/modern-tank", m.rig, tank_clips(m, (0, -2.8, 1.24), ((-0.4, 0.5, 0.02), (-8, -14, -34)), pitch * 7, 0.26, 4),
-         texture=896, limit=4800, info={"count": 2, "hit": 0.34, "space": 2.35})
+         texture=832, limit=4700, info={"count": 2, "hit": 0.34, "space": 2.35})
 
 
 def robotic_tank():
@@ -533,7 +533,7 @@ def robotic_tank():
         tube([at, at + V((math.cos(a) * 0.45, -0.25, math.sin(a) * 0.45))], [0.09, 0.004], light("#54d8ff"), "flash", 4)
     blast(m, 0.75)
     save("units/robotic-tank", m.rig, tank_clips(m, (0, -2.34, 1.42), ((0.35, 0.5, -0.12), (6, 16, 44)), pitch * 7, 0.2, 5),
-         texture=896, limit=4650, info={"count": 2, "hit": 0.34, "space": 2.4})
+         texture=800, limit=4500, info={"count": 2, "hit": 0.34, "space": 2.4})
 
 
 # ---- Launchers ----
