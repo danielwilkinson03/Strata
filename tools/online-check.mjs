@@ -184,9 +184,17 @@ try {
 
   // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
   await closeMatch(ann);
+  // Every answer after the first is slow. One that arrives late must not cancel what Ann is doing.
+  let answers = 0;
+  await ann.route('**/api/people?*', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (answers++) await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
   await ann.getByRole('button', { name: 'Friends list' }).tap();
   await ann.getByText('Ben').first().waitFor();
   await ann.getByRole('button', { name: 'Remove', exact: true }).tap();
+  await ann.waitForTimeout(1000);
   await ann.screenshot({ path: path('shots/16-friends.png') });
   await ann.getByRole('button', { name: 'Remove Ben' }).tap();
   await ann.getByRole('button', { name: 'Let back in' }).waitFor();
