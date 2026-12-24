@@ -19,9 +19,9 @@ type Skilled = { type: UnitTypeId; perks: readonly PerkId[] };
 export type AnyUnit = Unit | ViewUnit;
 
 /** Everything a unit is trained in: what its kind always knows, and what it has learned. */
-const perksOf = (u: Skilled): readonly PerkId[] => {
+export const perksOf = (u: Skilled): readonly PerkId[] => {
   const { knows } = UNITS[u.type];
-  return knows ? [...knows, ...u.perks] : u.perks;
+  return knows ? [...new Set([...knows, ...u.perks])] : u.perks;
 };
 const multiply = (u: Skilled, key: 'attack' | 'defend' | 'cover' | 'city' | 'air'): number =>
   perksOf(u).reduce((total, p) => total * ((PERKS[p] as PerkDef)[key] ?? 1), 1);

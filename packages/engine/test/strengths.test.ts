@@ -6,12 +6,16 @@ import {
   CIV_IDS,
   type CivId,
   canMake,
+  createMatch,
   cultureNeeded,
   type GameState,
   type Item,
   type Order,
+  perksOf,
   plainBuilding,
   previewFight,
+  seededRng,
+  TECH_IDS,
   tradePartners,
   UNIT_IDS,
   UNITS,
@@ -22,7 +26,7 @@ import {
 import { tileYields } from '../src/rules.ts';
 import { captureCity } from '../src/turn/capture.ts';
 import { cityReport, upkeep } from '../src/turn/economy.ts';
-import { perkChoices } from '../src/turn/service.ts';
+import { perkChoices, resolveUpgrades } from '../src/turn/service.ts';
 import { syncVision } from '../src/vision.ts';
 import { landSoldiers } from '../src/world/raiders.ts';
 import { act, arena, city, endTurn, war } from './helpers.ts';
@@ -288,5 +292,53 @@ describe('abilities', () => {
     expect(choices).not.toContain('assault');
     expect(choices).toContain('shock');
     expect(perkChoices({ type: 'knight', xp: 10, perks: [] })).not.toContain('shock');
+  });
+
+  it('are not lost or counted twice when an older unit upgrades into one', () => {
+    const { state, ann, unit } = realm('japan', [{ type: 'horseman', owner: 0, at: 1000 }]);
+    ann.gold = 9999;
+    ann.techs = [...TECH_IDS];
+    const u = unit[0]!;
+    u.xp = 10;
+    u.perks = ['assault'];
+    // As a match from before countries had units of their own would have saved it.
+    u.order = { do: 'upgrade', into: 'knight' };
+    resolveUpgrades(state);
+    expect(u.type).toBe('samurai');
+    expect(u.perks).toEqual([]);
+    expect(perkChoices(u).length).toBeGreaterThan(0);
+    expect(perksOf({ type: 'samurai', perks: ['assault'] })).toEqual(['assault']);
+  });
+
+  it('count from the very first turn', () => {
+    const state = createMatch(
+      { speed: 'standard', seats: [{ kind: 'human', name: 'Ann', civ: 'inca' }] },
+      seededRng(3),
+    );
+    const mine = Object.values(state.units).filter((u) => u.owner === 0);
+    expect(mine.map((u) => u.type)).toContain('chasqui');
+    expect(mine.map((u) => u.type)).not.toContain('scout');
+  });
+
+  it('allow for a border on the way in the fight preview', () => {
+    const { state } = arena([
+      { type: 'horseman', owner: 0, at: 1000 },
+      { type: 'warrior', owner: 1, at: 1002 },
+    ]);
+    war(state, 0, 1);
+    const expected = (civ: CivId, owned: number[]) => {
+      state.players[0]!.civ = civ;
+      for (const i of [999, 1000, 1001]) delete state.tiles[i]!.o;
+      for (const i of owned) state.tiles[i]!.o = 0;
+      syncVision(state);
+      const view = viewFor(state, 0);
+      return previewFight(view, view.units.find((u) => u.id === 'u0')!, 1002)!.dealt;
+    };
+    const plain = expected('egypt', []);
+    for (const owned of [[], [1000], [1001]]) {
+      const [least, most] = expected('ethiopia', owned);
+      expect(least).toBe(plain[0]);
+      expect(most).toBeGreaterThan(plain[1]);
+    }
   });
 });

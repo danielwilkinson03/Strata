@@ -1,7 +1,7 @@
 /** A soldier's career: pillaging, promotions and upgrades. */
 import { tell } from '../combat.ts';
 import { levelOf, PERK_IDS, PERKS, type PerkId } from '../content/perks.ts';
-import { UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
+import { UNITS, type UnitTypeId, unitFor, upgradesOf } from '../content/units.ts';
 import { atWar, isMilitary, MAX_HP, scaled } from '../rules.ts';
 import { type Supply, supplyOf } from '../supply.ts';
 import type { GameState, Player, Unit, View, ViewUnit } from '../types.ts';
@@ -99,10 +99,12 @@ export function upgradeOffer(
 export function resolveUpgrades(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (u.order?.do !== 'upgrade') continue;
-    const to = u.order.into;
+    const { into } = u.order;
     u.order = null;
     const p = state.players[u.owner];
     if (!p) continue;
+    // An order from before countries had units of their own names the ordinary one.
+    const to = unitFor(p.civ, into);
     const facts = {
       civ: p.civ,
       techs: p.techs,
@@ -117,7 +119,10 @@ export function resolveUpgrades(state: GameState): void {
     p.gold = Math.round((p.gold - cost) * 10) / 10;
     tell(state, u.owner, { type: 'upgraded', from: u.type, to, at: u.at } as never);
     // What a unit learned stays with it, as long as it still makes sense in its new role.
-    u.perks = u.perks.filter((id) => PERKS[id].roles.includes(UNITS[to].role));
+    // What its new kind always knows need not be learned, so that promotion can be chosen again.
+    u.perks = u.perks.filter(
+      (id) => PERKS[id].roles.includes(UNITS[to].role) && !UNITS[to].knows?.includes(id),
+    );
     u.type = to;
   }
 }

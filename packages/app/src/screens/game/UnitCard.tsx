@@ -7,6 +7,7 @@ import {
   movesOf,
   ownerLook,
   PERKS,
+  perksOf,
   rangeOf,
   terrainDef,
   UNITS,
@@ -69,7 +70,7 @@ export function RivalUnitCard(props: {
   onClose: () => void;
 }) {
   const { view, unit } = props;
-  const skills = [...(UNITS[unit.type].knows ?? []), ...unit.perks];
+  const skills = perksOf(unit);
   return (
     <section className="card">
       <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />

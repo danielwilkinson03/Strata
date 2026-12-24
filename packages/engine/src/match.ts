@@ -6,7 +6,7 @@ import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
-import type { UnitTypeId } from './content/units.ts';
+import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
 import { neighbours } from './hex.ts';
 import { generateMap } from './mapgen.ts';
@@ -110,7 +110,12 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
       return !t.water && !t.impassable;
     });
     START_UNITS.forEach((type, n) => {
-      const u = makeUnit(rng, type, seat, n === 0 ? start : (near[n - 1] ?? start));
+      const u = makeUnit(
+        rng,
+        unitFor(state.players[seat]!.civ, type),
+        seat,
+        n === 0 ? start : (near[n - 1] ?? start),
+      );
       state.units[u.id] = u;
     });
   });

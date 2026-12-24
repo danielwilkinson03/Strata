@@ -95,7 +95,12 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const scene = sceneOf(view, u);
   const role = target.unit && UNITS[target.unit.type].role;
   const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
-  const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city') * river;
+  const strength = (home: boolean) =>
+    powerOf(u, { ...scene, home }, shooting ? 'shoot' : 'attack', role ?? 'city') * river;
+  // From further away it fights from the last tile on its way there, which may be on either side of a border.
+  const walks = !shooting && def.domain !== 'air' && distance(view.grid, u.at, at) > 1;
+  const least = strength(scene.home && !walks);
+  const most = strength(scene.home || walks);
   const stance: Stance = shooting ? 'defend-shot' : 'defend';
   let [weak, strong] = target.city ? cityPower(view, target.city) : [0, 0];
   if (target.unit) {
@@ -106,10 +111,10 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   }
   const share = shooting && target.city ? SHOT_AT_CITY : 1;
   const dealt: [number, number] = [
-    Math.round(damageAt(power, strong, 0) * share),
-    Math.round(damageAt(power, weak, 1) * share),
+    Math.round(damageAt(least, strong, 0) * share),
+    Math.round(damageAt(most, weak, 1) * share),
   ];
-  const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, power, 0), damageAt(strong, power, 1)];
+  const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, most, 0), damageAt(strong, least, 1)];
   if (def.domain === 'air') taken[1] = airRisk(view, u, at, enemies ?? enemiesOf(view));
   const hp = target.city?.hp ?? target.unit!.hp;
   return { target, dealt, taken, wins: dealt[0] >= hp, captures: false, risky: taken[1] >= u.hp };

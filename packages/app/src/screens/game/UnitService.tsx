@@ -6,6 +6,7 @@ import {
   levelOf,
   PERKS,
   perkChoices,
+  perksOf,
   previewFight,
   resourceDef,
   UNITS,
@@ -67,7 +68,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
   const [choosing, setChoosing] = useState(false);
   const def = UNITS[unit.type];
   if (def.kind !== 'military') return null;
-  const skills = [...(def.knows ?? []), ...unit.perks];
+  const skills = perksOf(unit);
   const xp = unit.xp ?? 0;
   const next = LEVELS[levelOf(xp)];
   const choices = perkChoices({ type: unit.type, xp, perks: unit.perks });

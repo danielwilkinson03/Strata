@@ -18,8 +18,8 @@ const stateOf = (view: View, tech: TechId): State =>
         ? 'open'
         : 'later';
 
-const unlockText = (book: Book, tech: TechId): string => {
-  const names = unlockedBy(tech).map((id) => book.get(id)?.name);
+const unlockText = (view: View, book: Book, tech: TechId): string => {
+  const names = unlockedBy(tech, view.players[view.seat]!.civ).map((id) => book.get(id)?.name);
   return names.length ? `Unlocks ${names.join(', ')}` : 'Leads to later discoveries';
 };
 
@@ -70,7 +70,7 @@ export function Research({
                 <span>
                   {ERAS[TECHS[c.tech].era]!.name} · {studyTime(view, c.cost, you.progress[c.tech] ?? 0)}
                 </span>
-                <em>{unlockText(book, c.tech)}</em>
+                <em>{unlockText(view, book, c.tech)}</em>
               </button>
               <button
                 type="button"

@@ -8,12 +8,14 @@ import {
   AGES,
   ALLY,
   BELIEFS,
+  BUILDING_IDS,
   BUILDINGS,
   BUY_RATE,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
+  type CivId,
   COLLECTION,
   DIFFICULTIES,
   DIG_TECH,
@@ -28,8 +30,10 @@ import {
   HILL_YIELDS,
   HOST_GOLD,
   IMPROVEMENTS,
+  isBuildingOf,
   isSeat,
   isTown,
+  isUnitOf,
   itemCost,
   LEADERS,
   MANNERS,
@@ -69,6 +73,7 @@ import {
   techDef,
   terrainDef,
   truceTurns,
+  UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
   VICTORIES,
@@ -505,8 +510,21 @@ const builds = [
     later: undefined,
   })),
 ];
-/** Everything a technology makes possible. */
-export const unlockedBy = (id: string): EntryId[] => builds.filter((b) => b.tech === id).map((b) => b.id);
+/** Units and buildings that belong to one country, and what that country cannot make because of them. */
+const barred = (civ: CivId): Set<EntryId> =>
+  new Set([
+    ...UNIT_IDS.filter((u) => !isUnitOf(civ, u)).map((u) => `unit:${u}` as const),
+    ...BUILDING_IDS.filter((b) => !isBuildingOf(civ, b)).map((b) => `building:${b}` as const),
+  ]);
+const NATIONAL = new Set<EntryId>([
+  ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
+]);
+/** Everything a technology makes possible, for one country or for all of them. */
+export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+  const out = civ && barred(civ);
+  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+}
 
 export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
   const entries: Entry[] = [];
@@ -526,7 +544,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Cost', `${researchCost(id, speed)} science`],
       ],
       links: some([
-        ['Unlocks', unlockedBy(id)],
+        ['Unlocks', unlockedBy(id).filter((x) => !NATIONAL.has(x))],
+        ['Unlocks for one country', unlockedBy(id).filter((x) => NATIONAL.has(x))],
         [
           'Improves',
           builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
