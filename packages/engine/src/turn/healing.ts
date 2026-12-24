@@ -1,4 +1,5 @@
 import { distance } from '../hex.ts';
+import { lawOn } from '../laws.ts';
 import { cityMaxHp, isAircraft, MAX_HP } from '../rules.ts';
 import { hasPerk, healingOf, medicOf } from '../strength.ts';
 import type { GameState } from '../types.ts';
@@ -28,11 +29,12 @@ export function resolveHealing(
     );
     u.hp = Math.min(MAX_HP, u.hp + rate + helped);
   }
+  const help = lawOn(state, 'relief') ? 2 : 1;
   for (const c of Object.values(state.cities)) {
     const max = cityMaxHp(state, c);
     // Changing policies or government can take away what made a city stronger.
     c.hp = Math.min(max, c.hp);
     if (c.hp >= max || isBesieged(state, c)) continue;
-    c.hp = Math.min(max, c.hp + (c.hp < (walls.get(c.id) ?? 0) ? 5 : 12));
+    c.hp = Math.min(max, c.hp + (c.hp < (walls.get(c.id) ?? 0) ? 5 : 12) * help);
   }
 }

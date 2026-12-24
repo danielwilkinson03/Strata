@@ -16,6 +16,7 @@ import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
+import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
@@ -81,8 +82,10 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolvePromotions(state);
 
   resolveTowns(state, rng);
-  const elected = resolveCouncil(state);
+  // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
+  const elected = resolveCouncil(state);
+  resolveLaws(state, rng);
   resolveDiplomacy(state);
   endClosedRoutes(state);
   syncVision(state);

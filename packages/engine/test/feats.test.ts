@@ -356,7 +356,7 @@ describe('fairness of feats and goals', () => {
 
 describe('matches that began before feats existed', () => {
   it('get head starts and goals from the next turn on', () => {
-    const file = new URL('./fixtures/match-v12.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v13.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     for (const p of s.players) {
       expect(p.feats).toEqual({ tally: {}, starts: {}, waiting: [], stage: -1, offer: [], aim: null });

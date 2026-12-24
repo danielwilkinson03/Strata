@@ -22,6 +22,7 @@ import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './co
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
+import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
 import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
@@ -133,6 +134,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
   if (unit) {
     const def = UNITS[unit];
+    if (def.nuke && lawOn(state, 'no-nukes')) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
     if (def.domain === 'sea' && !coastal()) return false;
