@@ -37,7 +37,7 @@ export function More({
         to({ at: 'book' }),
       )}
       {row('settings', 'Settings', 'Text size, contrast, tips', to({ at: 'settings' }))}
-      {row('leave', 'Leave match', 'Your progress is saved. Come back any time', onLeave)}
+      {row('leave', 'Close match', 'Your progress is saved. Come back any time', onLeave)}
     </Sheet>
   );
 }

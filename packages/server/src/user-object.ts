@@ -12,9 +12,14 @@ export class UserObject extends DurableObject<Env> {
     this.ctx.storage.sql.exec('INSERT OR IGNORE INTO matches VALUES (?, ?)', id, Date.now());
   }
 
-  matches(): string[] {
+  removeMatch(id: string): void {
+    this.ctx.storage.sql.exec('DELETE FROM matches WHERE id = ?', id);
+  }
+
+  /** The newest first. Every match counts when someone is removed, but the app only shows the latest. */
+  matches(limit = 50): string[] {
     return this.ctx.storage.sql
-      .exec<{ id: string }>('SELECT id FROM matches ORDER BY joined DESC LIMIT 50')
+      .exec<{ id: string }>('SELECT id FROM matches ORDER BY joined DESC LIMIT ?', limit)
       .toArray()
       .map((r) => r.id);
   }

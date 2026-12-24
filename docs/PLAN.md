@@ -16,6 +16,8 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Two archers shoot each other | Both shots land, even if both units are lost. |
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
+| A player leaves a running match | A bot plays for them from that turn on, so nobody waits 12 hours for them. They can come back from the next turn. If everyone leaves, the match waits. |
+| Who may play online | Anyone who joins a match with its code is added to the friends list. Only Daniel can see the list or remove someone. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
@@ -24,13 +26,16 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 
 Rules engine, four speeds, bots, saved matches, server, first playable app, Android build and automatic checks.
 
+## Done: piece 1, going online
+
+Google sign-in, a friends list, automatic server deployment, create, join and lobby screens, reconnecting, and leaving a match.
+
 ## Wave 1: can all start now, side by side
 
 Each piece mostly owns its own files, so they rarely collide.
 
 | # | Piece | What it delivers | Mostly touches |
 | --- | --- | --- | --- |
-| 1 | Going online | Google sign-in, an invited-friends list, automatic server deployment, create and join screens for online matches, reconnecting | `packages/server`, `packages/app/src/online` |
 | 2 | History and technology | The full technology tree, more countries and leaders, era stories, with a source for every fact | `engine/src/content/techs.ts`, `civs.ts`, `eras.ts` |
 | 3 | Cities and wonders | Real landmarks as wonders, more buildings, specialists, buying with gold, happiness, trade routes | `content/buildings.ts`, new `content/wonders.ts`, `turn/economy.ts` |
 | 4 | Units and combat | Upgrades, experience, sieges, air and naval combat, nuclear weapons, strategic resource needs, combat preview | `content/units.ts`, `combat.ts`, `turn/movement.ts`, `turn/ranged.ts` |
