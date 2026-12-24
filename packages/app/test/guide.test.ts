@@ -4,6 +4,7 @@ import {
   BUILDINGS,
   CIVS,
   createMatch,
+  DISASTER_KINDS,
   DISASTERS,
   ERAS,
   firstStep,
@@ -237,6 +238,19 @@ describe('small things', () => {
     expect(left).toContain('World Council');
     expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
+  });
+  it('has news for every disaster, before and after it strikes', () => {
+    const view = viewFor(newMatch(), 0);
+    for (const kind of DISASTER_KINDS) {
+      const coming = newsFor({ turn: 1, type: 'disaster-coming', kind, at: 5, strikes: 2 }, view)!;
+      expect(coming).toMatchObject({ tone: 'bad', at: 5 });
+      expect(coming.text).toMatch(/expected when turn 2 ends/);
+      const text = (hurt: number, land: number, soil: number, cities: string[]) =>
+        newsFor({ turn: 1, type: 'disaster', kind, at: 5, tiles: [5], hurt, land, soil, cities }, view)!;
+      expect(text(0, 0, 0, []).text).toMatch(/you lost nothing\.$/);
+      expect(text(1, 2, 0, ['Rome']).text).toMatch(/Rome suffered, 1 of your units was hurt and 2 /);
+      expect(text(0, 0, 3, [])).toMatchObject({ tone: 'good' });
+    }
   });
   it('has news for everything that can happen between countries', () => {
     const seat = 1;
