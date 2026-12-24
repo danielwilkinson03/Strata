@@ -49,9 +49,9 @@ One language and one set of rules everywhere means the server, the bots and the 
 Everything is in `packages/app/src/map`, and works only from the view the player was sent.
 
 - `land.ts`: the graphics chip paints pictures of the world (height, soil, sight) from the tiles, and again only where tiles changed. Each frame drapes a grid over them.
-- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands.
+- `models.ts`: loads the Blender models, and draws all copies of one at once. Any `.glb` in `models` is found by itself. `scenery.ts` decides what stands on a tile or in a city, and `formation.ts` how a unit stands. Late in a match there are more models than a phone can hold, so past 500 MB of graphics memory those off screen the longest are let go, and load again when needed.
 - `playback.ts`: compares the last view with the new one and works out what to show. The phone keeps both for "Watch again", so it never holds more than the player was sent.
-- `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. It lowers the sharpness by itself when frames come too slowly, draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
+- `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
@@ -85,13 +85,13 @@ Both sides are built with `rules-version.mjs`, a code that changes whenever `pac
 | `CLOUDFLARE_API_TOKEN` | Updating the server |
 | `FIREBASE_SERVICE_ACCOUNT` | Google sign-in settings, sending notifications, and filing backups |
 | `OWNER_EMAIL` | Who runs the group |
-| `TEST_SIGNING_KEY` | Signing the Android app. Google sign-in only works in apps signed with it. The key that locks the backups is also made from it. |
+| `TEST_SIGNING_KEY` | Signing the Android app, for good: it is valid until 2065. The name is from when it was only for test builds. Never replace it. Android would refuse to install the new app over the old one, and removing the old one deletes the practice match on that phone. Google sign-in only works in apps signed with it. The key that locks the backups is also made from it. |
 
 ## Practice matches
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
 
 ## Saved matches
-The whole match is one JSON text of about 170 KB with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
+The whole match is one JSON text of about 170 KB, and at most about 420 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
 The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
 
@@ -114,5 +114,7 @@ GitHub stops daily workflows after 60 days without a change to the repository. B
 Text size, tips already read and the turn last seen are kept by `packages/app/src/ui/storage.ts`. Losing them must be harmless, so never put match progress there.
 
 ## Limits of the free plan
+- The day's allowance is shared by all matches, so one player can send at most 2,000 accepted actions in a turn, and a refused one writes nothing to the match. Nobody plays anywhere near that. It stops an altered or broken app from holding up everyone else.
+- Late in the largest match, the saved match is about 420 KB (the database allows 2 MB) and its backup about 60 KB (Firestore allows 1 MB).
 - Measured on Cloudflare on 2026-12-24 with a 150-turn Quick match of five Hard bots: every turn finished and nothing was cut off. Ending a turn took up to 0.23 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.21 seconds for a typical new turn and 0.48 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

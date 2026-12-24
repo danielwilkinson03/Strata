@@ -37,9 +37,9 @@ const FPS = 30;
  * Graphics memory the models may take up, in bytes. Late in a match a player can scroll past more than a hundred
  * kinds, about 1.7 GB in all, and a phone closes an app that keeps them. Whatever is on screen always stays.
  */
-const ROOM = 350e6;
+const ROOM = 500e6;
 /** A model that was drawn this recently, in milliseconds, is probably needed again at once. */
-const FRESH = 8000;
+const FRESH = 1500;
 export interface Clip {
   first: number;
   frames: number;
@@ -213,6 +213,8 @@ export class Crowd {
     shared: Land['shared'],
   ) {
     this.bytes = this.textures.reduce((sum, t) => sum + sizeOf(t), 0);
+    // Once the graphics chip has a picture, the unpacked one is only in the way. It is as big again.
+    for (const t of this.textures) t.onUpdate = () => letGo(t);
     const g = new InstancedBufferGeometry();
     g.index = model.geometry.index;
     for (const [k, v] of Object.entries(model.geometry.attributes)) g.setAttribute(k, v);
@@ -332,10 +334,14 @@ export class Crowd {
     this.mesh.customDepthMaterial?.dispose();
     for (const t of this.textures) {
       t.dispose();
-      // The unpacked picture is as big again, and waits a long time to be cleared away by itself.
-      if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
+      letGo(t);
     }
   }
+}
+
+/** Hands back the memory of an unpacked picture. Without this it waits a long time to be cleared away. */
+function letGo(t: Texture): void {
+  if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close();
 }
 
 /** Graphics memory a picture takes, in bytes. Its smaller copies for use from afar add a third. */
@@ -383,7 +389,6 @@ export class Library {
         crowd.used = performance.now();
         this.crowds.set(name, crowd);
         this.add(crowd.mesh);
-        this.tidy();
       })
       // A picture that will not load must never stop the game. It stays undrawn, and its flag still shows.
       .catch((error) => console.warn(`Model ${name} did not load`, error))
@@ -399,12 +404,15 @@ export class Library {
     for (const [name, crowd] of this.crowds)
       if (crowd !== 'loading' && inGroup(name) && !copies.has(name) && crowd.mesh.visible) crowd.set([]);
     for (const [name, list] of copies) this.get(name)?.set(list);
+    this.tidy();
   }
 
   /** Makes room by letting go of what has been off screen the longest. It loads again when it is needed. */
   private tidy(): void {
+    let bytes = 0;
+    for (const c of this.crowds.values()) if (c !== 'loading') bytes += c.bytes;
+    if (bytes <= ROOM) return;
     const loaded = [...this.crowds].flatMap(([name, c]) => (c === 'loading' ? [] : [{ name, crowd: c }]));
-    let bytes = loaded.reduce((sum, { crowd }) => sum + crowd.bytes, 0);
     const old = performance.now() - FRESH;
     for (const { name, crowd } of loaded.sort((a, b) => a.crowd.used - b.crowd.used)) {
       if (bytes <= ROOM) return;
@@ -415,9 +423,17 @@ export class Library {
     }
   }
 
+  /** Loads everything afresh, after the phone threw away the graphics memory. */
+  forget(): void {
+    for (const [name, c] of this.crowds)
+      if (c !== 'loading') {
+        c.destroy();
+        this.crowds.delete(name);
+      }
+  }
+
   destroy(): void {
     this.gone = true;
-    for (const c of this.crowds.values()) if (c !== 'loading') c.destroy();
-    this.crowds.clear();
+    this.forget();
   }
 }

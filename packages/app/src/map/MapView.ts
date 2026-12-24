@@ -105,6 +105,8 @@ const domainOf = (type: UnitTypeId): string => UNITS[type].domain ?? 'land';
 const sessionSeen = new Map<string, number>();
 /** How sharp this phone can draw smoothly, learned while playing. */
 let sharpness: number | null = null;
+/** Whether this phone also needs fewer trees, because less sharpness alone did not make it smooth. */
+let lean = false;
 
 /** Draws the map, handles panning, pinching and tapping, and plays back each turn. It never changes the match. */
 export class MapView {
@@ -205,6 +207,8 @@ export class MapView {
     // Phones may throw away graphics memory while the app is in the background, so it is painted again.
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.land.forget();
+      this.library.forget();
+      this.drawnFrom = null;
       if (this.view) this.land.paint(this.view);
       this.scene.environment = skyLight(r);
       this.wake();
@@ -885,10 +889,15 @@ export class MapView {
     const { triangles } = this.renderer.info.render;
     const share = this.sharp / Math.min(window.devicePixelRatio, 3);
     this.onSpeed?.(
-      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes`,
+      `${Math.round(1000 / typical)} frames a second · sharpness ${Math.round(share * 100)}% · ${Math.round(triangles / 1000)}k shapes${lean ? ' · fewer trees' : ''}`,
     );
     this.steady++;
     if (typical > 21) {
+      // Sharpness is not everything: a phone can also be held up by how many things there are.
+      if (this.sharp < this.finest * 0.75 && !lean) {
+        lean = true;
+        this.drawnFrom = null;
+      }
       this.tooSharp = this.sharp;
       this.wanted = Math.max(Math.min(0.8, this.finest), this.sharp * 0.84);
       this.steady = 0;
@@ -998,7 +1007,7 @@ export class MapView {
     const top = Math.max(0, Math.floor((w.top - MARGIN) / ROW_H) - 1);
     const bottom = Math.min(height - 1, Math.ceil((w.bottom + MARGIN * 1.6) / ROW_H) + 1);
     const columns = Math.min(width, half * 2 + 1);
-    const far = camera.zoom < 0.62;
+    const far = camera.zoom < 0.62 || lean;
     for (let row = top; row <= bottom; row++)
       for (let k = 0; k < columns; k++) {
         const i = row * width + ((((middle - half + k) % width) + width) % width);

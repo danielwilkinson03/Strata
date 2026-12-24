@@ -1,0 +1,144 @@
+/** Plays the part of altered apps: thousands of made-up requests, late in a match, when there is most to find out. */
+import { describe, expect, it } from 'vitest';
+import {
+  type Action,
+  BELIEFS,
+  BUILDINGS,
+  deserialize,
+  disc,
+  type GameState,
+  GOVERNMENTS,
+  IMPROVEMENTS,
+  PERKS,
+  POLICIES,
+  parseAction,
+  RESOURCES,
+  type Rng,
+  randomInt,
+  seededRng,
+  serialize,
+  TECHS,
+  TREASURES,
+  UNITS,
+  viewFor,
+  WONDERS,
+} from '../src/index.ts';
+import { act, newMatch, playTo } from './helpers.ts';
+
+/** A request a player could send, aimed at real things in the match, including ones they cannot know about. */
+function guess(s: GameState, seat: number, rng: Rng): Action | null {
+  const pick = <T>(from: readonly T[]): T | undefined => from[randomInt(rng, from.length)];
+  const key = (table: object) => pick(Object.keys(table));
+  const maybe = <T>(value: T) => (randomInt(rng, 4) ? value : null);
+  const cities = Object.values(s.cities);
+  const units = Object.values(s.units).filter((u) => u.owner === seat);
+  const p = s.players[seat]!;
+  const city = pick(cities.filter((c) => c.owner === seat))?.id;
+  const anyCity = pick(cities)?.id;
+  const unit = pick(units);
+  const near = pick(disc(s.grid, unit?.at ?? 0, 4));
+  const rival = randomInt(rng, 5);
+  const on = randomInt(rng, 4) > 0;
+  const order = (o: object) => ({ type: 'order', unit: unit?.id, order: o });
+  const terms = (treasures: unknown[]) => ({
+    gold: randomInt(rng, 40),
+    income: randomInt(rng, 3),
+    resources: on ? [] : [key(RESOURCES)],
+    treasures,
+  });
+  const item = pick([`unit:${key(UNITS)}`, `building:${key(BUILDINGS)}`, `wonder:${key(WONDERS)}`]);
+  return parseAction(
+    pick([
+      { type: 'research', tech: key(TECHS) },
+      { type: 'produce', city, item: maybe(item) },
+      { type: 'buy', city, on },
+      { type: 'trade', city, to: maybe(anyCity) },
+      { type: 'specialists', city, jobs: { scientist: randomInt(rng, 3) } },
+      order({ do: 'move', to: near }),
+      order({ do: 'move', to: randomInt(rng, s.tiles.length) }),
+      order({ do: pick(['shoot', 'nuke']), to: near }),
+      order({ do: 'improve', what: key(IMPROVEMENTS) }),
+      order({ do: 'upgrade', into: key(UNITS) }),
+      order({ do: pick(['found', 'dig', 'pillage', 'patrol', 'disband']) }),
+      { type: 'promote', unit: unit?.id, perk: key(PERKS) },
+      { type: pick(['declare-war', 'offer-peace']), seat: pick([rival, ...s.towns.map((t) => t.owner)]), on },
+      { type: 'gift', town: pick(s.towns)?.owner, gold: randomInt(rng, 80) },
+      {
+        type: 'propose',
+        seat: rival,
+        deal: { give: terms(on ? [] : [key(TREASURES)]), take: terms([]), pacts: [] },
+      },
+      { type: 'accept', seat: rival, on },
+      { type: 'vote', seat: rival },
+      {
+        type: 'spy',
+        spy: pick(p.spies)?.id,
+        to: { city: anyCity, mission: pick(['watch', 'gold', 'plans']) },
+      },
+      { type: 'government', government: key(GOVERNMENTS) },
+      { type: 'learn-policy', policy: key(POLICIES) },
+      { type: 'belief', belief: key(BELIEFS) },
+      { type: 'person', person: pick(p.society.guests)?.id, use: { do: 'settle', city } },
+      { type: 'display', treasure: key(s.treasures), city: maybe(city) },
+    ]),
+  );
+}
+
+/** Changes everything the player has no way of knowing about. */
+function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
+  const view = viewFor(s, seat);
+  const shown = new Set(view.units.map((u) => u.id));
+  const known = new Set(view.cities.map((c) => c.id));
+  for (const u of Object.values(s.units)) {
+    if (shown.has(u.id)) continue;
+    if (randomInt(rng, 2)) delete s.units[u.id];
+    else u.hp = 1 + randomInt(rng, 99);
+  }
+  for (const p of s.players)
+    if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {} });
+  for (const c of Object.values(s.cities))
+    if (!known.has(c.id)) Object.assign(c, { making: null, stock: {} });
+  s.tiles.forEach((t, i) => {
+    // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
+    if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';
+  });
+  s.sites = s.sites?.filter((x) => view.tiles[x.at]?.v) ?? null;
+}
+
+describe('an altered app', () => {
+  it.each([45, 82])('learns nothing on turn %i by watching or by trying things', (turn) => {
+    const s = newMatch(5, 1, 'blitz');
+    playTo(s, turn, 1);
+    expect(s.turn).toBe(turn);
+    const saved = serialize(s);
+    const before = JSON.stringify(viewFor(s, 0));
+    const rng = seededRng(turn);
+
+    let accepted = 0;
+    for (const seat of [1, 2, 3, 4])
+      for (let n = 0; n < 500; n++) {
+        const request = guess(s, seat, rng);
+        if (!request) continue;
+        const was = n % 25 ? null : serialize(s);
+        if (act(s, seat, request).ok) accepted++;
+        else if (was) expect(serialize(s)).toBe(was);
+        expect(s.players[seat]!.gold).toBeGreaterThanOrEqual(0);
+      }
+    expect(accepted).toBeGreaterThan(300);
+    expect(JSON.stringify(viewFor(s, 0))).toBe(before);
+
+    // The same requests must get the same answers, whatever is going on out of sight.
+    shuffleHidden(s, 0, rng);
+    const changed = serialize(s);
+    let [real, other] = [deserialize(saved), deserialize(changed)];
+    let answered = 0;
+    for (let n = 0; n < 900; n++) {
+      if (n % 60 === 0) [real, other] = [deserialize(saved), deserialize(changed)];
+      const request = guess(real, 0, rng);
+      if (!request) continue;
+      answered++;
+      expect({ request, answer: act(other, 0, request) }).toEqual({ request, answer: act(real, 0, request) });
+    }
+    expect(answered).toBeGreaterThan(500);
+  });
+});
