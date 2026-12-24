@@ -4,8 +4,10 @@ import type { MatchUpdate, Update } from '@strata/match';
 import { exportPKCS8, generateKeyPair } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminToken, backupKey, labelFor, openKeys, seal, unseal } from '../src/backup-key.ts';
-import { keep, type Status } from '../src/backup-object.ts';
+import { BackupObject, keep, type Status } from '../src/backup-object.ts';
 import type { Env } from '../src/env.ts';
+import { MatchObject } from '../src/match-object.ts';
+import { PeopleObject } from '../src/people-object.ts';
 
 const bindings = env as unknown as Env;
 const KEY = await backupKey('test signing key');
@@ -57,8 +59,37 @@ class FakeGoogle {
   }
 }
 
+/** Changes reported to the keeper of backups, which happens just after the player gets an answer. */
+let sent = 0;
+let arrived = 0;
+type Reporter = { tellBackups(): void; store?: { changed: boolean } };
+for (const { prototype } of [MatchObject, PeopleObject] as unknown as { prototype: Reporter }[]) {
+  const { tellBackups } = prototype;
+  prototype.tellBackups = function () {
+    // A match only reports when something was saved. The friends list always does.
+    if (this.store?.changed ?? true) sent++;
+    tellBackups.call(this);
+  };
+}
+const { changed } = BackupObject.prototype;
+BackupObject.prototype.changed = async function (id) {
+  try {
+    await changed.call(this, id);
+  } finally {
+    arrived++;
+  }
+};
+/** Waits until every report has arrived, however slow the computer is. */
+async function reported(): Promise<void> {
+  for (let i = 0; arrived < sent; i++) {
+    if (i > 1000) throw new Error(`Only ${arrived} of ${sent} changes were reported`);
+    await new Promise((next) => setTimeout(next, 5));
+  }
+}
+
 let google: FakeGoogle;
-let clock = Date.now();
+/** A day ahead, so that no alarm goes off by itself: only `later` makes time pass. */
+let clock = Date.now() + 86_400_000;
 let account = '';
 const keeper = () => bindings.BACKUPS.getByName('everything');
 
@@ -86,9 +117,16 @@ beforeEach(async () => {
   });
   Object.assign(bindings, { BACKUP_KEY: KEY, FIREBASE_SERVICE_ACCOUNT: account });
 });
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+afterEach(async () => {
+  try {
+    // Otherwise a late report could end up in the next test.
+    await reported();
+  } finally {
+    // One lost report must not fail the tests after this one too.
+    arrived = sent;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
 });
 
 type Answer = {
@@ -129,6 +167,7 @@ const confirm = (who: string, id: string, turn: number) => act(who, id, turn, { 
 
 /** Lets time pass and the keeper of backups do what is due. */
 async function later(ms = 31_000): Promise<void> {
+  await reported();
   clock += ms;
   await runDurableObjectAlarm(keeper());
 }
@@ -148,14 +187,11 @@ async function wipe(stub: DurableObjectStub): Promise<void> {
   });
   await evictDurableObject(stub as never);
 }
-const settled = () => new Promise((done) => setTimeout(done, 20));
-
 describe('backups', () => {
   it('copies each change out within a minute, encrypted, with nothing readable in it', async () => {
     const id = await newMatch('annabelle1815', 'benedict1791');
     await confirm('annabelle1815', id, 1);
     await confirm('benedict1791', id, 1);
-    await settled();
     await later();
     expect(await automation('status')).toMatchObject({ state: 'ok', problems: [], matches: 1, waiting: 0 });
     expect(google.copies).toHaveLength(2);
@@ -191,7 +227,6 @@ describe('backups', () => {
       cat: await call('dev.cat', `/matches/${id}`),
       dan: await call('dev.dan', `/matches/${id}`),
     };
-    await settled();
     await later();
 
     await wipe(bindings.MATCHES.getByName(id));
@@ -227,7 +262,6 @@ describe('backups', () => {
 
   it('never winds back a match that still works', async () => {
     const id = await newMatch('eve');
-    await settled();
     await later();
     await confirm('eve', id, 1);
     expect(viewOf(await call('dev.eve', `/matches/${id}`)).turn).toBe(2);
@@ -237,7 +271,6 @@ describe('backups', () => {
 
   it('replaces a damaged match from its last good copy, and keeps the damaged one aside', async () => {
     const id = await newMatch('fay');
-    await settled();
     await later();
     const { commits } = google;
     const stub = bindings.MATCHES.getByName(id);
@@ -245,7 +278,9 @@ describe('backups', () => {
       state.storage.sql.exec("UPDATE saved SET value = '{broken' WHERE key = 'state'");
     });
     await evictDurableObject(stub);
+    // Not through the match, so it is not one of the reports being counted.
     await keeper().changed(id);
+    arrived--;
     await later();
     expect(google.commits).toBe(commits);
     expect((await automation('status')).problems).toEqual(['1 matches cannot be opened']);
@@ -255,7 +290,6 @@ describe('backups', () => {
       const aside = state.storage.sql.exec("SELECT value FROM saved WHERE key = 'damaged-state'").one();
       expect(aside.value).toBe('{broken');
     });
-    await settled();
     await later();
     expect((await automation('status')).state).toBe('ok');
   });
@@ -263,7 +297,6 @@ describe('backups', () => {
   it('keeps going when the backup database is missing or down, without holding up play', async () => {
     google.mode = 'no-database';
     const id = await newMatch('gus');
-    await settled();
     await later();
     expect(await automation('status')).toMatchObject({ state: 'off', lastMinutes: null });
     await confirm('gus', id, 1);
@@ -280,7 +313,7 @@ describe('backups', () => {
 
   it('finds a change nobody reported', async () => {
     const id = await newMatch('hal');
-    await settled();
+    await reported();
     await runInDurableObject(keeper(), (_, state) => {
       state.storage.sql.exec('DELETE FROM items');
     });
@@ -291,11 +324,9 @@ describe('backups', () => {
 
   it('does not replace the friends list with a shorter one', async () => {
     await newMatch('ida', 'jon');
-    await settled();
     await later();
     await wipe(bindings.PEOPLE.getByName('everyone'));
     await bindings.PEOPLE.getByName('everyone').admit('dev:new', 'New');
-    await settled();
     await later();
     expect((await automation('status')).problems).toEqual(['1 friends list has lost people']);
     expect((await automation('restore')).people).toBeGreaterThanOrEqual(2);
@@ -308,7 +339,6 @@ describe('backups', () => {
     await people.admit('dev:kit', 'Kit');
     const kit = (await people.list('')).find((p) => p.name === 'Kit')!;
     await people.setRemoved(kit.id, true, 'dev:owner');
-    await settled();
     await later();
     await wipe(people);
     await automation('restore');
@@ -317,7 +347,6 @@ describe('backups', () => {
 
   it('proves each day that a restore works, and notices an altered or readable backup', async () => {
     await newMatch('lea');
-    await settled();
     await later();
     expect(await automation('check')).toMatchObject({ state: 'ok', rehearsed: 2, problems: [] });
     await runInDurableObject(bindings.MATCHES.getByName('restore-rehearsal'), (_, state) => {
@@ -340,7 +369,6 @@ describe('backups', () => {
 
   it('answers only our own automation, and gives it counts, never anything about a match', async () => {
     const id = await newMatch('mia');
-    await settled();
     await later();
     for (const who of ['dev.mia', 'dev.owner', KEY, ''])
       for (const chore of ['status', 'check', 'restore'])
@@ -360,16 +388,15 @@ describe('when something is wrong with a backup', () => {
   const labelOf = (id: string) => openKeys(KEY).then((keys) => labelFor(keys, id));
   const nextTurn = async (who: string, id: string, turn: number) => {
     await confirm(who, id, turn);
-    await settled();
     await later();
   };
 
   it('files the other matches when one is refused', async () => {
     const bad = await newMatch('ann2');
-    await settled();
+    await reported();
     clock += 1000;
     await newMatch('ben2');
-    await settled();
+    await reported();
     google.refuse = await labelOf(bad);
     await later();
     expect(await automation('status')).toMatchObject({
@@ -398,7 +425,6 @@ describe('when something is wrong with a backup', () => {
 
   it('reports a damaged newest copy, and falls back on the one before it to put a match back', async () => {
     const id = await newMatch('dan2');
-    await settled();
     await later();
     await nextTurn('dan2', id, 1);
     spoil(google.copies.find((k) => k.endsWith('/copies/2'))!);
@@ -409,7 +435,6 @@ describe('when something is wrong with a backup', () => {
 
   it('files everything again under a new key and clears out the old, and says when a key is missing', async () => {
     const id = await newMatch('eve2');
-    await settled();
     await later();
     const old = [...google.docs.keys()];
     const useKey = async (key: string) => {
@@ -435,7 +460,6 @@ describe('when something is wrong with a backup', () => {
 
   it('notices when a finished match is gone', async () => {
     const id = await newMatch('fay2');
-    await settled();
     await later();
     await wipe(bindings.MATCHES.getByName(id));
     await later(7 * 3_600_000);
@@ -445,11 +469,9 @@ describe('when something is wrong with a backup', () => {
   it('forgets a lobby once everyone has left it', async () => {
     await bindings.PEOPLE.getByName('everyone').admit('dev:gus2', 'gus2');
     const { update } = await call('dev.gus2', '/matches', { name: 'gus2', speed: 'quick' });
-    await settled();
     await later();
     expect(google.copies).toHaveLength(2);
     await call('dev.gus2', `/matches/${update.id}/leave`, {});
-    await settled();
     await later();
     expect(google.copies).toHaveLength(1);
     expect((await automation('check')).state).toBe('ok');
@@ -457,7 +479,6 @@ describe('when something is wrong with a backup', () => {
 
   it('gives the seat of someone removed since the backup to a bot', async () => {
     const id = await newMatch('hal2', 'ida2');
-    await settled();
     await later();
     await wipe(bindings.MATCHES.getByName(id));
     const people = bindings.PEOPLE.getByName('everyone');
@@ -466,7 +487,6 @@ describe('when something is wrong with a backup', () => {
     expect(await automation('restore')).toMatchObject({ restored: 1 });
     expect((await call('dev.hal2', `/matches/${id}`)).update).toMatchObject({ away: [1] });
     // Letting them back in is not undone by an older backup.
-    await settled();
     await later();
     await people.setRemoved(ida.id, false, '');
     await automation('restore');
@@ -475,7 +495,6 @@ describe('when something is wrong with a backup', () => {
 
   it('leaves a match alone that a newer server saved', async () => {
     const id = await newMatch('jon2');
-    await settled();
     await later();
     await nextTurn('jon2', id, 1);
     const stub = bindings.MATCHES.getByName(id);
@@ -496,7 +515,6 @@ describe('when something is wrong with a backup', () => {
 
   it('repairs a running match that lost only its state', async () => {
     const id = await newMatch('kit2');
-    await settled();
     await later();
     const stub = bindings.MATCHES.getByName(id);
     await runInDurableObject(stub, (_, s) => {
@@ -514,11 +532,9 @@ describe('when something is wrong with a backup', () => {
     for (const who of ['lea2', 'mia2']) await people.admit(`dev:${who}`, who);
     const mia = (await people.list('')).find((p) => p.name === 'mia2')!;
     await people.setRemoved(mia.id, true, '');
-    await settled();
     await later();
     await wipe(people);
     for (const who of ['lea2', 'mia2', 'new2']) await people.admit(`dev:${who}`, who);
-    await settled();
     await later();
     expect((await automation('status')).problems).toEqual(['1 friends list has lost people']);
     expect(await automation('restore')).toMatchObject({ people: 2 });
