@@ -112,7 +112,10 @@ describe('when to remind', () => {
 
 it('understands choices saved before reminder hours could be picked', () => {
   const quiet = { from: 22, to: 8 };
-  expect(readChoices(null)).toMatchObject({ on: true, hours: [1, 3, 6, 9, 11] });
+  // Off meant off before there were messages.
+  expect(readChoices({ on: false }).chat).toBe(false);
+  expect(readChoices({ on: false, chat: true }).chat).toBe(true);
+  expect(readChoices(null)).toMatchObject({ chat: true, on: true, hours: [1, 3, 6, 9, 11] });
   expect(readChoices({ on: false, pace: 'few', quiet, zone: 'UTC' })).toMatchObject({
     on: false,
     hours: [1, 3, 6, 9, 11],
