@@ -1,9 +1,10 @@
 /** What a bot knows and has decided so far this turn. Every part of the bot reads it and adds to its plan. */
 import { UNITS } from '../content/units.ts';
-import { distance } from '../hex.ts';
+import { disc, distance } from '../hex.ts';
 import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
 import { enterCost, findPath } from '../rules.ts';
+import { movesOf, rangeOf } from '../strength.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
@@ -39,14 +40,21 @@ export interface Mind {
   /** Tiles already promised to a unit this turn, so the bot does not get in its own way. */
   claimed: Set<number>;
   occupied: ReadonlySet<number>;
+  /** Where someone unarmed is likely to be caught: near enemies, raider camps and recent losses. */
+  perilous: ReadonlySet<number>;
+  /** Where settlers are going this turn, for a soldier to go with them. */
+  convoys: number[];
+  escorted: Set<number>;
   cityAt: ReadonlyMap<number, ViewCity>;
   add(a: Action): void;
   order(u: ViewUnit, o: Order): void;
   dig(u: ViewUnit): void;
   /** Whether the unit may be given a new order now. */
   free(u: ViewUnit): boolean;
-  reach(u: ViewUnit, to: number): number[] | null;
+  reach(u: ViewUnit, to: number, avoid?: ReadonlySet<number>): number[] | null;
   go(u: ViewUnit, to: number): boolean;
+  /** Goes there around danger, as far as this turn allows. For anyone who cannot fight. */
+  sneak(u: ViewUnit, to: number): boolean;
   canStand(u: ViewUnit, at: number): boolean;
   /** A value as this bot sees it: harder bots misjudge less. */
   guess(value: number): number;
@@ -101,6 +109,9 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
     gold: view.you.gold,
     claimed,
     occupied,
+    perilous: perils(view, enemies),
+    convoys: [],
+    escorted: new Set(),
     cityAt,
     add: (a) => plan.push(a),
     order(u, o) {
@@ -114,7 +125,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       else m.order(u, { do: 'fortify' });
     },
     free: (u) => !busy.has(u.id) && (mode === 'play' || !u.order),
-    reach(u, to) {
+    reach(u, to, avoid) {
       const def = UNITS[u.type];
       return findPath({
         grid,
@@ -126,7 +137,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
         blocked: (i) => {
           const c = cityAt.get(i);
           const o = tiles[i]?.o;
-          if (occupied.has(i) || (c && c.owner !== me)) return true;
+          if (occupied.has(i) || avoid?.has(i) || (c && c.owner !== me)) return true;
           return (
             o !== undefined && o !== me && !enemies.has(o) && !def.crossesBorders && tiles[u.at]?.o !== o
           );
@@ -137,6 +148,14 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       if (to === u.at || !m.reach(u, to)?.length) return false;
       m.order(u, { do: 'move', to });
       return true;
+    },
+    sneak(u, to) {
+      if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);
+      const path = m.reach(u, to, m.perilous);
+      if (!path?.length) return false;
+      // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
+      const leg = path.slice(0, movesOf(u));
+      return m.go(u, leg.findLast((i) => !claimed.has(i)) ?? leg[0]!);
     },
     canStand(u, at) {
       const t = tiles[at];
@@ -152,8 +171,32 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
   return m;
 }
 
-/** The own city closest to a place, or undefined without one. */
-export const nearestCity = (m: Mind, at: number): ViewCity | undefined => closest(m.view, m.myCities, at);
+/** Turns for which a place where someone was attacked is avoided. */
+const GRUDGE = 10;
+
+function perils(view: View, enemies: Enemies): Set<number> {
+  const out = new Set<number>();
+  const near = (at: number, steps: number) => {
+    for (const i of disc(view.grid, at, steps)) out.add(i);
+  };
+  for (const u of view.units)
+    if (enemies.has(u.owner) && UNITS[u.type].kind === 'military' && UNITS[u.type].domain !== 'air')
+      near(u.at, Math.max(2, rangeOf(u)));
+  view.tiles.forEach((t, i) => {
+    if (t?.camp) near(i, 3);
+  });
+  for (const e of view.you.events)
+    if (
+      e.turn > view.turn - GRUDGE &&
+      ((e.type === 'fight' && e.lost && e.mine && UNITS[e.mine].kind === 'civilian') ||
+        (e.type === 'lost-unit' && UNITS[e.unit].kind === 'civilian'))
+    )
+      near(e.at, 2);
+  // Nobody is safer outside than behind the walls.
+  for (const c of view.cities) if (c.own) out.delete(c.at);
+  return out;
+}
+
 export function closest<T extends { at: number }>(
   view: Pick<View, 'grid'>,
   list: readonly T[],

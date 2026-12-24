@@ -19,17 +19,20 @@ export function findSites(m: Mind): Map<number, number> {
   const { grid, tiles } = view;
   const out = new Map<number, number>();
   const tooClose = new Set(view.cities.flatMap((c) => disc(grid, c.at, CITY_SPACING - 1)));
-  // Settlers of others in sight may well take the place first.
+  // Founding fails where a city the bot has not seen stands too close. It learns that from the news.
+  const refused = new Set(
+    view.you.events.flatMap((e) => (e.type === 'found-failed' ? disc(grid, e.at, 1) : [])),
+  );
   const owned = new Set(tiles.flatMap((t) => (t?.o === view.seat && t.r ? [t.r] : [])));
   const worth = tiles.map((t) => {
     if (!t || (t.o !== undefined && t.o !== view.seat)) return 0;
     const y = tileYields(t, view.you.techs);
     const r = t.r && resourceDef(t.r);
     const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : owned.has(t.r!) ? 1.5 : 4;
-    return y.food * 1.3 + y.production * 1.2 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;
+    return y.food * 1.2 + y.production * 1.6 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;
   });
   tiles.forEach((t, i) => {
-    if (!t || tooClose.has(i) || (t.o !== undefined && t.o !== view.seat)) return;
+    if (!t || tooClose.has(i) || refused.has(i) || (t.o !== undefined && t.o !== view.seat)) return;
     const terrain = terrainDef(t.t);
     if (terrain.water || terrain.impassable || t.t === 'snow') return;
     let sum = t.rv ? 2 : 0;
@@ -43,14 +46,7 @@ export function findSites(m: Mind): Map<number, number> {
 export const goodSites = (sites: ReadonlyMap<number, number>): Site[] =>
   [...sites].map(([at, value]) => ({ at, value })).filter((s) => s.value > GOOD_ENOUGH);
 
-/** Whether an enemy in sight could catch someone unarmed standing here. */
-export const inDanger = (m: Mind, at: number, reach = 2): boolean =>
-  m.foes.some(
-    (f) =>
-      UNITS[f.type].kind === 'military' &&
-      UNITS[f.type].domain === 'land' &&
-      distance(m.view.grid, f.at, at) <= reach,
-  );
+const inDanger = (m: Mind, at: number): boolean => m.skill.teamwork && m.perilous.has(at);
 
 /** Steps away from danger, towards home if possible. Returns whether it found anywhere better. */
 function flee(m: Mind, u: ViewUnit): boolean {
@@ -67,23 +63,33 @@ function flee(m: Mind, u: ViewUnit): boolean {
 export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): void {
   const { grid } = m.view;
   const best = goodSites(sites);
+  const avoid = m.skill.teamwork && m.myCities.length ? m.perilous : undefined;
+  // Two cities cannot stand this close, so two settlers should not head for the same area.
+  const taken = new Set<number>();
+  const claimSite = (at: number) => {
+    for (const i of disc(grid, at, CITY_SPACING - 1)) taken.add(i);
+  };
   for (const u of m.mine) {
     if (u.type !== 'settler' || !m.free(u)) continue;
     const settled = m.myCities.length > 0;
     const here = sites.get(u.at) ?? null;
-    if (m.skill.teamwork && settled && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
+    if (settled && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     // The first city matters most and every lost turn hurts, so settle close to the start.
     const range = settled ? 14 : 2;
     const site = best
-      .filter((s) => !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
-      .filter((s) => !settled || !m.skill.teamwork || !inDanger(m, s.at, 3))
+      .filter((s) => !taken.has(s.at) && !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
+      .filter((s) => !settled || !inDanger(m, s.at))
       .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? 1.2 : 4) }))
       .sort((a, b) => b.v - a.v)
       .slice(0, 6)
-      .find((s) => s.at === u.at || m.reach(u, s.at));
-    if (here !== null && (!site || site.at === u.at || here >= site.v)) m.order(u, { do: 'found' });
-    else if (site) m.go(u, site.at);
-    else if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.go(u, c.at))) continue;
+      .find((s) => s.at === u.at || m.reach(u, s.at, avoid));
+    if (here !== null && (!site || site.at === u.at || here >= site.v)) {
+      m.order(u, { do: 'found' });
+      claimSite(u.at);
+    } else if (site && m.sneak(u, site.at)) {
+      claimSite(site.at);
+      if (u.order?.do === 'move') m.convoys.push(u.order.to);
+    } else if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
     else m.order(u, { do: 'wait' });
   }
 }
@@ -107,20 +113,21 @@ const KINDS = Object.keys(IMPROVEMENTS) as ImprovementId[];
 export function commandWorkers(m: Mind, view: View = m.view): void {
   const workers = m.mine.filter((u) => u.type === 'worker' && m.free(u));
   if (!workers.length) return;
-  const jobs = jobsLeft(m).filter((j) => !m.skill.teamwork || !inDanger(m, j.at));
+  const avoid = m.skill.teamwork ? m.perilous : undefined;
+  const jobs = jobsLeft(m).filter((j) => !inDanger(m, j.at));
   for (const u of workers) {
-    if (u.order?.do === 'improve' && !(m.skill.teamwork && inDanger(m, u.at))) continue;
-    if (m.skill.teamwork && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
+    if (u.order?.do === 'improve' && !inDanger(m, u.at)) continue;
+    if (inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     const job = jobs
       .filter((j) => !m.claimed.has(j.at) && (!m.occupied.has(j.at) || j.at === u.at))
       .map((j) => ({ ...j, d: distance(view.grid, u.at, j.at) - j.bonus }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 4)
-      .find((j) => j.at === u.at || m.reach(u, j.at));
+      .find((j) => j.at === u.at || m.reach(u, j.at, avoid));
     if (!job) m.order(u, { do: 'wait' });
     else if (job.at === u.at) {
       m.order(u, { do: 'improve', what: job.what });
       m.claimed.add(u.at);
-    } else m.go(u, job.at);
+    } else m.sneak(u, job.at);
   }
 }

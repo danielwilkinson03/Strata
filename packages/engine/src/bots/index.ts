@@ -37,12 +37,12 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const homes = assignGuards(m);
   if (mode === 'play') runDiplomacy(m, homes);
   improveForces(m, [...m.army, ...m.ships, ...m.planes]);
+  commandSettlers(m, sites);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);
   commandArmy(m, homes);
   commandScouts(m);
-  commandSettlers(m, sites);
   commandWorkers(m);
   if (mode === 'play') courtTowns(m);
   return m.plan;

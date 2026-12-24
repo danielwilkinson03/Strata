@@ -108,6 +108,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       continue;
     }
     if (target && strike.length >= 3 && march(u, target)) continue;
+    if (escort(u)) continue;
     const camp = nearCamp(u);
     if (camp !== undefined && m.go(u, camp)) continue;
     const frontier = explore(m, u);
@@ -211,6 +212,17 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     if (!home || distance(grid, home.at, u.at) > 8) return false;
     const spot = disc(grid, home.at, 1).find((i) => m.canStand(u, i));
     return spot !== undefined && m.go(u, spot);
+  }
+
+  /** Walks with a settler on its way, so that nobody can simply take it. */
+  function escort(u: ViewUnit): boolean {
+    if (!m.skill.teamwork || rangeOf(u)) return false;
+    const to = m.convoys.find((at) => distance(grid, u.at, at) <= 5 && !m.escorted.has(at));
+    if (to === undefined) return false;
+    m.escorted.add(to);
+    if (to === u.at) m.dig(u);
+    else if (!m.go(u, to)) return false;
+    return true;
   }
 
   /** A raider camp close enough to home to be worth clearing. */
