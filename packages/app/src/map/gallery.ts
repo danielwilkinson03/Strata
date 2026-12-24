@@ -163,4 +163,7 @@ if (params.has('fight')) {
   }
 }
 if (struck && !params.has('after')) Object.assign(window, { play: () => map.show(struck, {}) });
+// Films a wonder that the city has.
+const film = params.get('film');
+if (film) map.startFilm(film as NonNullable<typeof home.wonders>[number], (step) => console.log(step));
 Object.assign(window, { map, view, ready: true });

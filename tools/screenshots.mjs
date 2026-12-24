@@ -27,6 +27,11 @@ try {
     isMobile: true,
   });
   page.setDefaultTimeout(15_000);
+  // Notes what would make a real phone vibrate.
+  await page.addInitScript(() => {
+    window.felt = [];
+    navigator.vibrate = (pattern) => window.felt.push(pattern.length) > 0;
+  });
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   const shot = async (name) => {
@@ -486,6 +491,53 @@ try {
   }
   await page.getByText('Your land').waitFor();
   await shot('26-tile');
+  // The film of a finished wonder, which needs a map that moves.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+    const state = JSON.parse(save.state);
+    const me = state.players[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    home.wonders = [...new Set([...home.wonders, 'taj-mahal'])];
+    me.known[home.at].city.wonders = home.wonders;
+    state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
+    me.events = [
+      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era'),
+      {
+        turn: state.turn - 1,
+        type: 'wonder-built',
+        wonder: 'taj-mahal',
+        seat: 0,
+        city: home.name,
+        at: home.at,
+      },
+    ];
+    localStorage.setItem(
+      'strata.practice.practice',
+      JSON.stringify({ ...save, state: JSON.stringify(state) }),
+    );
+    localStorage.setItem('strata.visits', JSON.stringify([['practice', state.turn - 1]]));
+  });
+  const still = page.url();
+  await page.goto(`${still}&film`);
+  await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  // Without a graphics chip each picture of the film can take a second, and one tap waits for a dozen of them.
+  page.setDefaultTimeout(60_000);
+  const film = (step) => page.locator(`.film[data-step=${step}]`).waitFor();
+  await film('film');
+  await page.waitForTimeout(3000);
+  await shot('50-wonder-rising');
+  await button('Skip').tap();
+  await film('built');
+  await page.waitForTimeout(2500);
+  await shot('51-wonder-built');
+  if (!(await page.evaluate(() => window.felt.some((beats) => beats > 1))))
+    throw new Error('A finished wonder was not felt');
+  await button('Continue').tap();
+  await page.locator('.film').waitFor({ state: 'detached' });
+  await page.waitForTimeout(1000);
+  await shot('52-after-film');
+  page.setDefaultTimeout(15_000);
+  await page.goto(still);
   await reopen(() => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);

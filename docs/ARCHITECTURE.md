@@ -82,6 +82,10 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `nature.ts`: smoke over volcanoes, the moment a disaster strikes, and the water and ash it leaves. Drought and rich soil come from the tiles, and water and ash from the player's own news. `land.ts` paints all four into one picture (`uWoes`).
 - `MapView.ts`: the camera, light, playback, and the flags and names drawn on top. When frames come too slowly it lowers the sharpness by itself, and after that the number of trees. It draws 30 frames a second when nothing but idle figures move, and stops after 25 seconds without a touch.
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
+- `film.ts`: the film of a finished wonder as a function of time: the camera's circle, how much stands and the hour. `MapView.ts` draws it over the same land, and models named `wonders/` and `film/` can be drawn half built. `screens/game/WonderFilm.tsx` adds the story and keeps the music in time. It only ever films the player's own city.
+
+## Vibration
+`packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.

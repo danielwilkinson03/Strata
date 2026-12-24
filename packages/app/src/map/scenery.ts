@@ -8,6 +8,7 @@ import {
   type View,
   type ViewCity,
   type ViewTile,
+  type WonderId,
 } from '@strata/engine';
 import { Color } from 'three';
 import type { Sign } from './art/index.ts';
@@ -209,8 +210,15 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   return out;
 }
 
+/** The landmarks there is room for: the newest four, and always the one being filmed. */
+function landmarks(all: readonly WonderId[], star: WonderId | undefined): WonderId[] {
+  const shown = all.slice(-4);
+  if (star && all.includes(star) && !shown.includes(star)) shown[0] = star;
+  return shown;
+}
+
 /** Streets fill from the middle outwards as a city grows. Each era builds in its own way. */
-export function itemsInCity(view: View, c: ViewCity): Item[] {
+export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
   const out: Item[] = [];
   const own = c.owner === view.seat;
   // A rival's era is not public, so their cities follow the calendar instead.
@@ -244,7 +252,7 @@ export function itemsInCity(view: View, c: ViewCity): Item[] {
   ring(14, 7.0, 0.1);
   ring(18, 9.1, 0.2);
   // Landmarks stand close round the middle, inside the town walls. The first takes the front, where nothing hides it.
-  const kept = wonders.slice(-4).map((w, i) => {
+  const kept = landmarks(wonders, star).map((w, i) => {
     const place = [
       { x: 0, y: 4.55 },
       { x: -4.75, y: 0 },

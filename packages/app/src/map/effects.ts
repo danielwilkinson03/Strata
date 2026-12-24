@@ -17,7 +17,7 @@ interface Puff {
   /** Carried round this place, by so many radians each second. */
   round?: { x: number; y: number; rate: number };
 }
-export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer' | 'wisp' | 'rumble';
+export type Burst = 'dust' | 'smoke' | 'hit' | 'blast' | 'cheer' | 'wisp' | 'rumble' | 'chips';
 
 const PARTS: Record<
   Burst,
@@ -41,6 +41,7 @@ const PARTS: Record<
     { count: 2, colours: ['82,76,74', '120,112,108'], size: 0.95, speed: 0.8, up: 5, life: 2.6 },
     { count: 1, colours: ['255,120,40'], size: 0.8, speed: 0.4, up: 1, life: 0.4, glow: true },
   ],
+  chips: [{ count: 6, colours: ['214,196,164', '184,166,134'], size: 0.45, speed: 1.6, up: 0.7, life: 1.1 }],
   cheer: [
     {
       count: 26,

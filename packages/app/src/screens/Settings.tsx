@@ -3,12 +3,19 @@ import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { saveTips } from '../guide/tips.ts';
 import { NotificationSettings } from '../online/Notifications.tsx';
 import { changeSettings, type Settings, useSettings } from '../settings.ts';
+import { canVibrate, feel } from '../touch.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 
 const SIZES = [
   ['normal', 'Normal'],
   ['large', 'Large'],
   ['largest', 'Largest'],
+] as const;
+
+const TOUCH = [
+  ['all', 'Everything'],
+  ['big', 'Big moments'],
+  ['off', 'Off'],
 ] as const;
 
 export function SettingsSheet(props: {
@@ -19,7 +26,7 @@ export function SettingsSheet(props: {
 }) {
   const now = useSettings();
   const [again, setAgain] = useState(false);
-  const toggle = (key: Exclude<keyof Settings, 'text'>, name: string, about: string) => (
+  const toggle = (key: Exclude<keyof Settings, 'text' | 'touch'>, name: string, about: string) => (
     <button
       type="button"
       role="switch"
@@ -65,6 +72,27 @@ export function SettingsSheet(props: {
       {toggle('speed', 'Show map speed', 'Frames a second while the map moves. 50 or more is smooth')}
       <h4>Sound</h4>
       <SoundSettings />
+      {canVibrate && (
+        <>
+          <h4>Vibration</h4>
+          <fieldset className="sizes">
+            <legend>When the phone vibrates</legend>
+            {TOUCH.map(([id, name]) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={now.touch === id}
+                onClick={() => {
+                  changeSettings({ touch: id });
+                  if (id === 'big') feel('triumph');
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </fieldset>
+        </>
+      )}
       <h4>Playing</h4>
       {toggle('askEnd', 'Check before ending early', 'Asks first if something still needs a decision')}
       {toggle('tips', 'Tips', 'Short explanations the first time something comes up')}
