@@ -38,6 +38,13 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
 - Bots use none of this: they choose again every turn.
 
+## Feats and goals
+- `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
+- `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.
+- `content/aims.ts` holds the goals. The code calls them aims, because `Player.goal` is the technology to work towards. Three are offered in each of four stages of the match. Reaching one adds an entry to `society.honours`, which `effectsOf` reads like a policy.
+- `turn/feats.ts` settles all of it as the turn ends, after everything a feat could come from.
+- To add a feat: name it in `content/feats.ts` and count it in `featCounter`. If only news tells of it, count it in `featIn` in `turn/feats.ts`.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
@@ -48,6 +55,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
+- Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
 - A road is part of the land: whoever sees the tile sees the road, and otherwise remembers it as it last was. Whether a trade route follows a road all the way, and so earns more, goes by the roads its owner knows of. Going by the real ones would reveal a road, or a gap in one, out of sight.
@@ -100,6 +108,8 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
+- Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.
+- A feat should be done in time for about half the technologies. Counts are for Standard, and `feats` in `content/speeds.ts` scales them.
 - `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.
 
 ## Who may play

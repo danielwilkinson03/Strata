@@ -20,6 +20,9 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 /** The parts of the culture screen. */
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
+/** The parts of the country screen. */
+export type CountryTab = 'cities' | 'units' | 'goals' | 'score';
+
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
 
@@ -28,7 +31,7 @@ export type Panel =
   | { at: 'research' }
   | { at: 'production'; city: string; tab?: CityTab }
   | { at: 'wonder'; ids: WonderId[] }
-  | { at: 'country' }
+  | { at: 'country'; tab?: CountryTab }
   | { at: 'rivals'; tab?: RivalsTab }
   | { at: 'talk'; seat: number }
   | { at: 'standing'; seat: number }
@@ -73,6 +76,9 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
 }
 /** A spy at home with nothing to do. */
 export const isIdle = (s: ViewSpy): boolean => !s.city && !s.next && !s.held;
+/** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
+export const aimNeeds = (view: View): boolean =>
+  view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /** Rules it votes on as this turn ends. */

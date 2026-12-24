@@ -4,12 +4,16 @@
  */
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { coalitionsFor } from './coalitions.ts';
+import { AIMS } from './content/aims.ts';
 import { yearOf } from './content/eras.ts';
+import { TASKS } from './content/feats.ts';
 import { PERSON_KIND_IDS } from './content/people.ts';
+import type { TechId } from './content/techs.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { listOnly } from './queue.ts';
 import {
   atWar,
@@ -41,7 +45,7 @@ import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './stan
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, Race, View, ViewCity, ViewPlayer, ViewTile } from './types.ts';
+import type { GameState, Race, View, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { placesFor } from './world/places.ts';
@@ -164,6 +168,30 @@ function followersIn(state: GameState, seat: number, id: string): NonNullable<Vi
     .filter((f) => f.seat === seat || city!.owner === seat)
     .sort((a, b) => b.share - a.share)
     .map((f) => ({ ...f, seat: f.seat === seat || met.includes(f.seat) ? f.seat : null }));
+}
+
+function featsFor(state: GameState, seat: number): ViewFeats {
+  const p = state.players[seat]!;
+  const { starts, stage, offer, aim } = p.feats;
+  const count = featCounter(state, seat);
+  return {
+    starts: Object.keys(starts) as TechId[],
+    tasks: Object.fromEntries(openTasks(p).map((t) => [t, count(TASKS[t]![0])])),
+    offer: offer.map((id) => {
+      const have = count(AIMS[id].feat);
+      return { aim: id, have, to: aimTarget(id, stage, have, state.speed) };
+    }),
+    aim: aim && {
+      aim: aim.id,
+      have: count(AIMS[aim.id].feat),
+      from: aim.from,
+      to: aim.to,
+      open: offer.length > 0,
+    },
+    stage: Math.max(0, stage),
+    ends: stageEnd(Math.max(0, stage), state.turnLimit),
+    next: nextOffer(p.feats, state.turn, state.turnLimit),
+  };
 }
 
 export function viewFor(state: GameState, seat: number): View {
@@ -353,6 +381,7 @@ export function viewFor(state: GameState, seat: number): View {
           return held?.owner === seat && !held.city;
         }),
       },
+      feats: featsFor(state, seat),
       making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),

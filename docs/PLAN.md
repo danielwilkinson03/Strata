@@ -182,6 +182,9 @@ Daniel can change any of these.
 | What do false reports do? | They cost a country 10 trust, which fades. Others hear that nobody has shown proof, the country itself knows that they are false, and a second one does not add to the first. |
 | Can any treasure be stolen? | Only one that is on display. A guard makes it harder. |
 | What happens to a spy who is caught? | They are held in that city. Another spy can free them with their skill. If nobody does, someone new comes after the same time as before. |
+| How much is a deed worth? | 30% of the technology it belongs to. All technologies cost a little more in return, so matches last as long as before. |
+| How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
+| Can rivals see your goal? | No, only your score. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
@@ -205,7 +208,7 @@ Daniel can change any of these.
 | --- | --- | --- | --- | --- |
 | 26 ✓ | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
-| 28 | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | new `deeds.ts`, `Research` | 18 |
+| 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
