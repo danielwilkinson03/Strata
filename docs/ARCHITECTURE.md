@@ -44,6 +44,15 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `turn/feats.ts` settles all of it as the turn ends, after everything a feat could come from.
 - To add a feat: name it in `content/feats.ts` and count it in `featCounter`. If only news tells of it, count it in `featIn` in `turn/feats.ts`.
 
+## The story, medals and hall of fame
+- `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
+- A match from before save version 15 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
+- The story covers the whole world, so `viewFor` sends it, the land and the medals only once the match is over.
+- The film is planned in `story/board.ts` from the story alone: up to a minute, with about 20 stops. `story/draw.ts` can draw any moment by itself, on screen or as a picture. It uses a flat canvas and not the 3D map, so it works on every phone.
+- `content/medals.ts` names the medals and what is too little for one, and `medals.ts` measures them. They only read a finished match.
+- `FameObject` on the server keeps one result for each finished match. A match reports its own, and opening the hall asks the player's matches for any that are missing. So it needs no backup and also covers matches from before it existed. `hallFor` in `packages/match/src/fame.ts` turns the results into what a friend sees, without accounts or match codes.
+- Pictures are saved in `story/save.ts`: on Android into the folder Pictures/Strata, which needs no permission on Android 11 and newer, on an iPhone through the share menu, and in a browser as downloads.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
@@ -178,9 +187,9 @@ Google's settings file and the address Google hands the player back to are added
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
 
 ## Saved matches
-The whole match is one JSON text of about 170 KB, and at most about 550 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
+The whole match is one JSON text of about 170 KB, and at most about 600 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
-The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
+The save also keeps every country's score for each turn, for the graph at the end, and the story of the match. `viewFor` sends them only once the match is over, because they cover countries a player may never have met.
 
 ## Backups
 `BackupObject` keeps an encrypted copy of every match, and of the friends list, in a Firestore database in the Firebase account. That is a different company from the live server, so losing the Cloudflare account does not lose a match.
@@ -202,6 +211,6 @@ Text size, tips already read and the turn last seen are kept by `packages/app/sr
 
 ## Limits of the free plan
 - The day's allowance is shared by all matches, so a player can have at most 1,000 actions accepted in a turn, and a refused one saves nothing. Nobody plays anywhere near that. It keeps a broken app from using up everyone's share.
-- Late in the largest match, the saved match is about 550 KB (the database allows 2 MB) and its backup about 70 KB (Firestore allows 1 MB).
+- Late in the largest match, the saved match is about 600 KB (the database allows 2 MB) and its backup about 70 KB (Firestore allows 1 MB).
 - Measured on Cloudflare on 2026-12-24 with a full Quick match of five Hard bots, after the balancing: every turn finished and nothing was cut off. Ending a turn took up to 0.85 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.24 seconds for a typical new turn and 1.9 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

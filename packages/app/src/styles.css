@@ -1672,6 +1672,10 @@ summary {
   align-items: center;
   gap: 4px;
 }
+.ranks .medals li {
+  padding: 0;
+  border: 0;
+}
 .medals .i {
   color: var(--gold);
 }
@@ -1683,6 +1687,8 @@ summary {
   background: var(--panel);
 }
 .fame .result summary {
+  min-height: 0;
+  line-height: 1.4;
   padding: 8px 0;
 }
 .fame .result summary span {

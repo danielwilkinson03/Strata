@@ -581,9 +581,9 @@ try {
   await page.locator('.story-film .caption', { hasText: /\w/ }).waitFor();
   await page.waitForTimeout(1000);
   const reached = () => page.getByLabel('Place in the story').inputValue().then(Number);
-  const before = await reached();
+  const start = await reached();
   await page.waitForTimeout(500);
-  if ((await reached()) <= before) throw new Error('The story does not play');
+  if ((await reached()) <= start) throw new Error('The story does not play');
   await button('Pause').tap();
   await shot('53-story');
   for (let n = 0; n < 6; n++) await button('Next moment').tap();

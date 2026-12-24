@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Action, autoTask, SPEEDS, type SpeedId, seededRng, TECH_IDS, type View } from '@strata/engine';
-import type { MatchUpdate, Update } from '@strata/match';
+import type { Hall, MatchUpdate, Update } from '@strata/match';
 import { planTurn } from '../packages/engine/src/bots/index.ts';
 
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -35,7 +35,7 @@ const MOST_ACTIONS = 12;
 /** How many of the last requests are kept for the report of a failure. */
 const KEPT = 60;
 
-type Answer = { status: number; error?: string; update: Update };
+type Answer = { status: number; error?: string; update: Update; hall?: Hall };
 
 class Server {
   private process: ChildProcess | null = null;
@@ -324,6 +324,17 @@ async function play(speed: SpeedId, port: number): Promise<string> {
     await server.start();
     await compare('at the end of the match');
     const { view } = seen.get('ann')!;
+    if (view.story?.frames[0]?.t !== 1) throw problem('the story of the match is not whole');
+    // Even if the server was cut off before the hall of fame heard of it, and only once however often one looks.
+    for (const who of PLAYERS) {
+      const { status, hall } = await server.ask(who, 'fame');
+      if (
+        status !== 200 ||
+        hall?.total !== 1 ||
+        hall.matches[0]?.players[0]?.score !== view.ending!.scores[view.ending!.winner]
+      )
+        throw problem(`the hall of fame shows ${who} something else: ${status} ${JSON.stringify(hall)}`);
+    }
     return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
   } catch (error) {
     throw await report(server, speed, id, error);

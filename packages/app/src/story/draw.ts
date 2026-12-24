@@ -372,7 +372,7 @@ export class Painter {
     }
 
     const scores = scoresAt(film, turn);
-    const most = Math.max(1, ...scores.map((s) => s.score));
+    const most = Math.max(1, ...scores.map((s) => s.score ?? 0));
     const row = Math.min(72, (PICTURE.h - 70 - y) / scores.length);
     for (const { seat, score } of scores) {
       const { name, civ } = film.players[seat]!;
@@ -380,11 +380,11 @@ export class Painter {
       ctx.fillStyle = 'rgb(255 255 255 / 0.07)';
       ctx.fillRect(60, y, 960, row - 12);
       ctx.fillStyle = main;
-      ctx.fillRect(60, y + row - 20, Math.max(8, (960 * score) / most), 8);
+      ctx.fillRect(60, y + row - 20, Math.max(8, (960 * (score ?? 0)) / most), 8);
       ctx.fillRect(60, y, 14, row - 12);
       // Dark colours would be lost on the dark background.
       ctx.fillStyle = 'rgb(255 255 255 / 0.3)';
-      ctx.fillRect(60, y + row - 21, Math.max(8, (960 * score) / most), 2);
+      ctx.fillRect(60, y + row - 21, Math.max(8, (960 * (score ?? 0)) / most), 2);
       ctx.fillRect(74, y, 2, row - 12);
       ctx.fillStyle = TEXT;
       ctx.textAlign = 'left';
@@ -398,7 +398,7 @@ export class Painter {
       ctx.textAlign = 'right';
       ctx.fillStyle = TEXT;
       ctx.font = `700 32px ${SANS}`;
-      ctx.fillText(`${score}`, 1000, base);
+      ctx.fillText(`${score ?? '–'}`, 1000, base);
       y += row;
     }
     ctx.textAlign = 'center';

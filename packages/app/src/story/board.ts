@@ -122,19 +122,19 @@ export function beatAt(board: Board, ms: number): Beat | null {
   return beat && ms < beat.to + LINGER ? beat : null;
 }
 
-/** Everyone's score on a turn, best first. Before the first score was kept, nobody has any. */
+/** Everyone's score on a turn, best first. Null where no score was kept. */
 export function scoresAt(
   { history, turn: last, ending }: Pick<Finished, 'history' | 'turn' | 'ending'>,
   turn: number,
-): { seat: number; score: number }[] {
+): { seat: number; score: number | null }[] {
   const now = Math.floor(turn);
-  const kept = now >= last ? ending.scores : (history[now - (last - history.length + 1)] ?? []);
+  const kept = now >= last ? ending.scores : history[now - (last - history.length + 1)];
   return ending.scores
-    .map((_, seat) => ({ seat, score: kept[seat] ?? 0 }))
+    .map((_, seat) => ({ seat, score: kept?.[seat] ?? null }))
     .sort(
       (a, b) =>
         (now >= last ? Number(b.seat === ending.winner) - Number(a.seat === ending.winner) : 0) ||
-        b.score - a.score ||
+        (b.score ?? 0) - (a.score ?? 0) ||
         a.seat - b.seat,
     );
 }

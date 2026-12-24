@@ -18,6 +18,47 @@ const data = mkdtempSync(join(tmpdir(), 'strata-'));
 const SERVER = 'http://localhost:8788';
 process.env.VITE_SERVER_URL = SERVER;
 
+/** What the hall of fame can look like after a few matches, for a picture of it. */
+const player = (name, civ, score, medals = [], over = {}) => ({
+  ...{ name, civ, score, bot: false, you: name === 'Ann', left: false, alive: true },
+  medals: medals.map((id) => ({ id, value: 9 })),
+  ...over,
+});
+const EXAMPLE_HALL = {
+  total: 2,
+  friends: [
+    {
+      ...{ name: 'Ann', you: true, played: 2, won: 1, favourite: { civ: 'egypt', times: 2 } },
+      medals: [
+        { id: 'builder', times: 2 },
+        { id: 'peace', times: 1 },
+      ],
+    },
+    { name: 'Ben', you: false, played: 2, won: 1, favourite: { civ: 'japan', times: 1 }, medals: [] },
+  ],
+  records: [
+    {
+      ...{ id: 'score', value: 2210, speed: 'quick', turnLimit: 150 },
+      holders: [{ name: 'Ben', civ: 'japan', you: false }],
+    },
+    {
+      ...{ id: 'peace', value: 96, speed: 'quick', turnLimit: 150 },
+      holders: [{ name: 'Ann', civ: 'egypt', you: true }],
+    },
+  ],
+  matches: [
+    {
+      ...{ at: Date.now(), speed: 'quick', world: 'continents', turn: 139, turnLimit: 150 },
+      ...{ reason: 'science', counts: true },
+      players: [
+        player('Ben', 'japan', 2210),
+        player('Ann', 'egypt', 1904, ['builder', 'peace']),
+        player('Hatshepsut', 'rome', 911, [], { bot: true }),
+      ],
+    },
+  ],
+};
+
 const game = spawn(
   process.execPath,
   [
@@ -340,8 +381,20 @@ try {
   await Promise.all([turnIs(ann, 6), turnIs(ben, 6)]);
   await ann.getByRole('button', { name: /Waiting for Ben/ }).waitFor({ state: 'detached' });
 
-  // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
+  // The hall of fame, first as the server has it before any match is over, then with results in it.
   await closeMatch(ann);
+  const fame = ann.getByRole('button', { name: /^Hall of fame/ });
+  await fame.tap();
+  await ann.getByText('Nobody has finished a match yet').waitFor();
+  await ann.getByRole('button', { name: 'Back' }).tap();
+  await ann.route('**/api/fame?*', (route) => route.fulfill({ json: { hall: EXAMPLE_HALL } }));
+  await fame.tap();
+  await ann.getByText('Longest peace').waitFor();
+  await ann.locator('.result summary').first().tap();
+  await ann.screenshot({ path: path('shots/57-hall-of-fame.png'), fullPage: true });
+  await ann.getByRole('button', { name: 'Back' }).tap();
+
+  // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
   // Every answer after the first is slow. One that arrives late must not cancel what Ann is doing.
   let answers = 0;
   await ann.route('**/api/people?*', async (route) => {

@@ -127,7 +127,7 @@ export function StoryFilm({ film, onDone }: { film: Finished; onDone: () => void
   const over = now >= board.end;
   const beat = beatAt(board, now);
   const scores = scoresAt(film, turn);
-  const most = Math.max(1, ...scores.map((s) => s.score));
+  const most = Math.max(1, ...scores.map((s) => s.score ?? 0));
   const place = new Map(scores.map((s, i) => [s.seat, { ...s, i }]));
   const go = (to: 1 | -1) => {
     // Just after a moment starts, "previous" means the one before it.
@@ -183,11 +183,11 @@ export function StoryFilm({ film, onDone }: { film: Finished; onDone: () => void
                 data-you={p.seat === film.seat || undefined}
                 style={{ '--row': i, '--main': CIVS[p.civ].colours[0] } as React.CSSProperties}
               >
-                <i style={{ width: `${(100 * score) / most}%` }} />
+                <i style={{ width: `${(100 * (score ?? 0)) / most}%` }} />
                 <span>
                   <strong>{p.name}</strong> {CIVS[p.civ].name}
                 </span>
-                <b>{score}</b>
+                <b>{score ?? '–'}</b>
               </li>
             );
           })}

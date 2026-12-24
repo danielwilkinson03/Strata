@@ -72,7 +72,11 @@ describe('the film of a match', () => {
     const scores = scoresAt(film, half);
     expect(scores).toHaveLength(5);
     for (const { seat, score } of scores) expect(score).toBe(film.history[half - 1]![seat]);
-    for (let i = 1; i < 5; i++) expect(scores[i]!.score).toBeLessThanOrEqual(scores[i - 1]!.score);
+    for (let i = 1; i < 5; i++) expect(scores[i]!.score).toBeLessThanOrEqual(scores[i - 1]!.score!);
+    // A match from before scores were kept.
+    expect(scoresAt({ ...film, history: film.history.slice(-3) }, 5).every((s) => s.score === null)).toBe(
+      true,
+    );
   });
 
   it('moves the camera smoothly, the short way round the globe', () => {
