@@ -53,7 +53,7 @@ export const MANNERS = {
     ...EVEN,
     name: 'Scholar',
     blurb: 'Puts schools and discoveries first.',
-    tastes: { science: 1.2 },
+    tastes: { science: 1.1 },
     war: 0.6,
     army: 0.95,
   },

@@ -1,6 +1,7 @@
 /** War, peace and friendship with towns. A bot never asks whether a rival is a person: it treats all alike. */
 import { UNITS } from '../content/units.ts';
 import { distance } from '../hex.ts';
+import { shuffle } from '../rng.ts';
 import type { ViewCity, ViewPlayer } from '../types.ts';
 import { powerOfUnit } from './army.ts';
 import { nearlyWon } from './deals.ts';
@@ -40,7 +41,8 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
   const power = m.army.reduce((sum, u) => sum + powerOfUnit(u), 0);
   const attack = fit.reduce((sum, u) => sum + powerOfUnit(u), 0);
 
-  for (const p of view.players) {
+  // In a random order: only one war starts at a time, so a fixed order would pick on the first seats.
+  for (const p of shuffle(rng, view.players)) {
     if (p.seat === view.seat || !p.alive || !p.met) continue;
     const theirs = rivalPower(m, p.seat);
     if (p.atWar) {
