@@ -55,6 +55,8 @@ try {
   await page.getByRole('button', { name: /^Hard/ }).tap();
   await page.getByText('Computer opponents').scrollIntoViewIfNeeded();
   await shot('02a-opponents');
+  // This player hardly defends itself, and has to last until the late game.
+  await page.getByRole('button', { name: /^Easy/ }).tap();
   await page.getByRole('button', { name: /^Pangaea/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await shot('02b-map');
