@@ -79,6 +79,16 @@ def panel(points, x, y, z, mat, turn=0, thick=0.05):
     return custom(verts, [tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], mat)
 
 
+def sheet(verts, faces, mat, across=(0, 1, 0), thick=0.014):
+    """Cloth or a leaf: thin, but solid, because the game only draws the front of a face."""
+    n = len(verts)
+    shift = [c * thick for c in across]
+    edges = [(f[i], f[(i + 1) % len(f)]) for f in faces for i in range(len(f))]
+    rim = [(a, b) for a, b in edges if (b, a) not in edges]
+    back = [tuple(c + s for c, s in zip(v, shift)) for v in verts]
+    return custom([*verts, *back], [*faces, *(tuple(n + i for i in reversed(f)) for f in faces), *((b, a, n + a, n + b) for a, b in rim)], mat)
+
+
 def arch_points(w, h, point=0.0, steps=3):
     """An arched outline of full height h. point 0 is a round arch and 1 a sharp Gothic one."""
     half = w / 2
@@ -215,7 +225,8 @@ def palm(x, y, z, h, seed=0):
         c, s = math.cos(a), math.sin(a)
         at = lambda out, side, up: (x + 0.1 + c * out - s * side, y + s * out + c * side, z + h + up)
         r = h * 0.42
-        custom([at(0, 0, 0), at(r * 0.5, 0.09, 0.08), at(r * 0.55, 0, 0.15), at(r * 0.5, -0.09, 0.08), at(r, 0, -0.16)], [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)], leaf)
+        points = [at(0, 0, 0), at(r * 0.5, 0.09, 0.08), at(r * 0.55, 0, 0.15), at(r * 0.5, -0.09, 0.08), at(r, 0, -0.16)]
+        custom(points, [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3), (0, 3, 4, 1)], leaf)
 
 
 def person(x, y, z, colour, h=0.24):

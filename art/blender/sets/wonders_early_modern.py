@@ -20,6 +20,7 @@ from landmark_parts import (
     palm,
     panel,
     person,
+    sheet,
     swept_roof,
     tree,
 )
@@ -120,7 +121,7 @@ def florence_cathedral():
         # Three arms with half domes, and the small round chapels between them.
         for a in (90, 0, 180):
             x, y = math.cos(math.radians(a)) * 0.95, cy + math.sin(math.radians(a)) * 0.95
-            prism(8, 0.82, 0.1, 1.45, marble, x, y, 22.5)
+            prism(8, 0.82, -0.3, 1.45, marble, x, y, 22.5)
             prism(8, 0.86, 1.45, 1.55, white, x, y, 22.5)
             lathe([(0.82, 0), (0.76, 0.22), (0.55, 0.45), (0.25, 0.56), (0, 0.58)], red, sides=8, at=(x, y, 1.55), smooth=False)
             for k in (-45, 0, 45):
@@ -132,10 +133,10 @@ def florence_cathedral():
                 lathe([(0.3, 0), (0.3, 0.45), (0.33, 0.47), (0.22, 0.68), (0, 0.76)], white, sides=8, at=(sx * 0.85, cy + sy * 0.85, 1.55), smooth=False)
         # Giotto's bell tower.
         tx, ty, w = 1.62, front + 0.42, 0.68
-        block(w, w, 4.3, tx, ty, 0.1, marble)
+        block(w, w, 4.7, tx, ty, -0.3, marble)
         for sx in (-1, 1):
             for sy in (-1, 1):
-                prism(8, 0.11, 0.1, 4.45, white, tx + sx * w / 2, ty + sy * w / 2)
+                prism(8, 0.11, -0.3, 4.45, white, tx + sx * w / 2, ty + sy * w / 2)
         for z in (0.75, 1.45, 2.2, 3.0):
             block(w + 0.14, w + 0.14, 0.09, tx, ty, z, white)
             block(w + 0.08, w + 0.08, 0.06, tx, ty, z - 0.07, pink)
@@ -228,7 +229,7 @@ def himeji_castle():
         gable(w, d, 1.62, 0.26, (x, y), 0.1, "y" if d > w else "x", tiles, wall)
     # The outer wall and gate.
     for x, w in ((-1.55, 1.7), (1.35, 1.95)):
-        block(w, 0.26, 0.35, x, -2.1, 0.25, rock)
+        block(w, 0.26, 0.9, x, -2.1, -0.3, rock)
         block(w, 0.13, 0.36, x, -2.1, 0.58, wall)
         gable(w, 0.13, 0.94, 0.12, (x, -2.1), 0.1, "x", tiles, wall)
         for i in range(5):
@@ -453,9 +454,9 @@ def globe_theatre():
     lathe([(r - 0.05, high - 0.02), (r + 0.26, high - 0.08), (r + 0.28, high + 0.02), ((r + inner) / 2 + 0.12, high + 0.72), ((r + inner) / 2 - 0.08, high + 0.72), (inner - 0.16, high + 0.06), (inner - 0.15, high - 0.05), (inner, high - 0.02)], straw, sides=n, smooth=False)
     lathe([((r + inner) / 2 + 0.15, high + 0.68), ((r + inner) / 2 + 0.02, high + 0.8), ((r + inner) / 2 - 0.11, high + 0.68)], M.thatch("#a5843f"), sides=n, smooth=False)
     # Three galleries round the yard.
-    custom([at(inner + 0.28, i, z) for z in (0.0, high) for i in range(n)], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], shade)
+    custom([at(q, i, z) for q, z in ((inner + 0.28, 0.0), (inner + 0.28, high), (inner + 0.36, high), (inner + 0.36, 0.0)) for i in range(n)], [(k * n + i, k * n + (i + 1) % n, (k + 1) % 4 * n + (i + 1) % n, (k + 1) % 4 * n + i) for k in range(4) for i in range(n)], shade)
     for z in (0.3, 0.95, 1.6):
-        custom([at(q, i, zz) for q, zz in ((inner + 0.3, z), (inner, z), (inner, z + 0.24), (inner + 0.05, z + 0.24)) for i in range(n)], [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(3) for i in range(n)], M.wood("#8a6038"))
+        custom([at(q, i, zz) for q, zz in ((inner + 0.3, z), (inner, z), (inner, z + 0.24), (inner + 0.05, z + 0.24)) for i in range(n)], [(k * n + i, k * n + (i + 1) % n, (k + 1) % 4 * n + (i + 1) % n, (k + 1) % 4 * n + i) for k in range(4) for i in range(n)], M.wood("#8a6038"))
     for i in range(n):
         x, y, _ = at(inner, i, 0)
         block(0.08, 0.08, high, x, y, 0.05, oak, turn + 360 * i / n)
@@ -478,7 +479,7 @@ def globe_theatre():
     block(0.26, 0.05, 0.34, 0.22, 1.02, 3.0, dark("#38454c"))
     # The flag flew on days with a play.
     tube([(0, 1.5, 3.9), (0, 1.5, 5.25)], 0.035, oak, sides=5)
-    custom([(0.02 + 0.2 * i, 1.5 + (0, 0.07, -0.02, 0.06, 0)[i], z + (0, 0.02, 0, -0.03, 0)[i]) for z in (4.62, 5.16) for i in range(5)], [(i, i + 1, 6 + i, 5 + i) for i in range(4)], M.linen("#a5333a"))
+    sheet([(0.02 + 0.2 * i, 1.5 + (0, 0.07, -0.02, 0.06, 0)[i], z + (0, 0.02, 0, -0.03, 0)[i]) for z in (4.62, 5.16) for i in range(5)], [(i, i + 1, 6 + i, 5 + i) for i in range(4)], M.linen("#a5333a"))
     disc(0.17, 0.42, 1.48, 4.9, M.surface("flag globe", "#e8bd4e", 0.8, scale=5, vary=0.1, bump=0.05, wear=0), thick=0.06, sides=12)
     # Stair towers and the door.
     for a in (205, 335):
@@ -594,7 +595,7 @@ def royal_observatory():
     lathe([(0.21, -0.02), (0.25, -0.02), (0.25, 0.02), (0.21, 0.02), (0.21, -0.02)], M.gold(), sides=14, at=(0.62, -2.05, z + 0.5), axis=(1, 0.2, 0.3))
     # The garden wall, trees and visitors astride the line.
     for x, w in ((-1.45, 1.6), (1.55, 1.3)):
-        block(w, 0.12, 0.3, x, -2.1, z, brick)
+        block(w, 0.12, z + 0.6, x, -2.1, -0.3, brick)
         block(w + 0.06, 0.18, 0.06, x, -2.1, z + 0.3, white)
     for i, (x, y, r) in enumerate(((-2.2, -1.2, 0.36), (-1.6, -1.5, 0.27), (2.3, -0.95, 0.32), (-2.3, 1.6, 0.4), (0.4, 1.95, 0.42), (1.5, 2.05, 0.36), (-1.0, 2.0, 0.36))):
         tree(x, y, z, r, ("#4d7a33", "#6a8f3c")[i % 2], i)
@@ -695,8 +696,8 @@ def suez_canal():
             tube([(x, -0.32, h + 0.02), (x, 0.32, h + 0.02)], 0.045, M.linen("#efe6cf"), sides=6)
         tube([(1.72, 0, 0.55), (2.1, 0, 0.72)], [0.03, 0.012], M.wood(), sides=5)
         canvas = M.linen("#f0e7d0")
-        custom([(2.02, 0, 0.72), (1.0, 0.0, 1.55), (1.15, 0.1, 0.72)], [(0, 1, 2)], canvas)
-        custom([(-1.1, 0.02, 0.72), (-1.1, 0.02, 1.5), (-1.62, 0.12, 1.3), (-1.75, 0.1, 0.72)], [(0, 1, 2, 3)], canvas)
+        sheet([(2.02, 0, 0.72), (1.0, 0.0, 1.55), (1.15, 0.1, 0.72)], [(0, 1, 2)], canvas)
+        sheet([(-1.1, 0.02, 0.72), (-1.1, 0.02, 1.5), (-1.62, 0.12, 1.3), (-1.75, 0.1, 0.72)], [(0, 1, 2, 3)], canvas)
         # Signal flags from mast to mast.
         for i in range(12):
             t = i / 11
@@ -769,7 +770,7 @@ def crystal_palace():
                     arch(0.24, 0.5, x, cy - d / 2, 0.1, mat=dark("#4a7488"), frame=iron, edge=0.03, steps=2, thick=0.015)
     # The crossing, with its great barrel vault.
     half, front, back, spring = 0.72, cy - 1.72, cy + 1.6, 2.35
-    block(half * 2, back - front, spring - 0.05, 0, (front + back) / 2, 0.06, glass)
+    block(half * 2, back - front, spring + 0.31, 0, (front + back) / 2, -0.3, glass)
     n = 14
     arc = [(math.cos(math.pi * i / n), math.sin(math.pi * i / n)) for i in range(n + 1)]
     custom([(c * half, y, spring + s * half) for y in (front, back) for c, s in arc], [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], vault)
@@ -800,7 +801,7 @@ def crystal_palace():
     for i, (x, y, z) in enumerate(flags):
         big = 1.35 if x == 0 else 1
         custom([(x + 0.012 * math.cos(q), y + 0.012 * math.sin(q), z + h) for h in (0, 0.42 * big) for q in (0, 2.1, 4.2)], [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], iron)
-        custom([(x, y, z + 0.25 * big), (x + 0.24 * big, y + 0.03, z + 0.27 * big), (x + 0.24 * big, y + 0.03, z + 0.41 * big), (x, y, z + 0.41 * big)], [(0, 1, 2, 3)], M.linen(colours[i % 5]))
+        sheet([(x, y, z + 0.25 * big), (x + 0.24 * big, y + 0.03, z + 0.27 * big), (x + 0.24 * big, y + 0.03, z + 0.41 * big), (x, y, z + 0.41 * big)], [(0, 1, 2, 3)], M.linen(colours[i % 5]))
     # A fountain, trees, a lamp or two and visitors.
     for x in (0,):
         lathe([(0.45, 0), (0.45, 0.13), (0.37, 0.13), (0.37, 0.07)], M.stone("#d8d0bf", 4), sides=14, at=(x, -1.85, 0.08), smooth=False)

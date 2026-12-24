@@ -51,7 +51,7 @@ def house_of_wisdom():
     for x in (-2.45, 2.45):
         for y in (-2.35, 2.3):
             top = 2.15 if y < 0 else 2.65
-            lathe([(0.42, 0), (0.36, top), (0.44, top + 0.06), (0.44, top + 0.2), (0, top + 0.2)], brick, sides=12, at=(x, y, 0))
+            lathe([(0.42, -0.3), (0.42, 0), (0.36, top), (0.44, top + 0.06), (0.44, top + 0.2), (0, top + 0.2)], brick, sides=12, at=(x, y, 0))
             if y > 0:
                 dome(0.36, 0.42, top + 0.2, green, x, y, 12, 4)
                 finial(x, y, top + 0.6, 0.3)
@@ -179,7 +179,7 @@ def notre_dame():
                 arch(0.19, 0.55, s * 0.55, y, 1.5, 90 * s, 0.7, mat=glass, steps=2)
                 arch(0.2, 0.6, s * 1.1, y, 0.35, 90 * s, 0.7, mat=glass, frame=trim, edge=0.04, steps=2)
         # The rounded east end.
-        lathe([(1.1, 0.1), (1.1, 1.15), (0.55, 1.4), (0.55, 2.2), (0.6, 2.24), (0, 3.05)], stone, sides=16, at=(0, y1, 0), smooth=False)
+        lathe([(1.1, -0.3), (1.1, 1.15), (0.55, 1.4), (0.55, 2.2), (0.6, 2.24), (0, 3.05)], stone, sides=16, at=(0, y1, 0), smooth=False)
         lathe([(0.62, 2.22), (0, 3.09)], lead, sides=16, at=(0, y1, 0), smooth=False)
         lathe([(1.14, 1.13), (0.53, 1.43)], lead, sides=16, at=(0, y1, 0), smooth=False)
         for k in range(5):
@@ -212,7 +212,7 @@ def alhambra():
     z = 0.7
 
     def tower(x, y, w, h, roof=False, windows=True, mat=rose):
-        block(w, w, h + 0.5, x, y, z - 0.5, mat, taper=0.96)
+        block(w, w, z + h + 0.3, x, y, -0.3, mat, taper=0.96)
         if roof:
             hip(w * 0.96, w * 0.96, z + h, w * 0.32, tiles, x, y, 0.06)
         else:
@@ -226,11 +226,11 @@ def alhambra():
     for x0, y0, x1, y1 in ((-2.35, -1.7, 2.35, -1.7), (2.35, -1.7, 2.35, 1.9), (-2.35, -1.7, -2.35, 1.9), (-2.35, 1.9, 2.35, 1.9)):
         long = math.hypot(x1 - x0, y1 - y0)
         turn = 0 if y0 == y1 else 90
-        block(long, 0.2, 1.3, (x0 + x1) / 2, (y0 + y1) / 2, z - 0.5, red, turn)
+        block(long, 0.2, z + 1.1, (x0 + x1) / 2, (y0 + y1) / 2, -0.3, red, turn)
         merlons(x0, y0, x1, y1, int(long / 0.27), z + 0.8, red, 0.13, 0.14)
     # Comares Tower and the court with the long pool behind it.
     x, y = -0.75, -1.65
-    block(1.35, 1.25, 3.1, x, y, z - 0.6, rose, taper=0.95)
+    block(1.35, 1.25, z + 2.8, x, y, -0.3, rose, taper=0.95)
     crown(1.28, 1.19, x, y, z + 2.5, 6, rose, 0.13, 0.18)
     hip(0.7, 0.62, z + 2.5, 0.3, tiles, x, y, 0.02)
     for o in (-0.36, 0, 0.36):
