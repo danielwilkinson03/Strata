@@ -1,6 +1,6 @@
 /**
  * Measures how long ending a turn takes on Cloudflare's free plan. Puts up a throwaway server, plays a match of
- * one player and four bots, reads the computing time Cloudflare reports, and takes the server down again.
+ * five bots, one of them sending its moves from here as a phone would, reads the computing time Cloudflare reports, and takes the server down again.
  * GitHub runs it from .github/workflows/measure.yml. Needs CLOUDFLARE_API_TOKEN.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -9,6 +9,8 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { planTurn } from '../../../packages/engine/src/bots/index.ts';
+import { secureRng } from '../../../packages/engine/src/index.ts';
 
 const TURNS = 150;
 const cwd = fileURLToPath(new URL('.', import.meta.url));
@@ -30,10 +32,20 @@ try {
   const deployed = wrangler('deploy', '--secrets-file', secrets);
   const url = /https:\/\/strata-measure\.[\w.-]+/.exec(deployed.stdout)?.[0];
   if (!url) throw new Error(`Could not put up the server: ${deployed.stderr.slice(-600)}`);
-  const get = (path) => fetch(url + path, { headers: { 'X-Key': key }, signal: AbortSignal.timeout(30_000) });
-  for (let i = 0; !(await get('/new').catch(() => null))?.ok; i++) {
+  const send = async (path, body = {}) => {
+    const response = await fetch(url + path, {
+      method: 'POST',
+      headers: { 'X-Key': key },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    }).catch(() => null);
+    return response?.ok ? response.json() : null;
+  };
+  let view;
+  for (let i = 0; !view; i++) {
     if (i > 40) throw new Error('The server did not start answering');
-    await pause(3000);
+    view = (await send('/new'))?.view;
+    if (!view) await pause(3000);
   }
 
   let log = '';
@@ -45,21 +57,23 @@ try {
 
   const waits = [];
   let failures = 0;
-  let turn = 1;
-  while (turn <= TURNS && failures < 20) {
+  while (view.turn <= TURNS && failures < 5 && view.players[0].alive) {
+    const { turn } = view;
+    // The bot's moves go first, so that the clock only runs for the confirmation that ends the turn.
+    const moves = planTurn(view, secureRng(), 'cover').filter((a) => a.type !== 'confirm');
+    await send('/play', { turn, actions: moves });
     const started = performance.now();
-    const response = await get(`/${turn}`).catch(() => null);
-    const now = response?.ok ? (await response.json()).turn : null;
-    if (now === turn + 1) {
+    const update = await send('/play', { turn, actions: [{ type: 'confirm' }] });
+    if (update?.view.turn > turn) {
       waits.push(performance.now() - started);
-      turn = now;
+      view = update.view;
     } else {
       failures++;
-      await pause(500);
+      await pause(1000);
     }
   }
   await pause(5000);
-  say(`Played ${turn - 1} turns with ${failures} failures. Wait for the player: ${spread(waits)}.`);
+  say(`Played ${view.turn - 1} turns with ${failures} failures. Wait for the player: ${spread(waits)}.`);
 
   // Events come one after another as indented JSON, so each one ends with a brace at the start of a line.
   const events = log
@@ -74,7 +88,9 @@ try {
     ([k, v]) => `${k} ${v.length}`,
   );
   say(`Events: ${events.length}, of which ${matches.length} in the match. Outcomes: ${outcomes.join(', ')}.`);
-  if (matches.length) say(`Computing time per turn: ${spread(matches.map((e) => e.cpuTime))}.`);
+  // Ending a turn is by far the heaviest thing a match does, so the heaviest events are the turns.
+  const heavy = matches.map((e) => e.cpuTime).sort((x, y) => y - x);
+  if (heavy.length) say(`Computing time per turn: ${spread(heavy.slice(0, waits.length))}.`);
 } finally {
   tail?.kill();
   rmSync(secrets, { force: true });

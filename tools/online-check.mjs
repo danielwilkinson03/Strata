@@ -119,7 +119,7 @@ try {
   await turnIs(ann, 3);
 
   // Ben leaves, so Ann no longer waits for him. Then he comes back.
-  await ben.getByRole('button', { name: 'Back', exact: true }).first().tap();
+  await ben.getByRole('button', { name: 'Leave match' }).tap();
   await ben.getByRole('button', { name: 'Leave match' }).tap();
   await ben.getByRole('button', { name: 'Leave', exact: true }).tap();
   await ben.getByText('A bot is playing for you').waitFor();
@@ -129,7 +129,7 @@ try {
   await turnIs(ben, 4);
 
   // Ann removes Ben from the friends list, which shuts him out while he is looking at the match.
-  await ann.getByRole('button', { name: 'Back', exact: true }).first().tap();
+  await ann.getByRole('button', { name: 'Leave match' }).tap();
   await ann.getByRole('button', { name: 'Friends list' }).tap();
   await ann.getByText('Ben').first().waitFor();
   await ann.getByRole('button', { name: 'Remove', exact: true }).tap();
