@@ -1,4 +1,12 @@
-import { hostile, terrainDef, UNITS, type View, type ViewCity, type ViewUnit } from '@strata/engine';
+import {
+  hostile,
+  terrainDef,
+  UNITS,
+  type UnitTypeId,
+  type View,
+  type ViewCity,
+  type ViewUnit,
+} from '@strata/engine';
 import {
   ACESFilmicToneMapping,
   BackSide,
@@ -89,9 +97,7 @@ const LEVELS = {
 } as const;
 export type MapQuality = keyof typeof LEVELS;
 
-/** Where a unit goes. Read by shape, because the units piece adds it. */
-const domainOf = (type: string): string =>
-  (UNITS[type as keyof typeof UNITS] as { domain?: string } | undefined)?.domain ?? 'land';
+const domainOf = (type: UnitTypeId): string => UNITS[type].domain ?? 'land';
 
 /** The last turn already shown for each match since the app was opened. */
 const sessionSeen = new Map<string, number>();
@@ -582,7 +588,7 @@ export class MapView {
       const from = f.attacker ? tilePoint(g, f.attacker.from) : { x: to.x - 14, y: to.y - 24 };
       const type = this.before!.units.find((u) => u.id === f.attacker?.id)?.type ?? '';
       // Aircraft fire from their own model.
-      const flies = domainOf(type) === 'air';
+      const flies = !!type && domainOf(type) === 'air';
       const kind = flies
         ? 'own'
         : /archer|crossbow/.test(type)
@@ -1126,7 +1132,7 @@ export class MapView {
       pen.fill();
     }
 
-    this.effects.draw(pen, spot, POINTS * camera.zoom);
+    this.effects.draw(pen, spot, POINTS);
 
     // Farther signs first, so nearer ones lie on top.
     const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);

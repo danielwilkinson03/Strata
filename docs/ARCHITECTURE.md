@@ -24,6 +24,8 @@ One language and one set of rules everywhere means the server, the bots and the 
 - Error messages may only depend on what the player can see.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
+- `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
+- Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.

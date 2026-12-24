@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -40,6 +40,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
           id,
           { ...c, wonders: [], specialists: {}, trade: null, route: null },
         ]),
+      ),
+    };
+  },
+  // Units gained experience and promotions.
+  4: (old) => {
+    const units = old.units as Record<string, object>;
+    return {
+      ...old,
+      units: Object.fromEntries(
+        Object.entries(units).map(([id, u]) => [id, { ...u, xp: 0, perks: [], pick: null }]),
       ),
     };
   },

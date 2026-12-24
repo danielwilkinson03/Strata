@@ -19,9 +19,10 @@ import {
   scoreParts,
   studyOptions,
 } from './rules.ts';
+import { supplyOf } from './supply.ts';
 import { cityReport, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import type { GameState, View, ViewCity, ViewTile } from './types.ts';
-import { visibleTo } from './vision.ts';
+import { seesUnit, visibleTo } from './vision.ts';
 import { townsFor } from './world/towns.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
@@ -37,6 +38,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.f) out.f = memory.f;
   if (memory.i) out.i = memory.i;
   if (memory.o !== undefined) out.o = memory.o;
+  if (memory.x) out.x = memory.x;
   if (memory.camp) out.camp = 1;
   if (tile.r) {
     const need = resourceDef(tile.r).revealedBy;
@@ -60,6 +62,7 @@ export function viewFor(state: GameState, seat: number): View {
     return out;
   });
 
+  const supply = supplyOf(state, seat);
   let gold = -upkeep(state, seat);
   let science = 0;
   let culture = 0;
@@ -91,7 +94,7 @@ export function viewFor(state: GameState, seat: number): View {
         making: own.making,
         stock: { ...own.stock },
         buildings: [...own.buildings],
-        options: makeable(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
+        options: makeable(state, own, supply).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         happiness,
         slots: slotsOf(own),
         chosen: chosenJobs(own),
@@ -101,7 +104,7 @@ export function viewFor(state: GameState, seat: number): View {
         route: own.route,
         incoming: empire.incoming.get(own.id) ?? 0,
         price:
-          own.making && cost && !own.paid && canMake(state, own, own.making)
+          own.making && cost && !own.paid && canMake(state, own, own.making, supply)
             ? buyPrice(own.making, cost, own.stock[own.making] ?? 0)
             : null,
         paid: own.paid ?? 0,
@@ -119,14 +122,15 @@ export function viewFor(state: GameState, seat: number): View {
     grid: { ...state.grid },
     tiles,
     units: Object.values(state.units)
-      .filter((u) => u.owner === seat || seen[u.at])
+      .filter((u) => seesUnit(state, seat, u, seen))
       .map((u) => ({
         id: u.id,
         type: u.type,
         owner: u.owner,
         at: u.at,
         hp: u.hp,
-        ...(u.owner === seat ? { order: u.order && { ...u.order } } : {}),
+        perks: [...u.perks],
+        ...(u.owner === seat ? { order: u.order && { ...u.order }, xp: u.xp, pick: u.pick } : {}),
       })),
     cities,
     players: state.players.map((o) => {
@@ -165,6 +169,7 @@ export function viewFor(state: GameState, seat: number): View {
       },
       plan: { declare: [...p.plan.declare], peace: [...p.plan.peace], gifts: { ...p.plan.gifts } },
       wonders: [...p.wonders],
+      supply,
       events: p.events.map((e) => ({ ...e })),
     },
     wonders: WONDER_IDS.flatMap((id) => {

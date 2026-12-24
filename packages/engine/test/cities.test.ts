@@ -16,6 +16,7 @@ import {
   serialize,
   TECHS,
   UNITS,
+  type Unit,
   viewFor,
   WONDERS,
 } from '../src/index.ts';
@@ -35,7 +36,15 @@ function world(): GameState {
 /** Lets a seat know every city on the map. */
 const explore = (s: GameState, seat: number) => {
   for (const c of Object.values(s.cities)) s.players[seat]!.known[c.at] = 0;
-  const spy = { type: 'scout', owner: seat, hp: 100, order: null } as const;
+  const spy = {
+    type: 'scout' as const,
+    owner: seat,
+    hp: 100,
+    order: null,
+    xp: 0,
+    perks: [],
+    pick: null,
+  } satisfies Partial<Unit>;
   for (const c of Object.values(s.cities)) s.units[`spy${c.id}`] = { ...spy, id: `spy${c.id}`, at: c.at + 1 };
   syncVision(s);
   for (const c of Object.values(s.cities)) delete s.units[`spy${c.id}`];
@@ -62,9 +71,9 @@ describe('buying with gold', () => {
   it('offers no price for something the city can no longer make', () => {
     const s = world();
     syncVision(s);
-    act(s, 0, { type: 'produce', city: 'a', item: 'unit:warrior' });
+    act(s, 0, { type: 'produce', city: 'a', item: 'unit:scout' });
     expect(own(s).price).toBeGreaterThan(0);
-    s.players[0]!.techs.push('iron-working');
+    s.players[0]!.techs.push('flight');
     expect(own(s).price).toBeNull();
   });
 
@@ -159,7 +168,17 @@ describe('wonders', () => {
     endTurn(s);
     expect(s.cities.a!.wonders).toEqual(['stonehenge']);
     expect(act(s, 1, { type: 'produce', city: 'b', item }).ok).toBe(false);
-    const raider = { id: 'r', type: 'warrior', owner: 1, at: 1000, hp: 100, order: null } as const;
+    const raider = {
+      id: 'r',
+      type: 'warrior' as const,
+      owner: 1,
+      at: 1000,
+      hp: 100,
+      order: null,
+      xp: 0,
+      perks: [],
+      pick: null,
+    } satisfies Partial<Unit>;
     captureCity(s, s.cities.a!, raider, seededRng(1));
     expect(s.cities.a).toMatchObject({ owner: 1, wonders: ['stonehenge'], trade: null, specialists: {} });
     expect(s.wonders.stonehenge!.seat).toBe(0);
