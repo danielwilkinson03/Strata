@@ -7,8 +7,10 @@ import {
   type BufferGeometry,
   Color,
   DataTexture,
+  DoubleSide,
   DynamicDrawUsage,
   FloatType,
+  FrontSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Matrix4,
@@ -119,6 +121,13 @@ async function load(name: string): Promise<Model> {
   return out;
 }
 
+/** Which part of a model this is, for those that can be drawn half built. */
+const OWN = /* glsl */ `
+#ifdef RISING
+  varying vec3 vPart;
+  varying float vCut;
+#endif
+`;
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 aPlace;
 attribute vec4 aState;
@@ -128,6 +137,7 @@ uniform float uCentre;
 uniform float uDrape;
 varying vec2 vPlace;
 varying float vFade;
+${OWN}
 ${WORLD}
 #ifdef MOVING
 attribute vec4 skinIndex;
@@ -159,6 +169,10 @@ vec2 under = standing + transformed.xz * uDrape;
 transformed += vec3(standing.x, max(groundAt(under), 0.0) + aState.y, standing.y);
 vPlace = transformed.xz;
 vFade = aState.z;
+#ifdef RISING
+  vPart = position;
+  vCut = aState.w;
+#endif
 `;
 const POSE = /* glsl */ `
 #ifdef MOVING
@@ -172,6 +186,14 @@ if (vFade < 0.995) {
   float screen = fract(dot(floor(cell), vec2(0.7548, 0.5698)));
   if (screen >= vFade) discard;
 }
+#ifdef RISING
+if (vCut > 0.0) {
+  // Everything above the cut is still to be built. It grows in uneven courses of blocks.
+  vec2 block = floor((vPart.xz + 0.13) / 0.42);
+  float ahead = fract(sin(dot(block, vec2(12.99, 78.23))) * 43758.5);
+  if (vPart.y > floor((vCut + ahead * 0.45) / 0.17) * 0.17 - 0.2) discard;
+}
+#endif
 `;
 
 /** What the seasons and the night do to a model. */
@@ -183,6 +205,7 @@ const looksOf = (name: string): Record<string, string> =>
         ...(/^nature\/(oak|beech)$/.test(name) ? { LEAFY: '' } : {}),
         ...(/^cities\/.*\//.test(name) ? { WINDOWS: '' } : {}),
         ...(name.startsWith('wonders/') ? { FLOODLIT: '' } : {}),
+        ...(/^(wonders|film)\//.test(name) ? { RISING: '' } : {}),
       };
 const SEASONS = /* glsl */ `
 #ifdef STANDING
@@ -222,6 +245,8 @@ export interface Copy {
   frame: number;
   lift: number;
   fade: number;
+  /** Draws only what is lower than this, in the model's own units. 0 draws all of it. */
+  cut: number;
   main: Color;
   trim: Color;
 }
@@ -232,6 +257,7 @@ export const copyOf = (c: Partial<Copy> & Pick<Copy, 'x' | 'y'>): Copy => ({
   frame: 0,
   lift: 0,
   fade: 1,
+  cut: 0,
   main: WHITE,
   trim: WHITE,
   ...c,
@@ -299,7 +325,7 @@ export class Crowd {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${WORLD}${MEMORY}${SKY}`,
+          `#include <common>\nvarying vec2 vPlace;\nvarying float vFade;\nvarying vec3 vMain;\nvarying vec3 vTrim;\nvarying vec3 vFacing;\nvarying vec3 vOwn;\nflat varying float vSeed;\n${OWN}${WORLD}${MEMORY}${SKY}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -308,7 +334,11 @@ export class Crowd {
           float team = texture2D(roughnessMap, vRoughnessMapUv).r;
           vec3 dyed = mix(vTrim, vMain, smoothstep(0.6, 0.9, team));
           diffuseColor.rgb *= mix(vec3(1.0), dyed, smoothstep(0.2, 0.4, team));
-          ${SEASONS}`,
+          ${SEASONS}
+          #if defined(RISING) && defined(DOUBLE_SIDED)
+            // The inside of a wall that is not finished yet.
+            if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.30, 0.25, 0.19);
+          #endif`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -323,7 +353,7 @@ export class Crowd {
         .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
         .replace('#include <begin_vertex>', `${POSE}${PLACE_IT}`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        .replace('#include <common>', `#include <common>\nvarying float vFade;\n${OWN}`)
         .replace('#include <map_fragment>', `${FADE}\n#include <map_fragment>`);
     };
     this.mesh = new Mesh(g, material);
@@ -354,7 +384,7 @@ export class Crowd {
     if (copies.length > this.room) this.grow(Math.ceil(copies.length * 1.5));
     copies.forEach((c, i) => {
       this.place.setXYZW(i, c.x, c.y, c.turn, c.scale);
-      this.state.setXYZW(i, c.frame, c.lift, c.fade, 0);
+      this.state.setXYZW(i, c.frame, c.lift, c.fade, c.cut);
       this.main.setXYZ(i, c.main.r, c.main.g, c.main.b);
       this.trim.setXYZ(i, c.trim.r, c.trim.g, c.trim.b);
     });
@@ -365,6 +395,21 @@ export class Crowd {
     }
     this.mesh.geometry.instanceCount = copies.length;
     this.mesh.visible = copies.length > 0;
+  }
+
+  /** Shows the inside too, for as long as something is half built. */
+  set hollow(on: boolean) {
+    const { material } = this.mesh;
+    const side = on ? DoubleSide : FrontSide;
+    if (material.side === side) return;
+    material.side = side;
+    material.needsUpdate = true;
+  }
+  /** How high the model is, in its own units. */
+  get tall(): number {
+    const { geometry } = this.model;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    return geometry.boundingBox!.max.y;
   }
 
   /** One picture may serve as two, so each is listed once. */
