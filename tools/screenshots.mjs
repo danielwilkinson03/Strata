@@ -52,6 +52,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByText('What makes Egypt special').scrollIntoViewIfNeeded();
+  await page.getByText('instead of the Granary').scrollIntoViewIfNeeded();
+  await shot('02c-country');
   await page.getByRole('button', { name: /^Hard/ }).tap();
   await page.getByText('Computer opponents').scrollIntoViewIfNeeded();
   await shot('02a-opponents');
@@ -291,6 +294,11 @@ try {
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
   await shot('14-units');
+  await page.getByRole('tab', { name: 'Strengths' }).tap();
+  await shot('14a-strengths');
+  await button('About Monument Builders').tap();
+  await shot('14b-country-page');
+  await button('Back').last().tap();
   await page.getByRole('tab', { name: /^Score/ }).tap();
   await shot('15-score');
   await close();

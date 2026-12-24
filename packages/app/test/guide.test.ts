@@ -1,7 +1,9 @@
 import {
+  ABILITIES,
   applyAction,
   BELIEFS,
   BUILDINGS,
+  CIV_IDS,
   CIVS,
   createMatch,
   ERAS,
@@ -31,6 +33,7 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
+import { abilityText, ownBuilding, ownUnit, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { firstStep, layoutTree, pathTo } from '../src/guide/tree.ts';
@@ -82,6 +85,21 @@ describe('the encyclopedia', () => {
       expect(e.name && e.brief, e.id).toBeTruthy();
       for (const [label, to] of e.links)
         for (const id of to) expect(book.has(id), `${e.id} ${label} ${id}`).toBe(true);
+    }
+  });
+  it('says what is special about every country, and where that is known from', () => {
+    for (const id of CIV_IDS) {
+      const e = book.get(`civ:${id}`)!;
+      const ability = ABILITIES[id];
+      const said = abilityText(id);
+      expect(said, id).toBeTruthy();
+      expect(said, id).not.toMatch(/undefined|NaN/);
+      expect(e.facts.some(([name, text]) => name === ability.name && text === said)).toBe(true);
+      for (const source of ability.sources) expect(e.sources).toContain(source);
+      const links = e.links.flatMap(([, to]) => to);
+      expect(links).toContain(`unit:${ownUnit(id)}`);
+      expect(links).toContain(`building:${ownBuilding(id)}`);
+      expect(unitEdge(ownUnit(id)), id).toBeTruthy();
     }
   });
   it('finds entries by name first, ignoring capitals and accents', () => {

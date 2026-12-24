@@ -22,7 +22,7 @@ export function Strengths({ civ, about }: { civ: CivId; about?: (id: EntryId) =>
       icon: 'city',
       name: b.name,
       kind: `Building, instead of the ${BUILDINGS[b.replaces!].name}`,
-      does: capitalised(buildingEffects(building)),
+      does: `${capitalised(buildingEffects(building))} (${BUILDINGS[b.replaces!].name}: ${buildingEffects(b.replaces!)})`,
       story: b.story!,
       id: `building:${building}`,
     },

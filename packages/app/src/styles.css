@@ -217,6 +217,9 @@ input {
   flex: 1;
   min-width: 0;
 }
+.strengths .row em {
+  color: inherit;
+}
 .strengths p {
   margin: 6px 0 0;
   font-size: 0.8125rem;

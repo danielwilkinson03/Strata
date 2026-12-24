@@ -60,10 +60,18 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
+## Country strengths
+- Each country has an ability, a unit and a building of its own. Abilities are in `content/strengths.ts`: mostly the same `Effects` that governments and policies use, so `effectsOf` adds them up and nothing else has to know about countries.
+- An own unit or building is an ordinary entry in `content/units.ts` or `content/buildings.ts` with `civ` and `replaces`. It must keep the cost, technology, role, upgrade and needs of what it replaces, which a test checks, because work already done on one counts for the other.
+- `unitFor` and `buildingFor` give what a country makes. `hasBuilding` also counts a country's own version, so use it instead of looking for an id in a city's list.
+- A captured city's own building becomes the ordinary one (`plainBuilding`). Units keep what they are.
+- Nothing about strengths is saved. Matches that began without them get them, and work under way changes over when the next turn ends (`adoptOwn`).
+- An own unit looks like the one it replaces until it has a model called `units/<its id>`.
+
 ## Balance
 `npm run balance` plays many bot matches side by side and lists who won, by seat, country, leader's manner and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
 
-- Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
+- A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, a leader's manner that plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
 - `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.
