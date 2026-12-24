@@ -74,6 +74,8 @@ function stage(): GameState {
     next: null,
     report: null,
   }));
+  // Ann has not hired anyone yet.
+  for (const u of Object.values(s.units)) if (u.owner === 0) delete u.until;
   // Raiders by the sea near Ann, with a ship.
   const home = Object.values(s.cities).find((c) => c.owner === 0)!;
   const wet = (i: number) => s.tiles[i]!.t === 'coast' && !Object.values(s.units).some((u) => u.at === i);
