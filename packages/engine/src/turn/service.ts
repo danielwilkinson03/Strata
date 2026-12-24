@@ -62,7 +62,7 @@ export function supplyLeft(units: Ordered, supply: Supply): Supply {
   return out;
 }
 
-/** Gold not yet promised to a town or to an upgrade. `units` are the player's own. */
+/** Gold not yet promised to a town, to another country or to an upgrade. `units` are the player's own. */
 export const freeGold = (
   p: { gold: number; plan: Player['plan'] },
   units: Ordered,
@@ -70,6 +70,8 @@ export const freeGold = (
 ): number =>
   p.gold -
   Object.values(p.plan.gifts).reduce((sum, g) => sum + g, 0) -
+  Object.values(p.plan.accept).reduce((sum, g) => sum + g, 0) -
+  p.plan.pledged -
   upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */

@@ -21,6 +21,10 @@ export interface Society {
   /** Culture saved towards the next policy, and faith towards the next belief. */
   culture: number;
   faith: number;
+  /** All culture ever made. */
+  total: number;
+  /** Renown gathered in each other country, by seat. */
+  renown: number[];
   government: GovernmentId;
   /** The first turn on which the government's own strengths count. A change takes time to settle in. */
   settled: number;
@@ -47,6 +51,8 @@ export interface Society {
 export const newSociety = (): Society => ({
   culture: 0,
   faith: 0,
+  total: 0,
+  renown: [0, 0, 0, 0, 0],
   government: 'chiefdom',
   settled: 1,
   next: null,

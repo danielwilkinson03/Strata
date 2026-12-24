@@ -4,7 +4,9 @@ import type { BuildingId } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { World } from './content/maps.ts';
+import type { MissionId } from './content/missions.ts';
 import type { NaturalWonderId } from './content/natural.ts';
+import type { PactId } from './content/pacts.ts';
 import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
@@ -14,9 +16,12 @@ import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './
 import type { TownId } from './content/towns.ts';
 import type { TreasureId } from './content/treasures.ts';
 import type { UnitTypeId } from './content/units.ts';
+import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Bond, Deal, Flow, Pact, Spy } from './diplomacy.ts';
 import type { Grid } from './hex.ts';
 import type { PersonUse, Society } from './society.ts';
+import type { Council } from './victory.ts';
 
 export const SEATS = 5;
 
@@ -104,7 +109,8 @@ export interface Unit {
   pick: PerkId | null;
 }
 
-export type Item = `unit:${UnitTypeId}` | `building:${BuildingId}` | `wonder:${WonderId}`;
+export type Item =
+  `unit:${UnitTypeId}` | `building:${BuildingId}` | `wonder:${WonderId}` | `project:${ProjectId}`;
 
 export interface City {
   id: string;
@@ -218,14 +224,67 @@ export type GameEvent = { turn: number } & (
   | { type: 'person'; person: PersonId }
   | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
   | { type: 'treasure'; treasure: TreasureId; city?: string; at?: number }
+  /** Deals. `seat` is always the other country. */
+  | { type: 'deal-offer'; seat: number }
+  | { type: 'deal'; seat: number }
+  | { type: 'deal-refused'; seat: number }
+  /** Agreed, but one side could no longer keep its part, or went to war instead. Nothing changed hands. */
+  | { type: 'deal-failed'; seat: number }
+  /** Someone could not pay what a running deal asks each turn. */
+  | { type: 'deal-broken'; seat: number; byMe: boolean }
+  | { type: 'pact'; pact: PactId; seat: number }
+  | { type: 'pact-ending'; pact: Bond; seat: number; byMe: boolean; until: number }
+  | { type: 'pact-ended'; pact: Bond; seat: number }
+  /** `ally` was attacked by `seat`, so this country is at war with them too. */
+  | { type: 'ally-war'; ally: number; seat: number }
+  | { type: 'spy-new' }
+  | { type: 'spy-home'; city: string }
+  | {
+      type: 'spy-done';
+      mission: MissionId;
+      city: string;
+      at: number;
+      tech?: TechId;
+      amount?: number;
+      item?: Item;
+    }
+  | { type: 'spy-failed'; mission: MissionId; city: string; at: number; caught: boolean }
+  /** A foreign spy was at work here. `seat` is left out unless the spy was caught. */
+  | {
+      type: 'spied';
+      mission: MissionId;
+      city: string;
+      at: number;
+      worked: boolean;
+      seat?: number;
+      tech?: TechId;
+      amount?: number;
+      item?: Item;
+    }
+  /** Everyone hears of space projects. `seat` is null for a country not met yet. */
+  | { type: 'project'; project: ProjectId; seat: number | null; lands?: number; city?: string; at?: number }
+  | { type: 'ship-lost'; seat: number | null }
+  /** `by` became the favourite in `of`, or stopped being it. Told to both. */
+  | { type: 'favourite'; by: number; of: number; on: boolean }
+  | { type: 'council'; leader: number | null; again: boolean }
 );
 
-/** Diplomacy chosen for this turn. Seats and towns are both named by their owner number. */
+/** Diplomacy chosen for this turn. Seats and towns are both named by their owner number. Hidden until it ends. */
 export interface Plan {
   declare: number[];
   peace: number[];
   /** Gold for towns, by the town's owner number. */
   gifts: Record<number, number>;
+  /** Deals to offer, by seat. */
+  deals: Record<number, Deal>;
+  /** Offers accepted, by the seat that made them, and the gold each one takes. */
+  accept: Record<number, number>;
+  /** Treaties to end. */
+  leave: { seat: number; pact: Bond }[];
+  /** Gold in offers made last turn, which may be taken up as this turn ends. */
+  pledged: number;
+  /** Who should lead the World Council, on a turn when it votes. */
+  vote: number | null;
 }
 
 export interface Player {
@@ -252,11 +311,20 @@ export interface Player {
   society: Society;
   /** Peace offers other seats made to this player, by the turn they arrived. */
   offers: Record<number, number>;
+  /** Deals other seats offered last turn. They stand until this turn ends. */
+  proposals: Record<number, Deal>;
+  spies: Spy[];
+  /** Turns on which someone replaces a spy who was caught. */
+  recruits: number[];
+  /** Space projects finished, in order. */
+  projects: ProjectId[];
+  /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
+  ship: { city: string; lands: number } | null;
   events: GameEvent[];
 }
 
 export interface Ending {
-  reason: 'time' | 'conquest';
+  reason: 'time' | 'conquest' | VictoryId;
   winner: number;
   scores: number[];
 }
@@ -296,6 +364,13 @@ export interface GameState {
   sites: Site[] | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
+  /** Ways to win early, chosen with the match. */
+  wins: VictoryId[];
+  /** Treaties in force between countries. */
+  pacts: Pact[];
+  /** Goods and gold that go from one country to another each turn. */
+  flows: Flow[];
+  council: Council;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
   ending: Ending | null;
@@ -313,6 +388,12 @@ export type Action =
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'gift'; town: number; gold: number }
+  /** Offer a deal, or take back one that was chosen this turn. */
+  | { type: 'propose'; seat: number; deal: Deal | null }
+  | { type: 'accept'; seat: number; on: boolean }
+  | { type: 'end-pact'; seat: number; pact: Bond; on: boolean }
+  | { type: 'vote'; seat: number | null }
+  | { type: 'spy'; spy: string; to: { city: string; mission: MissionId } | 'home' | null }
   | { type: 'government'; government: GovernmentId | null }
   | { type: 'learn-policy'; policy: PolicyId }
   /** The policies to have in force. */
@@ -335,7 +416,8 @@ export type ActionError =
   | 'too-poor'
   | 'no-routes'
   | 'no-room'
-  | 'at-peace';
+  | 'at-peace'
+  | 'treaty';
 export type ActionResult = { ok: true } | { ok: false; error: ActionError };
 
 export interface ViewTile {
@@ -372,6 +454,8 @@ export interface ViewUnit {
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
+  /** Rival cities where one of your spies is at work. */
+  spied?: SpyReport;
   /** Own cities only. */
   own?: {
     food: number;
@@ -419,6 +503,45 @@ export interface ViewPlayer {
   /** Only for players you have met, and yourself. */
   score?: number;
   government?: GovernmentId;
+  /** Only for players you have met: whom they are allied or at war with, among those you have met. */
+  allies?: number[];
+  wars?: number[];
+  /** Treaties between you, and the turn each one ends if that is settled. */
+  pacts?: { kind: Bond; until?: number }[];
+  /** A deal they offer you, seen from their side. */
+  proposal?: Deal;
+  /** The deal you offered them last turn. */
+  sent?: Deal;
+  /** What runs between you: `mine` is what you deliver. */
+  flows?: { mine: boolean; gold?: number; resource?: ResourceId; until: number }[];
+  /** How far they have come towards winning. */
+  race?: Race;
+}
+/** What everyone who has met a country can tell about its chances to win early. */
+export interface Race {
+  projects: ProjectId[];
+  /** The turn whose end its Mars expedition lands on. */
+  lands?: number;
+  /** Other countries where its culture is the favourite. */
+  favourites: number;
+  /** Your renown there, and what it takes to be the favourite. Left out for yourself. */
+  mine?: { have: number; need: number; gain: number };
+  /** Its renown in your country, and what it takes. Left out for yourself. */
+  theirs?: { have: number; need: number };
+  /** Votes in the World Council, once it is about to meet for the first time. */
+  votes?: number;
+}
+export interface ViewSpy extends Spy {
+  /** The city's name and place, as last known. */
+  where?: { name: string; at: number };
+}
+/** What a spy reports about a city. */
+export interface SpyReport {
+  making: Item | null;
+  done: number;
+  cost: number;
+  buildings: BuildingId[];
+  yields: Yields;
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -463,6 +586,12 @@ export interface View {
     routes: { used: number; limit: number };
     plan: Plan;
     wonders: NaturalWonderId[];
+    /** Improved sources of each luxury and strategic resource, after trade. */
+    sources: Partial<Record<ResourceId, number>>;
+    spies: ViewSpy[];
+    spiesAllowed: number;
+    /** Renown made each turn, before ties with each country. */
+    renown: number;
     /** Strategic resources: units they can support, and units that use them. */
     supply: Partial<Record<ResourceId, { have: number; used: number }>>;
     society: Society & {
@@ -485,6 +614,15 @@ export interface View {
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */
   wonders: { id: WonderId; turn: number; seat?: number }[];
+  wins: VictoryId[];
+  /** Null in a match without the diplomatic victory. */
+  council: {
+    /** The next turn it votes on. */
+    next: number | null;
+    needed: number;
+    leader: number | null;
+    last: Council['last'];
+  } | null;
   ending: Ending | null;
   /** Every seat's score turn by turn. Only sent once the match is over. */
   history?: number[][];

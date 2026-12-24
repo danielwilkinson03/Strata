@@ -1,0 +1,153 @@
+/** Spies at work. Everything they do is decided by chance on the server, once the turn has ended. */
+import { tell } from '../combat.ts';
+import type { MissionId } from '../content/missions.ts';
+import type { TechId } from '../content/techs.ts';
+import {
+  allied,
+  MOST_SKILL,
+  missionOdds,
+  missionTurns,
+  recruitTurns,
+  type Spy,
+  SWAY,
+  spiesAllowed,
+} from '../diplomacy.ts';
+import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
+import { atWar, eraOf, researchable, researchCost, scaled } from '../rules.ts';
+import type { City, GameState, Item, Player } from '../types.ts';
+import { isSeat, isTown, townOf } from '../world/owners.ts';
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+/** Chance in a hundred that a spy whose mission fails is caught. */
+const CAUGHT = 50;
+
+/** Whether a mission can be carried out in a city that belongs to `owner`. */
+export function missionFits(state: GameState, seat: number, mission: MissionId, owner: number): boolean {
+  switch (mission) {
+    case 'guard':
+      return owner === seat;
+    case 'sway':
+      return isTown(owner) && !!townOf(state, owner)?.met.includes(seat) && !atWar(state, seat, owner);
+    default:
+      return isSeat(owner) && owner !== seat && !allied(state, seat, owner);
+  }
+}
+
+export function resolveSpies(state: GameState, rng: Rng): void {
+  const working = state.players.filter((p) => p.alive).flatMap((p) => p.spies.map((spy) => ({ p, spy })));
+  // Two spies may be after the same gold, so chance decides who gets to it first.
+  for (const { p, spy } of shuffle(rng, working)) work(state, p, spy, rng);
+  for (const { p, spy } of working) sendOut(state, p, spy);
+  for (const p of state.players) if (p.alive) recruit(state, p, rng);
+}
+
+function goHome(state: GameState, p: Player, spy: Spy, name: string): void {
+  Object.assign(spy, { city: null, mission: null, due: null });
+  tell(state, p.seat, { type: 'spy-home', city: name } as never);
+}
+
+function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
+  if (!spy.city || !spy.mission) return;
+  const city = state.cities[spy.city];
+  // The city may have changed hands, or become an ally's.
+  if (!city || !missionFits(state, p.seat, spy.mission, city.owner)) {
+    goHome(state, p, spy, city?.name ?? '');
+    return;
+  }
+  if (spy.due === null || spy.due > state.turn) return;
+  const { mission } = spy;
+  const guarded = !!state.players[city.owner]?.spies.some((o) => o.city === city.id && o.mission === 'guard');
+  const place = { mission, city: city.name, at: city.at };
+  if (randomInt(rng, 100) < missionOdds(mission, spy.skill, guarded)) {
+    const loot = succeed(state, p, city, mission, rng);
+    spy.skill = Math.min(MOST_SKILL, spy.skill + 1);
+    tell(state, p.seat, { type: 'spy-done', ...place, ...loot } as never);
+    // Whoever lost something notices, but not who took it.
+    if (loot.tech || loot.amount)
+      tell(state, city.owner, { type: 'spied', ...place, worked: true, ...loot } as never);
+  } else {
+    const caught = isSeat(city.owner) && randomInt(rng, 100) < CAUGHT;
+    tell(state, p.seat, { type: 'spy-failed', ...place, caught } as never);
+    if (caught) {
+      tell(state, city.owner, { type: 'spied', ...place, worked: false, seat: p.seat } as never);
+      p.spies = p.spies.filter((o) => o !== spy);
+      p.recruits.push(state.turn + recruitTurns(state.speed));
+      return;
+    }
+  }
+  // Until told otherwise, a spy keeps an eye on a rival city, and goes on courting a town.
+  spy.mission = mission === 'sway' ? 'sway' : 'watch';
+  const turns = missionTurns(spy.mission, state.speed);
+  spy.due = turns === null ? null : state.turn + turns;
+}
+
+function succeed(
+  state: GameState,
+  p: Player,
+  city: City,
+  mission: MissionId,
+  rng: Rng,
+): { tech?: TechId; amount?: number; item?: Item } {
+  const victim = state.players[city.owner];
+  switch (mission) {
+    case 'plans': {
+      const known = researchable(p.techs).filter((t) => victim!.techs.includes(t));
+      const tech = known[randomInt(rng, known.length)];
+      if (!tech) return {};
+      const cost = researchCost(tech, state.speed);
+      // Never quite the whole of it: the last step is always made at home.
+      p.progress[tech] = round1(Math.min(cost * 0.95, (p.progress[tech] ?? 0) + cost / 2));
+      return { tech };
+    }
+    case 'gold': {
+      const most = scaled(100 + 60 * eraOf(victim!.techs), state.speed);
+      const amount = Math.floor(Math.min(victim!.gold / 5, most));
+      victim!.gold = round1(victim!.gold - amount);
+      p.gold = round1(p.gold + amount);
+      return { amount };
+    }
+    case 'sabotage': {
+      const item = city.making;
+      const done = item ? (city.stock[item] ?? 0) : 0;
+      const amount = Math.round(done / 2);
+      if (!item || !amount) return {};
+      city.stock[item] = round1(done - amount);
+      return { amount, item };
+    }
+    case 'sway': {
+      const town = townOf(state, city.owner)!;
+      town.standing[p.seat] = round1(town.standing[p.seat]! + SWAY);
+      return { amount: SWAY };
+    }
+    default:
+      return {};
+  }
+}
+
+/** Follows the orders given this turn. The journey is part of the mission. */
+function sendOut(state: GameState, p: Player, spy: Spy): void {
+  const { next } = spy;
+  spy.next = null;
+  if (!next || !p.spies.includes(spy)) return;
+  if (next === 'home') {
+    if (spy.city) Object.assign(spy, { city: null, mission: null, due: null });
+    return;
+  }
+  const city = state.cities[next.city];
+  if (!city || !missionFits(state, p.seat, next.mission, city.owner)) {
+    goHome(state, p, spy, city?.name ?? '');
+    return;
+  }
+  const turns = missionTurns(next.mission, state.speed);
+  spy.city = city.id;
+  spy.mission = next.mission;
+  spy.due = turns === null ? null : state.turn + turns;
+}
+
+function recruit(state: GameState, p: Player, rng: Rng): void {
+  p.recruits = p.recruits.filter((turn) => turn > state.turn);
+  while (p.spies.length + p.recruits.length < spiesAllowed(p.techs)) {
+    p.spies.push({ id: randomId(rng), skill: 0, city: null, mission: null, due: null, next: null });
+    tell(state, p.seat, { type: 'spy-new' } as never);
+  }
+}

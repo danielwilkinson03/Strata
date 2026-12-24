@@ -22,6 +22,7 @@ import {
 } from '../combat.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
+import { bordersOpen } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, enterCost, findPath, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
 import { movesOf, sightOf } from '../strength.ts';
@@ -98,6 +99,7 @@ export function planPath(state: GameState, u: Unit, to: number, seen?: Uint8Arra
 /** Whether a unit may stand on land that belongs to `owner`. */
 function borderOpen(state: GameState, u: Unit, owner: number): boolean {
   if (owner === u.owner || atWar(state, owner, u.owner) || UNITS[u.type].crossesBorders) return true;
+  if (bordersOpen(state, owner, u.owner)) return true;
   return state.tiles[u.at]!.o === owner;
 }
 

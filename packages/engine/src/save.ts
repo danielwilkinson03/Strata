@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 8;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -83,6 +83,36 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, people: [] }]),
     ),
   }),
+  6: (old) => old,
+  // Treaties, deals, spies and ways to win early. All of these start from nothing, except the culture a
+  // country has made. That was never counted, so it is worked out from the land its cities have claimed.
+  7: (old) => {
+    const pace = { blitz: 1 / 3, quick: 160 / 300, standard: 1, epic: 1.5 }[old.speed as string] ?? 1;
+    const made = [0, 0, 0, 0, 0];
+    type OldCity = { owner: number; culture: number; claimed: number };
+    for (const c of Object.values(old.cities as Record<string, OldCity>)) {
+      if (made[c.owner] === undefined) continue;
+      made[c.owner]! += c.culture;
+      for (let n = 0; n < c.claimed; n++) made[c.owner]! += (12 + 9 * n ** 1.25) * pace;
+    }
+    return {
+      ...old,
+      wins: ['science', 'culture', 'diplomacy'],
+      pacts: [],
+      flows: [],
+      council: { leader: null, last: null },
+      players: (old.players as { seat: number; plan: object; society: object }[]).map((p) => ({
+        ...p,
+        plan: { ...p.plan, deals: {}, accept: {}, leave: [], pledged: 0, vote: null },
+        proposals: {},
+        spies: [],
+        recruits: [],
+        projects: [],
+        ship: null,
+        society: { ...p.society, total: Math.round(made[p.seat]!), renown: [0, 0, 0, 0, 0] },
+      })),
+    };
+  },
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

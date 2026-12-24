@@ -6,12 +6,14 @@ import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import type { UnitTypeId } from './content/units.ts';
+import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
 import { neighbours } from './hex.ts';
 import { generateMap } from './mapgen.ts';
 import { type Rng, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { newSociety } from './society.ts';
+import { newPlan } from './turn/diplomacy.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
 import { viewFor } from './view.ts';
@@ -30,6 +32,8 @@ export interface MatchSetup {
   /** Real players, in seat order. Bots fill the rest. */
   seats: readonly SeatSetup[];
   world?: World;
+  /** Ways to win early. All of them unless this says otherwise. */
+  wins?: readonly VictoryId[];
 }
 
 const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
@@ -71,10 +75,15 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         spareScience: 0,
         met: [],
         known: tiles.map(() => 0 as const),
-        plan: { declare: [], peace: [], gifts: {} },
+        plan: newPlan(),
         wonders: [],
         society: newSociety(),
         offers: {},
+        proposals: {},
+        spies: [],
+        recruits: [],
+        projects: [],
+        ship: null,
         events: [],
       };
     }),
@@ -85,6 +94,10 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     treasures: {},
     sites: [],
     wars: {},
+    wins: [...(setup.wins ?? VICTORY_IDS)],
+    pacts: [],
+    flows: [],
+    council: { leader: null, last: null },
     history: [],
     ending: null,
   };

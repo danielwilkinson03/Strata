@@ -104,7 +104,7 @@ describe('hidden information', () => {
     for (const p of v.players)
       expect(
         Object.keys(p)
-          .filter((k) => k !== 'score' && k !== 'government')
+          .filter((k) => !['score', 'government', 'race', 'allies', 'wars', 'pacts', 'flows'].includes(k))
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
   });

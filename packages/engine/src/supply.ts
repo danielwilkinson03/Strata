@@ -1,5 +1,5 @@
 /** Strategic resources: what a country's mines and pastures can support, and what its units use. */
-import { IMPROVEMENTS, type ResourceId, resourceDef } from './content/terrain.ts';
+import { type ResourceId, resourceDef } from './content/terrain.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import type { City, GameState, Unit } from './types.ts';
 
@@ -8,22 +8,55 @@ export const UNITS_PER_SOURCE = 3;
 
 export type Supply = Partial<Record<ResourceId, { have: number; used: number }>>;
 
-/** A source counts once the land is owned and has the right improvement, or has a city on it. */
-export function supplyOf(state: GameState, seat: number): Supply {
-  const out: Supply = {};
+export type Sources = Partial<Record<ResourceId, number>>;
+
+/**
+ * Luxury and strategic sources on a country's own land. One counts once it has the right improvement. Some,
+ * such as pearls, need none. A city also works whatever strategic resource it stands on.
+ */
+export function ownSources(state: GameState, seat: number): Sources {
+  const out: Sources = {};
   const techs = state.players[seat]?.techs ?? [];
-  const entry = (r: ResourceId) => {
-    out[r] ??= { have: 0, used: 0 };
-    return out[r];
-  };
   const cityTiles = new Set(Object.values(state.cities).map((c) => c.at));
   state.tiles.forEach((t, i) => {
     if (t.o !== seat || !t.r) return;
     const def = resourceDef(t.r);
-    if (def.kind !== 'strategic' || (def.revealedBy && !techs.includes(def.revealedBy))) return;
-    const worked = t.i !== undefined && t.i === def.improvement && !!IMPROVEMENTS[t.i];
-    if (worked || cityTiles.has(i)) entry(t.r).have += UNITS_PER_SOURCE;
+    if (def.revealedBy && !techs.includes(def.revealedBy)) return;
+    const counts =
+      def.kind === 'strategic'
+        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i)
+        : def.kind === 'luxury' && t.i === def.improvement;
+    if (counts) out[t.r] = (out[t.r] ?? 0) + 1;
   });
+  return out;
+}
+
+/** What is left after sending sources abroad and receiving them. Nobody can send on what they do not have. */
+export function sourcesOf(state: GameState, seat: number): Sources {
+  const out = ownSources(state, seat);
+  const goods = state.flows.filter((f) => f.resource);
+  if (!goods.some((f) => f.from === seat || f.to === seat)) return out;
+  const left = new Map<number, Sources>();
+  for (const { from, to, resource } of goods) {
+    if (!left.has(from)) left.set(from, ownSources(state, from));
+    const theirs = left.get(from)!;
+    if (!theirs[resource!]) continue;
+    theirs[resource!]! -= 1;
+    if (from === seat) out[resource!]! -= 1;
+    else if (to === seat) out[resource!] = (out[resource!] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** What a country's strategic sources can support, and what its units use. */
+export function supplyOf(state: GameState, seat: number): Supply {
+  const out: Supply = {};
+  const entry = (r: ResourceId) => {
+    out[r] ??= { have: 0, used: 0 };
+    return out[r];
+  };
+  for (const [r, n] of Object.entries(sourcesOf(state, seat)) as [ResourceId, number][])
+    if (resourceDef(r).kind === 'strategic') entry(r).have = n * UNITS_PER_SOURCE;
   for (const u of Object.values(state.units)) {
     const { resource } = UNITS[u.type];
     if (u.owner === seat && resource) entry(resource).used += 1;

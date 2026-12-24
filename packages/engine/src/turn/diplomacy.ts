@@ -1,8 +1,47 @@
 import { tell } from '../combat.ts';
+import type { PactId } from '../content/pacts.ts';
+import { type Bond, noticeTurns, pactBetween, partnersOf, truceTurns } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, scoreOf, warKey } from '../rules.ts';
-import type { GameState } from '../types.ts';
+import type { GameState, Plan } from '../types.ts';
+import { winners } from '../victory.ts';
 import { isSeat } from '../world/owners.ts';
+import { sendProposals } from './deals.ts';
+
+export const newPlan = (): Plan => ({
+  declare: [],
+  peace: [],
+  gifts: {},
+  deals: {},
+  accept: {},
+  leave: [],
+  pledged: 0,
+  vote: null,
+});
+
+/** Starts a treaty, or keeps one that was about to end. */
+export function startPact(state: GameState, a: number, b: number, kind: Bond, until?: number): void {
+  const pair: [number, number] = [Math.min(a, b), Math.max(a, b)];
+  state.pacts = state.pacts.filter((p) => p !== pactBetween(state, a, b, kind));
+  state.pacts.push({ kind, pair, since: state.turn, ...(until === undefined ? {} : { until }) });
+}
+
+export function makePeace(state: GameState, a: number, b: number): void {
+  if (!atWar(state, a, b)) return;
+  delete state.wars[warKey(a, b)];
+  delete state.players[a]!.offers[b];
+  delete state.players[b]!.offers[a];
+  startPact(state, a, b, 'truce', state.turn + truceTurns(state.speed));
+  tell(state, a, { type: 'peace', seat: b } as never);
+  tell(state, b, { type: 'peace', seat: a } as never);
+}
+
+/** War ends every treaty, trade and offer between two countries. */
+function goToWar(state: GameState, a: number, b: number): void {
+  state.wars[warKey(a, b)] = state.turn;
+  state.pacts = state.pacts.filter((p) => !(p.pair.includes(a) && p.pair.includes(b)));
+  state.flows = state.flows.filter((f) => ![f.from, f.to].every((s) => s === a || s === b));
+}
 
 /**
  * War and peace between countries, chosen this turn. Towns are handled in world/towns.ts.
@@ -16,42 +55,96 @@ export function resolveDiplomacy(state: GameState): void {
     for (const seat of p.plan.peace.filter(isSeat)) {
       const other = players[seat]!;
       if (!p.alive || !other.alive || !atWar(state, p.seat, seat)) continue;
-      const answered = p.offers[seat] !== undefined || other.plan.peace.includes(p.seat);
-      if (answered) {
-        delete state.wars[warKey(p.seat, seat)];
-        delete p.offers[seat];
-        delete other.offers[p.seat];
-        tell(state, p.seat, { type: 'peace', seat } as never);
-        tell(state, seat, { type: 'peace', seat: p.seat } as never);
-      } else {
+      if (p.offers[seat] !== undefined || other.plan.peace.includes(p.seat)) makePeace(state, p.seat, seat);
+      else {
         other.offers[p.seat] = turn;
         tell(state, seat, { type: 'peace-offer', seat: p.seat } as never);
       }
     }
-  for (const p of players)
-    for (const seat of p.plan.declare.filter(isSeat)) {
-      const other = players[seat]!;
-      if (!p.alive || !other.alive || atWar(state, p.seat, seat)) continue;
-      state.wars[warKey(p.seat, seat)] = turn;
-      tell(state, p.seat, { type: 'war', seat, byMe: true } as never);
-      tell(state, seat, { type: 'war', seat: p.seat, byMe: false } as never);
-    }
+  declareWars(state);
+  endPacts(state);
+  sendProposals(state);
   for (const p of players) {
-    p.plan = { declare: [], peace: [], gifts: {} };
+    const pledged = players.reduce((sum, o) => sum + (o.proposals[p.seat]?.give.gold ?? 0), 0);
+    p.plan = { ...newPlan(), pledged };
     for (const seat of Object.keys(p.offers).map(Number)) if (p.offers[seat]! < turn) delete p.offers[seat];
   }
 }
 
-export function checkEnding(state: GameState, rng: Rng): void {
+/** Every declaration counts at once, and so does the help of allies, whoever declared first. */
+function declareWars(state: GameState): void {
+  const { players } = state;
+  const declared = players.flatMap((p) =>
+    p.plan.declare
+      .filter(isSeat)
+      .filter(
+        (seat) =>
+          p.alive &&
+          players[seat]!.alive &&
+          !atWar(state, p.seat, seat) &&
+          !pactBetween(state, p.seat, seat, 'truce') &&
+          !pactBetween(state, p.seat, seat, 'alliance'),
+      )
+      .map((seat) => ({ by: p.seat, on: seat, allies: partnersOf(state, seat, 'alliance') })),
+  );
+  for (const { by, on } of declared) {
+    const fresh = !atWar(state, by, on);
+    if (fresh) goToWar(state, by, on);
+    tell(state, by, { type: 'war', seat: on, byMe: true } as never);
+    tell(state, on, { type: 'war', seat: by, byMe: false } as never);
+  }
+  for (const { by, on, allies } of declared)
+    for (const ally of allies) {
+      // An ally of both sides stays out of it.
+      if (!players[ally]!.alive || atWar(state, by, ally) || pactBetween(state, by, ally, 'alliance'))
+        continue;
+      goToWar(state, by, ally);
+      tell(state, ally, { type: 'ally-war', ally: on, seat: by } as never);
+      tell(state, by, { type: 'war', seat: ally, byMe: false } as never);
+    }
+}
+
+/** Gives notice for treaties a side wants to leave, and drops those that have run out. */
+function endPacts(state: GameState): void {
+  const until = state.turn + noticeTurns(state.speed);
+  for (const p of state.players)
+    for (const { seat, pact } of p.plan.leave) {
+      const found = pactBetween(state, p.seat, seat, pact);
+      if (!found || found.until !== undefined) continue;
+      found.until = until;
+      for (const [me, them] of [
+        [p.seat, seat],
+        [seat, p.seat],
+      ] as const)
+        tell(state, me, { type: 'pact-ending', pact, seat: them, byMe: me === p.seat, until } as never);
+    }
+  const alive = (seat: number) => state.players[seat]!.alive;
+  state.pacts = state.pacts.filter((p) => {
+    if (!p.pair.every(alive)) return false;
+    if (p.until === undefined || p.until > state.turn) return true;
+    const [a, b] = p.pair;
+    tell(state, a, { type: 'pact-ended', pact: p.kind, seat: b } as never);
+    tell(state, b, { type: 'pact-ended', pact: p.kind, seat: a } as never);
+    return false;
+  });
+}
+
+/** Treaties a deal sets up. Peace waits for the end of the turn, because the fighting has already been ordered. */
+export const isBond = (id: PactId): id is Exclude<PactId, 'peace'> => id !== 'peace';
+
+export function checkEnding(state: GameState, elected: number | null, rng: Rng): void {
   const alive = state.players.filter((p) => p.alive);
   const scores = state.players.map((p) => scoreOf(state, p));
-  if (alive.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
-  else if (state.turn >= state.turnLimit) {
-    // A tied score goes to the more advanced country, and after that to chance, never to a seat.
-    const top = shuffle(rng, alive).reduce((a, b) =>
+  // A tied score goes to the more advanced country, and after that to chance, never to a seat.
+  const best = (among: typeof alive) =>
+    shuffle(rng, among).reduce((a, b) =>
       (scores[b.seat]! - scores[a.seat]! || b.techs.length - a.techs.length) > 0 ? b : a,
-    );
-    state.ending = { reason: 'time', winner: top.seat, scores };
-  }
+    ).seat;
+  const early = winners(state, elected);
+  if (alive.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
+  else if (early.length) {
+    const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
+    state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };
+  } else if (state.turn >= state.turnLimit) state.ending = { reason: 'time', winner: best(alive), scores };
   if (state.ending) for (const p of state.players) tell(state, p.seat, { type: 'finished' } as never);
 }

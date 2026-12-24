@@ -4,12 +4,15 @@
  */
 import { BUILDINGS } from './content/buildings.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
+import { RESEARCH_BONUS } from './content/pacts.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
 import type { TechId } from './content/techs.ts';
-import { addYields, noYields, resourceDef, type Yields } from './content/terrain.ts';
+import { addYields, noYields, type ResourceId, resourceDef, type Yields } from './content/terrain.ts';
 import { WONDERS } from './content/wonders.ts';
+import { partnersOf } from './diplomacy.ts';
 import { distance, type Grid } from './hex.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
+import { sourcesOf } from './supply.ts';
 import type { City, GameState, Item, View, ViewCity } from './types.ts';
 
 // ---- Happiness ----
@@ -91,14 +94,11 @@ export function empireOf(state: GameState, seat: number): Empire {
       addYields(out.everywherePercent, w.everywherePercent);
     }
   }
-  const kinds = new Set<string>();
-  for (const t of state.tiles) {
-    if (t.o !== seat || !t.r) continue;
-    const def = resourceDef(t.r);
-    // Some, such as pearls, need no improvement: owning the water is enough.
-    if (def.kind === 'luxury' && def.improvement === t.i) kinds.add(t.r);
-  }
-  out.luxuries = kinds.size;
+  const sources = sourcesOf(state, seat);
+  out.luxuries = (Object.keys(sources) as ResourceId[]).filter(
+    (r) => resourceDef(r).kind === 'luxury' && sources[r]! > 0,
+  ).length;
+  out.everywherePercent.science += RESEARCH_BONUS * partnersOf(state, seat, 'research').length;
   out.wars = Object.keys(state.wars).filter((key) => {
     const pair = key.split('-').map(Number);
     return pair.includes(seat) && pair.every((s) => state.players[s]?.alive);
@@ -255,14 +255,14 @@ export const paceOf = (
   production: number,
   item: Item,
   making: Record<'unit' | 'building' | 'wonder', number>,
-): number => Math.round(production * (100 + making[item.split(':')[0] as keyof typeof making])) / 100;
+): number => Math.round(production * (100 + (making[item.split(':')[0] as keyof typeof making] ?? 0))) / 100;
 
 // ---- Buying ----
 
 /** Gold for each point of production still missing. */
 export const BUY_RATE = 3;
-/** Gold to finish an item this turn, or null if it cannot be bought. Wonders have to be built. */
+/** Gold to finish an item this turn, or null if it cannot be bought. Wonders and space projects have to be built. */
 export function buyPrice(item: string, cost: number, stock: number): number | null {
-  if (item.startsWith('wonder:') || stock >= cost) return null;
+  if (item.startsWith('wonder:') || item.startsWith('project:') || stock >= cost) return null;
   return Math.ceil((cost - stock) * BUY_RATE);
 }
