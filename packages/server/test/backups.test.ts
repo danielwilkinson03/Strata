@@ -118,10 +118,15 @@ beforeEach(async () => {
   Object.assign(bindings, { BACKUP_KEY: KEY, FIREBASE_SERVICE_ACCOUNT: account });
 });
 afterEach(async () => {
-  // Otherwise a late report could end up in the next test.
-  await reported();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  try {
+    // Otherwise a late report could end up in the next test.
+    await reported();
+  } finally {
+    // One lost report must not fail the tests after this one too.
+    arrived = sent;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
 });
 
 type Answer = {
