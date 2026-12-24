@@ -1,5 +1,5 @@
 /** All map art is drawn by this code, so there are no outside assets to license. */
-import type { FeatureId, ImprovementId, ResourceId, TerrainId, UnitTypeId } from '@strata/engine';
+import type { FeatureId, ImprovementId, ResourceId, Role, TerrainId, UnitTypeId } from '@strata/engine';
 import { UNITS } from '@strata/engine';
 import { Graphics, type Renderer, type Texture } from 'pixi.js';
 
@@ -270,8 +270,29 @@ type Look =
   | 'gun'
   | 'tank'
   | 'ship'
-  | 'drone';
-const LOOKS: Record<UnitTypeId, Look> = {
+  | 'drone'
+  | 'plane'
+  | 'missile';
+/** Used for any unit without a look of its own below. */
+const ROLE_LOOKS: Record<Role, Look> = {
+  civilian: 'worker',
+  recon: 'scout',
+  melee: 'gun',
+  spear: 'spear',
+  ranged: 'gun',
+  siege: 'siege',
+  mounted: 'horse',
+  armour: 'tank',
+  antiair: 'siege',
+  helicopter: 'drone',
+  ship: 'ship',
+  submarine: 'ship',
+  carrier: 'ship',
+  fighter: 'plane',
+  bomber: 'plane',
+  missile: 'missile',
+};
+const LOOKS: Partial<Record<UnitTypeId, Look>> = {
   settler: 'settler',
   worker: 'worker',
   scout: 'scout',
@@ -343,6 +364,20 @@ function unit(type: UnitTypeId, main: string, accent: string): Graphics {
         .lineTo(0, -10)
         .lineTo(7, -1)
         .lineTo(0, -1),
+    plane: () =>
+      g.moveTo(0, -10).lineTo(0, 9).moveTo(-10, 2).lineTo(0, -4).lineTo(10, 2).moveTo(-4, 9).lineTo(4, 9),
+    missile: () =>
+      g
+        .moveTo(-3, 6)
+        .lineTo(-3, -5)
+        .lineTo(0, -11)
+        .lineTo(3, -5)
+        .lineTo(3, 6)
+        .closePath()
+        .moveTo(-3, 3)
+        .lineTo(-8, 9)
+        .moveTo(3, 3)
+        .lineTo(8, 9),
     drone: () =>
       g
         .moveTo(-8, -6)
@@ -354,7 +389,7 @@ function unit(type: UnitTypeId, main: string, accent: string): Graphics {
         .circle(8, -6, 3)
         .circle(-8, 6, 3),
   };
-  return lines[LOOKS[type]]().stroke(ink);
+  return lines[LOOKS[type] ?? ROLE_LOOKS[UNITS[type].role]]().stroke(ink);
 }
 
 function city(size: number, main: string): Graphics {
@@ -411,6 +446,15 @@ export class Art {
     this.get(`unit:${t}:${main}`, () => unit(t, main, accent));
   city = (size: number, main: string) =>
     this.get(`city:${Math.min(4, Math.floor(size / 3))}:${main}`, () => city(size, main));
+  fallout = () =>
+    this.get('fallout', () => {
+      const g = new Graphics().poly(corners(HEX - 1)).fill({ color: 0x9be04b, alpha: 0.35 });
+      for (const a of [-90, 30, 150]) {
+        const [from, to] = [((a - 30) * Math.PI) / 180, ((a + 30) * Math.PI) / 180];
+        g.moveTo(0, 0).arc(0, 0, 17, from, to).closePath().fill(0x1b2530);
+      }
+      return g.circle(0, 0, 5).fill(0x9be04b).circle(0, 0, 3).fill(0x1b2530);
+    });
   shadow = () =>
     this.get('shadow', () => new Graphics().poly(corners(HEX + 0.7)).fill({ color: 0x0b141c, alpha: 0.5 }));
 }
