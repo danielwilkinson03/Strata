@@ -18,6 +18,10 @@ const worth = (p: Preview): number =>
   middle(p.taken) * 0.9 -
   (p.risky ? 40 : 0);
 
+/** What a shot would do. A march still under way must not count, or it would look like an attack on foot. */
+const previewShot = (m: Mind, u: ViewUnit, at: number): Preview | null =>
+  previewFight(m.view, { ...u, order: null }, at, m.enemies);
+
 /** The best shot a unit has from where it stands, or null. */
 export function bestShot(m: Mind, u: ViewUnit): number | null {
   const range = rangeOf(u);
@@ -29,7 +33,7 @@ export function bestShot(m: Mind, u: ViewUnit): number | null {
   );
   let best: { at: number; v: number } | null = null;
   for (const at of spots) {
-    const p = previewFight(m.view, u, at, m.enemies);
+    const p = previewShot(m, u, at);
     if (!p || (p.target.city && p.target.city.hp <= 0)) continue;
     const v = worth(p);
     if (!best || v > best.v) best = { at, v };
@@ -39,7 +43,7 @@ export function bestShot(m: Mind, u: ViewUnit): number | null {
 
 /** Shoots, and lowers the health the bot expects its target to have left, so others pick a better one. */
 export function shoot(m: Mind, u: ViewUnit, at: number): void {
-  const p = previewFight(m.view, u, at, m.enemies);
+  const p = previewShot(m, u, at);
   m.order(u, { do: 'shoot', to: at });
   if (p && m.skill.teamwork) expectDamage(m, p);
 }

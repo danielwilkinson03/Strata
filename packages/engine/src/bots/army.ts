@@ -134,7 +134,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       .filter((f) => !home || distance(grid, f.at, home.at) <= 4)
       .filter((f) => !m.cityAt.has(f.at) && UNITS[f.type].domain === 'land')
       .filter((f) => !terrainDef(tiles[f.at]?.t ?? 'plains').water)
-      .filter((f) => !isSoldier(f) || goodAttack(m, u, f.at))
+      .filter((f) => goodAttack(m, u, f.at))
       .map((f) => ({ f, v: f.hp + distance(grid, u.at, f.at) * 12 - (isSoldier(f) ? 0 : 60) }))
       .sort((a, b) => a.v - b.v)
       .slice(0, 3);

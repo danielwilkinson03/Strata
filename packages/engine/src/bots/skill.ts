@@ -33,9 +33,9 @@ export const DIFFICULTIES = {
   normal: {
     name: 'Normal',
     blurb: 'Builds steadily and defends itself, but wastes some chances.',
-    noise: 0.45,
-    growth: 0.75,
-    spending: 0.6,
+    noise: 0.6,
+    growth: 0.6,
+    spending: 0.4,
     teamwork: true,
     foresight: false,
     daring: 0.6,

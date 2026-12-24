@@ -1,4 +1,5 @@
 /** Lets measure.mjs play turns on the real match code, without sign-in but behind a one-time key. */
+import { DEFAULT_WORLD } from '../../../packages/engine/src/index.ts';
 import type { MatchObject } from '../../../packages/server/src/match-object.ts';
 
 export { MatchObject } from '../../../packages/server/src/match-object.ts';
@@ -15,7 +16,8 @@ export default {
     const { pathname } = new URL(request.url);
     const match = env.MATCHES.getByName('match');
     if (pathname === '/new') {
-      await match.create('measure', ME, 'Measure', null, 'quick');
+      // The cleverest bots take the most work.
+      await match.create('measure', ME, 'Measure', null, 'quick', DEFAULT_WORLD, 'hard');
       return Response.json((await match.start(ME)).update);
     }
     const { turn, actions } = (await request.json()) as { turn: number; actions: unknown[] };

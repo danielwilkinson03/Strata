@@ -47,6 +47,18 @@ export function findSites(m: Mind): Map<number, number> {
 export const goodSites = (sites: ReadonlyMap<number, number>): Site[] =>
   [...sites].map(([at, value]) => ({ at, value })).filter((s) => s.value > GOOD_ENOUGH);
 
+/** Sites near home with room for one city each, best first, that no settler is heading for. */
+export function separateSites(m: Mind, sites: readonly Site[], most: number): Site[] {
+  const { grid } = m.view;
+  const out: Site[] = [];
+  for (const s of [...sites].sort((a, b) => b.value - a.value)) {
+    if (out.length >= most) break;
+    if (m.spokenFor.has(s.at) || out.some((o) => distance(grid, o.at, s.at) < CITY_SPACING)) continue;
+    if (m.myCities.some((c) => distance(grid, c.at, s.at) <= NEARBY)) out.push(s);
+  }
+  return out;
+}
+
 const inDanger = (m: Mind, at: number): boolean => m.skill.teamwork && m.perilous.has(at);
 
 /** Steps away from danger, towards home if possible. Returns whether it found anywhere better. */
@@ -67,7 +79,7 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
   const best = goodSites(sites);
   const avoid = m.skill.teamwork && m.myCities.length ? m.perilous : undefined;
   // Two cities cannot stand this close, so two settlers should not head for the same area.
-  const taken = new Set<number>();
+  const taken = m.spokenFor;
   const claimSite = (at: number) => {
     for (const i of disc(grid, at, CITY_SPACING - 1)) taken.add(i);
   };
@@ -137,6 +149,6 @@ export function commandWorkers(m: Mind, view: View = m.view): void {
     else if (job.at === u.at) {
       m.order(u, { do: 'improve', what: job.what });
       m.claimed.add(u.at);
-    } else m.sneak(u, job.at);
+    } else if (m.sneak(u, job.at)) m.claimed.add(job.at);
   }
 }

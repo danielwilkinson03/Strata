@@ -75,7 +75,7 @@ const pointsOf = (item: Item): number => (item.startsWith('wonder:') ? 12 : 2);
 export function bestProject(
   m: Mind,
   city: ViewCity,
-  allow: { wonders: boolean; upkeep: boolean },
+  allow: { wonders: boolean; upkeep: boolean; taken: ReadonlySet<Item | null> },
 ): { item: Item; value: number } | null {
   const { view } = m;
   const speed = Math.max(1, city.own!.yields.production);
@@ -91,7 +91,7 @@ export function bestProject(
     if (building && !allow.upkeep && BUILDINGS[building].upkeep > 0 && !BUILDINGS[building].yields?.gold)
       continue;
     const turns = Math.ceil(Math.max(0, cost - (city.own!.stock[item] ?? 0)) / speed);
-    if (turns > left || (wonder && (!allow.wonders || turns > patience))) continue;
+    if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
     const gain = itemWorth(m, city, item) * use + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);

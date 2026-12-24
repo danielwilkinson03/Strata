@@ -22,7 +22,11 @@ export function commandScouts(m: Mind): void {
       continue;
     }
     const lone = m.foes.find(
-      (f) => UNITS[f.type].kind === 'civilian' && distance(m.view.grid, u.at, f.at) <= 3,
+      (f) =>
+        UNITS[f.type].kind === 'civilian' &&
+        !m.cityAt.has(f.at) &&
+        distance(m.view.grid, u.at, f.at) <= 3 &&
+        !m.foes.some((o) => o.at === f.at && UNITS[o.type].kind === 'military'),
     );
     if (lone && m.go(u, lone.at)) continue;
     const frontier = explore(m, u);

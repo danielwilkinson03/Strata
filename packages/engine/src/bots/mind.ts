@@ -3,7 +3,7 @@ import { UNITS } from '../content/units.ts';
 import { disc, distance } from '../hex.ts';
 import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
-import { enterCost, findPath } from '../rules.ts';
+import { enterCost, findPath, slotOf } from '../rules.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
@@ -45,6 +45,8 @@ export interface Mind {
   /** Where settlers are going this turn, for a soldier to go with them. */
   convoys: number[];
   escorted: Set<number>;
+  /** Land too close to where a settler is already heading. */
+  spokenFor: Set<number>;
   cityAt: ReadonlyMap<number, ViewCity>;
   add(a: Action): void;
   order(u: ViewUnit, o: Order): void;
@@ -87,6 +89,9 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
       .map((u) => u.at),
   );
 
+  /** Dug in or busy, so nobody else of its kind fits there. */
+  const stays = (u: ViewUnit) => u.order?.do === 'fortify' || (busy.has(u.id) && u.order?.do !== 'move');
+
   const m: Mind = {
     view,
     rng,
@@ -112,6 +117,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
     perilous: perils(view, enemies),
     convoys: [],
     escorted: new Set(),
+    spokenFor: new Set(),
     cityAt,
     add: (a) => plan.push(a),
     order(u, o) {
@@ -163,6 +169,7 @@ export function createMind(given: View, rng: Rng, mode: 'play' | 'cover'): Mind 
         !!t &&
         !occupied.has(at) &&
         !claimed.has(at) &&
+        !mine.some((o) => o !== u && o.at === at && slotOf(o) === slotOf(u) && stays(o)) &&
         enterCost(t, { def: UNITS[u.type], techs: view.you.techs }) !== null
       );
     },

@@ -130,6 +130,32 @@ describe('bots in the field', () => {
     expect(attackers.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('still shoot when they are in the middle of a long march', () => {
+    const { state } = field([
+      { type: 'machine-gun', owner: 0, at: 1000, order: { do: 'move', to: 1007 } },
+      { type: 'warrior', owner: 1, at: 1002 },
+    ]);
+    war(state, 0, 1);
+    syncVision(state);
+    expect(ordersIn(plan(state, 0)).u0).toEqual({ do: 'shoot', to: 1002 });
+  });
+
+  it('leave an escorted settler alone when the escort is too strong', () => {
+    const { state } = field([
+      { type: 'warrior', owner: 0, at: 1000, hp: 60 },
+      { type: 'settler', owner: 1, at: 1001 },
+      { type: 'scout', owner: 0, at: 1002 },
+    ]);
+    war(state, 0, 1);
+    syncVision(state);
+    expect(ordersIn(plan(state, 0)).u0).toEqual({ do: 'move', to: 1001 });
+    state.units.escort = { ...state.units.u1!, id: 'escort', type: 'infantry' };
+    syncVision(state);
+    const orders = ordersIn(plan(state, 0));
+    expect(orders.u0).not.toEqual({ do: 'move', to: 1001 });
+    expect(orders.u2).not.toEqual({ do: 'move', to: 1001 });
+  });
+
   it('do not all shoot at an enemy that one of them will finish', () => {
     const { state } = field([
       { type: 'machine-gun', owner: 0, at: 1000 },

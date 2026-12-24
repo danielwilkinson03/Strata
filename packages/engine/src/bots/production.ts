@@ -5,7 +5,7 @@ import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import { bestProject } from './cities.ts';
 import type { Mind } from './mind.ts';
-import { jobsLeft, NEARBY, type Site } from './settling.ts';
+import { jobsLeft, type Site, separateSites } from './settling.ts';
 
 const punch = (id: UnitTypeId): number =>
   Math.max(UNITS[id].strength, (UNITS[id].ranged?.strength ?? 0) * 0.95);
@@ -50,12 +50,16 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     if (unit) tally(unit);
   }
   const wantCities = wantedCities(m);
-  const places = sites.filter((s) => myCities.some((c) => distance(grid, c.at, s.at) <= NEARBY)).length;
+  const settlersAtOnce = idle ? 0 : skill.teamwork ? 1 + Math.floor((myCities.length * skill.growth) / 3) : 1;
+  // Settlers already on their way have a place of their own, so only new ones need one of these.
+  const places = count.settlers + separateSites(m, sites, settlersAtOnce).length;
   const armyGoal = wantedArmy(m);
   const poor = view.you.income.gold < 1 && view.you.gold < 150;
   const jobs = jobsLeft(m).length;
   // One wonder at a time for each few cities, where it can be finished soonest.
   const wonderRoom = Math.max(1, Math.round((myCities.length / 5) * m.manner.wonders));
+  /** What its cities are making now. The same wonder is never begun twice. */
+  const underWay = new Set(myCities.map((c) => c.own!.making));
   let wonders = myCities.filter((c) => c.own!.making?.startsWith('wonder:')).length;
   const strongest = Math.max(0, ...myCities.map((c) => c.own!.yields.production));
   const started = new Map<string, Item>();
@@ -71,6 +75,7 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     if (unit) tally(unit);
     if (item.startsWith('wonder:')) wonders++;
     started.set(city.id, item);
+    underWay.add(item);
     m.add({ type: 'produce', city: city.id, item });
   }
   return started;
@@ -95,11 +100,6 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     const can = (i: Item) => options.some((o) => o.item === i);
     const soldier = bestSoldier(city);
     if (soldier && (exposed(city) || (guard(city) === 0 && count.soldiers < myCities.length))) return soldier;
-    const settlersAtOnce = idle
-      ? 0
-      : skill.teamwork
-        ? 1 + Math.floor((myCities.length * skill.growth) / 3)
-        : 1;
     if (
       can('unit:settler') &&
       count.settlers < Math.min(settlersAtOnce, places) &&
@@ -116,6 +116,7 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     const project = bestProject(m, city, {
       wonders: wonders < wonderRoom && !exposed(city) && city.own!.yields.production >= strongest * 0.7,
       upkeep: !poor,
+      taken: underWay,
     });
     if (project) return project.item;
     return soldier && count.soldiers < armyGoal * 1.5 && !poor ? soldier : null;
