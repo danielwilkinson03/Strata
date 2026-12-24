@@ -1,0 +1,364 @@
+import {
+  CIVS,
+  type Deal,
+  dealTurns,
+  isEmptyDeal,
+  knowsPact,
+  noTerms,
+  noticeTurns,
+  PACT_IDS,
+  PACTS,
+  type PactDef,
+  type PactId,
+  type ResourceId,
+  resourceDef,
+  type Terms,
+  TREASURES,
+  type TreasureId,
+  techDef,
+  type View,
+} from '@strata/engine';
+import { useState } from 'react';
+import { bondName, plural } from '../../text.ts';
+import { Sheet } from '../../ui/Sheet.tsx';
+import type { Place, Send } from './shared.ts';
+
+/** What one side hands over, in words. */
+export function termsText(t: Terms, turns: number): string {
+  const lasting = `for ${plural(turns, 'turn')}`;
+  return (
+    [
+      ...(t.gold ? [`${t.gold} gold`] : []),
+      ...(t.income ? [`${t.income} gold a turn ${lasting}`] : []),
+      ...t.resources.map((r) => `${resourceDef(r).name} ${lasting}`),
+      ...t.treasures.map((id) => TREASURES[id].name),
+    ].join(', ') || 'nothing'
+  );
+}
+
+/** A deal as this player sees it. */
+const DealText = ({
+  get,
+  give,
+  pacts,
+  turns,
+}: {
+  get: Terms;
+  give: Terms;
+  pacts: PactId[];
+  turns: number;
+}) => (
+  <dl className="parts terms">
+    <div>
+      <dt>You get</dt>
+      <dd>{termsText(get, turns)}</dd>
+    </div>
+    <div>
+      <dt>You give</dt>
+      <dd>{termsText(give, turns)}</dd>
+    </div>
+    {pacts.length > 0 && (
+      <div>
+        <dt>You both agree</dt>
+        <dd>{pacts.map((id) => PACTS[id].name).join(', ')}</dd>
+      </div>
+    )}
+  </dl>
+);
+
+const stepFrom = (n: number): number => (n < 50 ? 10 : n < 200 ? 25 : n < 1000 ? 100 : 500);
+const more = (n: number): number => n + stepFrom(n);
+const less = (n: number): number => Math.max(0, n - stepFrom(Math.max(0, n - 1)));
+
+function GoldRow(props: {
+  name: string;
+  note: string;
+  value: number;
+  most?: number;
+  locked: boolean;
+  set: (n: number) => void;
+}) {
+  const { name, note, value, most = 100_000, locked, set } = props;
+  return (
+    <div className="row stepper">
+      <div>
+        <strong>{name}</strong>
+        <span>{note}</span>
+      </div>
+      <button
+        type="button"
+        aria-label={`Less: ${name}`}
+        disabled={locked || value === 0}
+        onClick={() => set(less(value))}
+      >
+        −
+      </button>
+      <output>{value}</output>
+      <button
+        type="button"
+        aria-label={`More: ${name}`}
+        disabled={locked || value >= most}
+        onClick={() => set(Math.min(most, more(value)))}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+function Chips<T extends string>(props: {
+  title: string;
+  all: readonly T[];
+  on: readonly T[];
+  name: (id: T) => string;
+  locked: boolean;
+  set: (on: T[]) => void;
+}) {
+  const { title, all, on, name, locked, set } = props;
+  if (!all.length) return null;
+  return (
+    <fieldset className="chips">
+      <legend>{title}</legend>
+      {all.map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={on.includes(id)}
+          disabled={locked}
+          onClick={() => set(on.includes(id) ? on.filter((o) => o !== id) : [...on, id])}
+        >
+          {name(id)}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Why a treaty cannot be part of a deal now, or null if it can. */
+function whyNot(view: View, seat: number, id: PactId): string | null {
+  const { tech, most }: PactDef = PACTS[id];
+  const p = view.players[seat]!;
+  const now = p.pacts?.find((x) => x.kind === id);
+  if (now && now.until === undefined) return 'In force';
+  if (!knowsPact(view.you.techs, id)) return `Needs ${techDef(tech!).name}`;
+  const count = view.players.filter((o) => o.pacts?.some((x) => x.kind === id)).length;
+  if (most && !now && count >= most) return `You already have ${most}`;
+  return null;
+}
+
+/** Everything between the player and one other country, and the offers they make each other. */
+export function Talk({
+  view,
+  seat,
+  locked,
+  send,
+  ...place
+}: Place & { view: View; seat: number; locked: boolean; send: Send }) {
+  const p = view.players[seat]!;
+  const { you } = view;
+  const turns = dealTurns(view.speed);
+  const planned = you.plan.deals[seat];
+  const peace: PactId[] = p.atWar ? ['peace'] : [];
+  const fresh = (): Deal => ({ give: noTerms(), take: noTerms(), pacts: peace });
+  const [deal, setDeal] = useState<Deal>(() => planned ?? fresh());
+  const accepted = you.plan.accept[seat] !== undefined;
+  const shut = locked || !!planned || !p.alive;
+  const change = (side: 'give' | 'take', part: Partial<Terms>) =>
+    setDeal((d) => ({ ...d, [side]: { ...d[side], ...part } }));
+
+  const goods = (Object.keys(you.sources) as ResourceId[]).filter((r) => (you.sources[r] ?? 0) > 0);
+  const theirs = [...new Set(view.tiles.flatMap((t) => (t?.r && t.o === seat ? [t.r] : [])))].filter(
+    (r) => resourceDef(r).kind !== 'food',
+  );
+  const treasures: TreasureId[] = [
+    ...you.society.storage,
+    ...view.cities.flatMap((c) => c.own?.treasures ?? []),
+  ];
+  const pacts = PACT_IDS.filter((id) => id !== 'peace');
+  const leaving = (kind: string) => you.plan.leave.some((l) => l.seat === seat && l.pact === kind);
+
+  return (
+    <Sheet
+      {...place}
+      title={p.name}
+      tall
+      foot={
+        planned ? (
+          <button
+            type="button"
+            className="big quiet"
+            disabled={locked}
+            onClick={() => send({ type: 'propose', seat, deal: null })}
+          >
+            Take back your offer
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="big"
+            disabled={shut || isEmptyDeal(deal)}
+            onClick={() => send({ type: 'propose', seat, deal })}
+          >
+            Offer this deal
+          </button>
+        )
+      }
+    >
+      <p className="note">
+        {CIVS[p.civ].name}
+        {p.atWar && ', at war with you'}. Offers are seen when the turn ends, and answered during the next
+        one.
+      </p>
+
+      {p.proposal && (
+        <section className="rival">
+          <strong>{p.name} offers you</strong>
+          <DealText get={p.proposal.give} give={p.proposal.take} pacts={p.proposal.pacts} turns={turns} />
+          <div className="actions">
+            <button
+              type="button"
+              className={accepted ? '' : 'gold'}
+              disabled={locked}
+              onClick={() => send({ type: 'accept', seat, on: !accepted })}
+            >
+              {accepted ? 'Change your mind' : 'Accept'}
+            </button>
+          </div>
+          <p className="note">
+            {accepted
+              ? 'The deal is carried out when this turn ends, if both sides can still keep it.'
+              : 'To turn it down, do nothing. It runs out when this turn ends.'}
+          </p>
+        </section>
+      )}
+      {p.sent && (
+        <section className="rival">
+          <strong>You offered last turn</strong>
+          <DealText get={p.sent.take} give={p.sent.give} pacts={p.sent.pacts} turns={turns} />
+          <p className="note">They have until this turn ends to answer.</p>
+        </section>
+      )}
+
+      {(!!p.pacts?.length || !!p.flows?.length) && <h4>Agreed between you</h4>}
+      {p.pacts?.map(({ kind, until }) => (
+        <div key={kind} className="row">
+          <strong>{bondName(kind)}</strong>
+          <span>{until === undefined ? 'Until one side ends it' : `Until turn ${until}`}</span>
+          <em>{kind === 'truce' ? 'Neither of you can declare war on the other yet.' : PACTS[kind].blurb}</em>
+          {kind !== 'truce' && until === undefined && (
+            <div className="actions">
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => send({ type: 'end-pact', seat, pact: kind, on: !leaving(kind) })}
+              >
+                {leaving(kind)
+                  ? 'Keep it after all'
+                  : `End it, with ${plural(noticeTurns(view.speed), "turn's", "turns'")} notice`}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      {p.flows?.map((f) => (
+        <div key={`${f.mine}${f.gold}${f.resource}${f.until}`} className="row">
+          <strong>
+            {f.mine ? 'You send' : 'You receive'}{' '}
+            {f.gold ? `${f.gold} gold a turn` : resourceDef(f.resource!).name}
+          </strong>
+          <span>Until turn {f.until}</span>
+        </div>
+      ))}
+
+      <h4>{planned ? 'Your offer this turn' : 'Make an offer'}</h4>
+      {planned ? (
+        <DealText get={planned.take} give={planned.give} pacts={planned.pacts} turns={turns} />
+      ) : (
+        <>
+          {p.atWar && <p className="note">Any deal during a war also brings peace.</p>}
+          {pacts.map((id) => {
+            const why = whyNot(view, seat, id);
+            const on = deal.pacts.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="row"
+                aria-pressed={on}
+                disabled={shut || !!why}
+                onClick={() =>
+                  setDeal((d) => ({
+                    ...d,
+                    pacts: on ? d.pacts.filter((x) => x !== id) : [...d.pacts, id],
+                  }))
+                }
+              >
+                <strong>{PACTS[id].name}</strong>
+                {why && <span>{why}</span>}
+                <em>{PACTS[id].blurb}</em>
+              </button>
+            );
+          })}
+          <h4>You give</h4>
+          <GoldRow
+            name="Gold"
+            note={`You have ${Math.floor(you.gold)}`}
+            value={deal.give.gold}
+            most={Math.max(0, Math.floor(you.gold))}
+            locked={shut}
+            set={(gold) => change('give', { gold })}
+          />
+          <GoldRow
+            name="Gold each turn"
+            note={`For ${plural(turns, 'turn')}`}
+            value={deal.give.income}
+            locked={shut}
+            set={(income) => change('give', { income })}
+          />
+          <Chips
+            title={`Resources, for ${plural(turns, 'turn')}`}
+            all={goods}
+            on={deal.give.resources}
+            name={(r) => resourceDef(r).name}
+            locked={shut}
+            set={(resources) => change('give', { resources })}
+          />
+          <Chips
+            title="Treasures, for good"
+            all={treasures}
+            on={deal.give.treasures}
+            name={(id) => TREASURES[id].name}
+            locked={shut}
+            set={(t) => change('give', { treasures: t })}
+          />
+          <h4>You ask for</h4>
+          <GoldRow
+            name="Their gold"
+            note="All at once"
+            value={deal.take.gold}
+            locked={shut}
+            set={(gold) => change('take', { gold })}
+          />
+          <GoldRow
+            name="Their gold each turn"
+            note={`For ${plural(turns, 'turn')}`}
+            value={deal.take.income}
+            locked={shut}
+            set={(income) => change('take', { income })}
+          />
+          <Chips
+            title={`Resources on their land, for ${plural(turns, 'turn')}`}
+            all={theirs}
+            on={deal.take.resources}
+            name={(r) => resourceDef(r).name}
+            locked={shut}
+            set={(resources) => change('take', { resources })}
+          />
+          <p className="note">
+            They may not have something you ask for. Then they cannot accept, and nothing changes hands.
+          </p>
+        </>
+      )}
+    </Sheet>
+  );
+}

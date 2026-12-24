@@ -1281,3 +1281,35 @@ summary {
 .choices .row {
   background: var(--raised);
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.chips legend {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+}
+.chips [aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--raised);
+  font-weight: 700;
+}
+.terms dt {
+  flex: none;
+}
+.terms dd {
+  text-align: right;
+}
+.rival .row {
+  background: var(--raised);
+}

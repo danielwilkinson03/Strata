@@ -6,6 +6,8 @@ import {
   type Item,
   PERSON_KINDS,
   type PersonKind,
+  PROJECT_IDS,
+  type ProjectId,
   parseItem,
   type personGift,
   SPECIALIST_IDS,
@@ -109,9 +111,16 @@ export function giftText(kind: PersonKind, gift: ReturnType<typeof personGift>, 
       : `+${gift.gold} gold`;
 }
 
+/** What a space project is for. */
+export const projectText = (id: ProjectId): string =>
+  id === 'mars'
+    ? 'The last step to a science victory. It wins when it lands, unless the city that launched it falls first'
+    : `Step ${PROJECT_IDS.indexOf(id) + 1} of ${PROJECT_IDS.length} to a science victory`;
+
 /** One line on what an item does, for the list of things to make. */
 export function itemBlurb(item: Item): string {
-  const { unit, building, wonder } = parseItem(item);
+  const { unit, building, wonder, project } = parseItem(item);
+  if (project) return projectText(project);
   if (wonder) return wonderEffects(wonder);
   if (building) {
     const { upkeep } = BUILDINGS[building];

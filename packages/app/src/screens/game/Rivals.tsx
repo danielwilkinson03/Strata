@@ -1,16 +1,71 @@
 import { CIVS, GOVERNMENTS, type View } from '@strata/engine';
-import { plural } from '../../text.ts';
+import { useState } from 'react';
+import type { EntryId } from '../../guide/book.ts';
+import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { Sheet } from '../../ui/Sheet.tsx';
+import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
-import type { Place, Send } from './shared.ts';
+import { Spies } from './Spies.tsx';
+import { type Place, type RivalsTab, type Send, votesNow } from './shared.ts';
+import { Winning } from './Winning.tsx';
 
 export function Rivals({
   view,
   locked,
   send,
+  first,
   ...place
-}: Place & { view: View; locked: boolean; send: Send }) {
+}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
+  const [tab, setTab] = useState(first);
+  const about = (id: EntryId) => place.open({ at: 'entry', id });
+  const idle = view.you.spies.filter((s) => !s.city && !s.next).length;
+  return (
+    <Sheet
+      {...place}
+      title="Rivals"
+      tall
+      top={
+        <Tabs
+          label="Rivals"
+          now={tab}
+          onPick={setTab}
+          tabs={[
+            ['countries', 'Countries'],
+            ['towns', 'Towns'],
+            ['spies', idle ? `Spies ${idle}` : 'Spies'],
+            ['winning', votesNow(view) ? 'Vote' : 'Winning'],
+          ]}
+        />
+      }
+    >
+      {tab === 'countries' && <Countries {...{ view, locked, send }} open={place.open} />}
+      {tab === 'towns' &&
+        (view.towns.length ? (
+          <Towns view={view} locked={locked} send={send} explain={about} />
+        ) : (
+          <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
+        ))}
+      {tab === 'spies' && <Spies {...{ view, locked, send, about }} />}
+      {tab === 'winning' && <Winning {...{ view, locked, send, about }} />}
+    </Sheet>
+  );
+}
+
+/** Countries they have met too, by name. */
+const names = (view: View, seats: readonly number[] = []): string =>
+  seats.map((s) => (s === view.seat ? 'you' : view.players[s]!.name)).join(', ');
+
+function Countries({
+  view,
+  locked,
+  send,
+  open,
+}: {
+  view: View;
+  locked: boolean;
+  send: Send;
+  open: Place['open'];
+}) {
   const { declare, peace } = view.you.plan;
   const known = view.players.filter((p) => p.score !== undefined);
   const best = Math.max(1, ...known.map((p) => p.score!));
@@ -19,7 +74,7 @@ export function Rivals({
       Number(b.seat === view.seat) - Number(a.seat === view.seat) || (b.score ?? -1) - (a.score ?? -1),
   );
   return (
-    <Sheet {...place} title="Rivals" tall>
+    <>
       {order.map((p) => {
         const civ = CIVS[p.civ];
         const you = p.seat === view.seat;
@@ -34,7 +89,13 @@ export function Rivals({
               ? 'Not met yet'
               : p.atWar
                 ? 'At war'
-                : 'At peace';
+                : p.pacts?.some((x) => x.kind === 'alliance')
+                  ? 'Your ally'
+                  : 'At peace';
+        const bonds = p.pacts?.filter((x) => x.kind !== 'alliance') ?? [];
+        const bound = p.pacts?.some((x) => x.kind === 'alliance' || x.kind === 'truce');
+        const accepted = view.you.plan.accept[p.seat] !== undefined;
+        const asked = view.you.plan.deals[p.seat];
         return (
           <section key={p.seat} className="rival" data-out={!p.alive || undefined}>
             <header>
@@ -63,11 +124,42 @@ export function Rivals({
               </div>
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {bonds.length > 0 && (
+              <p className="note">
+                Between you:{' '}
+                {bonds
+                  .map(
+                    (x) =>
+                      bondName(x.kind).toLowerCase() +
+                      (x.until === undefined ? '' : ` until turn ${x.until}`),
+                  )
+                  .join(', ')}
+              </p>
+            )}
+            {!you && p.alive && !!p.allies?.length && (
+              <p className="note">Allied with {names(view, p.allies)}</p>
+            )}
+            {!you && p.alive && !!p.wars?.length && <p className="note">At war with {names(view, p.wars)}</p>}
+            {p.proposal && p.alive && (
+              <p data-tone="good">
+                {accepted
+                  ? 'You accepted their deal.'
+                  : `${p.name} offers you a deal. It ends with this turn.`}
+              </p>
+            )}
+            {asked && <p className="note">They will see your deal when this turn ends.</p>}
             {p.offersPeace && p.atWar && p.alive && !offered && (
               <p data-tone="good">{p.name} offers you peace.</p>
             )}
             {!you && p.met && p.alive && !view.ending && (
               <div className="actions">
+                <button
+                  type="button"
+                  className={p.proposal && !accepted ? 'gold' : ''}
+                  onClick={() => open({ at: 'talk', seat: p.seat })}
+                >
+                  {p.proposal && !accepted ? 'See their deal' : 'Treaties and trade'}
+                </button>
                 {p.atWar ? (
                   <button
                     type="button"
@@ -77,7 +169,7 @@ export function Rivals({
                   >
                     {offered ? 'Withdraw offer' : p.offersPeace ? 'Accept peace' : 'Offer peace'}
                   </button>
-                ) : (
+                ) : bound ? null : (
                   <button
                     type="button"
                     className={war ? '' : 'danger'}
@@ -87,7 +179,7 @@ export function Rivals({
                     {war ? 'Cancel declaration' : 'Declare war'}
                   </button>
                 )}
-                <button type="button" onClick={() => place.open({ at: 'entry', id: `civ:${p.civ}` })}>
+                <button type="button" onClick={() => open({ at: 'entry', id: `civ:${p.civ}` })}>
                   About {civ.name}
                 </button>
               </div>
@@ -103,7 +195,6 @@ export function Rivals({
           </section>
         );
       })}
-      <Towns view={view} locked={locked} send={send} explain={(id) => place.open({ at: 'entry', id })} />
-    </Sheet>
+    </>
   );
 }
