@@ -69,6 +69,9 @@ if (params.has('style') || params.has('era') || params.has('size')) {
   view.you.era = num('era', view.you.era) as typeof view.you.era;
   home.size = num('size', home.size);
 }
+const wonders = params.get('wonders');
+if (wonders) home.wonders = wonders.split(',') as NonNullable<typeof home.wonders>;
+if (params.has('walls')) home.own?.buildings.push('walls');
 const unit = params.get('unit');
 if (unit) {
   view.units = view.units.slice(0, 1);
