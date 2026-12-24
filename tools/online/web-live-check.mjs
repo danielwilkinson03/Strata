@@ -36,7 +36,9 @@ try {
   try {
     await page.getByRole('textbox', { name: 'Email or phone' }).waitFor({ timeout: 30_000 });
   } catch {
-    const said = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600);
+    // Google may name whoever runs the project, and this log is public.
+    const text = (await page.locator('body').innerText()).replace(/\S+@\S+/g, '(email)');
+    const said = text.replace(/\s+/g, ' ').slice(0, 600);
     throw new Error(`Google's page (${new URL(page.url()).pathname}) says: ${said}`);
   }
   console.log('"Sign in with Google" opens Google\'s own page.');
