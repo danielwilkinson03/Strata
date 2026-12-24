@@ -2,6 +2,7 @@ import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject } fr
 import { exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Env } from '../src/env.ts';
+import { told } from './told.ts';
 
 const bindings = env as unknown as Env;
 const PHONE = (who: string) => `phone-of-${who}`;
@@ -17,6 +18,7 @@ let trouble: Record<string, { status: number; body: object }> = {};
 beforeEach(() => {
   sent = [];
   trouble = {};
+  current = '';
   const real = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -44,11 +46,26 @@ async function call(who: string, path: string, body?: unknown) {
   return { status: response.status, ...((await response.json()) as any) };
 }
 const user = (who: string) => bindings.USERS.getByName(`dev:${who}`);
-const settle = () => new Promise((done) => setTimeout(done, 50));
+/** The match the current test is about. */
+let current = '';
 /** Runs what each player's account has due right now. */
 async function deliver(...names: string[]) {
-  await settle();
-  for (const name of names) await runDurableObjectAlarm(user(name));
+  if (current) await told(bindings, current);
+  for (const name of names) await finish(name);
+}
+/** The account's alarm may already be running by itself, so this waits until nothing is due any more. */
+async function finish(name: string) {
+  await runDurableObjectAlarm(user(name));
+  for (let i = 0; i < 200; i++) {
+    const due = await runInDurableObject(
+      user(name),
+      (_, state) =>
+        state.storage.sql.exec('SELECT 1 FROM watched WHERE next <= ?', Date.now()).toArray().length,
+    );
+    if (due === 0) return;
+    await new Promise((next) => setTimeout(next, 10));
+  }
+  throw new Error('The account never finished');
 }
 const to = (who: string) => sent.filter((m) => m.fid === PHONE(who));
 const confirm = (who: string, id: string, turn: number) =>
@@ -63,6 +80,7 @@ async function newMatch(...names: string[]): Promise<string> {
   const { update } = await call(names[0]!, '/matches', { name: names[0], speed: 'blitz' });
   for (const name of names.slice(1)) await call(name, `/matches/${update.id}/join`, { name });
   await call(names[0]!, `/matches/${update.id}/start`, {});
+  current = update.id;
   return update.id;
 }
 /** Makes a player's next look due now, as if the time had passed. */
@@ -124,7 +142,7 @@ it('still tells a player if the server stopped before it could', async () => {
     broken.telling = true;
   });
   await confirm('eve', id, 1);
-  await deliver('eve');
+  await finish('eve');
   expect(sent).toEqual([]);
   await evictDurableObject(match);
   expect(await runDurableObjectAlarm(match)).toBe(true);
@@ -166,7 +184,7 @@ it('waits longer each time when a turn cannot finish, and tells the others when 
     // Books another try for the one it missed, long before the turn runs out.
     expect(await state.storage.getAlarm()).toBeLessThan(Date.now() + 5 * 60_000);
   });
-  await deliver('kit');
+  await finish('kit');
   expect(sent.map((m) => m.fid)).toEqual([PHONE('kit')]);
   await runDurableObjectAlarm(match);
   await deliver('jo');
