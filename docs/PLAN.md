@@ -17,12 +17,20 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Two settlers claim the same area | Chance decides. The loser keeps the settler. |
 | Declaring war | It starts when the turn ends, so the other side always gets one full turn of warning. |
 | Making peace | Both sides must agree. An offer stays open for the next turn. |
+| Two countries finish the same wonder in one turn | Chance decides, evenly. Anyone who misses a wonder gets half the work back as gold. |
+| Buying with gold | 3 gold for each missing point of production, paid at once and refunded if the player changes their mind before confirming. Wonders cannot be bought. |
+| Happiness | Counted per city. Crowding, many cities and war lower it. Luxuries, buildings and wonders raise it. Unhappy cities work and grow more slowly, but never rebel. |
+| Trade routes | One from each city, up to a limit for the country. They start and stop when a turn ends, and war ends them. |
 | Tied final score | The country with more technologies wins, then chance. |
 | How a match is won | Conquest or the highest score at the last turn work now. Science, culture and diplomacy victories come with piece 11. |
 
 ## Done: the foundation
 
 Rules engine, four speeds, bots, saved matches, server, first playable app, Android build and automatic checks.
+
+## Done: pieces
+
+- [x] 3, Cities and wonders: 48 wonders, 78 buildings, specialists, happiness, trade routes, buying with gold and the city screen.
 
 ## Wave 1: can all start now, side by side
 

@@ -96,23 +96,69 @@ try {
   // Play on, choosing whatever is offered first, to see a developed country.
   const slow = [];
   for (let turn = 2; turn < 90; turn++) {
+    // A finished wonder opens its story.
+    const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
+    if (await story.isVisible()) {
+      await shot('11-wonder');
+      await story.locator('header').getByRole('button', { name: 'Close' }).tap();
+      await story.waitFor({ state: 'detached' });
+    }
     if (await page.locator('.sheet').isVisible()) break;
     for (let i = 0; i < 6; i++) {
       const next = await page.locator('.next').textContent();
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const city = (await view()).cities.filter((c) => c.own).length;
-      const rows = page.locator('.sheet .row');
+      const rows = page.locator('.sheet button.row');
       const settler = rows.filter({ hasText: 'Settler' });
+      const wonder = page.locator('.sheet [data-kind=wonder]').first();
       const pick =
-        next === 'Choose production' && city < 4 && turn % 9 === 0 && (await settler.count())
+        next === 'Choose production' && city < 3 && turn > 15 && turn % 4 === 0 && (await settler.count())
           ? settler
-          : rows.last();
+          : next === 'Choose production' && turn > 30 && (await wonder.count())
+            ? wonder
+            : next === 'Choose production'
+              ? rows.first()
+              : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
-    const found = button('Found city');
-    if (await found.isVisible()) await found.tap();
+    // Send settlers to the nearest free land, and found a city there.
+    await page.evaluate(async () => {
+      const { view, send } = window.strataTest;
+      const v = view();
+      const { width } = v.grid;
+      const gap = (a, b) => {
+        const across = Math.abs((a % width) - (b % width));
+        return Math.max(
+          Math.min(across, width - across),
+          Math.abs(Math.floor(a / width) - Math.floor(b / width)),
+        );
+      };
+      const scout = v.units.find((x) => x.owner === v.seat && x.type === 'scout' && !x.order);
+      const edge = v.tiles
+        .map((t, i) => ({ t, i }))
+        .filter(({ t, i }) => t && ['grassland', 'plains', 'desert'].includes(t.t) && i !== scout?.at)
+        .filter(({ i }) => [1, -1, width, -width].some((d) => v.tiles[i + d] === null))
+        .sort((a, b) => gap(a.i, scout?.at ?? 0) - gap(b.i, scout?.at ?? 0))[0];
+      if (scout && edge) await send({ type: 'order', unit: scout.id, order: { do: 'move', to: edge.i } });
+      for (const u of v.units.filter((x) => x.owner === v.seat && x.type === 'settler' && !x.order)) {
+        const near = v.cities.some((c) => gap(c.at, u.at) < 5);
+        if (!near && (await send({ type: 'order', unit: u.id, order: { do: 'found' } }))) continue;
+        const free = v.tiles
+          .map((t, i) => ({ t, i }))
+          .filter(
+            ({ t, i }) =>
+              t &&
+              ['grassland', 'plains'].includes(t.t) &&
+              t.o === undefined &&
+              v.cities.every((c) => gap(c.at, i) > 4),
+          )
+          .sort((a, b) => gap(a.i, u.at) - gap(b.i, u.at));
+        for (const { i } of free.slice(0, 5))
+          if (await send({ type: 'order', unit: u.id, order: { do: 'move', to: i } })) break;
+      }
+    });
     const end = page.getByRole('button', { name: /^End turn/ });
     const started = Date.now();
     await end.first().tap();
@@ -120,8 +166,52 @@ try {
     slow.push(Date.now() - started);
     if (turn === 40) await shot('08-turn-40');
   }
+  const last = page.getByRole('dialog', { name: 'You finished a world wonder' });
+  if (await last.isVisible()) await last.locator('header').getByRole('button', { name: 'Close' }).tap();
   console.log(`Slowest turn: ${Math.max(...slow)} ms`);
   await shot('09-turn-90');
+  // Run a city by hand: every tab, a purchase, a specialist and a trade route.
+  const first = (await view()).cities.find((c) => c.own);
+  const cityNow = async () => (await view()).cities.find((c) => c.id === first.id).own;
+  const until = (what) =>
+    page.waitForFunction(
+      ([id, key]) => {
+        const { own } = window.strataTest.view().cities.find((c) => c.id === id);
+        return key === 'paid' ? own.paid > 0 : key === 'trade' ? own.trade : Object.keys(own.chosen).length;
+      },
+      [first.id, what],
+    );
+  await page.evaluate((id) => window.strataTest.open(id), first.id);
+  await page.locator('.card').waitFor();
+  await page.locator('.card .gold').tap();
+  await page.locator('.sheet .row').first().tap();
+  await page.locator('.sheet').waitFor({ state: 'detached' });
+  await shot('12-city-card');
+  const buy = page.getByRole('button', { name: /^Buy for/ });
+  if ((await buy.count()) && (await buy.isEnabled())) {
+    await buy.tap();
+    await until('paid');
+    await shot('13-bought');
+  }
+  await page.locator('.card .gold').tap();
+  await shot('14-build');
+  await page.getByRole('tab', { name: 'People' }).tap();
+  const more = page.getByRole('button', { name: /^More/ }).first();
+  if ((await more.count()) && (await more.isEnabled())) {
+    await more.tap();
+    await until('jobs');
+  }
+  await shot('15-people');
+  await page.getByRole('tab', { name: 'Trade' }).tap();
+  const partner = page.locator('.sheet button.row').first();
+  if ((await cityNow()).trade === null && (await partner.count()) && (await partner.isEnabled())) {
+    await partner.tap();
+    await until('trade');
+  }
+  await shot('16-trade');
+  await page.getByRole('tab', { name: 'Overview' }).tap();
+  await shot('17-overview');
+  await page.locator('.sheet header').getByRole('button', { name: 'Close' }).tap();
   await button('Rivals').tap();
   await shot('10-rivals');
 } catch (error) {

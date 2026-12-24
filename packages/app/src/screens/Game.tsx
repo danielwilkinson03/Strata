@@ -6,23 +6,22 @@ import {
   ERAS,
   IMPROVEMENTS,
   type ImprovementId,
-  itemCost,
-  parseItem,
   researchCost,
   TECHS,
   terrainDef,
   UNITS,
   type View,
-  type ViewCity,
   type ViewUnit,
+  WONDERS,
 } from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
-import { itemName, newsFor, orderText, plural, signed, yearText } from '../text.ts';
+import { newsFor, orderText, plural, signed, yearText } from '../text.ts';
+import { CityCard, CityPanel, type CityTab, Landmark } from './CityPanel.tsx';
 
-type Panel = 'research' | 'production' | 'players' | 'news' | null;
+type Panel = 'research' | 'production' | 'players' | 'news' | 'wonder' | null;
 interface Props {
   match: MatchUpdate;
   act: (turn: number, action: Action) => Promise<boolean>;
@@ -45,6 +44,7 @@ export function Game({ match, act, onLeave }: Props) {
   const seenTurn = useRef(0);
   const [selection, setSelection] = useState<Selection>({});
   const [panel, setPanel] = useState<Panel>(null);
+  const [cityTab, setCityTab] = useState<CityTab>('build');
   const [busy, setBusy] = useState(false);
   const locked = you.confirmed || !!view.ending || busy;
 
@@ -87,10 +87,17 @@ export function Game({ match, act, onLeave }: Props) {
     seenTurn.current = 0;
     if (new URLSearchParams(location.search).has('test'))
       Object.assign(window, {
-        strataTest: { screenOf: (t: number) => m.screenOf(t), view: () => latest.current },
+        strataTest: {
+          screenOf: (t: number) => m.screenOf(t),
+          view: () => latest.current,
+          open: (id: string) => setSelection({ city: id }),
+          send: (a: Action) => sender.current(a),
+        },
       });
     return () => m.destroy();
   }, []);
+  const sender = useRef(send);
+  sender.current = send;
   const latest = useRef(view);
   latest.current = view;
   useEffect(() => map.current?.show(view, selection), [view, selection]);
@@ -111,7 +118,10 @@ export function Game({ match, act, onLeave }: Props) {
     if (next) focus({ unit: next.id }, next.at);
     else if (first && home) focus({}, home.at);
     else setSelection({});
-    setPanel(null);
+    const finished = view.you.events.some(
+      (e) => e.type === 'wonder' && e.turn === view.turn - 1 && e.seat === view.seat,
+    );
+    setPanel(finished && !first ? 'wonder' : null);
   }, [view, focus]);
 
   const news = useMemo(
@@ -137,6 +147,7 @@ export function Game({ match, act, onLeave }: Props) {
         text: 'Choose production',
         go: () => {
           focus({ city: idleCity.id }, idleCity.at);
+          setCityTab('build');
           setPanel('production');
         },
       };
@@ -238,7 +249,16 @@ export function Game({ match, act, onLeave }: Props) {
           </section>
         )}
         {city && (
-          <CityCard view={view} city={city} locked={locked} onProduce={() => setPanel('production')} />
+          <CityCard
+            view={view}
+            city={city}
+            locked={locked}
+            send={send}
+            onOpen={(tab) => {
+              setCityTab(tab);
+              setPanel('production');
+            }}
+          />
         )}
         {previous && previous !== unit?.id && (unit || city) && !locked && (
           <button
@@ -293,24 +313,27 @@ export function Game({ match, act, onLeave }: Props) {
         </Sheet>
       )}
       {panel === 'production' && city?.own && (
-        <Sheet title={`${city.name}: production`} onClose={() => setPanel(null)}>
-          {city.own.options.map(({ item, cost }) => (
-            <button
-              type="button"
-              key={item}
-              className="row"
-              aria-pressed={city.own!.making === item}
-              disabled={locked}
-              onClick={() => {
-                void send({ type: 'produce', city: city.id, item });
-                setPanel(null);
-              }}
-            >
-              <strong>{itemName(item)}</strong>
-              <span>{turnsLeft(cost, city.own!.stock[item] ?? 0, city.own!.yields.production)}</span>
-              <em>{itemBlurb(item)}</em>
-            </button>
-          ))}
+        <Sheet title={city.name} onClose={() => setPanel(null)}>
+          <CityPanel
+            view={view}
+            city={city}
+            own={city.own}
+            tab={cityTab}
+            onTab={setCityTab}
+            locked={locked}
+            send={send}
+            onClose={() => setPanel(null)}
+          />
+        </Sheet>
+      )}
+      {panel === 'wonder' && (
+        <Sheet title="You finished a world wonder" onClose={() => setPanel(null)}>
+          {you.events.map(
+            (e) =>
+              e.type === 'wonder' &&
+              e.turn === view.turn - 1 &&
+              e.seat === view.seat && <Landmark key={e.wonder} id={e.wonder} />,
+          )}
         </Sheet>
       )}
       {panel === 'news' && (
@@ -351,29 +374,16 @@ export function Game({ match, act, onLeave }: Props) {
 }
 
 function unlocks(tech: string): string {
-  const names = [...Object.values(UNITS), ...Object.values(BUILDINGS), ...Object.values(IMPROVEMENTS)]
+  const names = [
+    ...Object.values(UNITS),
+    ...Object.values(BUILDINGS),
+    ...Object.values(WONDERS),
+    ...Object.values(IMPROVEMENTS),
+  ]
     .filter((d) => d.tech === tech)
     .map((d) => d.name);
   return names.length ? `Unlocks ${names.join(', ')}` : 'Leads to later discoveries';
 }
-function itemBlurb(item: Parameters<typeof itemCost>[0]): string {
-  const { unit, building } = parseItem(item);
-  if (unit) {
-    const u = UNITS[unit];
-    if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';
-    if (u.can?.includes('improve')) return 'Improves the land around your cities.';
-    return `Strength ${u.strength}${u.ranged ? `, ranged ${u.ranged.strength}` : ''}, moves ${u.moves}`;
-  }
-  const b = BUILDINGS[building!];
-  const parts = [
-    ...Object.entries(b.yields ?? {}).map(([k, n]) => `+${n} ${k}`),
-    ...Object.entries(b.percent ?? {}).map(([k, n]) => `+${n}% ${k}`),
-    ...(b.defence ? [`+${b.defence} defence`] : []),
-    ...(b.upkeep ? [`costs ${b.upkeep} gold a turn`] : []),
-  ];
-  return parts.join(', ');
-}
-
 const Stat = ({ label, value, change }: { label: string; value: number | string; change?: number }) => (
   <div className="stat">
     <span>{label}</span>
@@ -481,68 +491,6 @@ function UnitCard(props: {
             </button>
           </>
         )}
-      </div>
-    </section>
-  );
-}
-
-function CityCard({
-  view,
-  city,
-  locked,
-  onProduce,
-}: {
-  view: View;
-  city: ViewCity;
-  locked: boolean;
-  onProduce: () => void;
-}) {
-  const { own } = city;
-  if (!own)
-    return (
-      <section className="card">
-        <h3>{city.name}</h3>
-        <p>
-          {CIVS[view.players[city.owner]!.civ].name} · size {city.size} · {city.hp}/{city.maxHp} health
-        </p>
-      </section>
-    );
-  const cost = own.making && itemCost(own.making, view.speed);
-  return (
-    <section className="card">
-      <h3>
-        {city.name} <small>size {city.size}</small>
-      </h3>
-      <p>
-        Food {signed(own.surplus)} · Production {own.yields.production} · Science {own.yields.science} · Gold{' '}
-        {own.yields.gold}
-      </p>
-      <div className="meters">
-        <span>Growth</span>
-        <Progress
-          share={own.food / own.foodNeeded}
-          note={
-            own.surplus > 0
-              ? turnsLeft(own.foodNeeded, own.food, own.surplus)
-              : own.surplus < 0
-                ? 'shrinking'
-                : 'steady'
-          }
-        />
-        <span>{own.making ? itemName(own.making) : 'Nothing'}</span>
-        {own.making && cost ? (
-          <Progress
-            share={(own.stock[own.making] ?? 0) / cost}
-            note={turnsLeft(cost, own.stock[own.making] ?? 0, own.yields.production)}
-          />
-        ) : (
-          <span className="note">Spare production becomes gold</span>
-        )}
-      </div>
-      <div className="actions">
-        <button type="button" className="gold" disabled={locked} onClick={onProduce}>
-          {own.making ? 'Change production' : 'Choose production'}
-        </button>
       </div>
     </section>
   );
