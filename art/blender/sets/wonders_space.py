@@ -4,7 +4,7 @@ import random
 
 import materials as M
 from kit import V, ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
-from wonders_modern import block, circle, concrete, ease, glass, grass, land, outward, paint, palm, rough, slab, strut, water, windows
+from wonders_modern import block, circle, concrete, ease, glass, grass, land, outward, paint, palm, raised, rough, slab, strut, water, windows
 
 STEEL = "#c3c8cc"
 
@@ -203,6 +203,7 @@ def human_genome():
         tube([a, m], 0.1, bases[letter], sides=7, caps=False)
         tube([m, b], 0.1, bases[pair[letter]], sides=7, caps=False)
         ball(0.12, m, white, detail=1)
+    raised()
     save("wonders/human-genome-project", texture=1024, limit=5000, samples=32)
 
 
@@ -310,6 +311,7 @@ def large_hadron_collider():
             box((0.32, 1.2, 0.7), (s * 0.85, 0, -1.2), red, bevel=0.02)
         box((2.3, 1.4, 0.14), (0, 0, -1.47), dark, bevel=0.02)
     moved(cms.parts, (-0.82, -0.8, 1.52), 6, 0.92)
+    raised()
     save("wonders/large-hadron-collider", texture=1024, limit=5000, samples=32)
 
 
@@ -354,7 +356,7 @@ def burj_khalifa():
                     box((0.025, 0.025, top - low), (u * math.cos(t) - q * math.sin(t), u * math.sin(t) + q * math.cos(t), (top + low) / 2), steel, bevel=0, turn=(0, 0, angle))
         wing(angle, 1.8, 0.95, -0.1, 0.36, concrete("#d9d4c8"))
         wing(angle, 1.84, 1.0, 0.36, 0.42, steel)
-    lathe([(0.3, 0), (0.3, 6.95), (0.24, 7.0), (0.24, 7.35), (0.17, 7.4), (0.17, 7.75), (0.1, 7.8), (0.1, 8.15), (0.05, 8.2), (0.035, 8.6), (0, 9.0)], skin, sides=12, at=(0, 0, 0))
+    lathe([(0.3, 0), (0.3, 6.95), (0.24, 7.0), (0.24, 7.35), (0.17, 7.4), (0.17, 7.75), (0.1, 7.8), (0.1, 8.15), (0.05, 8.2), (0.035, 8.55), (0, 8.87)], skin, sides=12, at=(0, 0, 0))
     for z, r in ((6.95, 0.32), (7.37, 0.25), (7.77, 0.18), (8.17, 0.11)):
         lathe([(0, 0), (r, 0), (r, 0.05), (0, 0.05)], steel, sides=12, at=(0, 0, z))
     for a in (-160, -18, 58, 88, 118, -128, -52, 200):
@@ -362,6 +364,7 @@ def burj_khalifa():
         with group() as tree:
             palm(0, 0, 1.1, M.leaves("#4f7f3a"), M.wood("#8a7355"))
         moved(tree.parts, (2.3 * math.cos(t), 2.3 * math.sin(t) if a not in (-128, -52) else -1.35, 0.05), a, 0.52)
+    raised()
     save("wonders/burj-khalifa", texture=1024, limit=5000, samples=32)
 
 
@@ -600,6 +603,7 @@ def great_green_wall():
         z = ground(x, y)
         tube([(x, y, z - 0.05), (x, y, z + 0.25)], 0.025, bark, sides=4)
         blob((0.16, 0.16, 0.17), (x, y, z + 0.33), leaf[i % 3], detail=1, rough=0.3, seed=i)
+    raised()
     save("wonders/great-green-wall", texture=1024, limit=5000, samples=32)
 
 
@@ -689,6 +693,7 @@ def mars_base():
                 lathe([(0, -0.05), (0.12, -0.05), (0.12, 0.05), (0, 0.05)], dark, sides=10, at=(x, y, 0.13), axis=(0, 1, 0))
         strut((0.25, 0.1, 0.5), (0.25, 0.1, 0.8), 0.02, steel, 4)
     moved(rover.parts, (0.95, -1.75, 0.09), 28, 1.05)
+    raised()
     save("wonders/mars-base", texture=1024, limit=5000, samples=32)
 
 

@@ -1,6 +1,7 @@
 """Wonders from the Statue of Liberty to the Aswan High Dam. In tile units: each fits 5.5 by 5.5 and is at most 9 high."""
 import math
 
+import kit
 import materials as M
 from city_mediterranean import gable
 from kit import V, ball, blob, box, custom, group, lathe, loft, moved, plate, save, tube
@@ -98,6 +99,14 @@ def outward(o, centre):
     if sum((p.center - c).dot(p.normal) * p.area for p in o.data.polygons) < 0:
         o.data.flip_normals()
     return o
+
+
+def raised(by=0.12):
+    """Lifts everything made so far, but not its foundations, so that the paving of a city does not cover its ground."""
+    for o in list(kit._parts):
+        for v in o.data.vertices:
+            if v.co.z > -0.25:
+                v.co.z += by
 
 
 def two_sided(o):
@@ -267,6 +276,7 @@ def brooklyn_bridge():
                     for w in (-1, 1):
                         strut((s * tower, y, top), (s * tower + w * d, y, deck + 0.3), 0.012, wire)
     moved(bridge.parts, turn=34, scale=0.9)
+    raised()
     save("wonders/brooklyn-bridge", texture=1024, limit=5000, samples=32)
 
 
@@ -353,6 +363,7 @@ def trans_siberian():
     for s in (-1, 1):
         plate([(0, 0), (0.24, 0.22), (0.2, 0.02), (0.06, -0.12)], 0.04, brass, at=(x, y, 1.33), across=(s, 0, 0), bevel=0)
         ball(0.04, (x + s * 0.05, y, 1.5), brass, detail=1)
+    raised()
     save("wonders/trans-siberian-railway", texture=1024, limit=5000, samples=32)
 
 
@@ -425,6 +436,7 @@ def pasteur_institute():
         tube([(0.15, -0.03, 1.36), (0.28, -0.08, 1.52), (0.16, -0.16, 1.68)], 0.04, bronze, sides=5)
         tube([(0.12, -0.1, 0.8), (-0.1, -0.14, 0.92), (-0.21, -0.2, 1.06)], [0.06, 0.08, 0.06], bronze, sides=6)
     moved(boy.parts, (0, y, 0))
+    raised()
     save("wonders/pasteur-institute", texture=1024, limit=5000, samples=32)
 
 
@@ -505,9 +517,9 @@ def panama_canal():
                 box((0.16, 0.12, 0.12), (mx, y + e, top + 0.24), silver, bevel=0)
                 box((0.17, 0.08, 0.06), (mx, y + e, top + 0.25), pane, bevel=0)
             strut((mx, y, top + 0.2), (x + (-0.5 if mx < x else 0.5), y - 0.25, 1.46), 0.012, M.iron())
-    for x, y, z in ((2.42, 1.9, 1.75), (-2.45, 1.4, 1.75), (-2.45, -0.5, 1.15), (2.42, -0.4, 1.15)):
+    for x, y, z in ((2.42, 1.9, 1.75), (-2.38, 1.4, 1.75), (-2.38, -0.5, 1.15), (2.42, -0.4, 1.15)):
         with group() as tree:
-            palm(-0.05, 0, 0.8, M.leaves("#4d7a33"), M.wood("#8a7355"))
+            palm(-0.12, 0, 0.8, M.leaves("#4d7a33"), M.wood("#8a7355"))
         moved(tree.parts, (x, y, z), scale=0.62)
     save("wonders/panama-canal", texture=1024, limit=5000, samples=32)
 
@@ -562,7 +574,8 @@ def eiffel_tower():
         box((w * 1.6, w * 1.6, 0.2), (0, 0, z + h / 2 + 0.1), M.surface("pavilions", "#7c4634", 0.6, scale=4, vary=0.2), bevel=0)
     box((0.62, 0.62, 0.12), (0, 0, 7.95), light, bevel=0.01)
     box((0.46, 0.46, 0.2), (0, 0, 8.1), iron, bevel=0.01)
-    lathe([(0.2, 0), (0.17, 0.12), (0.06, 0.2), (0.05, 0.3), (0.025, 0.34), (0.015, 0.8), (0, 0.8)], light, sides=8, at=(0, 0, 8.19))
+    lathe([(0.2, 0), (0.17, 0.12), (0.06, 0.2), (0.05, 0.3), (0.025, 0.34), (0.015, 0.66), (0, 0.66)], light, sides=8, at=(0, 0, 8.19))
+    raised()
     save("wonders/eiffel-tower", texture=1024, limit=5000, samples=32)
 
 
@@ -766,6 +779,7 @@ def bletchley_park():
     for x, y, r in ((-2.1, -1.9, 0.5), (-1.2, -2.2, 0.36)):
         tube([(x, y, 0), (x, y, 0.7)], 0.07, M.wood(), sides=5)
         blob((r, r, r * 1.15), (x, y, 0.6 + r), M.leaves("#4f7b36"), detail=2, rough=0.35, seed=r * 9)
+    raised()
     save("wonders/bletchley-park", texture=1024, limit=5000, samples=32)
 
 
@@ -832,7 +846,7 @@ def sydney_opera_house():
             shell(-0.02, 0.95, 0.36, 0.5, 0.3)
             shell(0.1, 0.8, 0.32, 0.45, 0.28, -1)
         moved(cafe.parts, (-1.85, 2.05, 0.2), 10)
-    moved(house.parts, turn=-48, scale=0.92)
+    moved(house.parts, turn=-74, scale=0.92)
     save("wonders/sydney-opera-house", texture=1024, limit=5000, samples=32)
 
 
