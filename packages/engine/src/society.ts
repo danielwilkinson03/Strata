@@ -16,6 +16,7 @@ import { ABILITIES } from './content/strengths.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
+import { type Boon, boonEffects, boonsOn } from './dilemmas.ts';
 import { nextSuccession, type Reign, reignEffects } from './rulers.ts';
 import type { City, GameState, View } from './types.ts';
 
@@ -55,6 +56,8 @@ export interface Society {
   honours: Honour[];
   /** Everyone who has led the country in this match. The last one does now. */
   reigns: Reign[];
+  /** What answers to moments from history brought, for as long as it lasts. */
+  boons: Boon[];
   /** Who the player wants to follow. Nobody else is told. */
   heir: RulerId | null;
 }
@@ -85,6 +88,7 @@ export const newSociety = (): Society => ({
   guests: [],
   honours: [],
   reigns: [],
+  boons: [],
   heir: null,
 });
 
@@ -120,7 +124,7 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 /** What decides how a country is run. */
 export interface Run {
   civ: CivId;
-  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns'>;
+  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'boons'>;
 }
 
 /** Everything at work in a country on this turn. */
@@ -137,6 +141,7 @@ export function effectsOf(
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
     ...s.reigns.slice(-1).map(reignEffects),
+    ...boonsOn(s.boons, turn).map(boonEffects),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);
@@ -151,6 +156,7 @@ export function defenceOf({ society: s, civ }: Run, turn: number, allies: readon
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
   for (const r of s.reigns.slice(-1)) sum += reignEffects(r).defence ?? 0;
+  for (const b of boonsOn(s.boons, turn)) sum += boonEffects(b).defence ?? 0;
   return sum;
 }
 

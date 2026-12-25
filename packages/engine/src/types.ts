@@ -7,6 +7,7 @@ import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
+import type { DilemmaId } from './content/dilemmas.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
@@ -29,6 +30,7 @@ import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
@@ -438,6 +440,12 @@ export type GameEvent = { turn: number } & (
   /** `ruler` now leads the country of `seat`. */
   | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
   | { type: 'aim-offer' }
+  /** History asks this country for a decision. */
+  | ({ type: 'dilemma'; dilemma: DilemmaId } & Occasion)
+  /** An answer took effect. `alone` is set if nobody chose in time. */
+  | ({ type: 'dilemma-settled'; dilemma: DilemmaId; answer: string; era: number; alone?: true } & Occasion)
+  /** What came of an earlier answer. `twice` is set if a feat doubled it. */
+  | ({ type: 'dilemma-back'; dilemma: DilemmaId; answer: string; era: number; twice?: true } & Occasion)
   | { type: 'aim-reached'; aim: AimId; stage: number }
   | { type: 'aim-missed'; aim: AimId }
   /** What the World Council votes on next, and on which turn. */
@@ -532,6 +540,8 @@ export interface Player {
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
   feats: Feats;
+  /** Moments from history that asked it for a decision. */
+  fate: Fate;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
   events: GameEvent[];
@@ -656,6 +666,8 @@ export type Action =
   | { type: 'aim'; aim: AimId | null }
   /** Choose who leads the country next. */
   | { type: 'heir'; ruler: RulerId }
+  /** Answer the dilemma that is open, or take the answer back. */
+  | { type: 'answer'; dilemma: DilemmaId; answer: string | null }
   /** Name a place this country found first, or null to leave its name as it is. */
   | { type: 'name'; place: string; name: string | null }
   /** Pay a raider camp, or take that back. `against` is a rival to bother, or null to be left alone. */
@@ -996,6 +1008,7 @@ export interface View {
       storage: TreasureId[];
     };
     feats: ViewFeats;
+    fate: ViewFate;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];
@@ -1018,4 +1031,6 @@ export interface View {
   history?: number[][];
   story?: ViewStory;
   medals?: Award[];
+  /** How each country answered history, by seat. */
+  pasts?: Answered[][];
 }

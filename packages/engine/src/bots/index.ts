@@ -11,6 +11,7 @@ import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
+import { answerDilemma } from './dilemmas.ts';
 import { runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
 import { chooseAim } from './feats.ts';
@@ -36,7 +37,10 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const m = createMind(view, rng, mode);
   chooseResearch(m);
 
-  if (mode === 'play') runDeals(m);
+  if (mode === 'play') {
+    runDeals(m);
+    answerDilemma(m);
+  }
 
   // Looking for places to settle is slow, so it is skipped when nobody will go there.
   const settling =

@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -254,6 +254,15 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Moments from history that ask for a decision. A match under way joins in with the part it is in.
+  22: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, boons: [] },
+      fate: { part: -1, open: null, coming: [], past: [] },
+    })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

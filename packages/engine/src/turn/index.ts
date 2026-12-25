@@ -15,6 +15,7 @@ import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
+import { resolveDilemmas } from './dilemmas.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
@@ -114,6 +115,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     harvest.map((h) => h.culture),
   );
   resolveFeats(state, rng);
+  resolveDilemmas(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
   recordStory(state);
   checkEnding(state, elected, rng);
