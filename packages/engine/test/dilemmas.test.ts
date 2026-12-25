@@ -220,8 +220,11 @@ describe('answering', () => {
     expect(fate(s).past).toMatchObject([{ id: 'comet', answer: 'calm', turn: 30 }]);
     expect(choose(s, 'comet', 'watch').ok).toBe(false);
     // It works like a policy, for exactly as many turns as it said.
-    const plain = effectsOf(s.players[1]!, 1, []).happiness;
-    const happy = () => effectsOf(s.players[0]!, s.turn, []).happiness > plain;
+    const happy = () => {
+      const p = s.players[0]!;
+      const without = { ...p, society: { ...p.society, boons: [] } };
+      return effectsOf(p, s.turn, []).happiness > effectsOf(without, s.turn, []).happiness;
+    };
     let turns = 0;
     while (happy() && turns < 99) {
       turns++;

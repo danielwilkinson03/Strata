@@ -216,6 +216,10 @@ Daniel can change any of these.
 | What is the way back? | In a dark age every great deed brings 1 fame more, and less is expected of you. Going straight to a golden age makes it an age of renewal, with two focuses. |
 | Is it easier for whoever leads? | Large countries need more fame, and after a great era people expect more. It is settled as an era begins, so you can plan for it. |
 | Who sees which age you are in? | Everyone who has met you. How much fame you have stays yours. |
+| How often does history ask for a decision? | Ten times in a full match, for every country alike, spread evenly. Only which event comes, and on which turn, is chance. There are 47, and none comes twice to the same country in a match. |
+| How do events fit the match? | Each needs something to be true, such as a war, a wonder being built or a full treasury. What is happening right now is likelier to come up. |
+| Can an answer go wrong? | Not by surprise. Everything it brings is shown before choosing, also what comes many turns later and what would double it. One answer is always free, and happens after five turns at standard speed if nobody chooses. |
+| Who sees what a country decided? | Nobody, until the match is over. Then everyone can read what each country chose. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
 | What does the film of a match show? | A flat map of the whole world from the first turn to the last, with stops at about 20 great moments, some of every country, and the scores. It takes up to a minute. Nobody can see it before the match is over. |
 | What are medals for? | Fun. There are 18, for unusual feats, and they add nothing to a score. If more than two countries did equally well, nobody gets that medal. |
@@ -263,7 +267,7 @@ Daniel can change any of these.
 | 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
 | 38 | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | new `portraits`, `Talk`, `Rivals` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
-| 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
+| 40 ✓ | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | `content/dilemmas.ts`, `dilemmas.ts`, `turn/dilemmas.ts`, `Moments` | 27, 28 |
 | 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |

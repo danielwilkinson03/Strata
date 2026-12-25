@@ -52,6 +52,16 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What an age takes is settled as the era begins, only from the country's own size, last age and last era's fame. Never compare it with rivals: the player could tell how a hidden country is doing.
 - To add a great deed: name it in `content/ages.ts`, recognise it in `gloryIn`, or give it `steps` of a feat, and say it in `gloryText` in the app. Then check that golden ages still come in about a third of all cases and dark ages in about one in six, which `npm run balance` shows.
 
+## Events from history
+- Now and then something from real history asks a country for a decision. The app calls these events. The code calls them dilemmas, because `GameEvent` is the news.
+- `content/dilemmas.ts` lists them: which eras and situations each one fits, what happens, the real story with its sources, and two or three answers. The last answer is always free and is what happens if nobody chooses. A later part comes back after a number of turns, and may be doubled by a feat done by then.
+- `Player.fate` holds the open one, what is still to come and what was decided. What lasts for a while goes to `society.boons`, which `effectsOf` reads like a policy. `turn/dilemmas.ts` settles all of it as the turn ends, after feats and ages.
+- The match from 4% to 90% is cut into `DILEMMAS_EACH` equal parts, and every country gets one in each. Chance decides only which of the fitting ones, and on which turn. What is happening right now, such as a war or an unhappy city, weighs more than what is always true. If nothing fits, it is tried again on the next turn.
+- Sizes are shares of what is usual in the country's era (`AMOUNTS`), fixed when the dilemma comes. Everything an answer brings is shown before choosing, and nothing about it is random.
+- Nobody else learns of any of it. Once the match is over, `view.pasts` shows what everyone decided.
+- A bot that stands in for a player never answers. The free answer happens if the player stays away too long.
+- To add one: add an entry with sources, whose `story` states only what they say. Give no answer a drawback without a matching gain, and keep the free one worth about half of the others. The encyclopedia page and the news follow by themselves.
+
 ## The story, medals and hall of fame
 - `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
 - A match from before save version 20 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
@@ -73,6 +83,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - Which age a country is in is known to those who have met it, and its fame to nobody else.
+- What history asks of a country, what it answers and what is still to come is sent only to that country before the match is over. Its gold is set aside at once, which a rival cannot see either.
 - Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
