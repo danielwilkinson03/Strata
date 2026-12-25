@@ -2,6 +2,7 @@
 import { BUILDING_IDS, BUILDINGS, isBuildingOf } from '../content/buildings.ts';
 import { DISTRICT_IDS, districtDef } from '../content/districts.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS } from '../content/governments.ts';
+import { PARK_TECH } from '../content/parks.ts';
 import { POLICIES, POLICY_IDS } from '../content/policies.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
 import {
@@ -95,7 +96,7 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
     const more = Math.max(0, g.slots - now.slots);
     v += Math.max(0, price(g.effects) - price(now.effects, true)) * 0.7 + more * cities * 3;
   }
-  if (tech === DIG_TECH || tech === RENOWN_TECH) v += 6 * scale;
+  if (tech === DIG_TECH || tech === RENOWN_TECH || tech === PARK_TECH) v += 6 * scale;
   // The last step of a culture victory, for a country that is already admired abroad.
   if (tech === RENOWN_WIN_TECH && view.wins.includes('culture'))
     v += (view.players[view.seat]!.race?.favourites ?? 0) * 12 * scale;

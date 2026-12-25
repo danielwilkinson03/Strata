@@ -70,6 +70,7 @@ import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
 import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
+import { planPark } from './turn/parks.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
 import { planGovernor, planRole } from './turn/towns.ts';
@@ -226,6 +227,9 @@ export function parseAction(a: unknown): Action | null {
     case 'role':
       if (!isId(a.city) || !(a.to === null || a.to === 'city' || isKey(ROLES, a.to))) return null;
       return { type: 'role', city: a.city, to: a.to };
+    case 'park':
+      if (!isId(a.city) || !(a.at === null || isCount(a.at))) return null;
+      return { type: 'park', city: a.city, at: a.at };
     case 'appoint':
       if (!isKey(GOVERNORS, a.governor) || !(a.city === null || isId(a.city))) return null;
       return { type: 'appoint', governor: a.governor, city: a.city };
@@ -470,6 +474,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     }
     case 'role': {
       const error = planRole(state, p, action.city, action.to);
+      return error ? no(error) : OK;
+    }
+    case 'park': {
+      const error = planPark(state, p, action.city, action.at);
       return error ? no(error) : OK;
     }
     case 'appoint': {

@@ -45,6 +45,8 @@ export const percentOf = (city: ViewCity, percent: Partial<Yields> | undefined):
 /** Happiness matters most when a city is about to become unhappy, and a city grows into what it has spare. */
 export const happinessWorth = (city: ViewCity): number => {
   const { total } = city.own!.happiness;
+  // Its people may leave, so nothing is more urgent.
+  if (total < 0 && city.own!.drift) return 24;
   return total < 0 ? 14 : total < 2 ? 7 : total < 5 ? 3 : 0.5;
 };
 

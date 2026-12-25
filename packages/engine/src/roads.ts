@@ -54,7 +54,12 @@ export function roadsIn(view: Pick<View, 'tiles' | 'grid'>): Network {
 export function canPave(tile: Tile | ViewTile, seat: number, grade: RoadGrade): boolean {
   const { water, impassable } = terrainDef(tile.t);
   return (
-    !water && !impassable && !tile.n && (tile.o === undefined || tile.o === seat) && (tile.rd ?? 0) < grade
+    !water &&
+    !impassable &&
+    !tile.n &&
+    !tile.pk &&
+    (tile.o === undefined || tile.o === seat) &&
+    (tile.rd ?? 0) < grade
   );
 }
 

@@ -1,10 +1,11 @@
 /** How close each country is to winning before the last turn. These rules only read the match. */
 
 import { PEOPLE } from './content/people.ts';
-import { ON_DISPLAY_RENOWN, RESIDENT_RENOWN, WONDER_RENOWN } from './content/renown.ts';
+import { ON_DISPLAY_RENOWN, PARK_RENOWN, RESIDENT_RENOWN, WONDER_RENOWN } from './content/renown.ts';
 import type { TechId } from './content/techs.ts';
 import { PROJECT_IDS, PROJECTS, type ProjectId, type VictoryId } from './content/victories.ts';
 import { bordersOpen } from './diplomacy.ts';
+import { beautyOf, openTo, parkOf } from './parks.ts';
 import { atWar, scaled } from './rules.ts';
 import { isCollected, treasuresIn } from './society.ts';
 import type { GameState } from './types.ts';
@@ -50,6 +51,7 @@ export function renownOf(state: GameState, seat: number): number {
     if (c.owner !== seat) continue;
     sum += c.wonders.length * WONDER_RENOWN;
     sum += c.people.filter((id) => PEOPLE[id].kind === 'artist').length * RESIDENT_RENOWN;
+    sum += beautyOf(state, openTo(state, parkOf(state, c))) * PARK_RENOWN;
     const shown = treasuresIn(state, c.id);
     for (const t of shown) sum += ON_DISPLAY_RENOWN * (isCollected(t, shown) ? 1.5 : 1);
   }

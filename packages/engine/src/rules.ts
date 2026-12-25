@@ -217,6 +217,7 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
     terrain.impassable ||
     tile.n ||
     tile.q ||
+    tile.pk ||
     tile.i === what ||
     !has(techs, IMPROVEMENTS[what].tech)
   )

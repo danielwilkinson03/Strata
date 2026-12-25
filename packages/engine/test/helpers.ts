@@ -135,6 +135,7 @@ export const city = (id: string, owner: number, at: number): City => ({
   route: null,
   followers: {},
   small: null,
+  drift: null,
 });
 
 /** A town that has met nobody and asks for nothing. */

@@ -33,6 +33,7 @@ export const newPlan = (): Plan => ({
   stay: {},
   roles: {},
   governors: {},
+  parks: {},
 });
 
 /** Starts a treaty, or keeps one that was about to end. */

@@ -24,10 +24,12 @@ import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
+import { lureOf, tiesIfFree } from '../drift.ts';
 import { useHeadStarts } from '../feats.ts';
 import { postIn } from '../governors.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
+import { parkGains, parkOf } from '../parks.ts';
 import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { fedByForts, type Goods, marketOf, roleGains, roleNow } from '../roles.ts';
@@ -140,6 +142,8 @@ export function cityReport(
   const role = roleNow(city, state.turn);
   const job = role ? roleGains(state, city, role, techs, held) : noGains();
   addYields(total, job);
+  const park = parkGains(state, parkOf(state, city), techs, held);
+  addYields(total, park);
   const post = postIn(state, city);
   addYields(total, post.gains);
   addYields(total, empire.everywhere);
@@ -163,7 +167,8 @@ export function cityReport(
   addYields(percent, people.percent);
   addYields(total, displayYields(treasuresIn(state, city.id), empire.society.treasures));
   if (city.id === home) addYields(total, empire.society.capital);
-  const happiness = happinessOf(city, empire, districts.happiness + job.happiness, post.gains?.happiness);
+  const joys = districts.happiness + job.happiness + park.happiness;
+  const happiness = happinessOf(city, empire, joys, post.gains?.happiness, lureOf(tiesIfFree(state, city)));
   const mood = MOODS[happiness.mood];
   for (const k of YIELD_KEYS) {
     if (k !== 'food') percent[k] += mood.work;

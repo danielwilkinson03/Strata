@@ -25,6 +25,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   for (const u of unitsAt(state, city.at)) if (u.owner === from && isMilitary(u)) bury(state, u);
   city.owner = by.owner;
   settleIn(state, city);
+  city.drift = null;
   city.size = Math.max(1, city.size - 1);
   // Whoever takes a city has no use for the ways of its old country, so its own buildings become ordinary.
   city.buildings = city.buildings.filter(() => rng() < 0.6).map(plainBuilding);
@@ -55,10 +56,15 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
 }
 
 /**
- * Hands a city over in a peace deal. Its people, buildings and wonders stay. Its treasures and soldiers leave
- * with their country.
+ * Hands a city over without a fight: in a deal, or because it chose to join another country. Its people,
+ * buildings and wonders stay. Its treasures and soldiers leave with their country.
  */
-export function cedeCity(state: GameState, city: City, to: number): void {
+export function cedeCity(
+  state: GameState,
+  city: City,
+  to: number,
+  how: 'ceded' | 'joined-city' = 'ceded',
+): void {
   const from = city.owner;
   city.owner = to;
   city.buildings = city.buildings.map(plainBuilding);
@@ -70,6 +76,7 @@ export function cedeCity(state: GameState, city: City, to: number): void {
     specialists: {},
     trade: null,
     route: null,
+    drift: null,
   });
   delete city.paid;
   settleIn(state, city);
@@ -94,7 +101,7 @@ export function cedeCity(state: GameState, city: City, to: number): void {
       if (memory.city) memory.city.owner = to;
     });
   for (const seat of [from, to])
-    tell(state, seat, { type: 'ceded', city: city.name, from, to, at: city.at } as never);
+    tell(state, seat, { type: how, city: city.name, from, to, at: city.at } as never);
 }
 
 /** How far soldiers march to leave a city that was handed over. */

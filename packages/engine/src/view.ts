@@ -15,6 +15,7 @@ import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { drawnTo, driftFor } from './drift.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { officesIn } from './governors.ts';
 import { medalsOf } from './medals.ts';
@@ -82,6 +83,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.rd) out.rd = memory.rd;
   if (memory.q) out.q = memory.q;
   if (memory.qw) out.qw = 1;
+  if (memory.pk) out.pk = 1;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -222,7 +224,11 @@ function agesFor(state: GameState, seat: number): ViewAges {
       .filter((g) => g.fame && calendarEra(g.turn, state.turnLimit) === era)
       .map((g) => ({ ...g })),
     // A city that was lost is noted without fame, and is no conquest.
-    done: [...new Set(ages.glories.filter((g) => g.fame || g.id !== 'conquest').map((g) => g.id))],
+    done: [
+      ...new Set(
+        ages.glories.filter((g) => g.fame || (g.id !== 'conquest' && g.id !== 'welcome')).map((g) => g.id),
+      ),
+    ],
     options: focusOptions(state, state.players[seat]!),
     open: picksOpen(society.age),
     picks: [...ages.picks],
@@ -303,6 +309,7 @@ export function viewFor(state: GameState, seat: number): View {
           to: (roleDef(own.small.role).sends && marketFor(state, own)?.id) ?? null,
         },
         received,
+        drift: driftFor(state, own),
         obstacles: own.small ? [] : cityObstacles(state, own),
         helps: makingIn(state, own, empire.society.making),
         buildings: [...own.buildings],
@@ -336,6 +343,8 @@ export function viewFor(state: GameState, seat: number): View {
   for (const c of cities) {
     const followers = followersIn(state, seat, c.id);
     if (followers.length) c.followers = followers;
+    const drawn = drawnTo(state, seat, c.id);
+    if (drawn !== null) c.drawn = drawn;
   }
   const next = nextCouncil(state);
 

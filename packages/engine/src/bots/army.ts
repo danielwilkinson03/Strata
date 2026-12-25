@@ -49,6 +49,7 @@ export function assignGuards(m: Mind): Map<string, ViewCity> {
     m.skill.teamwork &&
     m.atWar.size > 0 &&
     !danger.get(c.id) &&
+    !c.own!.drift?.n &&
     !m.view.cities.some((o) => !o.own && m.view.players[o.owner] && distance(grid, o.at, c.at) <= 8);
   for (const c of cities) {
     if (quiet(c)) continue;
