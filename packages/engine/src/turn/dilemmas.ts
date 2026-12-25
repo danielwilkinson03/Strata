@@ -51,6 +51,8 @@ function give(
   p.gold = round1(p.gold + Math.max(0, gain.gold ?? 0));
   p.spareScience = round1(p.spareScience + (gain.science ?? 0));
   p.society.culture = round1(p.society.culture + (gain.culture ?? 0));
+  // It is culture the country made, so it also helps to hold out against the culture of others.
+  p.society.total = round1(p.society.total + (gain.culture ?? 0));
   p.society.faith = round1(p.society.faith + (gain.faith ?? 0));
   if (gain.towns) for (const t of state.towns) if (t.met.includes(p.seat)) raise(t, p.seat, gain.towns);
   if (gain.turns)

@@ -142,6 +142,10 @@ export function partOf(turn: number, turnLimit: number): { part: number; by: num
   return { part, by: Math.floor(start + (part + EARLY) * length) + 1 };
 }
 
+/** How many a need takes at this speed. What a text calls "several" is never fewer than two. */
+export const neededCount = (n: number, speed: SpeedId): number =>
+  Math.max(Math.min(n, 2), scaledCount(n, speed));
+
 /** Those that suit a country now, with their setting. It only depends on what that country knows. */
 export function fittingDilemmas(
   state: GameState,
@@ -180,7 +184,7 @@ export function fittingDilemmas(
         return some(mine.filter((c) => taken.has(c.name)));
     }
     const [feat, n] = need;
-    if (count(feat) < scaledCount(n, state.speed)) return null;
+    if (count(feat) < neededCount(n, state.speed)) return null;
     if (feat === 'metropolis') return [largest];
     if (feat === 'coasts') return mine.filter(byWater);
     const [kind, id] = feat.split(':');

@@ -79,6 +79,7 @@ import {
   missionTurns,
   NATURAL_WONDERS,
   type Need,
+  neededCount,
   noticeTurns,
   ON_DISPLAY,
   PACT_IDS,
@@ -116,7 +117,6 @@ import {
   STAGES,
   START_TRUST,
   scaled,
-  scaledCount,
   TECHS,
   TERRAIN,
   TOWN_WAR_TURNS,
@@ -246,7 +246,7 @@ const needsText = (needs: readonly Need[], speed: SpeedId): string =>
     ? capital(
         needs
           .map((n) =>
-            typeof n === 'string' ? NEED_TEXT[n] : lowerFirst(featText(n[0], scaledCount(n[1], speed))),
+            typeof n === 'string' ? NEED_TEXT[n] : lowerFirst(featText(n[0], neededCount(n[1], speed))),
           )
           .join(', and '),
       )

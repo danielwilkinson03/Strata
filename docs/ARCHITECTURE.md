@@ -83,7 +83,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - Which age a country is in is known to those who have met it, and its fame to nobody else.
-- What history asks of a country, what it answers and what is still to come is sent only to that country before the match is over. Its gold is set aside at once, which a rival cannot see either.
+- What history asks of a country, what it answers and what is still to come is sent only to that country before the match is over. Rivals see at most a total move after the turn has ended, such as all the culture a country ever made. Its gold is set aside at once, which a rival cannot see either.
 - Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.

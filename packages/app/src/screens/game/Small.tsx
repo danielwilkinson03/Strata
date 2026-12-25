@@ -7,7 +7,7 @@ import { plural } from '../../text.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Countdown } from './Countdown.tsx';
-import type { Panel, Place } from './shared.ts';
+import { momentNeeds, type Panel, type Place } from './shared.ts';
 import { undecided } from './undecided.ts';
 
 export function More({
@@ -62,7 +62,7 @@ export function More({
       {row(
         'culture',
         'Events from history',
-        view.you.fate.open?.answer === null
+        momentNeeds(view)
           ? 'One of them is waiting for your decision'
           : 'What you decided, and what is still to come of it',
         to({ at: 'moments' }),

@@ -381,8 +381,8 @@ const nameIn = (view: View, seat: number): string => {
 /** Fills in where a moment from history happens, and with whom. */
 export const inPlace = (text: string, { city, seat }: Occasion, view: View): string =>
   text
-    .replaceAll('{city}', city)
-    .replaceAll('{rival}', seat === undefined ? 'another country' : nameIn(view, seat))
+    .replaceAll('{city}', () => city)
+    .replaceAll('{rival}', () => (seat === undefined ? 'another country' : nameIn(view, seat)))
     .replace(/(^|[.!?] )the /g, (_, before: string) => `${before}The `);
 /** What an answer brings at once: "+120 science, 40 gold". Prices are left out. */
 export function lumpText(gain: Gain): string {

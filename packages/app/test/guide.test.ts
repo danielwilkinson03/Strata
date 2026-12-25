@@ -72,7 +72,7 @@ import {
 } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, gloryRule, gloryText, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, inPlace, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -346,6 +346,20 @@ describe('events from history', () => {
     s.players[0]!.fate.open!.answer = 'wait';
     expect(momentNeeds(viewFor(s, 0))).toBe(false);
     expect(warned()).toEqual([]);
+  });
+  it('ask nothing more of a country that has fallen', () => {
+    const s = during(39);
+    s.players[0]!.alive = false;
+    expect(momentNeeds(viewFor(s, 0))).toBe(false);
+  });
+  it('spell every name as it is, whatever is in it', () => {
+    const s = newMatch();
+    s.players[1]!.kind = 'human';
+    for (const name of ['A$$AP', 'Ca$&', "$'x"]) {
+      s.players[1]!.name = name;
+      const where = { city: name, seat: 1 };
+      expect(inPlace('In {city}, near {rival}.', where, viewFor(s, 0))).toContain(`In ${name}, near ${name}`);
+    }
   });
   it('have news and a full page for every answer', () => {
     const view = viewFor(newMatch(), 0);

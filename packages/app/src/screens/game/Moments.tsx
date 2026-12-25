@@ -136,6 +136,8 @@ const boonName = ({ id, answer }: Boon): string => `${DILEMMAS[id].name}: ${answ
 export function Moments({ view, ...place }: Place & { view: View }) {
   const { fate, society } = view.you;
   const { open, coming } = fate;
+  /** Nothing more happens to a country that has fallen, or after the match. */
+  const going = !view.ending && view.players[view.seat]!.alive;
   const running = society.boons.filter((b) => b.until >= view.turn);
   const past = [...fate.past].reverse();
   const pastRow = (seat: number) => (p: Answered) => (
@@ -153,14 +155,14 @@ export function Moments({ view, ...place }: Place & { view: View }) {
   );
   return (
     <Sheet {...place} title="Events from history" tall>
-      {!open && !coming.length && !running.length && !past.length && (
+      {!past.length && !(going && (open || coming.length || running.length)) && (
         <p className="note empty">
-          {view.ending
+          {!going
             ? 'History asked nothing of your country in this match.'
             : 'Now and then, something from real history happens in your country, and you decide what to do about it. The first one is still to come.'}
         </p>
       )}
-      {open && !view.ending && (
+      {open && going && (
         <>
           <h4>Waiting for you</h4>
           <button type="button" className="row" onClick={() => place.open({ at: 'moment' })}>
@@ -173,7 +175,7 @@ export function Moments({ view, ...place }: Place & { view: View }) {
           </button>
         </>
       )}
-      {coming.length > 0 && !view.ending && (
+      {coming.length > 0 && going && (
         <>
           <h4>Still to come</h4>
           {[...coming]
@@ -192,7 +194,7 @@ export function Moments({ view, ...place }: Place & { view: View }) {
             ))}
         </>
       )}
-      {running.length > 0 && !view.ending && (
+      {running.length > 0 && going && (
         <>
           <h4>Counts now</h4>
           {running.map((b) => (

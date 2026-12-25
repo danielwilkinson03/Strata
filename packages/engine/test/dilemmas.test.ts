@@ -145,6 +145,19 @@ describe('when they come', () => {
     expect(ids()).not.toContain('unpaid-builders');
   });
 
+  it('calls nothing "several" that is only one, however fast the match', () => {
+    for (const speed of Object.keys(SPEEDS) as SpeedId[]) {
+      const { state: s } = arena([]);
+      s.speed = speed;
+      s.turn = 10;
+      s.cities.a = city('a', 0, 1000);
+      const ids = () => fittingDilemmas(s, 0).map((f) => f.id);
+      expect(ids(), speed).not.toContain('laws-in-stone');
+      s.cities.b = city('b', 0, 1010);
+      expect(ids(), speed).toContain('laws-in-stone');
+    }
+  });
+
   it('speaks of a war only with a country that is met and still there', () => {
     const { state: s } = arena([]);
     s.cities.a = city('a', 0, 1000);
@@ -231,6 +244,19 @@ describe('answering', () => {
       endTurn(s);
     }
     expect(turns).toBe(gain.turns);
+  });
+
+  it('counts culture as made by the country, which helps it hold out against that of others', () => {
+    const after = (answer: string) => {
+      const s = asked('comet');
+      choose(s, 'comet', answer);
+      endTurn(s);
+      return s.players[0]!.society;
+    };
+    const [some, none] = [after('wait'), after('watch')];
+    const { culture } = gainOf(answerDef('comet', 'wait').now, 0, 'standard');
+    expect(some.total - none.total).toBeCloseTo(culture!, 5);
+    expect(some.culture - none.culture).toBeCloseTo(culture!, 5);
   });
 
   it('happens by itself when the time is up, for free', () => {
