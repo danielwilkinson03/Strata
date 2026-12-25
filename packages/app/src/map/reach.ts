@@ -1,4 +1,5 @@
 import {
+  armyOf,
   bestRoad,
   distance,
   enemiesOf,
@@ -6,9 +7,11 @@ import {
   findPath,
   heldTiles,
   hostile,
+  keepsUp,
   lineFor,
   MOVE_PARTS,
   type Mover,
+  marchOf,
   movesOf,
   neighbours,
   pathTo,
@@ -76,8 +79,14 @@ function heldIn(view: View): Set<number> {
 const foeAt = (view: View, at: number): boolean =>
   [...view.units, ...view.cities].some((x) => x.at === at && hostile(view, x.owner));
 
+/** How far a unit gets by itself. A general with an army is as fast as its slowest soldier. */
+function paceOf(view: View, u: ViewUnit): number {
+  const army = armyOf(view.units, u);
+  return army.length ? marchOf(view.grid, u, army) : movesOf(u);
+}
+
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
-export function reachable(view: View, u: ViewUnit): number[] {
+export function reachable(view: View, u: ViewUnit, moves = paceOf(view, u)): number[] {
   const m = mover(view, u);
   if (m.def.domain === 'air')
     return [
@@ -97,6 +106,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
     held,
     line,
     barred: paidCamps(view),
+    moves,
   });
 }
 
@@ -119,6 +129,7 @@ export function threatened(view: View, u: ViewUnit): number[] {
     closed: () => false,
     held: new Set(),
     barred: new Set(),
+    moves: movesOf(u),
   });
 }
 
@@ -137,9 +148,10 @@ function spread(
     line?: ReadonlySet<number> | undefined;
     /** Tiles that cannot be entered at all. */
     barred: ReadonlySet<number>;
+    moves: number;
   },
 ): number[] {
-  const { own, closed, held, line, barred } = way;
+  const { own, closed, held, line, barred, moves } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
@@ -154,7 +166,7 @@ function spread(
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
       if (cost === null || barred.has(n)) continue;
       const total = spent.get(at)! + cost;
-      if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
+      if (total > moves * MOVE_PARTS && at !== u.at) continue;
       if (closed(tile?.o)) continue;
       if (total >= (spent.get(n) ?? Number.POSITIVE_INFINITY)) continue;
       spent.set(n, total);
@@ -180,6 +192,22 @@ export function targets(view: View, u: ViewUnit): number[] {
         distance(view.grid, u.at, x.at) <= range,
     )
     .map((x) => x.at);
+}
+
+/** Enemies this unit could attack this turn. For a general: what the army could, shooting or on foot. */
+export function strikes(view: View, u: ViewUnit): number[] {
+  const army = armyOf(view.units, u);
+  if (!army.length) return targets(view, u);
+  const foes = new Set(
+    [...view.units, ...view.cities]
+      .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
+      .map((x) => x.at),
+  );
+  // Those who keep up with their general march at one speed. Others hurry after them at their own.
+  const pace = (s: ViewUnit) => (keepsUp(view.grid, u, s) ? marchOf(view.grid, u, army) : movesOf(s));
+  return army.flatMap((s) =>
+    rangeOf(s) ? targets(view, s) : reachable(view, s, pace(s)).filter((t) => foes.has(t)),
+  );
 }
 
 /** The route shown for a move order. The server works out the real one when the turn ends. */

@@ -7,6 +7,7 @@ import type { ResourceId } from './terrain.ts';
 /** What a unit is good at, and what others are good at beating. */
 export type Role =
   | 'civilian'
+  | 'general'
   | 'recon'
   | 'melee'
   | 'spear'
@@ -83,6 +84,16 @@ const VS_HORSE = { mounted: 1.5 } as const;
 const DEFS = {
   settler: { ...CIVIL, name: 'Settler', cost: 60, moves: 2, sight: 2, can: ['found'], population: 1 },
   worker: { ...CIVIL, name: 'Worker', cost: 40, moves: 2, sight: 1, can: ['improve'] },
+  // Unarmed, so an enemy who catches one alone drives them off. See generals.ts.
+  general: {
+    ...CIVIL,
+    name: 'General',
+    role: 'general',
+    cost: 90,
+    moves: 3,
+    sight: 2,
+    tech: 'bronze-working',
+  },
 
   scout: {
     ...LAND,

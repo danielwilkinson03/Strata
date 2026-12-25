@@ -11,9 +11,12 @@ import {
   DISASTER_KINDS,
   DISASTERS,
   ERAS,
+  FAIRS,
   firstStep,
   foundersOf,
   type GameEvent,
+  GLORY_IDS,
+  type GloryId,
   GOVERNMENTS,
   heirNotice,
   heirsOf,
@@ -56,10 +59,18 @@ import { abilityText, ownBuilding, ownUnit, reignText, unitEdge } from '../src/g
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { aimNeeds, heirNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import {
+  ageNeeds,
+  aimNeeds,
+  fairNeeds,
+  heirNeeds,
+  lawsOpen,
+  rivalNeeds,
+  timeLeft,
+} from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -96,6 +107,7 @@ describe('the encyclopedia', () => {
       promise: VOWS,
       law: LAWS,
       call: CALLS,
+      fair: FAIRS,
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
@@ -252,6 +264,36 @@ describe('feats and goals', () => {
     expect(featText('unit:spearman', 1)).toBe('Have a Spearman or better');
     expect(featText('land:farm', 4)).toBe('Have 4 farms');
   });
+  it('names every great deed, before and after it is done', () => {
+    const view = viewFor(newMatch(), 0);
+    const of: Partial<Record<GloryId, string>> = {
+      wonder: 'stonehenge',
+      project: 'mars',
+      goal: 'realm',
+      landmark: Object.keys(NATURAL_WONDERS)[0]!,
+      person: Object.keys(PEOPLE)[0]!,
+      ally: Object.keys(TOWNS)[0]!,
+      treasure: Object.keys(TREASURES)[0]!,
+      pact: 'alliance:2',
+      mission: Object.keys(MISSIONS)[0]!,
+      conquest: 'Rome',
+    };
+    for (const id of GLORY_IDS) {
+      expect(gloryRule(id, 'blitz'), id).toMatch(/^[A-Z][^#]+$/);
+      const text = gloryText({ id, of: of[id] ?? '1' }, view);
+      expect(text, id).toMatch(/^[A-Z][^#]+$/);
+      expect(text, id).not.toMatch(/undefined|NaN/);
+    }
+  });
+  it('asks for a strength until there are enough', () => {
+    const s = newMatch();
+    expect(ageNeeds(viewFor(s, 0))).toBe(false);
+    s.players[0]!.society.age = { kind: 'renewal', era: 1, focus: [] };
+    applyAction(s, 0, 1, { type: 'focus', focus: 'arts', on: true });
+    expect(ageNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 1, { type: 'focus', focus: 'trade', on: true });
+    expect(ageNeeds(viewFor(s, 0))).toBe(false);
+  });
   it('points at goals on offer until one is chosen', () => {
     const s = newMatch();
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
@@ -280,6 +322,37 @@ describe('choosing the next ruler', () => {
     applyAction(s, 0, s.turn, { type: 'heir', ruler });
     expect(heirNeeds(viewFor(s, 0))).toBe(false);
     expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
+  });
+});
+
+describe('fairs and games', () => {
+  it('asks once as an event begins, and again on its last turn if nothing was given', () => {
+    const s = newMatch();
+    const settler = Object.values(s.units).find((u) => u.owner === 0 && u.type === 'settler')!;
+    applyAction(s, 0, 1, { type: 'order', unit: settler.id, order: { do: 'found' } });
+    applyAction(s, 0, 1, { type: 'confirm' });
+    for (let step = nextStep(s); step && s.turn === 1; step = nextStep(s)) runStep(s, step, seededRng(1));
+    s.fairs.open = {
+      fair: 'olympia',
+      since: 2,
+      until: 4,
+      base: [10, 10, 10, 10, 10],
+      work: [0, 0, 0, 0, 0],
+    };
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 2, { type: 'give', share: 10 });
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    applyAction(s, 0, 2, { type: 'give', share: 0 });
+    s.turn = 3;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    s.turn = 4;
+    // One turn cannot win a medal from nothing, but it can finish one.
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    const { bronze } = viewFor(s, 0).fairs.now!.marks;
+    s.fairs.open.work[0] = bronze - 0.5;
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    s.fairs.open.work[0] = bronze;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
   });
 });
 
@@ -417,8 +490,23 @@ describe('small things', () => {
       { type: 'heirs', on: 75 },
       { type: 'ruler', seat: 0, ruler: 'trajan', was: 'augustus' },
       { type: 'ruler', seat, ruler: 'solon' },
+      {
+        type: 'glory' as const,
+        glories: [
+          { id: 'camp', of: '7', fame: 1 },
+          { id: 'realm', of: '0', fame: 2 },
+        ] as { id: GloryId; of: string; fame: number }[],
+      },
+      { type: 'age', seat: 1, kind: 'dark', era: 3 },
+      { type: 'age', seat: 1, kind: 'steady', era: 3 },
+      { type: 'age', seat: 0, kind: 'renewal', era: 3 },
       { type: 'aim-offer' },
       { type: 'aim-missed', aim: 'shores' },
+      { type: 'fair-open', fair: 'olympia', until: 57 },
+      { type: 'fair-over', fair: 'olympia', medal: null },
+      { type: 'fair-over', fair: 'olympia', medal: 'gold', winner: 0 },
+      { type: 'fair-over', fair: 'expo', medal: 'bronze', winner: 1 },
+      { type: 'fair-over', fair: 'expo', medal: null, winner: null },
       { type: 'agenda', laws: ['free-trade', 'no-nukes'] as LawId[], on: 90 },
       { type: 'law', law: 'relief', repeal: false, passed: true },
       { type: 'law', law: 'relief', repeal: true, passed: false },

@@ -137,16 +137,30 @@ try {
   let wonders = 0;
   let policies = 0;
   let goals = 0;
+  let districts = 0;
+  /** Districts ask where they should stand, so other things are quicker to choose. */
+  const PLAIN = '.sheet button.row:not([data-kind=district])';
+  const buildHere = page.getByRole('button', { name: /^Build here/ });
   let rulers = 0;
   let rulersMet = 0;
+  let focuses = 0;
+  const ages = new Set();
+  let fairs = 0;
   const close = () => button('Close').last().tap();
-  // A new era, a finished wonder and a ruler with something to say each open a panel at the start of a turn.
+  // A new era, a new age, a ruler with something to say and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
-    for (let i = 0; i < 6; i++) {
-      if (await page.locator('.moment').isVisible()) {
-        if (!eras++) await shot('08-new-era');
-        await button('Continue').tap();
+    // Several can open at once, and the last one lies on top.
+    const moment = page.locator('.moment').last();
+    for (let i = 0; i < 8; i++) {
+      if (await moment.isVisible()) {
+        const age = await moment.getAttribute('data-kind');
+        if (age) {
+          if (!ages.has(age)) await shot(`57-${age}-age`);
+          ages.add(age);
+        } else if (!eras++) await shot('08-new-era');
+        // An age can also be left with a choice still to make.
+        await moment.locator('button').last().tap();
       } else if (await page.locator('.audience').isVisible()) {
         if (!rulersMet++) await shot('60-audience');
         await button('Continue').tap();
@@ -170,6 +184,15 @@ try {
         await close();
         continue;
       }
+      if (next === 'Choose a focus') {
+        await page.locator('.next').tap();
+        if (!focuses++) await shot('54-age');
+        await page.locator('.sheet button.row:enabled').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.ages.picks.length);
+        if (focuses === 1) await shot('55-age-chosen');
+        await close();
+        continue;
+      }
       if (next === 'Choose a goal') {
         await page.locator('.next').tap();
         if (!goals++) await shot('50-goals');
@@ -179,9 +202,17 @@ try {
         await close();
         continue;
       }
+      if (next === 'Join the Games' || next === 'Join the fair') {
+        await page.locator('.next').tap();
+        await page.locator('.shares button', { hasText: '10%' }).tap();
+        await page.waitForFunction(() => window.strataTest.view().fairs.now.share === 10);
+        if (!fairs++) await shot('54-fair');
+        await close();
+        continue;
+      }
       if (next === 'Choose a successor') {
         await page.locator('.next').tap();
-        if (!rulers++) await shot('58-successors');
+        if (!rulers++) await shot('59-successors');
         await page.locator('.sheet button.ruler').first().tap();
         await page.waitForFunction(() => window.strataTest.view().you.society.heir);
         await close();
@@ -193,7 +224,8 @@ try {
       const city = now.cities.filter((c) => c.own).length;
       // Settlers still looking for land are used before more are made.
       const waiting = now.units.some((u) => u.owner === now.seat && u.type === 'settler');
-      const rows = page.locator('.sheet button.row');
+      const rows = page.locator(PLAIN);
+      const quarter = page.locator('.sheet button.row[data-kind=district]');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
       // Enough soldiers that no rival can simply walk in.
@@ -214,26 +246,37 @@ try {
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
-            ? jobs
-            : next === 'Choose production' &&
-                !waiting &&
-                city < 3 &&
-                turn > 15 &&
-                turn % 4 === 0 &&
-                (await settler.count())
-              ? settler
-              : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-                ? wonder
-                : next === 'Choose production'
-                  ? soldiers < city * 3 && (await soldier.count())
-                    ? soldier
-                    : (await jobs.count())
-                      ? jobs
-                      : rows.first()
-                  : rows.last();
+          : next === 'Choose production' && turn > 20 && turn % 3 === 0 && (await quarter.count())
+            ? quarter.first()
+            : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
+              ? jobs
+              : next === 'Choose production' &&
+                  !waiting &&
+                  city < 3 &&
+                  turn > 15 &&
+                  turn % 4 === 0 &&
+                  (await settler.count())
+                ? settler
+                : next === 'Choose production' &&
+                    turn > 20 &&
+                    (!wonders || turn % 2) &&
+                    (await wonder.count())
+                  ? wonder
+                  : next === 'Choose production'
+                    ? soldiers < city * (turn > 30 ? 6 : 3) && (await soldier.count())
+                      ? soldier
+                      : (await jobs.count())
+                        ? jobs
+                        : rows.first()
+                    : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
+      if (await buildHere.isVisible()) {
+        if (!districts++) await shot('61-place-a-district');
+        await buildHere.tap();
+        await buildHere.waitFor({ state: 'detached' });
+        await page.waitForTimeout(150);
+      }
     }
     // Soldiers dig in. Settlers go to the nearest free land, and found a city there.
     await page.evaluate(async () => {
@@ -290,7 +333,10 @@ try {
   if (!rulersMet) throw new Error('No ruler ever stepped forward');
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
+  if (!focuses) throw new Error('No age ever had a focus to choose');
+  if (!fairs) throw new Error('No fair or Games ever began');
   if (!goals) throw new Error('No goal was ever offered');
+  if (!districts) throw new Error('No district was ever built');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
@@ -310,7 +356,7 @@ try {
   await page.evaluate((id) => window.strataTest.open(id), first.id);
   await page.locator('.card').waitFor();
   await page.locator('.card .gold').tap();
-  await page.locator('.sheet button.row').first().tap();
+  await page.locator(PLAIN).first().tap();
   await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot('29-city-card');
   const buy = page.getByRole('button', { name: /^Buy for/ });
@@ -365,12 +411,57 @@ try {
   await page.getByRole('tab', { name: 'Overview' }).tap();
   await shot('34-overview');
   await close();
+  // Look for a better place for a district by tapping around, then change nothing after all.
+  const planner = (await view()).cities.find((c) =>
+    c.own?.options.some((o) => o.item.startsWith('district:') && o.item !== c.own.making),
+  );
+  if (planner) {
+    await page.evaluate((id) => window.strataTest.open(id), planner.id);
+    await page.locator('.card .gold').tap();
+    await page.locator('.sheet button.row[data-kind=district]').first().scrollIntoViewIfNeeded();
+    await shot('62-districts-to-build');
+    await page.locator('.sheet button.row[data-kind=district]').first().tap();
+    await buildHere.waitFor();
+    const { width } = (await view()).grid;
+    const gains = new Set();
+    for (const d of [2, -2, 2 * width, -2 * width, 1, -1, width, -width]) {
+      await tapTile(planner.at + d);
+      gains.add(await page.locator('.card').innerText());
+    }
+    if (gains.size < 2) throw new Error('Tapping another place for a district changed nothing');
+    await shot('63-compare-places');
+    await button('Cancel').tap();
+  }
+  // Where one stands, its card tells what it does.
+  const seen = await view();
+  const quarterAt = seen.tiles.findIndex(
+    (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
+  );
+  if (quarterAt < 0) throw new Error('No district stands on the map');
+  // News or a tip may lie on top of it.
+  for (const name of ['Close news', 'Got it']) if (await button(name).isVisible()) await button(name).tap();
+  await page.evaluate((t) => window.strataTest.look(t), quarterAt);
+  await page.waitForTimeout(1000);
+  await tapTile(quarterAt);
+  await page.getByText(/ gains \+|In ruins/).waitFor();
+  await page.waitForTimeout(400);
+  await shot('64-district');
+  await page
+    .locator('.card')
+    .getByRole('button', { name: /^About/ })
+    .tap();
+  await shot('65-district-entry');
+  await close();
   await button('Rivals').tap();
   await shot('10-rivals');
   await page.getByRole('tab', { name: 'Others' }).tap();
   await shot('11-towns');
   await page.getByRole('tab', { name: 'Winning' }).tap();
   await shot('12-winning');
+  await close();
+  await button('More').tap();
+  await page.locator('.sheet button.row', { hasText: 'Fairs and Games' }).tap();
+  await shot('55-fairs-held');
   await close();
   await button('Country').tap();
   await shot('13-country');
@@ -383,6 +474,8 @@ try {
   await button('Back').last().tap();
   await page.getByRole('tab', { name: /^Goals/ }).tap();
   await shot('52-goals-later');
+  await page.getByRole('tab', { name: /^Age/ }).tap();
+  await shot('56-age-later');
   await page.getByRole('tab', { name: /^Score/ }).tap();
   await shot('15-score');
   await close();
@@ -463,9 +556,14 @@ try {
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment, .audience');
+  const era = page.locator('.moment, .audience').last();
+  // An age ends with its choice, and a ruler with an offer to talk.
+  const skip = async (on) => {
+    const go = on.getByRole('button', { name: 'Continue' });
+    await ((await go.isVisible()) ? go : on.locator('button').last()).tap();
+  };
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
-    if (await era.isVisible()) await button('Continue').tap();
+    if (await era.isVisible()) await skip(era);
     else await button('Close').last().tap();
     await page.waitForTimeout(600);
   }
@@ -559,7 +657,8 @@ try {
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
     me.events = [
-      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era'),
+      // The map would play back last turn's battles first, which can take a minute without a graphics chip.
+      ...me.events.filter((e) => !['wonder-built', 'era', 'age'].includes(e.type) && e.turn < state.turn - 1),
       {
         turn: state.turn - 1,
         type: 'wonder-built',
@@ -613,6 +712,29 @@ try {
   if (await button('End turn anyway').isVisible()) await button('End turn anyway').tap();
   await page.getByText('Final scores').first().waitFor();
   await shot('27-ending');
+  await page.getByRole('button', { name: /^Watch the story/ }).tap();
+  await page.locator('.story-film .caption', { hasText: /\w/ }).waitFor();
+  await page.waitForTimeout(1000);
+  const reached = () => page.getByLabel('Place in the story').inputValue().then(Number);
+  const start = await reached();
+  await page.waitForTimeout(500);
+  if ((await reached()) <= start) throw new Error('The story does not play');
+  await button('Pause').tap();
+  await shot('53-story');
+  for (let n = 0; n < 6; n++) await button('Next moment').tap();
+  await shot('54-story-moment');
+  await button('Save as pictures').tap();
+  await page.locator('.pictures img').waitFor();
+  await shot('55-story-picture');
+  await button('The whole story').tap();
+  await page.locator('.pictures[data-many] img').nth(1).waitFor();
+  await shot('56-story-pictures');
+  const saved = page.waitForEvent('download');
+  await button('Save').tap();
+  if (!/^strata-.*\.jpg$/.test((await saved).suggestedFilename())) throw new Error('No picture was saved');
+  await page.getByText('Saved to your downloads.').waitFor();
+  await button('Close').last().tap();
+  await button('Close').tap();
   await button('Look at the map').tap();
   await button('Final scores').tap();
   await button('Leave match').tap();

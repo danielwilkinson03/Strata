@@ -78,7 +78,7 @@ export function MapButton({ on, fresh, onOpen }: { on: boolean; fresh: number; o
 }
 
 /** What the colours mean while a map view is on. */
-export function Legend({ lens, onOff }: { lens: Lens; onOff: () => void }) {
+export function Legend({ lens, onOff }: { lens: Lens & { id: LensId }; onOff: () => void }) {
   return (
     <section className="legend" aria-label={`Map view: ${VIEWS[lens.id].name}`}>
       <div>

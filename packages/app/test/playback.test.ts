@@ -1,4 +1,13 @@
-import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
+import {
+  createMatch,
+  distance,
+  makeUnit,
+  nextStep,
+  runStep,
+  seededRng,
+  type View,
+  viewFor,
+} from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import { aftermath } from '../src/map/nature.ts';
 import { follows, type Moment, momentOf, scenesBetween } from '../src/map/playback.ts';
@@ -36,6 +45,8 @@ describe('playing back a turn', () => {
       for (const id of [...moved.map((m) => m.id), ...gone, ...fresh]) expect(sent.has(id)).toBe(true);
       for (const [id, at] of was) {
         if (!is.has(id)) expect(gone.filter((g) => g === id)).toHaveLength(1);
+        // A general who was driven off leaves one place and turns up in another.
+        else if (gone.includes(id)) expect(fresh).toContain(id);
         else if (is.get(id) !== at) expect(moved.find((m) => m.id === id)?.path.at(-1)).toBe(is.get(id));
       }
       for (const id of is.keys()) if (!was.has(id)) expect(fresh).toContain(id);
@@ -54,6 +65,32 @@ describe('playing back a turn', () => {
     // The checks above mean nothing if nothing happened.
     expect(moves).toBeGreaterThan(200);
     expect(fights).toBeGreaterThan(5);
+  });
+
+  it('marches a general with a fast army, and lets one who was driven off disappear', () => {
+    const rng = seededRng(4);
+    const state = createMatch({ speed: 'blitz', seats: [] }, rng);
+    const from = Object.values(state.units).find((u) => u.owner === 0)!.at;
+    const g = { ...makeUnit(rng, 'general', 0, from), id: 'g' };
+    state.units = { g };
+    const before = momentOf(viewFor(state, 0));
+    const show = (change: object) => {
+      const after = viewFor(state, 0);
+      return scenesBetween(before, {
+        ...after,
+        turn: after.turn + 1,
+        tiles: after.tiles.map((t) => t ?? { t: 'plains', v: 0 as never }),
+        units: after.units.map((u) => ({ ...u, ...change })),
+      });
+    };
+    const far = from + 6;
+    const marched = show({ at: far });
+    expect(marched.flatMap((s) => s.gone)).toEqual([]);
+    expect(marched.flatMap((s) => s.moves).map((m) => m.path.at(-1))).toEqual([far]);
+    const fled = show({ at: far, hp: 1 });
+    expect(fled.flatMap((s) => s.moves)).toEqual([]);
+    expect(fled.flatMap((s) => s.gone.map((x) => x.id))).toEqual(['g']);
+    expect(fled.flatMap((s) => s.fresh)).toEqual(['g']);
   });
 
   it('only joins a turn to the one straight before it', () => {

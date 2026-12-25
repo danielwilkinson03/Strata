@@ -1,4 +1,4 @@
-import { CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { reignText } from '../../guide/effects.ts';
@@ -21,11 +21,13 @@ export function Rivals({
   locked,
   send,
   first,
+  go,
   ...place
-}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
+}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab; go: (at: number) => void }) {
   const [tab, setTab] = useState(first);
   const about = (id: EntryId) => place.open({ at: 'entry', id });
   const idle = view.you.spies.filter(isIdle).length;
+  const asked = view.ending ? 0 : view.towns.filter((t) => t.ask && !t.ask.done).length;
   return (
     <Sheet
       {...place}
@@ -38,7 +40,7 @@ export function Rivals({
           onPick={setTab}
           tabs={[
             ['countries', 'Countries'],
-            ['towns', 'Others'],
+            ['towns', asked ? `Others ${asked}` : 'Others'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
             ['council', toDecide(view) ? `Council ${toDecide(view)}` : 'Council'],
             ['winning', 'Winning'],
@@ -50,7 +52,7 @@ export function Rivals({
       {tab === 'towns' && (
         <>
           {view.towns.length ? (
-            <Towns view={view} locked={locked} send={send} explain={about} />
+            <Towns view={view} locked={locked} send={send} explain={about} go={go} />
           ) : (
             <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
           )}
@@ -154,6 +156,11 @@ function Countries({
               </div>
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

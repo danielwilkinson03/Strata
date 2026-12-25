@@ -1,4 +1,5 @@
 import { applyAction } from './actions.ts';
+import { newAges } from './ages.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
 import { DEFAULT_DIFFICULTY, type Difficulty } from './bots/skill.ts';
 import { CIV_IDS, type CivId } from './content/civs.ts';
@@ -9,6 +10,7 @@ import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
+import { noFairs } from './fairs.ts';
 import { newFeats } from './feats.ts';
 import { neighbours } from './hex.ts';
 import { noLaws } from './laws.ts';
@@ -17,6 +19,7 @@ import { type Rng, randomInt, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { newSociety } from './society.ts';
+import { newStory } from './story.ts';
 import { newPlan } from './turn/diplomacy.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
@@ -102,7 +105,9 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         projects: [],
         ship: null,
         feats: newFeats(),
+        ages: newAges(),
         pins: [],
+        giving: 0,
         events: [],
       };
     }),
@@ -126,7 +131,9 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     council: { leader: null, last: null },
     laws: noLaws(),
     coalitions: [],
+    fairs: noFairs(),
     history: [],
+    story: newStory(),
     ending: null,
   };
   starts.forEach((start, seat) => {

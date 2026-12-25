@@ -149,14 +149,14 @@ describe('what rulers do', () => {
     const p = s.players[0]!;
     Object.assign(p, { civ: 'france' });
     p.society.reigns = [{ ruler: 'louis-xiv', stage: 0, from: 1 }];
-    const before = effectsOf(p, s.turn);
+    const before = effectsOf(p, s.turn, []);
     expect(before.everywherePercent.science).toBe(GIFTS.learning.effects[0]!.everywherePercent.science);
     expect(act(s, 0, { type: 'heir', ruler: 'philip-ii' }).ok).toBe(true);
     endTurn(s);
-    const after = effectsOf(p, s.turn);
+    const after = effectsOf(p, s.turn, []);
     expect(after.everywherePercent.science).toBe(0);
     expect(after.defence).toBe(GIFTS.bulwark.effects[1]!.defence);
-    expect(defenceOf(p, s.turn)).toBe(after.defence);
+    expect(defenceOf(p, s.turn, [])).toBe(after.defence);
   });
 
   it('adds to what soldiers are good at, in the preview too', () => {

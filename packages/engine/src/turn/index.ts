@@ -1,6 +1,7 @@
 import { withdrawPins } from '../pins.ts';
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
+import { recordStory } from '../story.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { resolveBargains } from '../world/bargains.ts';
@@ -10,14 +11,18 @@ import { resolveFinds } from '../world/finds.ts';
 import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
+import { resolveAges } from './ages.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
+import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
+import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
+import { disbandLost } from './generals.ts';
 import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
@@ -87,6 +92,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveHired(state, rng);
   easeDroughts(state);
+  repairDistricts(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
@@ -95,8 +101,9 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolveTrenches(state, moved);
   resolvePromotions(state);
+  disbandLost(state);
 
-  resolveTowns(state, rng);
+  resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
   const elected = resolveCouncil(state);
@@ -112,8 +119,15 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     state,
     harvest.map((h) => h.culture),
   );
+  resolveFairs(
+    state,
+    harvest.map((h) => h.given),
+    rng,
+  );
   resolveFeats(state, rng);
+  resolveAges(state);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
+  recordStory(state);
   checkEnding(state, elected, rng);
   if (state.ending) return;
 

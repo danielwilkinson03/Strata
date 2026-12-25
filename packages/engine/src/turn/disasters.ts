@@ -16,6 +16,7 @@ import {
   RICHEST_SOIL,
 } from '../content/disasters.ts';
 import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
+import { wreckDistrict } from '../districts.ts';
 import { disc, distance, neighbours, rowOf } from '../hex.ts';
 import { type Rng, randomInt, shuffle } from '../rng.ts';
 import { scaled } from '../rules.ts';
@@ -184,6 +185,10 @@ export function strikeDisasters(state: GameState, rng: Rng): void {
         tile.dr = Math.max(DROUGHT_LEAST, scaled(DROUGHT_TURNS, state.speed));
         toll(tile.o).land += 1;
         continue;
+      }
+      if (tile.q && !tile.qw && rng() < def.wreck) {
+        wreckDistrict(state, tile);
+        toll(tile.o).land += 1;
       }
       if (tile.i && rng() < def.wreck) {
         // What is left standing saves half the work of putting it right, unless something else is being built.

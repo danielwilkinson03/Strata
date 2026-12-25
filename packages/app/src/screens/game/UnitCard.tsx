@@ -1,5 +1,6 @@
 import {
   type Action,
+  armyOf,
   autoTask,
   bestRoad,
   canImprove,
@@ -10,6 +11,8 @@ import {
   IN_FORT,
   IN_TRENCH,
   inTrench,
+  isGeneral,
+  isWalled,
   mayBuild,
   movesOf,
   ownerLook,
@@ -27,11 +30,15 @@ import {
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { roadsFor } from '../../map/reach.ts';
-import { percent, plural, unitText, workName } from '../../text.ts';
+import { percent, plural, unitName, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
+import { ArmyPart } from './General.tsx';
 import type { Panel, Send } from './shared.ts';
 import { ServiceOrders, UnitService } from './UnitService.tsx';
+
+/** A general's own page tells who they were. */
+const aboutUnit = (u: ViewUnit): EntryId => (u.who ? `general:${u.who}` : `unit:${u.type}`);
 
 export const CardHead = (props: {
   title: string;
@@ -78,7 +85,12 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
 const Shelter = ({ unit, tile }: { unit: ViewUnit; tile: ViewTile | null | undefined }) => {
   const { kind, domain } = UNITS[unit.type];
   if (kind !== 'military' || domain !== 'land') return null;
-  if (tile?.i === 'fort') return <p>In a fort: {percent(IN_FORT)} defence, and cannot be flanked.</p>;
+  if (tile && isWalled(tile, unit.owner))
+    return (
+      <p>
+        In a {tile.q ? 'garrison' : 'fort'}: {percent(IN_FORT)} defence, and cannot be flanked.
+      </p>
+    );
   return inTrench(unit) ? <p>In trenches: {percent(IN_TRENCH)} defence.</p> : null;
 };
 
@@ -115,7 +127,7 @@ export function RivalUnitCard(props: {
   const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">
-      <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />
+      <CardHead {...props} title={unitName(unit)} about={aboutUnit(unit)} />
       <p>
         {pirates ? 'Pirates' : ownerLook(view, unit.owner).name} ·{' '}
         {unit.truce
@@ -124,6 +136,7 @@ export function RivalUnitCard(props: {
             ? 'at war with you'
             : 'at peace with you'}
       </p>
+      {unit.who && <p>A general. Soldiers nearby fight better, so catching one alone is worth it.</p>}
       <Numbers unit={unit} />
       {skills.length > 0 && <p>{skills.map((p) => PERKS[p].name).join(', ')}</p>}
       <Shelter unit={unit} tile={view.tiles[unit.at]} />
@@ -137,6 +150,7 @@ export function UnitCard(props: {
   unit: ViewUnit;
   locked: boolean;
   send: Send;
+  select: (u: ViewUnit) => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -144,8 +158,12 @@ export function UnitCard(props: {
   const def = UNITS[unit.type];
   const tile = view.tiles[unit.at]!;
   const [sure, setSure] = useState(false);
+  const leads = isGeneral(unit) && armyOf(view.units, unit).length > 0;
   const order = (o: Extract<Action, { type: 'order' }>['order']) =>
-    props.send({ type: 'order', unit: unit.id, order: o });
+    // What a general with an army does as a whole, everyone in it does.
+    leads && (!o || o.do === 'fortify')
+      ? props.send({ type: 'lead', general: unit.id, order: o })
+      : props.send({ type: 'order', unit: unit.id, order: o });
   const alone = autoTask(unit.type);
   const automate = (on: boolean) => props.send({ type: 'automate', unit: unit.id, on });
   const inCity = view.cities.some((c) => c.at === unit.at);
@@ -160,7 +178,7 @@ export function UnitCard(props: {
   const road = grade ? workName(roadOf(grade)).toLowerCase() : '';
   return (
     <section className="card">
-      <CardHead {...props} title={def.name} about={`unit:${unit.type}`} />
+      <CardHead {...props} title={unitName(unit)} about={aboutUnit(unit)} />
       <Numbers unit={unit} />
       <p className="status">{unitText(unit)}</p>
       <Shelter unit={unit} tile={tile} />
@@ -180,6 +198,7 @@ export function UnitCard(props: {
             ),
         )}
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
+      <ArmyPart {...{ view, unit, locked }} send={props.send} select={props.select} />
       <div className="actions">
         {unit.auto ? (
           <button type="button" disabled={locked} onClick={() => automate(false)}>

@@ -1,15 +1,17 @@
 /** How the bot leads its soldiers: guarding cities, shooting first, and gathering before it attacks. */
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
+import { isWreckable } from '../districts.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Preview, previewFight } from '../preview.ts';
-import { movesOf, rangeOf } from '../strength.ts';
+import { isWalled, movesOf, rangeOf } from '../strength.ts';
 import type { ViewCity, ViewUnit } from '../types.ts';
 import { sworn } from './council.ts';
 import { bestShot, expectDamage, goodAttack, shoot } from './forces.ts';
 import { fortAt, frontOf } from './forts.ts';
 import { closest, type Mind } from './mind.ts';
 import { explore } from './scouting.ts';
+import { asking, keepWatch } from './towns.ts';
 
 const middle = ([a, b]: readonly [number, number]): number => (a + b) / 2;
 export const powerOfUnit = (u: ViewUnit): number =>
@@ -96,6 +98,9 @@ export function chooseTarget(m: Mind): ViewCity | undefined {
 export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void {
   const { view, rng, foes, target } = m;
   const { grid, tiles } = view;
+  /** Towns that have a soldier on the way or beside them, and camps they worry about. */
+  const posts = new Set<number>();
+  const dreaded = new Set(asking(m, 'camp').map((t) => t.ask.at));
   const ready = () => m.army.filter((u) => m.free(u));
 
   // Shots land before anyone moves, so they come first, and the rest attack whoever is left.
@@ -118,7 +123,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     }
     const home = homes.get(u.id);
     const under = tiles[u.at]!;
-    if (under.i && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
+    if (isWreckable(under) && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
       m.order(u, { do: 'pillage' });
       continue;
     }
@@ -137,6 +142,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     if (escort(u)) continue;
     const camp = nearCamp(u);
     if (camp !== undefined && m.go(u, camp)) continue;
+    if (keepWatch(m, u, posts)) continue;
     const frontier = explore(m, u);
     if (frontier !== null && m.go(u, frontier)) continue;
     if (!m.skill.teamwork || !wait(u)) m.dig(u);
@@ -172,7 +178,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       (f) =>
         isSoldier(f) &&
         !m.cityAt.has(f.at) &&
-        tiles[f.at]?.i !== 'fort' &&
+        !(tiles[f.at] && isWalled(tiles[f.at]!, f.owner)) &&
         distance(grid, u.at, f.at) <= movesOf(u) + 1,
     );
     for (const f of near) {
@@ -300,7 +306,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
         tiles[i]?.camp &&
         !m.claimed.has(i) &&
         !view.camps.some((c) => c.at === i && (c.truce !== undefined || c.job)) &&
-        m.myCities.some((c) => distance(grid, c.at, i) <= 10) &&
+        (dreaded.has(i) || m.myCities.some((c) => distance(grid, c.at, i) <= 10)) &&
         !foes.some((f) => f.at === i && UNITS[f.type].strength > UNITS[u.type].strength * 1.2),
     );
   }

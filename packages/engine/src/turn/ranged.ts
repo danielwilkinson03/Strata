@@ -10,6 +10,7 @@ import {
   XP,
 } from '../combat.ts';
 import { UNITS } from '../content/units.ts';
+import { isGeneral } from '../generals.ts';
 import { distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { isAircraft } from '../rules.ts';
@@ -17,6 +18,7 @@ import { rangeOf, SHOT_AT_CITY } from '../strength.ts';
 import type { GameState, Unit } from '../types.ts';
 import { seesUnit, visibleTo } from '../vision.ts';
 import { resolveInterception } from './air.ts';
+import { rout } from './generals.ts';
 
 /**
  * Every shot and air strike. Defenders meet aircraft first. After that each shot is worked out from the
@@ -50,16 +52,20 @@ export function resolveRanged(state: GameState, rng: Rng): void {
       : damage(power, unitStrength(state, target.unit!, 'defend-shot', roleOf(u)), rng);
     const seat = target.city?.owner ?? target.unit!.owner;
     hits.push(() => {
+      // Someone else's shot may already have driven this general off.
+      if (target.unit && isGeneral(target.unit) && (target.unit.at !== at || !state.units[target.unit.id]))
+        return;
       if (target.city) target.city.hp = Math.max(0, target.city.hp - dealt);
       else target.unit!.hp -= dealt;
       const dead = !!target.unit && target.unit.hp <= 0;
       reportFight(
         state,
         { seat: u.owner, unit: u, dealt, dead: false },
-        { seat, unit: target.unit ?? null, dealt: 0, dead },
+        { seat, unit: target.unit ?? null, dealt: 0, dead: dead && !isGeneral(target.unit!) },
         at,
       );
-      if (dead) bury(state, target.unit!);
+      if (dead && isGeneral(target.unit!)) rout(state, target.unit!, u.owner);
+      else if (dead) bury(state, target.unit!);
       else if (target.unit) train(state, target.unit, 1);
       train(state, u, XP.shoot + (dead ? XP.kill : 0));
     });

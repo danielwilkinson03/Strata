@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 26;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -206,8 +206,32 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
   18: (old) => old,
+  // The story of the match. It starts when the next turn ends, with the world as it is by then.
+  19: (old) => ({ ...old, story: { frames: [], moments: [], era: null } }),
+  // Independent towns ask for things. The first requests come a few turns apart.
+  20: (old) => ({
+    ...old,
+    towns: (old.towns as object[]).map((t, n) => ({
+      ...t,
+      ask: null,
+      asked: null,
+      asksFrom: (old.turn as number) + 1 + n,
+      helped: [0, 0, 0, 0, 0],
+    })),
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, aid: [] } })),
+  }),
+  // Golden and dark ages. When the next turn ends, what countries have done so far is noted without fame, and
+  // from then on they earn it.
+  21: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, age: { kind: 'steady', era: 0, focus: [] } },
+      ages: { era: null, glories: [], low: 0, high: 0, picks: [], last: [], past: [] },
+    })),
+  }),
   // Rulers. Everyone goes on under the leader their country has had all along, until the next succession.
-  19: (old) => {
+  22: (old) => {
     const first: Record<string, string> = {
       egypt: 'hatshepsut',
       rome: 'augustus',
@@ -240,6 +264,25 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // City districts. No city has any yet.
+  23: (old) => ({
+    ...old,
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, plots: {} }]),
+    ),
+  }),
+  // World's Fairs and Olympic Games. Those already over are not made up for.
+  24: (old) => ({
+    ...old,
+    fairs: { open: null, held: [] },
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, medals: [] },
+      giving: 0,
+    })),
+  }),
+  // Generals and armies. Nobody has any yet: cities can train a general from now on.
+  25: (old) => old,
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

@@ -15,7 +15,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
-import { act, arena, city, endTurn } from './helpers.ts';
+import { act, arena, city, endTurn, town } from './helpers.ts';
 
 const news = (s: GameState, seat: number) => s.players[seat]!.events;
 
@@ -145,7 +145,7 @@ describe('the World Council', () => {
   });
   it('counts two votes more for each allied town', () => {
     const s = sitting();
-    s.towns = [{ id: 'petra', owner: 101, city: 'none', met: [], standing: [90, 0, 0, 0, 0], ally: 0 }];
+    s.towns = [town('none', { standing: [90, 0, 0, 0, 0], ally: 0 })];
     expect(viewFor(s, 0).players[0]!.race!.votes).toBe(4);
   });
 });

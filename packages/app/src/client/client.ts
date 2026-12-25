@@ -1,5 +1,14 @@
 import type { Action, CivId, Difficulty, RulerId, SpeedId, VictoryId, World } from '@strata/engine';
-import type { ChatNews, ChatRequest, Holiday, NightChange, RoomError, Summary, Update } from '@strata/match';
+import type {
+  ChatNews,
+  ChatRequest,
+  Hall,
+  Holiday,
+  NightChange,
+  RoomError,
+  Summary,
+  Update,
+} from '@strata/match';
 
 export type ClientError =
   RoomError | 'too-fast' | 'sign-in-needed' | 'not-invited' | 'update-needed' | 'server-error' | 'offline';
@@ -83,6 +92,8 @@ export interface OnlineClient extends Client {
   leave(id: string): Promise<Answer<object>>;
   /** Changes something if asked to, and returns how things are now. */
   alerts(change?: AlertChange): Promise<Answer<{ alerts: Alerts }>>;
+  /** What became of every match the friends finished. */
+  fame(): Promise<Answer<{ hall: Hall }>>;
   /** Makes a key for this phone's home screen widget, or cancels the given one. */
   widget(forget?: string): Promise<Answer<{ key: string | null }>>;
   people(): Promise<Answer<{ people: Person[] }>>;
