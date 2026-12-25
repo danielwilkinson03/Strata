@@ -194,7 +194,7 @@ export const DISTRICTS = {
     cost: 110,
     tech: 'philosophy',
     upkeep: 0,
-    gains: { culture: 2 },
+    gains: { culture: 3 },
     main: 'culture',
     place: [
       { by: 'wonders', each: 1, most: 3 },

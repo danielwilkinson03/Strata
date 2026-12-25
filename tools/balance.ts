@@ -1,8 +1,11 @@
 /**
  * Plays many bot matches at once and shows who wins them, to find a country, start or choice with an edge.
  * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match] [match rules]
+ * Set BALANCE_LOG=file to add each finished match to that file, and add up such files with
+ * `npm run balance -- read file [file ...]`, because one change needs more matches than fit in one run.
  * Speeds and maps are names with commas between them, or `all`, and match rules are words such as `era=3,homes,power`. Example: npm run balance -- blitz,quick 40 all
  */
+import { appendFileSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import {
@@ -17,6 +20,7 @@ import {
   MAP_TYPES,
   type MapTypeId,
   type MatchRules,
+  medalsOf,
   nextStep,
   RULERS,
   type RulerId,
@@ -66,6 +70,11 @@ interface Result extends Job {
   winner: number;
   wars: number;
   captures: number;
+  /** The share of the match gone when the sea first rose, or null if it never did. */
+  sea: number | null;
+  medals: string[];
+  /** How many districts of each kind stand at the end. */
+  districts: Record<string, number>;
   /** Cities that chose another country, and national parks at the end. */
   joined: number;
   parks: number;
@@ -109,12 +118,14 @@ function play(job: Job): Result {
   let wars = 0;
   let captures = 0;
   let joined = 0;
+  let sea: number | null = null;
   for (let step = nextStep(s); step; step = nextStep(s)) {
     const before = new Set(Object.keys(s.wars));
     const at = s.turn;
     runStep(s, step, rng);
     if (step.do !== 'resolve') continue;
     wars += Object.keys(s.wars).filter((k) => !before.has(k)).length;
+    if (sea === null && s.climate?.sea) sea = at / s.turnLimit;
     if (at === Math.round(s.turnLimit / 2)) half = s.players.map((p) => scoreOf(s, p));
     for (const p of s.players) {
       captures += p.events.filter((e) => e.turn === at && e.type === 'took-city').length;
@@ -123,8 +134,13 @@ function play(job: Job): Result {
       if (p.alive) ruled[p.seat]![key] = (ruled[p.seat]![key] ?? 0) + 1;
     }
   }
+  const districts: Record<string, number> = {};
+  for (const { q } of s.tiles) if (q) districts[q] = (districts[q] ?? 0) + 1;
   return {
     ...job,
+    sea,
+    medals: medalsOf(s).map((a) => a.medal),
+    districts,
     turns: s.turn,
     reason: s.ending!.reason,
     winner: s.ending!.winner,
@@ -199,6 +215,14 @@ function report(results: readonly Result[]): void {
         .join('; ')}`,
       `\n  winner's score ${avg((r) => r.seats[r.winner]!.score)}, last ${avg((r) => Math.min(...r.seats.map((s) => s.score)))}; knocked out ${seats.filter((s) => !s.alive).length} of ${seats.length}`,
       `\n  technologies ${avg((r) => r.seats.reduce((n, s) => n + s.techs, 0) / 5)}, gold left ${avg((r) => r.seats.reduce((n, s) => n + s.gold, 0) / 5)}`,
+    );
+    const seas = list.flatMap((r) => r.sea ?? []).sort((a, b) => a - b);
+    const kinds = new Set(list.flatMap((r) => Object.keys(r.districts)));
+    const medals = list.map((r) => r.medals.length);
+    console.log(
+      `  the sea rose in ${seas.length} of ${list.length} matches, usually ${((seas[seas.length >> 1] ?? 0) * 100).toFixed(0)}% of the way in, earliest ${((seas[0] ?? 0) * 100).toFixed(0)}%`,
+      `\n  medals ${avg((r) => r.medals.length)} (${Math.min(...medals)} to ${Math.max(...medals)})`,
+      `\n  districts ${[...kinds].map((k) => `${k} ${avg((r) => r.districts[k] ?? 0)}`).join(', ')}`,
     );
   }
   const ages = results.flatMap((r) => r.seats.flatMap((s) => s.ages));
@@ -277,7 +301,10 @@ function report(results: readonly Result[]): void {
   );
 }
 
-if (isMainThread) {
+if (isMainThread && process.argv[2] === 'read') {
+  const lines = process.argv.slice(3).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n'));
+  report(lines.map((l) => JSON.parse(l) as Result));
+} else if (isMainThread) {
   const [
     speeds = 'all',
     each = '20',
@@ -311,6 +338,7 @@ if (isMainThread) {
         };
         worker.on('message', (r: Result) => {
           results.push(r);
+          if (process.env.BALANCE_LOG) appendFileSync(process.env.BALANCE_LOG, `${JSON.stringify(r)}\n`);
           if (results.length % 20 === 0) console.error(`${results.length} of ${total} played`);
           next();
         });

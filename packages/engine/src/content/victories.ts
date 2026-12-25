@@ -57,7 +57,7 @@ const PROJECT_DEFS = {
   satellite: {
     name: 'First Satellite',
     tech: 'satellites',
-    cost: 700,
+    cost: 900,
     story:
       'Sputnik 1, a polished metal ball 58 cm across, reached orbit on 4 October 1957. It sent radio signals for 22 days and circled the Earth 1,440 times.',
     sources: wiki('Sputnik_1'),
@@ -65,7 +65,7 @@ const PROJECT_DEFS = {
   moon: {
     name: 'Moon Landing',
     tech: 'spaceflight',
-    cost: 1100,
+    cost: 1500,
     story:
       'Apollo 11 landed on 20 July 1969. Neil Armstrong and Buzz Aldrin walked on the Moon for about two and a half hours and brought back over 21 kg of rock and soil.',
     sources: wiki('Apollo_11'),
@@ -73,7 +73,7 @@ const PROJECT_DEFS = {
   station: {
     name: 'Orbital Station',
     tech: 'reusable-rockets',
-    cost: 1700,
+    cost: 2400,
     story:
       'The first part of the International Space Station was launched in 1998. People have lived aboard without a break since 2 November 2000.',
     sources: wiki('International_Space_Station'),
@@ -81,7 +81,7 @@ const PROJECT_DEFS = {
   mars: {
     name: 'Mars Expedition',
     tech: 'mars-settlement',
-    cost: 2600,
+    cost: 3600,
     story:
       'The farthest anyone has travelled is the Moon and the space around it. A crew for Mars would be on the way for about nine months.',
     sources: wiki('Human_mission_to_Mars'),

@@ -27,7 +27,7 @@ export const UNIT_CARBON = 0.5;
  * Degrees the world warms if countries give off this much carbon together, every turn, for a whole match.
  * It is counted by the share of the match that has passed, so every speed sees the same climate.
  */
-export const CARBON_PER_DEGREE = 1.5;
+export const CARBON_PER_DEGREE = 3.3;
 /** Share of the warming that nature undoes over a whole match. */
 export const NATURE = 0.5;
 

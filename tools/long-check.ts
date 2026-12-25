@@ -4,7 +4,9 @@
  * what they last saw, and no turn may be lost, repeated or replayed.
  * If something goes wrong, everything needed to find out why is kept in `long-check-failures`: the last requests
  * with their answers, the server's own log, its database, and whether the match could still go on.
- * Usage: npm run long-check -- [speeds, such as blitz,epic] [turns between crashes]
+ * Usage: npm run long-check -- [speeds, such as blitz,epic] [turns between crashes] [defeat]
+ * With `defeat`, one of the two founds a city and then never defends it, so that a real defeat and taking over a
+ * town are played online too. It fails if nobody conquered them.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import {
@@ -29,6 +31,7 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const speeds = (process.argv[2]?.split(',') ?? Object.keys(SPEEDS)) as SpeedId[];
 const every = Number(process.argv[3] ?? 12);
 const PLAYERS = ['ann', 'ben'];
+const beaten = process.argv[4] === 'defeat' ? 'ben' : null;
 /** More than this many plans in a turn only slows the check down. */
 const MOST_ACTIONS = 12;
 
@@ -148,6 +151,10 @@ const leftAlone = (view: View, a: Action): boolean =>
   a.type === 'research' ||
   (a.type === 'order' && view.units.some((u) => u.id === a.unit && autoTask(u.type) !== null));
 
+/** What a player does who means to be conquered: a first city, and nobody to defend it. */
+const givesUp = (view: View, a: Action): boolean =>
+  !view.cities.some((c) => c.own) && a.type === 'order' && view.units.some((u) => u.id === a.unit);
+
 /** Whether the match waits for this player: they have a country, or have just lost it and may choose a town. */
 const plays = (view: View): boolean =>
   view.players[view.seat]!.alive || (!!view.you.lead && !view.you.confirmed);
@@ -262,10 +269,12 @@ async function play(speed: SpeedId, port: number): Promise<string> {
           defeats++;
           continue;
         }
-        const plan = [
+        const plan: Action[] = [
           ...(who === 'ann' ? delegate(view) : []),
           ...planTurn(view, rng, 'play').filter((a) => who !== 'ann' || !leftAlone(view, a)),
-        ].slice(0, MOST_ACTIONS);
+        ]
+          .filter((a) => who !== beaten || givesUp(view, a))
+          .slice(0, MOST_ACTIONS);
         for (const [n, action] of plan.entries()) {
           const request = { id: `${who}-turn-${turn}-${n}`, turn, action };
           const { status, error } = await act(who, request);
@@ -348,6 +357,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
     await server.crash();
     await server.start();
     await compare('at the end of the match');
+    if (beaten && !defeats) throw problem(`nobody conquered ${beaten}, so try again`);
     const { view } = seen.get('ann')!;
     if (view.story?.frames[0]?.t !== 1) throw problem('the story of the match is not whole');
     // Even if the server was cut off before the hall of fame heard of it, and only once however often one looks.

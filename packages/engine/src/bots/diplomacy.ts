@@ -17,9 +17,10 @@ export function rivalPower(m: Mind, seat: number): number {
   const { view } = m;
   const seen = view.units.filter((u) => u.owner === seat && UNITS[u.type].domain === 'land');
   const inSight = seen.reduce((sum, u) => sum + powerOfUnit(u), 0);
-  if (!m.skill.teamwork) return inSight;
   const typical = m.army.reduce((sum, u) => sum + UNITS[u.type].strength, 0) / Math.max(1, m.army.length);
   const cities = view.cities.filter((c) => c.owner === seat).length;
+  // Easy bots never notice that a city has no soldiers, so someone new to the game is not picked out for it.
+  if (!m.skill.teamwork) return Math.max(inSight, cities * typical);
   // A country with a better score is probably better armed too.
   const mine = view.players[view.seat]!.score ?? 1;
   const edge = Math.max(0.7, Math.min(1.6, (view.players[seat]!.score ?? mine) / Math.max(1, mine)));

@@ -55,7 +55,7 @@ const DEFS = {
     name: 'Feudal Realm',
     tech: 'castles',
     slots: 3,
-    effects: { defence: 6, freeUnits: 4, everywhere: { food: 2 } },
+    effects: { defence: 6, freeUnits: 4, everywhere: { food: 2, production: 1 } },
     story:
       'In much of Europe from the 9th to the 15th century, a lord granted land to a vassal in return for military service and counsel, and gave him protection.',
     sources: wiki('Feudalism'),
@@ -73,7 +73,12 @@ const DEFS = {
     name: 'Absolute Monarchy',
     tech: 'gunpowder',
     slots: 4,
-    effects: { freeUnits: 4, capital: { production: 8, culture: 6 }, making: { wonder: 15 } },
+    effects: {
+      freeUnits: 4,
+      capital: { production: 10, culture: 8 },
+      everywhere: { production: 1 },
+      making: { wonder: 15 },
+    },
     story:
       'The monarch is the only source of political power, with no constitution or parliament as a check. Louis XIV of France held the power to make laws, carry them out and judge by them.',
     sources: wiki('Absolute_monarchy'),
@@ -100,7 +105,7 @@ const DEFS = {
     name: 'Communist State',
     tech: 'industrialization',
     slots: 5,
-    effects: { everywherePercent: { production: 15 }, freeUnits: 4 },
+    effects: { everywherePercent: { production: 20 }, freeUnits: 4 },
     story:
       'A single communist party rules and the state plans the economy and owns its industry. The first such state was Soviet Russia, at the end of 1917.',
     sources: wiki('Communist_state'),
@@ -118,7 +123,7 @@ const DEFS = {
     name: 'Welfare State',
     tech: 'antibiotics',
     slots: 6,
-    effects: { happiness: 2, growth: 15, everywhere: { science: 5, food: 1 } },
+    effects: { happiness: 2, growth: 15, everywhere: { science: 4, food: 1 } },
     story:
       'The state protects the health and living standards of its people. Germany under Bismarck brought in health insurance in 1883, accident insurance in 1884 and old age pensions in 1889.',
     sources: wiki('Welfare_state'),
