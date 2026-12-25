@@ -196,6 +196,11 @@ export class BackupObject extends DurableObject<Env> {
         console.error('One backup could not be filed', error);
         this.setProblem(item, 'refused');
       }
+    this.unblock();
+  }
+
+  /** The backup database answered, so whatever was wrong with it is over. */
+  private unblock(): void {
     this.sql.exec("DELETE FROM notes WHERE key IN ('error', 'failures', 'blocked-until')");
   }
 
@@ -411,6 +416,8 @@ export class BackupObject extends DurableObject<Env> {
         const lost = remote.size - locked;
         if (lost) problems.push(`${lost} backups belong to matches the live server does not know`);
         if (!(await tools.store.isPrivate())) problems.push('The backup database is open to strangers');
+        // It may only just have been repaired. Whatever is waiting then goes out now instead of up to an hour later.
+        this.unblock();
       } catch (error) {
         this.block(error);
       }

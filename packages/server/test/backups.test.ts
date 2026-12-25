@@ -327,6 +327,20 @@ describe('backups', () => {
     expect(await automation('status')).toMatchObject({ state: 'ok', waiting: 0, matches: 1 });
   });
 
+  it('starts at once when a check finds that the database is back', async () => {
+    google.mode = 'no-database';
+    await newMatch('zoe');
+    await later();
+    expect((await automation('check')).state).toBe('off');
+    google.mode = 'working';
+    expect((await automation('status')).state).toBe('off');
+    expect(await automation('check')).toMatchObject({ state: 'ok', problems: [] });
+    const due = await runInDurableObject(keeper(), (_, state) => state.storage.getAlarm());
+    expect(due).toBeLessThanOrEqual(clock);
+    await later(1000);
+    expect(await automation('status')).toMatchObject({ state: 'ok', matches: 1, waiting: 0 });
+  });
+
   it('finds a change nobody reported', async () => {
     const id = await newMatch('hal');
     await reported();
