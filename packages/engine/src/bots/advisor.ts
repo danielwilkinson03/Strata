@@ -167,14 +167,8 @@ function adviseBuild(m: Mind, sites: Site[], idle: number, asked: ReadonlySet<st
   const making = new Map(m.myCities.map((c) => [c.id, c.own!.making]));
   const plan = (item: Item | null | undefined, n: number) => {
     const { unit } = parseItem(item ?? ('' as Item));
-    if (!unit) return;
-    needs.tally(unit, n);
-    // Bots leave this count to the rules, which know only what has been begun.
-    if (UNITS[unit].role === 'general') needs.count.generals += n;
+    if (unit) needs.tally(unit, n);
   };
-  needs.count.generals =
-    m.mine.filter((u) => UNITS[u.type].role === 'general').length +
-    m.myCities.filter((c) => c.own!.making === 'unit:general').length;
   return [...quiet, ...busy].map((city) => {
     const now = making.get(city.id);
     // What it makes now is weighed against the rest, as if it had not begun.

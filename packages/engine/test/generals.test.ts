@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { commandGenerals } from '../src/bots/generals.ts';
 import { planTurn } from '../src/bots/index.ts';
 import { createMind } from '../src/bots/mind.ts';
+import { assess } from '../src/bots/production.ts';
 import { unitStrength } from '../src/combat.ts';
 import {
   type Action,
@@ -503,6 +504,20 @@ describe('bots', () => {
     m.order(two!, { do: 'move', to: MID + 2 + 1 });
     commandGenerals(m);
     expect([MID + 2, MID + 3]).toContain(me!.order?.do === 'move' && me!.order.to);
+  });
+  it('are ordered by no more cities in one turn than may serve', () => {
+    const { state } = scene([]);
+    state.cities.a = city('a', 0, MID - 4);
+    state.cities.a.making = 'unit:general';
+    syncVision(state);
+    const { count, tally } = assess(
+      createMind(viewFor(state, 0), () => 0.4, 'play'),
+      [],
+      0,
+    );
+    expect(count.generals).toBe(2);
+    tally('general');
+    expect(count.generals).toBe(3);
   });
   it('train and use them in a real match', { timeout: 60_000 }, () => {
     let trained = 0;
