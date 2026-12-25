@@ -1,5 +1,5 @@
 /** How the bot wins over independent towns: by doing what they ask when it is no great trouble, and with spare gold. */
-import type { BuildingId } from '../content/buildings.ts';
+import { type BuildingId, plainBuilding } from '../content/buildings.ts';
 import { disc, distance } from '../hex.ts';
 import type { ViewTown, ViewUnit } from '../types.ts';
 import { type AskKind, GUARD_NEAR } from '../world/asks.ts';
@@ -18,7 +18,7 @@ export const asking = <K extends AskKind>(m: Mind, kind: K): Asking<K>[] =>
 export const favour = (m: Mind): number => 9 * m.manner.trade;
 
 export const wantsBuilding = (m: Mind, id: BuildingId): boolean =>
-  asking(m, 'building').some((t) => t.ask.building === id);
+  asking(m, 'building').some((t) => t.ask.building === plainBuilding(id));
 
 /** Lends towns what they ask for, as long as its own people do not go without, or are happy enough. */
 function lend(m: Mind): void {

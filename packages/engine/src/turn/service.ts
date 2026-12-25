@@ -12,10 +12,11 @@ type Career = Pick<Unit, 'type' | 'xp' | 'perks'>;
 /** Promotions this unit may choose from now. Empty when it has none to choose. */
 export function perkChoices(u: Career): PerkId[] {
   if (levelOf(u.xp) <= u.perks.length) return [];
-  const { role } = UNITS[u.type];
+  const { role, knows = [] } = UNITS[u.type];
+  const has = (id: PerkId) => u.perks.includes(id) || knows.includes(id);
   return PERK_IDS.filter((id) => {
     const { roles, needs } = PERKS[id];
-    return !u.perks.includes(id) && roles.includes(role) && (!needs || u.perks.includes(needs));
+    return !has(id) && roles.includes(role) && (!needs || has(needs));
   });
 }
 
@@ -23,7 +24,11 @@ export function perkChoices(u: Career): PerkId[] {
 export function resolvePromotions(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (!u.pick) continue;
-    if (perkChoices(u).includes(u.pick)) {
+    // What it builds on was checked when it was chosen. A unit upgraded since may no longer know that by nature.
+    const { roles } = PERKS[u.pick];
+    const { role, knows } = UNITS[u.type];
+    const known = u.perks.includes(u.pick) || knows?.includes(u.pick);
+    if (levelOf(u.xp) > u.perks.length && roles.includes(role) && !known) {
       u.perks.push(u.pick);
       u.hp = Math.min(MAX_HP, u.hp + 20);
     }
@@ -34,12 +39,12 @@ export function resolvePromotions(state: GameState): void {
 export const upgradeCost = (from: UnitTypeId, to: UnitTypeId, speed: GameState['speed']): number =>
   scaled(15 + Math.max(0, UNITS[to].cost - UNITS[from].cost) * 0.6, speed);
 
-type Needs = { techs: Player['techs']; supply: Supply; onOwnLand: boolean };
+type Needs = { civ: Player['civ']; techs: Player['techs']; supply: Supply; onOwnLand: boolean };
 
 /** Everything this unit could become today. It must be on its own country's land or in port. */
 export function upgradesFor(facts: Needs, type: UnitTypeId): UnitTypeId[] {
   if (!facts.onOwnLand) return [];
-  return upgradesOf(type).filter((id) => {
+  return upgradesOf(type, facts.civ).filter((id) => {
     const { tech, resource } = UNITS[id];
     if (tech && !facts.techs.includes(tech)) return false;
     // A unit already using the resource only passes its share on.
@@ -74,6 +79,9 @@ export const freeGold = (
   Object.values(p.plan.accept).reduce((sum, g) => sum + g, 0) -
   Object.values(p.plan.deals).reduce((sum, d) => sum + d.give.gold, 0) -
   p.plan.pledged -
+  Object.values(p.plan.camps).reduce((sum, c) => sum + c.gold, 0) -
+  p.plan.hire.reduce((sum, h) => sum + h.gold, 0) -
+  Object.values(p.plan.stay).reduce((sum, g) => sum + g, 0) -
   upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */
@@ -81,9 +89,11 @@ export function upgradeOffer(
   view: View,
   u: ViewUnit,
 ): { to: UnitTypeId; cost: number; affordable: boolean } | null {
+  if (u.until !== undefined) return null;
   const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
   const to = upgradesFor(
     {
+      civ: view.players[view.seat]!.civ,
       techs: view.you.techs,
       supply: supplyLeft(others, view.you.supply),
       onOwnLand: view.tiles[u.at]?.o === view.seat,
@@ -103,6 +113,7 @@ export function resolveUpgrades(state: GameState): void {
     const p = state.players[u.owner];
     if (!p) continue;
     const facts = {
+      civ: p.civ,
       techs: p.techs,
       supply: supplyOf(state, u.owner),
       onOwnLand: state.tiles[u.at]!.o === u.owner,
@@ -115,20 +126,24 @@ export function resolveUpgrades(state: GameState): void {
     p.gold = Math.round((p.gold - cost) * 10) / 10;
     tell(state, u.owner, { type: 'upgraded', from: u.type, to, at: u.at } as never);
     // What a unit learned stays with it, as long as it still makes sense in its new role.
-    u.perks = u.perks.filter((id) => PERKS[id].roles.includes(UNITS[to].role));
+    // What its new kind always knows need not be learned, so that promotion can be chosen again.
+    u.perks = u.perks.filter(
+      (id) => PERKS[id].roles.includes(UNITS[to].role) && !UNITS[to].knows?.includes(id),
+    );
     u.type = to;
   }
 }
 
-/** Soldiers may wreck what an enemy built on the land they stand on. City streets cannot be wrecked. */
+/** Soldiers may wreck what an enemy built on the land they stand on, and forts nobody owns. City streets cannot be wrecked. */
 export const canPillage = (state: GameState, u: Unit): boolean => {
   const tile = state.tiles[u.at]!;
   return (
     isMilitary(u) &&
     UNITS[u.type].domain === 'land' &&
-    (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
-    tile.o !== undefined &&
-    atWar(state, u.owner, tile.o)
+    (tile.o === undefined
+      ? tile.i === 'fort'
+      : (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
+        atWar(state, u.owner, tile.o))
   );
 };
 
@@ -140,15 +155,23 @@ export function resolvePillage(state: GameState): void {
     const tile = state.tiles[u.at]!;
     // Whatever stands there goes first, and the road the next time. There is nothing to loot on a road.
     const what = tile.i ?? roadOf(tile.rd!);
-    const seat = tile.o!;
-    const gold = tile.i ? scaled(25, state.speed) : 0;
-    if (tile.i) u.hp = Math.min(MAX_HP, u.hp + 20);
+    const seat = tile.o;
+    // There is nothing to gain from forts on nobody's land, or people would build them to loot them.
+    const loot = !!tile.i && seat !== undefined;
+    const gold = loot ? scaled(25, state.speed) : 0;
+    if (loot) u.hp = Math.min(MAX_HP, u.hp + 20);
     if (tile.i) delete tile.i;
     else delete tile.rd;
     delete tile.w;
     const p = state.players[u.owner];
     if (p) p.gold = Math.round((p.gold + gold) * 10) / 10;
-    tell(state, u.owner, { type: 'wrecked', what, at: u.at, seat, gold } as never);
-    tell(state, seat, { type: 'lost-land', what, at: u.at, seat: u.owner } as never);
+    tell(state, u.owner, {
+      type: 'wrecked',
+      what,
+      at: u.at,
+      ...(seat === undefined ? {} : { seat }),
+      gold,
+    } as never);
+    if (seat !== undefined) tell(state, seat, { type: 'lost-land', what, at: u.at, seat: u.owner } as never);
   }
 }

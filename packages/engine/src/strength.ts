@@ -3,13 +3,21 @@
  * preview them, so the two can never disagree. It only reads what it is given.
  */
 import { PERKS, type PerkDef, type PerkId } from './content/perks.ts';
+import type { Prowess } from './content/strengths.ts';
 import { terrainDef } from './content/terrain.ts';
 import { type Role, UNITS, type UnitDef, type UnitTypeId } from './content/units.ts';
 import type { Tile, Unit, ViewTile, ViewUnit } from './types.ts';
 
 export const MAX_HP = 100;
 const BASE_DAMAGE = 30;
-const FORTIFIED = 1.25;
+/** What digging in is worth in defence: at once, once the trenches are finished, and inside a fort. */
+export const FORTIFIED = 1.25;
+export const IN_TRENCH = 1.5;
+export const IN_FORT = 1.6;
+/** Turns of digging in that it takes to finish trenches. */
+export const TRENCH_TURNS = 2;
+/** Riders, tanks and helicopters do not dig. */
+const DIGGERS: readonly Role[] = ['recon', 'melee', 'spear', 'ranged', 'siege', 'antiair'];
 const COVER = 1.25;
 /** A unit whose country has lost the resource it runs on. */
 export const SHORT_OF_SUPPLY = 0.75;
@@ -17,12 +25,17 @@ export const SHORT_OF_SUPPLY = 0.75;
 type Skilled = { type: UnitTypeId; perks: readonly PerkId[] };
 export type AnyUnit = Unit | ViewUnit;
 
+/** Everything a unit is trained in: what its kind always knows, and what it has learned. */
+export const perksOf = (u: Skilled): readonly PerkId[] => {
+  const { knows } = UNITS[u.type];
+  return knows ? [...new Set([...knows, ...u.perks])] : u.perks;
+};
 const multiply = (u: Skilled, key: 'attack' | 'defend' | 'cover' | 'city' | 'air'): number =>
-  u.perks.reduce((total, p) => total * ((PERKS[p] as PerkDef)[key] ?? 1), 1);
+  perksOf(u).reduce((total, p) => total * ((PERKS[p] as PerkDef)[key] ?? 1), 1);
 const add = (u: Skilled, key: 'moves' | 'sight' | 'range' | 'heals' | 'medic'): number =>
-  u.perks.reduce((total, p) => total + ((PERKS[p] as PerkDef)[key] ?? 0), 0);
+  perksOf(u).reduce((total, p) => total + ((PERKS[p] as PerkDef)[key] ?? 0), 0);
 export const hasPerk = (u: Skilled, key: 'tireless' | 'amphibious'): boolean =>
-  u.perks.some((p) => !!(PERKS[p] as PerkDef)[key]);
+  perksOf(u).some((p) => !!(PERKS[p] as PerkDef)[key]);
 
 export const movesOf = (u: Skilled): number => UNITS[u.type].moves + add(u, 'moves');
 export const sightOf = (u: Skilled): number => UNITS[u.type].sight + add(u, 'sight');
@@ -40,6 +53,9 @@ export interface Scene {
   /** The era of the country that owns it, which decides how well its transports are armed. */
   era: number;
   short?: boolean;
+  /** What its country's soldiers are good at, and whether it stands on its country's own land. */
+  prowess?: Prowess | undefined;
+  home?: boolean;
 }
 export type Stance = 'attack' | 'shoot' | 'defend' | 'defend-shot';
 
@@ -49,6 +65,17 @@ const health = (hp: number): number => 0.6 + 0.4 * (hp / MAX_HP);
 export const isAboard = (def: Pick<UnitDef, 'domain'>, tile: Tile | ViewTile): boolean =>
   def.domain === 'land' && !!terrainDef(tile.t).water;
 
+export const digsTrenches = (type: UnitTypeId): boolean => DIGGERS.includes(UNITS[type].role);
+export const inTrench = (u: Pick<AnyUnit, 'type' | 'dug'>): boolean =>
+  (u.dug ?? 0) >= TRENCH_TURNS && digsTrenches(u.type);
+
+/** What a land unit gains from whatever it stands in. Only the best of them counts. */
+function shelter(u: AnyUnit, tile: Tile | ViewTile): number {
+  if (tile.i === 'fort') return IN_FORT;
+  if (inTrench(u)) return IN_TRENCH;
+  return u.order?.do === 'fortify' ? FORTIFIED : 1;
+}
+
 export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role | 'city'): number {
   const def = UNITS[u.type];
   const defending = stance === 'defend' || stance === 'defend-shot';
@@ -56,6 +83,10 @@ export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role
   let s = stance === 'shoot' ? (def.ranged?.strength ?? 0) : def.strength;
   if (aboard) s = Math.min(s, 6 + 5 * scene.era);
   s *= health(u.hp);
+  if (scene.prowess && def.domain !== 'air') {
+    const { attack = 0, defend = 0, home = 0 } = scene.prowess;
+    s *= 1 + ((defending ? defend : attack) + (scene.home ? home : 0)) / 100;
+  }
   if (scene.short) s *= SHORT_OF_SUPPLY;
   if (against) s *= def.against?.[against] ?? 1;
   if (!defending) return s * multiply(u, 'attack') * (against === 'city' ? multiply(u, 'city') : 1);
@@ -63,7 +94,7 @@ export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role
   if (stance === 'defend-shot') s *= multiply(u, 'cover');
   if (def.domain === 'land' && !aboard) {
     if (scene.tile.h || scene.tile.f) s *= COVER;
-    if (u.order?.do === 'fortify') s *= FORTIFIED;
+    s *= shelter(u, scene.tile);
   }
   return s;
 }

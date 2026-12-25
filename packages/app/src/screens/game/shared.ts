@@ -21,7 +21,7 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
 /** The parts of the country screen. */
-export type CountryTab = 'cities' | 'units' | 'goals' | 'score';
+export type CountryTab = 'cities' | 'units' | 'strengths' | 'goals' | 'score';
 
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
@@ -42,6 +42,14 @@ export type Panel =
   | { at: 'places' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
+  /** Bargaining with the raiders of one camp, by its tile. */
+  | { at: 'camp'; tile: number }
+  /** Soldiers for rent, for one city. */
+  | { at: 'hire'; city: string }
+  /** Map views and marks. */
+  | { at: 'map' }
+  /** The player's own mark on a tile. */
+  | { at: 'pin'; tile: number }
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
@@ -50,6 +58,7 @@ export type Panel =
   | { at: 'settings' }
   | { at: 'end' }
   | { at: 'ending' }
+  | { at: 'story' }
   | { at: 'fallen' };
 
 /** What every panel is given, so it can close, go back and open others. */

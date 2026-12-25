@@ -11,10 +11,14 @@ import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomInt } from '../rng.ts';
 import { cityMaxHp, isAircraft, isMilitary, makeUnit, scaled, unitsAt } from '../rules.ts';
 import { planPath } from '../turn/movement.ts';
+import { recordDeed } from '../turn/standing.ts';
 import type { Camp, City, GameState, Unit } from '../types.ts';
 import { seesUnit, visibleTo } from '../vision.ts';
+import { endBargains, JOB_RANGE, loseCamp } from './bargains.ts';
 import { calendarEra, isSeat, RAIDERS, techsOf } from './owners.ts';
+import { berth, isShip, pirateShip, planPirate, plunder } from './pirates.ts';
 import { befriendNear } from './towns.ts';
+import { campOf, inTruce, isPaid } from './truces.ts';
 
 /** All in turns at standard speed. */
 const CALM_START = 15;
@@ -23,6 +27,8 @@ const NEW_CAMP = 12;
 const RAIDERS_PER_CAMP = 3;
 const CAPTIVITY = 10;
 const ROAM = 7;
+/** Raiders a camp raises at once when it is paid for a job. */
+const HIRED_HANDS = 2;
 
 /** Only what an army in the field would march with. */
 const SOLDIERS: readonly Role[] = ['melee', 'spear', 'ranged', 'siege', 'mounted', 'armour'];
@@ -32,7 +38,10 @@ export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTyp
   const known = (id: UnitTypeId) => !UNITS[id].tech || techs.includes(UNITS[id].tech);
   return UNIT_IDS.filter((id) => {
     const u = UNITS[id];
-    return SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known);
+    // Raiders and towns belong to no country, so they never field one's own soldiers.
+    return (
+      !u.civ && SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known)
+    );
   });
 };
 
@@ -42,11 +51,43 @@ export function addUnit(state: GameState, type: UnitTypeId, owner: number, at: n
   return u;
 }
 
-function sendRaider(state: GameState, at: number, rng: Rng): void {
+function sendRaider(state: GameState, camp: Camp, at: number, rng: Rng): void {
   const techs = techsOf(state, RAIDERS);
   const options = [...landSoldiers(techs, false), ...landSoldiers(techs, true)];
-  addUnit(state, options[randomInt(rng, options.length)]!, RAIDERS, at, rng);
+  addUnit(state, options[randomInt(rng, options.length)]!, RAIDERS, at, rng).camp = camp.at;
 }
+
+/** Puts one more raider beside a camp, if there is room. */
+function gather(state: GameState, camp: Camp, rng: Rng): boolean {
+  const free = [camp.at, ...neighbours(state.grid, camp.at)].find(
+    (i) =>
+      openGround(state, i) &&
+      !unitsAt(state, i).length &&
+      !Object.values(state.cities).some((c) => c.at === i),
+  );
+  if (free !== undefined) sendRaider(state, camp, free, rng);
+  return free !== undefined;
+}
+
+/** Sends a pirate ship out from a camp by the sea, unless it already has one. */
+function launch(state: GameState, camp: Camp, rng: Rng): boolean {
+  const type = pirateShip(state);
+  if (!type || Object.values(state.units).some((u) => u.camp === camp.at && isShip(u))) return false;
+  const at = berth(state, camp.at);
+  if (at === undefined) return false;
+  addUnit(state, type, RAIDERS, at, rng).camp = camp.at;
+  return true;
+}
+
+/** A camp paid for a job raises more people at once, and a ship if it can. */
+export function reinforce(state: GameState, camp: Camp, rng: Rng): void {
+  launch(state, camp, rng);
+  for (let n = 0; n < HIRED_HANDS; n++) gather(state, camp, rng);
+}
+
+/** Early on raiders keep to their camps, and nobody can pay them to do otherwise. */
+export const isCalm = (state: Pick<GameState, 'turn' | 'speed'>): boolean =>
+  state.turn <= scaled(CALM_START, state.speed);
 
 const openGround = (state: GameState, i: number): boolean => {
   const t = terrainDef(state.tiles[i]!.t);
@@ -64,6 +105,7 @@ export function pitchCamp(state: GameState, rng: Rng): void {
   const spots = state.tiles.flatMap((t, i) =>
     t.o === undefined &&
     openGround(state, i) &&
+    !t.i &&
     !state.finds.some((f) => f.at === i) &&
     !watched.some((seen) => seen[i]) &&
     far(i, cities, 6) &&
@@ -74,8 +116,9 @@ export function pitchCamp(state: GameState, rng: Rng): void {
   );
   if (!spots.length) return;
   const at = spots[randomInt(rng, spots.length)]!;
-  state.camps.push({ at, ready: 0 });
-  sendRaider(state, at, rng);
+  const camp: Camp = { at, ready: 0 };
+  state.camps.push(camp);
+  sendRaider(state, camp, at, rng);
 }
 
 export function pitchFirstCamps(state: GameState, rng: Rng): void {
@@ -86,11 +129,19 @@ export function pitchFirstCamps(state: GameState, rng: Rng): void {
 export const spared = (state: GameState, u: Unit): boolean =>
   !isMilitary(u) && !Object.values(state.cities).some((c) => c.owner === u.owner);
 
+/** Whom a raider may attack: every country, except those its camp was paid to spare or not paid to bother. */
+const fairTo =
+  (state: GameState) =>
+  (u: Unit): ((owner: number) => boolean) => {
+    const job = campOf(state, u)?.job;
+    return (owner) => isSeat(owner) && (!job || job.against === owner) && !inTruce(state, u, owner);
+  };
+
 export function planRaiders(state: GameState, rng: Rng): void {
   const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS);
   if (!raiders.length) return;
   const { grid } = state;
-  const calm = state.turn <= scaled(CALM_START, state.speed);
+  const calm = isCalm(state);
   const seen = visibleTo(state, RAIDERS);
   const prey = Object.values(state.units).filter(
     (u) => isSeat(u.owner) && !isAircraft(u) && seesUnit(state, RAIDERS, u, seen) && !spared(state, u),
@@ -101,9 +152,14 @@ export function planRaiders(state: GameState, rng: Rng): void {
   for (const u of raiders) {
     u.order = { do: 'fortify' };
     if (!isMilitary(u)) continue;
+    const camp = campOf(state, u);
+    const fair = fairTo(state)(u);
     const ranged = UNITS[u.type].ranged;
     const inRange =
-      ranged && [...prey, ...cities].filter((x) => seen[x.at] && distance(grid, u.at, x.at) <= ranged.range);
+      ranged &&
+      [...prey, ...(isShip(u) ? [] : cities)].filter(
+        (x) => fair(x.owner) && seen[x.at] && distance(grid, u.at, x.at) <= ranged.range,
+      );
     if (inRange?.length) {
       u.order = { do: 'shoot', to: inRange[randomInt(rng, inRange.length)]!.at };
       continue;
@@ -113,8 +169,12 @@ export function planRaiders(state: GameState, rng: Rng): void {
       continue;
     }
     if (u.hp < 45) continue;
+    if (isShip(u)) {
+      planPirate(state, u, prey, camp, seen, fair, rng);
+      continue;
+    }
     const here = state.tiles[u.at]!;
-    if (here.i && here.o !== undefined && isSeat(here.o)) {
+    if (here.i && here.o !== undefined && fair(here.o)) {
       // Staying put on someone's farm or mine wrecks it.
       u.order = { do: 'wait' };
       continue;
@@ -124,17 +184,21 @@ export function planRaiders(state: GameState, rng: Rng): void {
       const d = distance(grid, u.at, at);
       if (d <= reach) goals.push({ at, d: d - bonus });
     };
+    const roam = camp?.job ? JOB_RANGE : ROAM;
     if (!calm) {
       const mine = unitStrength(state, u, 'attack');
       // Judged as if they had no orders. What a player has ordered this turn is still a secret.
       for (const p of prey)
-        if (!isMilitary(p) || mine > unitStrength(state, { ...p, order: null }, 'defend') * 0.75)
+        if (
+          fair(p.owner) &&
+          (!isMilitary(p) || mine > unitStrength(state, { ...p, order: null }, 'defend') * 0.75)
+        )
           goal(p.at, 3, 1);
-      for (const i of disc(grid, u.at, ROAM)) {
+      for (const i of disc(grid, u.at, roam)) {
         const t = state.tiles[i]!;
-        if (t.i && t.o !== undefined && isSeat(t.o)) goal(i, ROAM);
+        if (t.i && t.i !== 'fort' && t.o !== undefined && fair(t.o)) goal(i, roam);
       }
-      for (const c of cities) if (c.hp < 60 || rng() < 0.3) goal(c.at, ROAM);
+      for (const c of cities) if (fair(c.owner) && (camp?.job || c.hp < 60 || rng() < 0.3)) goal(c.at, roam);
     }
     goals.sort((a, b) => a.d - b.d);
     const target = goals.slice(0, 3).find((x) => planPath(state, u, x.at, seen)?.length);
@@ -142,7 +206,7 @@ export function planRaiders(state: GameState, rng: Rng): void {
       u.order = { do: 'move', to: target.at };
       continue;
     }
-    const home = nearestCamp(state, u.at);
+    const home = camp ?? nearestCamp(state, u.at);
     const wander = disc(grid, home?.at ?? u.at, calm ? 2 : 5);
     const to = wander[randomInt(rng, wander.length)]!;
     if (rng() < 0.6 && to !== u.at && openGround(state, to) && planPath(state, u, to, seen)?.length)
@@ -157,21 +221,33 @@ const nearestCamp = (state: GameState, at: number): Camp | undefined =>
 export function resolveCamps(state: GameState, rng: Rng): void {
   const era = calendarEra(state.turn, state.turnLimit);
   state.camps = state.camps.filter((camp) => {
-    const victor = unitsAt(state, camp.at).find((u) => isSeat(u.owner) && isMilitary(u));
+    const victor = unitsAt(state, camp.at).find(
+      (u) => isSeat(u.owner) && isMilitary(u) && !isPaid(camp, u.owner, state.turn),
+    );
     // Settling on top of a camp, or claiming its land, ends it too, but without a reward.
-    if (!victor) return state.tiles[camp.at]!.o === undefined;
+    if (!victor) {
+      if (state.tiles[camp.at]!.o === undefined) return true;
+      loseCamp(state, camp);
+      return false;
+    }
     const p = state.players[victor.owner]!;
     const gold = scaled(30 + 20 * era, state.speed);
     p.gold = Math.round((p.gold + gold) * 10) / 10;
-    tell(state, p.seat, { type: 'camp-cleared', gold, at: camp.at } as never);
+    // Whoever these raiders were sent against finds out who paid them, if they take the camp themselves.
+    const by = camp.job?.against === p.seat && p.met.includes(camp.job.by) ? { by: camp.job.by } : {};
+    if (by.by !== undefined) recordDeed(state, by.by, p.seat, 'sent-raiders');
+    tell(state, p.seat, { type: 'camp-cleared', gold, at: camp.at, ...by } as never);
+    loseCamp(state, camp, p.seat);
     befriendNear(state, p.seat, camp.at);
     return false;
   });
 
+  const fair = fairTo(state);
+  plunder(state, fair, rng);
   const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS);
   for (const u of raiders) {
     const tile = state.tiles[u.at]!;
-    if (u.order?.do !== 'wait' || !tile.i || tile.o === undefined || !isSeat(tile.o)) continue;
+    if (isShip(u) || u.order?.do !== 'wait' || !tile.i || tile.o === undefined || !fair(u)(tile.o)) continue;
     tell(state, tile.o, { type: 'pillaged', what: tile.i, at: u.at } as never);
     delete tile.i;
     delete tile.w;
@@ -181,23 +257,41 @@ export function resolveCamps(state: GameState, rng: Rng): void {
   for (const u of raiders)
     if (!isMilitary(u) && rng() < 1 / scaled(CAPTIVITY, state.speed)) delete state.units[u.id];
 
-  let room = state.camps.length * RAIDERS_PER_CAMP - raiders.filter(isMilitary).length;
+  endBargains(state);
+
+  const jobs = state.camps.filter((c) => c.job).length;
+  let room =
+    state.camps.length * RAIDERS_PER_CAMP +
+    jobs * HIRED_HANDS -
+    raiders.filter((u) => isMilitary(u) && !isShip(u)).length;
   for (const camp of state.camps) {
-    camp.ready += 1;
-    if (camp.ready < scaled(PACE, state.speed) || room <= 0) continue;
-    const free = [camp.at, ...neighbours(state.grid, camp.at)].find(
-      (i) =>
-        openGround(state, i) &&
-        !unitsAt(state, i).length &&
-        !Object.values(state.cities).some((c) => c.at === i),
-    );
-    if (free === undefined) continue;
+    camp.ready += camp.job ? 2 : 1;
+    if (camp.ready < scaled(PACE, state.speed)) continue;
+    if (rng() < 0.5 && launch(state, camp, rng)) {
+      camp.ready = 0;
+      continue;
+    }
+    if (room <= 0 || !gather(state, camp, rng)) continue;
     camp.ready = 0;
     room--;
-    sendRaider(state, free, rng);
   }
   const most = MAP_SIZES[state.world.size].camps;
   if (state.camps.length < most && rng() < 1 / scaled(NEW_CAMP, state.speed)) pitchCamp(state, rng);
+
+  joinCamps(state);
+}
+
+/**
+ * Raiders whose camp is gone join the nearest one, and its bargains then hold for them too. Captives belong
+ * to no camp, so that whoever paid one can still win their own people back.
+ */
+export function joinCamps(state: GameState): void {
+  for (const u of Object.values(state.units))
+    if (u.owner === RAIDERS && isMilitary(u) && !campOf(state, u)) {
+      const next = nearestCamp(state, u.at);
+      if (next) u.camp = next.at;
+      else delete u.camp;
+    }
 }
 
 /** Raiders do not hold cities. They grab what they can carry and vanish with it. */

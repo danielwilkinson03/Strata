@@ -14,6 +14,8 @@ import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
+import { medalsOf } from './medals.ts';
+import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
 import {
   atWar,
@@ -42,14 +44,19 @@ import {
   treasuresIn,
 } from './society.ts';
 import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
+import { storyOf } from './story.ts';
+import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
 import { noHarvest } from './turn/society.ts';
 import type { GameState, Race, View, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { campsFor } from './world/bargains.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
+import { inTruce } from './world/truces.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
 export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
@@ -207,7 +214,7 @@ export function viewFor(state: GameState, seat: number): View {
     if (!out) return null;
     if (seen[i]) out.v = 1;
     if (tile.o === seat && tile.c) out.c = tile.c;
-    // Workers may build roads on land nobody owns.
+    // Workers may build roads and forts on land nobody owns.
     if (tile.w && (tile.o === seat || (tile.o === undefined && standing.has(i)))) out.w = { ...tile.w };
     return out;
   });
@@ -246,7 +253,7 @@ export function viewFor(state: GameState, seat: number): View {
         percent,
         surplus,
         culture: own.culture,
-        cultureNeeded: cultureNeeded(own.claimed, state.speed),
+        cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
         queue: [...own.queue],
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
@@ -304,14 +311,19 @@ export function viewFor(state: GameState, seat: number): View {
         at: u.at,
         hp: u.hp,
         perks: [...u.perks],
+        // Trenches are there for all to see. Someone who has only begun to dig in gives nothing away.
+        ...(u.dug && (u.owner === seat || inTrench(u)) ? { dug: u.dug } : {}),
         ...(u.owner === seat
           ? {
               order: u.order && { ...u.order },
               xp: u.xp,
               pick: u.pick,
               ...(u.auto ? { auto: true as const } : {}),
+              ...(u.until === undefined ? {} : { until: u.until }),
             }
-          : {}),
+          : inTruce(state, u, seat)
+            ? { truce: true as const }
+            : {}),
       })),
     cities,
     players: state.players.map((o) => {
@@ -333,6 +345,8 @@ export function viewFor(state: GameState, seat: number): View {
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    camps: campsFor(state, seat),
+    pins: pinsFor(state, seat),
     disasters:
       state.disasters &&
       state.disasters.coming.flatMap(({ kind, tiles, strikes }) => {
@@ -359,6 +373,10 @@ export function viewFor(state: GameState, seat: number): View {
         limit: routeLimit(p.techs, mine, empire.society.routes),
       },
       plan: structuredClone(p.plan),
+      hire: {
+        options: hireOptions(state, seat).map((unit) => ({ unit, cost: hireCost(unit, state.speed) })),
+        used: hiredCount(state, p),
+      },
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
@@ -413,6 +431,8 @@ export function viewFor(state: GameState, seat: number): View {
     laws: structuredClone(state.laws),
     coalitions: coalitionsFor(state, seat),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
-    ...(over ? { history: state.history.map((h) => [...h]) } : {}),
+    ...(over
+      ? { history: state.history.map((h) => [...h]), story: storyOf(state), medals: medalsOf(state) }
+      : {}),
   };
 }

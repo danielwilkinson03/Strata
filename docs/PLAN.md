@@ -129,6 +129,10 @@ Each piece mostly owns its own files, so they rarely collide.
 
 Workers build a road or railway to any of their own cities, tile by tile, and trade routes slowly pave their own way. Roads halve the time land units need, bridges included, and railways cut it to a fifth. Trade that can follow a road the whole way brings in more. Enemies can tear roads up. Bots join their cities by themselves.
 
+## Done: piece 30, tactics and forts
+
+Attacking an enemy with friends on its other sides makes the blow stronger. Soldiers stop anyone who tries to walk past them. Foot soldiers and guns who stay put dig trenches, and Workers can build forts. The app says what helps or hinders before an attack. Bots use all of it.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -164,6 +168,10 @@ Daniel can change any of these.
 | Who may use a road? | Everyone, except on the land of a country they are at war with. An invader gets no help from its victim's roads. |
 | Where can a road go? | On a country's own land or on nobody's. Traders may also pave land of others that they pass through in peace. |
 | What do roads cost? | Only a Worker's time: 2 turns a tile for a road and 3 for a railway, at standard speed. There is no upkeep. |
+| How much does flanking help? | 15% more strength for each friend on another side of the enemy, at most 30%. It counts for hand-to-hand attacks on land, not against cities, forts or for shooting. |
+| Who holds the line? | Every land soldier except Scouts. An enemy who steps next to one stops there for the turn, but may always take one step, or attack. Scouts, helicopters and ships slip past. |
+| How do trenches work? | Foot soldiers and guns who fortify for 2 turns defend at +50% instead of +25%, until they move. |
+| How do forts work? | A Worker needs Masonry and 5 turns at standard speed. Whoever stands in one defends at +60% and cannot be flanked, so an enemy can use it too. It can stand on nobody's land, to guard a pass. Workers on automatic never build one. |
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
 | When does the World Council vote on rules? | Six times, at 50, 58, 66, 74, 82 and 90% of the match, in every match. Two proposals are drawn by chance and announced at least 3 turns ahead. More votes for than against passes, and a tie changes nothing. A rule in force can come up again to be ended. |
@@ -173,6 +181,10 @@ Daniel can change any of these.
 | What does a coalition have to do? | Free the capital, or take any one city after a nuclear attack, within 30 turns at standard speed. Each member then gets gold and 15 trust. A freed capital goes back to its country. |
 | Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
 | Who hears of what a country did? | Everyone who has met both sides, once the turn has ended. This includes spies who were caught and deals that were not kept. |
+| What do pirates do? | They sail from raider camps beside open sea, at most one ship from each. After lying in wait for a turn, they rob a trade route of a city within 3 tiles, or wreck a farm on the shore. They leave cities alone and keep clear of walls. |
+| How does paying raiders work? | A camp takes gold to leave a country alone, and is then safe from it too, or for more gold bothers a rival it can reach. A treaty or a promise not to attack rules that out. When two countries want one camp, chance decides and the other keeps its gold. |
+| Does a victim learn who sent raiders? | Only by taking the camp. That costs the payer trust and gives the victim a reason for war. |
+| How do hired soldiers work? | From Currency on, at most 4 at a time, for about 12 turns at standard speed. No upkeep, no resources, no upgrades. Their weapons follow the calendar, so a peaceful country that fell behind can defend itself. |
 | How do names work? | A country gets a real name from its own list for what it finds, and may choose another one once. Players who have not met it see the place without its name. |
 | Who can search an abandoned settlement? | Any unit, not only a Scout, so losing a Scout early does not cost a country its share. Three of equal worth lie around every start. |
 | What happens to a list that gets stuck? | Something that is not possible yet keeps its place, and the city goes on with what follows it. Lists hold up to 8 things, and give nothing that choosing by hand each turn would not. |
@@ -183,6 +195,9 @@ Daniel can change any of these.
 | How much is a request worth? | 45 standing, and goodwill there fades half as fast for a while. Gifts of gold buy less as the eras pass, so helping counts for more. Ignoring a request costs nothing. |
 | What does each town give its ally? | Something no other town gives, from its own history, such as an extra trade route from Ragusa. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
+| What makes a country special? | One ability, one unit and one building each. The own unit and building take the place of an ordinary one at the same price and time, only better, so nobody has to choose them. |
+| Do strengths follow a captured city? | No. A building of its old country's own becomes the ordinary one. |
+| Do matches that already began get them? | Yes, from their next turn, for every country at once. |
 | Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
 | How do beliefs travel? | Along trade routes with other countries, both ways, and with pilgrims, who cost faith and also visit towns. A city shares a country’s beliefs once 40% of its people do. That brings 1 gold and 1 culture a turn, and 1 culture to the city itself, so being visited never hurts. War and embargoes stop it. |
 | What happens to faith after the last belief? | Enough for one group of pilgrims is saved. The rest adds to culture, as before. |
@@ -193,14 +208,20 @@ Daniel can change any of these.
 | How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
 | Can rivals see your goal? | No, only your score. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
+| What does the film of a match show? | A flat map of the whole world from the first turn to the last, with stops at about 20 great moments, some of every country, and the scores. It takes up to a minute. Nobody can see it before the match is over. |
+| What are medals for? | Fun. There are 18, for unusual feats, and they add nothing to a score. If more than two countries did equally well, nobody gets that medal. |
+| Which matches count in the hall of fame? | Those with at least two real players. A match alone against bots is listed only. Someone who had left when a match ended gets no win, medal or record from it. |
+| Who sees the hall of fame? | Everyone on the friends list. It shows names, countries, scores and medals of all finished online matches. |
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
+| When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
+| What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 17 | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
+| 17 ✓ | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
 | 18 ✓ | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
 | 19 ✓ | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
 | 20 ✓ | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |
@@ -218,12 +239,12 @@ Daniel can change any of these.
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
 | 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
-| 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
-| 31 | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
+| 30 ✓ | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
+| 31 ✓ | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
 | 32 ✓ | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
 | 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 ✓ | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
-| 36 | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
+| 36 ✓ | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
 | 37 ✓ | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |
 
 ### Wave 6
@@ -240,7 +261,7 @@ Daniel can change any of these.
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
 | 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |
-| 47 | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
+| 47 ✓ | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
 
 ### Wave 7
 

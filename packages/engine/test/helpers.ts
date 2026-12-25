@@ -2,6 +2,7 @@ import {
   type Action,
   applyAction,
   type City,
+  type CivId,
   createMatch,
   deserialize,
   type GameState,
@@ -28,6 +29,9 @@ export const newMatch = (humans = 1, seed = 1, speed: 'blitz' | 'standard' = 'st
 /** Building a world is slow, so every arena starts from a copy of the same one. */
 let base: string | undefined;
 
+/** Countries whose own strengths do not touch what most tests set up. */
+const PLAIN: readonly CivId[] = ['brazil', 'france', 'japan', 'mali', 'england'];
+
 /** An empty grassland world, so a test can set up exactly the clash it needs. */
 export function arena(units: { type: UnitTypeId; owner: number; at: number; order?: Order; hp?: number }[]): {
   state: GameState;
@@ -41,6 +45,7 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   state.finds = [];
   state.units = {};
   for (const p of state.players) {
+    p.civ = PLAIN[p.seat]!;
     p.known = state.tiles.map(() => 0);
     p.met = [0, 1, 2, 3, 4].filter((s) => s !== p.seat);
     // Keeps everyone in the match without affecting the middle of the map.

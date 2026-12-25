@@ -4,8 +4,12 @@ import {
   BELIEFS,
   type Bond,
   BUILDINGS,
+  type BuildingId,
+  buildingFor,
+  type CivId,
   DISASTERS,
   type DisasterKind,
+  digsTrenches,
   ERAS,
   type Feat,
   type GameEvent,
@@ -15,6 +19,7 @@ import {
   IMPROVEMENTS,
   type ImprovementId,
   type Item,
+  inTrench,
   LAW_NUMBERS,
   LAWS,
   type LawId,
@@ -28,6 +33,7 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  PERKS,
   PLAIN_FEATS,
   type PlaceKind,
   type PlainFeat,
@@ -46,11 +52,13 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  TRENCH_TURNS,
   type TreasureId,
   taskOf,
   UNITS,
   type UnitDef,
   type UnitTypeId,
+  unitFor,
   type View,
   type ViewUnit,
   VOWS,
@@ -80,8 +88,8 @@ export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): stri
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** What a town asks for, and how to do it. */
-export function wishText(wish: Wish, speed: SpeedId): string {
+/** What a town asks for, and how to do it. Names a country’s own version of things. */
+export function wishText(wish: Wish, speed: SpeedId, civ?: CivId): string {
   switch (wish.kind) {
     case 'trade':
       return 'It would like a trade route from one of your cities.';
@@ -90,7 +98,7 @@ export function wishText(wish: Wish, speed: SpeedId): string {
     case 'goods':
       return `It would like to borrow a source of ${resourceDef(wish.resource).name.toLowerCase()} for ${plural(loanTurns(speed), 'turn')}.`;
     case 'building': {
-      const { name } = BUILDINGS[wish.building];
+      const { name } = BUILDINGS[buildingFor(civ, wish.building)];
       return `It wants to learn how your people build. Finish this in any of your cities: ${name}.`;
     }
     case 'person':
@@ -100,13 +108,13 @@ export function wishText(wish: Wish, speed: SpeedId): string {
   }
 }
 
-/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". */
-export function featText(feat: Feat, n: number): string {
+/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". Names a country’s own version of things. */
+export function featText(feat: Feat, n: number, civ?: CivId): string {
   const [kind, id] = feat.split(':');
   if (kind === 'building')
-    return `Have ${article(BUILDINGS[id as keyof typeof BUILDINGS].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
+    return `Have ${article(BUILDINGS[buildingFor(civ, id as BuildingId)].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
   if (kind === 'unit') {
-    const { name, upgrade }: UnitDef = UNITS[id as UnitTypeId];
+    const { name, upgrade }: UnitDef = UNITS[unitFor(civ, id as UnitTypeId)];
     return `Have ${n === 1 ? article(name) : `${n} units: ${name}`}${upgrade ? ' or better' : ''}`;
   }
   if (kind === 'land') {
@@ -129,7 +137,7 @@ export function taskText(view: View, tech: TechId): string | null {
   const have = view.you.feats.tasks[tech];
   const task = taskOf(tech, view.speed);
   return task && have !== undefined
-    ? `${featText(task.feat, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    ? `${featText(task.feat, task.n, view.players[view.seat]!.civ)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
     : null;
 }
 
@@ -166,9 +174,17 @@ export function orderText(order: Order | null | undefined): string {
   }
 }
 
+/** How far a unit that holds its ground has come with its trenches. Null if that is not what it is doing. */
+function digText(u: Pick<ViewUnit, 'type' | 'order' | 'dug'>): string | null {
+  if (u.order?.do !== 'fortify' || !digsTrenches(u.type) || !u.dug) return null;
+  return inTrench(u)
+    ? 'Holding its trenches'
+    : `Digging trenches: ${plural(TRENCH_TURNS - u.dug, 'more turn')}`;
+}
+
 /** What a unit of your own is doing, and whether it chose that by itself. */
-export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
-  if (!u.auto) return orderText(u.order);
+export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto' | 'dug'>): string {
+  if (!u.auto) return digText(u) ?? orderText(u.order);
   const working = ['improve', 'dig', 'road'].includes(u.order?.do ?? '');
   if (autoTask(u.type) === 'explore')
     return `Exploring alone${u.order?.do === 'fortify' ? ': resting until it is fit again' : ''}`;
@@ -291,11 +307,16 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'met':
       return { text: `You met ${who(e.seat)}.`, tone: 'plain' };
     case 'fight': {
+      const pirates = e.seat === RAIDERS && !!e.theirs && UNITS[e.theirs].domain === 'sea';
       const mine = e.mine ? `Your ${UNITS[e.mine].name}` : 'Your city';
-      const theirs = e.theirs ? `${whose(e.seat)} ${UNITS[e.theirs].name}` : `${whose(e.seat)} city`;
+      const theirs = pirates
+        ? `a pirate ${UNITS[e.theirs!].name}`
+        : e.theirs
+          ? `${whose(e.seat)} ${UNITS[e.theirs].name}`
+          : `${whose(e.seat)} city`;
       const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
       return {
-        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,
+        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.${e.flank ? ' The attack came from more than one side.' : ''}`,
         tone: e.lost ? 'bad' : e.won ? 'good' : 'plain',
         at: e.at,
       };
@@ -356,7 +377,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${workName(e.what).toLowerCase()} belonging to ${who(e.seat)}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
+        text: `You wrecked a ${workName(e.what).toLowerCase()}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
@@ -442,11 +463,72 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     }
     case 'camp-cleared':
-      return { text: `You cleared a raider camp and took ${e.gold} gold.`, tone: 'good', at: e.at };
+      return {
+        text: `You cleared a raider camp and took ${e.gold} gold.${e.by === undefined ? '' : ` Among the loot was proof that ${who(e.by)} had paid them to attack you.`}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'raid-deal':
+      return {
+        text:
+          e.seat === undefined
+            ? `Raiders took ${e.gold} gold and leave you alone until turn ${e.until}.`
+            : `Raiders took ${e.gold} gold to bother ${who(e.seat)} until turn ${e.until}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'raid-refused':
+      return {
+        text: e.gone
+          ? 'The raiders you wanted to pay are gone. You kept your gold.'
+          : 'The raiders turned your offer down. You kept your gold.',
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'raid-over': {
+      const what = e.seat === undefined ? 'peace with raiders' : `raiders you sent against ${who(e.seat)}`;
+      const text = {
+        time:
+          e.seat === undefined
+            ? 'Your peace with a raider camp has run out.'
+            : `The ${what} have finished their work.`,
+        early: `The ${what} stopped early.`,
+        gone: e.seat === undefined ? 'The raider camp you paid is gone.' : `The camp of the ${what} is gone.`,
+      }[e.why];
+      return { text, tone: e.why === 'time' && e.seat !== undefined ? 'plain' : 'bad', at: e.at };
+    }
+    case 'plundered':
+      return {
+        text: `Pirates robbed the trade between ${e.city} and ${e.to} of ${e.gold} gold.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'hired':
+      return {
+        text: `A hired ${UNITS[e.unit].name} reported to ${e.city}, and stays until turn ${e.until}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'hire-failed':
+      return {
+        text: `A hired ${UNITS[e.unit].name} found no room in ${e.city}. Your ${e.gold} gold came back.`,
+        tone: 'bad',
+      };
+    case 'unpaid': {
+      const who = e.unit ? UNITS[e.unit].name : '';
+      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
+    }
+    case 'hire-over':
+      return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
     case 'sacked':
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
-      return { text: `Raiders wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`, tone: 'bad', at: e.at };
+      return {
+        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'town-met':
       return {
         text: `You met the independent town of ${TOWNS[e.town].name}. ${TOWNS[e.town].story}`,
@@ -461,7 +543,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
     case 'town-asks':
       return {
-        text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed)}`,
+        text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed, view.players[view.seat]!.civ)}`,
         tone: 'plain',
         at: e.at,
       };
@@ -784,12 +866,14 @@ export const ERRORS: Record<ClientError, string> = {
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
   embargo: 'There is an embargo between you.',
+  'paid-off': 'You paid these raiders to leave you alone, so neither of you may attack the other.',
   law: 'A rule of the World Council forbids that.',
   treaty: 'A treaty with them does not allow that.',
   'too-poor': 'You do not have enough gold.',
   'no-routes': 'All your trade routes are in use.',
   'no-room': 'There is no room for that.',
   'all-explored': 'There is nowhere left to explore that it can safely reach.',
+  'too-many-pins': 'You have as many marks as fit. Take one away first.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the host can start the match.',
@@ -809,11 +893,13 @@ export const ERRORS: Record<ClientError, string> = {
   offline: 'No connection. Nothing was lost. Please try again.',
 };
 
+/** A strength factor as people read it: 1.25 is +25%. */
+export const percent = (factor: number): string => `+${Math.round((factor - 1) * 100)}%`;
 export const range = ([low, high]: readonly [number, number]): string =>
   low === high ? `${low}` : `${low} to ${high}`;
 
 /** One line on what a unit does, for its card and the production list. */
-export function strengthText(type: UnitTypeId): string {
+export function strengthText(type: UnitTypeId, needs = true): string {
   const u = UNITS[type];
   const parts = u.nuke
     ? [`nuclear weapon, used once`, `range ${u.nuke.range}`, `blast ${plural(u.nuke.blast, 'tile')}`]
@@ -828,6 +914,7 @@ export function strengthText(type: UnitTypeId): string {
         ...(u.guardsAir ? ['fights aircraft'] : []),
         ...(u.hidden ? ['hard to spot'] : []),
       ];
-  if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
+  for (const p of u.knows ?? []) parts.push(PERKS[p].name.toLowerCase());
+  if (needs && u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
   return parts.join(', ');
 }

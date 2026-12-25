@@ -5,7 +5,7 @@
  * plans, so a request gives nothing away. Everything here is settled when the turn ends.
  */
 import { tell } from '../combat.ts';
-import { BUILDINGS, type BuildingId } from '../content/buildings.ts';
+import { BUILDINGS, type BuildingId, buildingFor } from '../content/buildings.ts';
 import { techDef } from '../content/techs.ts';
 import { type ResourceId, resourceDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
@@ -27,7 +27,7 @@ export type Wish =
   | { kind: 'camp'; at: number }
   /** Lend it a source of a luxury for a while. */
   | { kind: 'goods'; resource: ResourceId }
-  /** Finish this building in any city, so the town can learn from it. */
+  /** Finish this building, or the country's own version of it, in any city, so the town can learn from it. */
   | { kind: 'building'; building: BuildingId }
   /** Welcome a great person. */
   | { kind: 'person' }
@@ -133,7 +133,9 @@ function fulfilled(state: GameState, t: Town, ask: Ask, seat: number, peace: rea
     case 'trade':
       return Object.values(state.cities).some((c) => c.owner === seat && c.route === t.city);
     case 'building':
-      return news.some((e) => e.type === 'built' && e.item === `building:${ask.building}`);
+      return news.some(
+        (e) => e.type === 'built' && e.item === `building:${buildingFor(p.civ, ask.building)}`,
+      );
     case 'person':
       return news.some((e) => e.type === 'person');
     case 'guard': {
@@ -185,9 +187,9 @@ function wishes(state: GameState, t: Town, rng: Rng): Wish[] {
   if (camp) out.push({ kind: 'camp', at: camp.at });
   const building = pick(
     (Object.keys(BUILDINGS) as BuildingId[]).filter((id) => {
-      const { tech, coastal } = BUILDINGS[id];
+      const { tech, coastal, civ } = BUILDINGS[id];
       const age = tech ? techDef(tech).era : 0;
-      return !coastal && age <= era && age >= era - 1;
+      return !civ && !coastal && age <= era && age >= era - 1;
     }),
   );
   if (building) out.push({ kind: 'building', building });

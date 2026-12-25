@@ -50,6 +50,7 @@ export function CityCard(props: {
   locked: boolean;
   send: Send;
   onOpen: (tab: CityTab) => void;
+  onHire: () => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -146,6 +147,11 @@ export function CityCard(props: {
               Buy for {own.price} gold
             </button>
           )
+        )}
+        {view.you.hire.options.length > 0 && (
+          <button type="button" data-hint="hire" onClick={props.onHire}>
+            Hire soldiers
+          </button>
         )}
         <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
           {MOODS[mood].name} {signed(total)}
@@ -377,7 +383,8 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
   /** The newer unit that takes the place of an outdated one. */
   const newer = (item: Item): Item | undefined => {
     const { unit } = parseItem(item);
-    const next = unit && upgradesOf(unit).findLast((u) => ready.has(`unit:${u}`));
+    const next =
+      unit && upgradesOf(unit, view.players[view.seat]!.civ).findLast((u) => ready.has(`unit:${u}`));
     return next ? `unit:${next}` : undefined;
   };
   return (

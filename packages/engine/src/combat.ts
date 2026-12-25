@@ -1,5 +1,7 @@
 import { cityDefence } from './cities.ts';
+import type { CivId } from './content/civs.ts';
 import { levelOf, MAX_XP } from './content/perks.ts';
+import { ABILITIES, type Prowess } from './content/strengths.ts';
 import { type Role, UNITS } from './content/units.ts';
 import type { Rng } from './rng.ts';
 import { atWar, eraOf, isAircraft, isMilitary, unitsAt } from './rules.ts';
@@ -7,22 +9,33 @@ import { damageAt, powerOf, type Stance } from './strength.ts';
 import { isShort } from './supply.ts';
 import type { City, GameEvent, GameState, Unit } from './types.ts';
 import { isSeat, techsOf } from './world/owners.ts';
+import { inTruce } from './world/truces.ts';
 
 /** Experience for each kind of fight. */
 export const XP = { attack: 5, defend: 4, shoot: 3, kill: 3 } as const;
 
 export const damage = (attack: number, defence: number, rng: Rng): number => damageAt(attack, defence, rng());
 
+/** What the soldiers of whoever owns them are good at. Raiders and towns have no country. */
+export const prowessOf = (players: readonly { civ: CivId }[], owner: number): Prowess | undefined => {
+  const civ = players[owner]?.civ;
+  return civ && ABILITIES[civ].prowess;
+};
+
 const eraOfOwner = (state: GameState, owner: number): number => eraOf(techsOf(state, owner));
 export const roleOf = (u: Unit): Role => UNITS[u.type].role;
 
-export const unitStrength = (state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number =>
-  powerOf(
-    u,
-    { tile: state.tiles[u.at]!, era: eraOfOwner(state, u.owner), short: isShort(state, u) },
-    stance,
-    against,
-  );
+export function unitStrength(state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number {
+  const tile = state.tiles[u.at]!;
+  const scene = {
+    tile,
+    era: eraOfOwner(state, u.owner),
+    short: isShort(state, u),
+    prowess: prowessOf(state.players, u.owner),
+    home: tile.o === u.owner,
+  };
+  return powerOf(u, scene, stance, against);
+}
 
 export function cityStrength(state: GameState, c: City): number {
   const garrison = Math.max(
@@ -45,6 +58,7 @@ export function targetAt(
   if (city) return { city };
   const best = unitsAt(state, at)
     .filter((u) => atWar(state, seat, u.owner) && !isAircraft(u) && (!seen || seen(u)))
+    .filter((u) => !inTruce(state, u, seat))
     .map((u) => ({ u, s: unitStrength(state, u, 'defend') }))
     .sort((a, b) => b.s - a.s)[0];
   return best ? { unit: best.u } : null;
@@ -76,6 +90,7 @@ export function reportFight(
   a: { seat: number; unit: Unit | null; dealt: number; dead: boolean },
   b: { seat: number; unit: Unit | null; dealt: number; dead: boolean },
   at: number,
+  flank = false,
 ): void {
   for (const [me, them] of [
     [a, b],
@@ -91,5 +106,6 @@ export function reportFight(
       taken: them.dealt,
       won: them.dead,
       lost: me.dead,
+      ...(flank ? { flank } : {}),
     } as Omit<GameEvent, 'turn'>);
 }

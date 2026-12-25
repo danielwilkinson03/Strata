@@ -57,6 +57,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByText('Egypt: strengths').scrollIntoViewIfNeeded();
+  await page.getByText('instead of the Granary').scrollIntoViewIfNeeded();
+  await shot('02c-country');
   await page.getByRole('button', { name: /^Hard/ }).tap();
   await page.getByText('Computer opponents').scrollIntoViewIfNeeded();
   await shot('02a-opponents');
@@ -189,25 +192,29 @@ try {
       const worker = rows.filter({ hasText: 'Worker' }).first();
       const alone =
         turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
+      // Later on, the screen for citizens' jobs needs a building that has some.
+      const idle = !now.cities.some((c) => c.own && Object.keys(c.own.slots).length);
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' &&
-              !waiting &&
-              city < 3 &&
-              turn > 15 &&
-              turn % 4 === 0 &&
-              (await settler.count())
-            ? settler
-            : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-              ? wonder
-              : next === 'Choose production'
-                ? soldiers < city * 3 && (await soldier.count())
-                  ? soldier
-                  : (await jobs.count())
-                    ? jobs
-                    : rows.first()
-                : rows.last();
+          : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
+            ? jobs
+            : next === 'Choose production' &&
+                !waiting &&
+                city < 3 &&
+                turn > 15 &&
+                turn % 4 === 0 &&
+                (await settler.count())
+              ? settler
+              : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
+                ? wonder
+                : next === 'Choose production'
+                  ? soldiers < city * 3 && (await soldier.count())
+                    ? soldier
+                    : (await jobs.count())
+                      ? jobs
+                      : rows.first()
+                  : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
@@ -342,7 +349,7 @@ try {
   await close();
   await button('Rivals').tap();
   await shot('10-rivals');
-  await page.getByRole('tab', { name: 'Towns' }).tap();
+  await page.getByRole('tab', { name: 'Others' }).tap();
   await shot('11-towns');
   await page.getByRole('tab', { name: 'Winning' }).tap();
   await shot('12-winning');
@@ -351,6 +358,11 @@ try {
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
   await shot('14-units');
+  await page.getByRole('tab', { name: 'Strengths' }).tap();
+  await shot('14a-strengths');
+  await button('About Monument Builders').tap();
+  await shot('14b-country-page');
+  await button('Back').last().tap();
   await page.getByRole('tab', { name: /^Goals/ }).tap();
   await shot('52-goals-later');
   await page.getByRole('tab', { name: /^Score/ }).tap();
@@ -447,7 +459,9 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    // This player defends itself so little that it may have lost its capital by now.
+    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
+    const home = mine.find((c) => c.capital) ?? mine[0];
     home.buildings.push('museum');
     me.techs = [...new Set([...me.techs, 'philosophy', 'currency', 'scientific-method'])];
     me.society.policies = ['corvee', 'scribes', 'coinage'];
@@ -520,7 +534,9 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
+    // This player defends itself so little that it may have lost its capital by now.
+    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
+    const home = mine.find((c) => c.capital) ?? mine[0];
     home.wonders = [...new Set([...home.wonders, 'taj-mahal'])];
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
@@ -546,7 +562,7 @@ try {
   await page.goto(`${still}&film`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   // Without a graphics chip each picture of the film can take a second, and one tap waits for a dozen of them.
-  page.setDefaultTimeout(60_000);
+  page.setDefaultTimeout(150_000);
   const film = (step) => page.locator(`.film[data-step=${step}]`).waitFor();
   await film('film');
   await page.waitForTimeout(3000);
@@ -580,6 +596,29 @@ try {
   if (await button('End turn anyway').isVisible()) await button('End turn anyway').tap();
   await page.getByText('Final scores').first().waitFor();
   await shot('27-ending');
+  await page.getByRole('button', { name: /^Watch the story/ }).tap();
+  await page.locator('.story-film .caption', { hasText: /\w/ }).waitFor();
+  await page.waitForTimeout(1000);
+  const reached = () => page.getByLabel('Place in the story').inputValue().then(Number);
+  const start = await reached();
+  await page.waitForTimeout(500);
+  if ((await reached()) <= start) throw new Error('The story does not play');
+  await button('Pause').tap();
+  await shot('53-story');
+  for (let n = 0; n < 6; n++) await button('Next moment').tap();
+  await shot('54-story-moment');
+  await button('Save as pictures').tap();
+  await page.locator('.pictures img').waitFor();
+  await shot('55-story-picture');
+  await button('The whole story').tap();
+  await page.locator('.pictures[data-many] img').nth(1).waitFor();
+  await shot('56-story-pictures');
+  const saved = page.waitForEvent('download');
+  await button('Save').tap();
+  if (!/^strata-.*\.jpg$/.test((await saved).suggestedFilename())) throw new Error('No picture was saved');
+  await page.getByText('Saved to your downloads.').waitFor();
+  await button('Close').last().tap();
+  await button('Close').tap();
   await button('Look at the map').tap();
   await button('Final scores').tap();
   await button('Leave match').tap();

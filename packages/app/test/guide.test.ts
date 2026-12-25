@@ -1,9 +1,11 @@
 import {
+  ABILITIES,
   AIMS,
   applyAction,
   BELIEFS,
   BUILDINGS,
   CALLS,
+  CIV_IDS,
   CIVS,
   createMatch,
   DISASTER_KINDS,
@@ -43,6 +45,7 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
+import { abilityText, ownBuilding, ownUnit, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
@@ -99,6 +102,21 @@ describe('the encyclopedia', () => {
       expect(e.name && e.brief, e.id).toBeTruthy();
       for (const [label, to] of e.links)
         for (const id of to) expect(book.has(id), `${e.id} ${label} ${id}`).toBe(true);
+    }
+  });
+  it('says what is special about every country, and where that is known from', () => {
+    for (const id of CIV_IDS) {
+      const e = book.get(`civ:${id}`)!;
+      const ability = ABILITIES[id];
+      const said = abilityText(id);
+      expect(said, id).toBeTruthy();
+      expect(said, id).not.toMatch(/undefined|NaN/);
+      expect(e.facts.some(([name, text]) => name === ability.name && text === said)).toBe(true);
+      for (const source of ability.sources) expect(e.sources).toContain(source);
+      const links = e.links.flatMap(([, to]) => to);
+      expect(links).toContain(`unit:${ownUnit(id)}`);
+      expect(links).toContain(`building:${ownBuilding(id)}`);
+      expect(unitEdge(ownUnit(id)), id).toBeTruthy();
     }
   });
   it('finds entries by name first, ignoring capitals and accents', () => {
@@ -336,6 +354,23 @@ describe('small things', () => {
       { type: 'favourite', by: 0, of: 1, on: true },
       { type: 'council', leader: null, again: false },
       { type: 'council', leader: 1, again: true },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9 },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9, seat },
+      { type: 'raid-refused', at: 5, gone: true },
+      { type: 'raid-refused', at: 5, gone: false },
+      { type: 'raid-over', at: 5, why: 'time' },
+      { type: 'raid-over', at: 5, why: 'gone' },
+      { type: 'raid-over', at: 5, why: 'time', seat },
+      { type: 'raid-over', at: 5, why: 'early', seat },
+      { type: 'raid-over', at: 5, why: 'gone', seat },
+      { type: 'camp-cleared', gold: 9, at: 5, by: seat },
+      { type: 'plundered', to: 'Ostia', gold: 9, ...place },
+      { type: 'pillaged', what: 'farm', at: 5, sea: true },
+      { type: 'hired', unit: 'archer', until: 9, ...place },
+      { type: 'hire-failed', unit: 'archer', city: 'Rome', gold: 9 },
+      { type: 'hire-over', unit: 'archer', at: 5 },
+      { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
+      { type: 'unpaid', what: 'raiders', gold: 9 },
       { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },

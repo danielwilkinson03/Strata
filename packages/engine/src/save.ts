@@ -5,10 +5,11 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 21;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -193,8 +194,22 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       })),
     };
   },
+  // Marks on the map.
+  16: (old) => ({ ...old, players: (old.players as object[]).map((p) => ({ ...p, pins: [] })) }),
+  // Bargains with raiders and soldiers for rent. Raiders already out join the nearest camp as the next turn ends.
+  17: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, camps: {}, hire: [], stay: {} },
+    })),
+  }),
+  // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
+  18: (old) => old,
+  // The story of the match. It starts when the next turn ends, with the world as it is by then.
+  19: (old) => ({ ...old, story: { frames: [], moments: [], era: null } }),
   // Independent towns ask for things. The first requests come a few turns apart.
-  16: (old) => ({
+  20: (old) => ({
     ...old,
     towns: (old.towns as object[]).map((t, n) => ({
       ...t,
@@ -227,11 +242,18 @@ export function deserialize(json: string): GameState {
     saved = { ...step(saved), version: saved.version + 1 };
   }
   const state = saved as unknown as GameState;
+  adoptOwn(state);
   if (upgraded) dropImpossible(state);
   return state;
 }
 
-/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. Gold paid for it comes back. */
 function dropImpossible(state: GameState): void {
-  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
+  for (const c of Object.values(state.cities)) {
+    if (!c.making || canMake(state, c, c.making)) continue;
+    c.making = null;
+    const p = state.players[c.owner];
+    if (p && c.paid) p.gold += c.paid;
+    delete c.paid;
+  }
 }

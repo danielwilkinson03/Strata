@@ -171,7 +171,7 @@ function Request({ town, view, locked, send, go }: Omit<Props, 'explain'> & { to
   return (
     <div className="request">
       <h4>They ask for help</h4>
-      <p>{wishText(ask, view.speed)}</p>
+      <p>{wishText(ask, view.speed, view.players[view.seat]!.civ)}</p>
       <p className="note">
         {ask.need !== undefined && `Turns kept so far: ${ask.kept} of ${ask.need}. `}
         Worth {ASK_THANKS} standing. {plural(ask.until - view.turn + 1, 'turn')} left.

@@ -3,12 +3,16 @@ import { planTurn } from '../src/bots/index.ts';
 import {
   type Action,
   ASK_THANKS,
+  BUILDINGS,
+  type BuildingId,
   type GameState,
   guardTurns,
+  type Item,
   loanTurns,
   noTerms,
   parseAction,
   seededRng,
+  TECH_IDS,
   TOWNS,
   tradePartners,
   viewFor,
@@ -188,6 +192,21 @@ describe('what towns ask for', () => {
     // There is nothing left to clear, so the request is over for everyone.
     expect(camp.t).toMatchObject({ ask: null, asked: 'camp' });
     expect(viewFor(camp.state, 1).towns[0]!.ask).toBeUndefined();
+  });
+
+  it('is also met by a building that only this country has', () => {
+    const [own, def] = Object.entries(BUILDINGS).find(([, d]) => d.replaces && !d.coastal)!;
+    const { state, t } = scene({ kind: 'building', building: def.replaces! });
+    const p = state.players[0]!;
+    p.civ = def.civ!;
+    p.techs = [...TECH_IDS];
+    const making: Item = `building:${own as BuildingId}`;
+    Object.assign(state.cities.home!, { making, stock: { [making]: 9999 } });
+    state.cities.home!.buildings = state.cities.home!.buildings.filter((b) => b !== def.replaces);
+    if (def.needs) state.cities.home!.buildings.push(def.needs);
+    endTurn(state);
+    expect(state.cities.home!.buildings).toContain(own);
+    expect(t.standing[0]).toBe(ASK_THANKS);
   });
 
   it('ends in time, and something else follows after a rest', () => {

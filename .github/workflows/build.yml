@@ -28,9 +28,14 @@ jobs:
       - run: npm test
 
   app:
-    name: Play the app at Pixel 9 Pro size
+    name: Play the app at Pixel 9 Pro size (${{ matrix.check }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Usually about nine, but GitHub's slowest machines take nearly twice as long for the same thing.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [shots, online-check]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,11 +44,10 @@ jobs:
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run shots
-      - run: npm run online-check
+      - run: npm run ${{ matrix.check }}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: screenshots, path: shots, retention-days: 14 }
+        with: { name: "screenshots-${{ matrix.check }}", path: shots, retention-days: 14 }
 
   web-app:
     name: Play the web version at iPhone size

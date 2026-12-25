@@ -1,7 +1,10 @@
+import { withdrawPins } from '../pins.ts';
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
+import { recordStory } from '../story.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { resolveBargains } from '../world/bargains.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { resolveFinds } from '../world/finds.ts';
@@ -17,6 +20,7 @@ import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
+import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
@@ -28,6 +32,7 @@ import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
 import { endClosedRoutes, resolveTrade, resolveTraders } from './trade.ts';
+import { resolveTrenches } from './trenches.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
@@ -53,6 +58,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   deliverGifts(state);
   const peace = resolveDeals(state, rng);
+  resolveBargains(state, rng);
+  payHired(state);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
@@ -78,6 +85,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   // Before anything new is learned, so that pilgrims cost what their country was told.
   spreadBeliefs(state);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
+  resolveHired(state, rng);
   easeDroughts(state);
   resolveSociety(state, harvest, rng);
 
@@ -85,6 +93,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const moved = new Set(units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id));
   const fought = new Set([...wounded, ...woundedSince(state, before)]);
   resolveHealing(state, fought, moved, walls);
+  resolveTrenches(state, moved);
   resolvePromotions(state);
 
   resolveTowns(state, rng, peace);
@@ -93,6 +102,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);
   resolveDiplomacy(state);
+  withdrawPins(state);
   endClosedRoutes(state);
   syncVision(state);
   findPlaces(state, rng);
@@ -104,6 +114,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   );
   resolveFeats(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
+  recordStory(state);
   checkEnding(state, elected, rng);
   if (state.ending) return;
 

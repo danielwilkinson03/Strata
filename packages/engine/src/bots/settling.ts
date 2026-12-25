@@ -1,11 +1,13 @@
 /** Where to found cities, how settlers get there safely, and what workers build. */
 
 import { bestRoad } from '../content/roads.ts';
+import { ABILITIES } from '../content/strengths.ts';
 import { IMPROVEMENTS, type ImprovementId, resourceDef, terrainDef } from '../content/terrain.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { canPave, linkBetween, missingLinks, networkOf, roadsIn } from '../roads.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
 import type { View, ViewUnit } from '../types.ts';
+import { buildForts } from './forts.ts';
 import type { Mind } from './mind.ts';
 
 export interface Site {
@@ -18,8 +20,11 @@ const GOOD_ENOUGH = 20;
 export const NEARBY = 14;
 
 /** Every known tile that could hold a city, with how good the land around it is. */
-export function findSites(m: Mind): Map<number, number> {
-  const { view } = m;
+export const findSites = (m: Mind): Map<number, number> => siteValues(m.view);
+/** The same for any player's view. The app colours its map of city places by it. */
+export function siteValues(
+  view: Pick<View, 'grid' | 'tiles' | 'cities' | 'players' | 'seat' | 'you'>,
+): Map<number, number> {
   const { grid, tiles } = view;
   const out = new Map<number, number>();
   const tooClose = new Set(view.cities.flatMap((c) => disc(grid, c.at, CITY_SPACING - 1)));
@@ -30,7 +35,7 @@ export function findSites(m: Mind): Map<number, number> {
   const owned = new Set(tiles.flatMap((t) => (t?.o === view.seat && t.r ? [t.r] : [])));
   const worth = tiles.map((t) => {
     if (!t || (t.o !== undefined && t.o !== view.seat)) return 0;
-    const y = tileYields(t, view.you.techs);
+    const y = tileYields(t, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land);
     const r = t.r && resourceDef(t.r);
     const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : owned.has(t.r!) ? 1.5 : 4;
     return y.food * 1.2 + y.production * 1.6 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;
@@ -144,13 +149,15 @@ export function jobsLeft(m: Mind): Job[] {
 }
 const nearHome = (m: Mind, at: number, within: number): boolean =>
   m.myCities.some((c) => distance(m.view.grid, c.at, at) <= within);
-const KINDS = Object.keys(IMPROVEMENTS) as ImprovementId[];
+/** Forts are placed with care, in `forts.ts`. */
+const KINDS = (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter((k) => k !== 'fort');
 
 export function commandWorkers(m: Mind, view: View = m.view): void {
   const workers = m.mine.filter((u) => u.type === 'worker' && m.free(u));
   if (!workers.length) return;
   const avoid = m.skill.teamwork ? m.perilous : undefined;
   const jobs = jobsLeft(m).filter((j) => !inDanger(m, j.at));
+  buildForts(m, workers);
   joinCities(m, workers, jobs.length);
   for (const u of workers) {
     if (!m.free(u)) continue;

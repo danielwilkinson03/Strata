@@ -49,7 +49,7 @@ function screen() {
     // The screen was still moving.
     return [];
   }
-  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+  const nodes = [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
     return {
       text: / text="([^"]*)"/.exec(node)?.[1] ?? '',
@@ -58,7 +58,16 @@ function screen() {
       y: (y1 + y2) >> 1,
     };
   });
+  // A phone without a graphics chip can be so slow that Android asks whether to close an app. A person would wait.
+  const stuck = nodes.find((n) => /isn.t responding$/.test(n.text));
+  const wait = stuck && nodes.find((n) => n.text === 'Wait');
+  if (!wait) return nodes;
+  console.log(`slow ${stuck.text}, so waiting. ${whyStuck()}`);
+  adb('shell', 'input', 'tap', String(wait.x), String(wait.y));
+  return [];
 }
+/** What Android noted when an app last stopped answering. */
+const whyStuck = () => adb('logcat', '-d', '-b', 'events', '-s', 'am_anr').trim().split('\n').at(-1);
 /** The last one with these words, because a button comes after the title above it. */
 const see = (what, text, seconds) => until(what, () => screen().findLast((n) => text.test(n.text)), seconds);
 async function tap(what, text) {
@@ -129,6 +138,8 @@ try {
       return false;
     }
   });
+  // It is busy for a while after starting, and its screen cannot be read until it calms down.
+  await until('the phone has calmed down', () => screen().some((n) => n.text), 240);
   adb('install', '-r', process.argv[2]);
   adb('reverse', 'tcp:8787', 'tcp:8787');
 
@@ -138,7 +149,13 @@ try {
 
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg: PKG })).page();
+  /** The app itself. Leaving a map that is still being drawn can take this phone more than half a minute. */
+  const inside = async () => {
+    const page = await (await device.webView({ pkg: PKG })).page();
+    page.setDefaultTimeout(120_000);
+    return page;
+  };
+  const page = await inside();
   await page.goto('https://localhost/?as=ann');
   await page.getByRole('button', { name: /^Play with friends/ }).click();
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
@@ -178,12 +195,13 @@ try {
   await night('ben', { do: 'agree', night: asked.night.id });
   push();
   await until('the clock changes for a match night', () => /^0?[01]:\d\d$/.test(clock() ?? ''));
-  await see('when time runs out, it finds the next turn by itself', /^Turn 3 · Ben$/, 420);
+  // Android chooses when the widget may look, so turn 3 can be over by then as well.
+  await see('when time runs out, it finds the next turn by itself', /^Turn ([3-9]|\d\d) · Ben$/, 420);
 
   shot('5-next-turn');
 
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
-  const again = await (await device.webView({ pkg: PKG })).page();
+  const again = await inside();
   await again.goto('https://localhost/?as=ann');
   await again.getByRole('button', { name: /^Play with friends/ }).waitFor();
   home();

@@ -32,8 +32,11 @@ import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
+import type { Award } from './medals.ts';
+import type { Pin } from './pins.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
+import type { Story, ViewStory } from './story.ts';
 import type { Council } from './victory.ts';
 import type { Ask, AskKind, Wish } from './world/asks.ts';
 
@@ -145,6 +148,12 @@ export interface Unit {
   pick: PerkId | null;
   /** Works alone until its player gives it an order or calls it back. */
   auto?: true;
+  /** Turns it has spent digging in where it stands, up to `TRENCH_TURNS`. */
+  dug?: number;
+  /** A hired soldier, and the turn after which it leaves. */
+  until?: number;
+  /** Raiders only: the camp they belong to, by its tile. */
+  camp?: number;
 }
 
 export type Item =
@@ -187,6 +196,10 @@ export interface Camp {
   at: number;
   /** Raiders are due when this reaches the camp's pace. */
   ready: number;
+  /** Seats it was paid to leave alone, and the last turn that holds. Known only to each of them. */
+  truces?: Record<number, number>;
+  /** What it was paid to do, by whom, and the last turn of it. Known only to who paid. */
+  job?: { by: number; against: number; until: number };
 }
 
 /** A buried artifact. */
@@ -266,6 +279,8 @@ export type GameEvent = { turn: number } & (
       taken: number;
       won: boolean;
       lost: boolean;
+      /** The attacker had friends on other sides of its target. */
+      flank?: true;
     }
   | { type: 'took-city'; city: string; from: number; at: number }
   | { type: 'lost-city'; city: string; to: number; at: number }
@@ -285,7 +300,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'level'; unit: UnitTypeId; at: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
-  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat: number; gold: number }
+  /** `seat` is left out for a fort on land nobody owns. */
+  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat?: number; gold: number }
   | { type: 'lost-land'; what: ImprovementId | RoadId; at: number; seat: number }
   | { type: 'no-supply'; city: string; item: Item; at: number }
   /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
@@ -307,9 +323,23 @@ export type GameEvent = { turn: number } & (
   | { type: 'place'; place: string; kind: NamedKind; name: string; real?: true; at: number }
   /** An abandoned settlement was searched: science or gold gained, or tiles put on the map. */
   | { type: 'find'; gives: Find['gives']; amount: number; at: number }
-  | { type: 'camp-cleared'; gold: number; at: number }
+  /** `by` is the country that had paid these raiders to bother this one. */
+  | { type: 'camp-cleared'; gold: number; at: number; by?: number }
+  /** Raiders took payment: to leave this country alone, or to bother `seat`. */
+  | { type: 'raid-deal'; at: number; gold: number; until: number; seat?: number }
+  /** They did not, and no gold was spent. `gone` means that nobody is there any more. */
+  | { type: 'raid-refused'; at: number; gone: boolean }
+  | { type: 'raid-over'; at: number; seat?: number; why: 'time' | 'early' | 'gone' }
+  /** Pirates robbed the trade between two ports. */
+  | { type: 'plundered'; city: string; to: string; gold: number; at: number }
+  | { type: 'hired'; unit: UnitTypeId; city: string; until: number; at: number }
+  /** There was no room for them or the city was lost, so the gold came back. */
+  | { type: 'hire-failed'; unit: UnitTypeId; city: string; gold: number }
+  /** There was too little gold left when the turn ended, so nothing was paid. */
+  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
+  | { type: 'hire-over'; unit: UnitTypeId; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
-  | { type: 'pillaged'; what: ImprovementId; at: number }
+  | { type: 'pillaged'; what: ImprovementId; at: number; sea?: true }
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
@@ -449,6 +479,12 @@ export interface Plan {
   vote: number | null;
   /** New names for places this country found first, by place. */
   names: Record<string, string>;
+  /** Raider camps to pay, by tile: to bother a rival, or with `against` null to leave this country alone. */
+  camps: Record<number, { gold: number; against: number | null }>;
+  /** Soldiers to hire, and the city each reports to. */
+  hire: { city: string; unit: UnitTypeId; gold: number }[];
+  /** Hired soldiers to keep for longer, and what each costs. */
+  stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
 }
@@ -489,6 +525,8 @@ export interface Player {
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
   feats: Feats;
+  /** Marks on the map. Nothing in the rules reads them. */
+  pins: Pin[];
   events: GameEvent[];
 }
 
@@ -561,6 +599,8 @@ export interface GameState {
   coalitions: Coalition[];
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
+  /** Everything needed to watch the match again. Secret until it is over. */
+  story: Story;
   ending: Ending | null;
 }
 
@@ -609,6 +649,14 @@ export type Action =
   | { type: 'aim'; aim: AimId | null }
   /** Name a place this country found first, or null to leave its name as it is. */
   | { type: 'name'; place: string; name: string | null }
+  /** Pay a raider camp, or take that back. `against` is a rival to bother, or null to be left alone. */
+  | { type: 'pay-raiders'; camp: number; against: number | null; on: boolean }
+  /** Hire a soldier for a while, or take back one chosen this turn. */
+  | { type: 'hire'; city: string; unit: UnitTypeId; on: boolean }
+  /** Keep a hired soldier for longer. */
+  | { type: 'keep-hired'; unit: string; on: boolean }
+  /** Put a mark on the map for oneself or allies, or take it away. */
+  | { type: 'pin'; at: number; pin: Omit<Pin, 'at'> | null }
   | { type: 'confirm' };
 
 export type ActionError =
@@ -625,7 +673,9 @@ export type ActionError =
   | 'no-routes'
   | 'no-room'
   | 'all-explored'
+  | 'too-many-pins'
   | 'at-peace'
+  | 'paid-off'
   | 'embargo'
   | 'law'
   | 'treaty';
@@ -665,11 +715,16 @@ export interface ViewUnit {
   hp: number;
   /** Everyone who sees a unit can tell what it is trained in. */
   perks: PerkId[];
+  /** A raider from a camp this player has paid, so neither attacks the other. */
+  truce?: true;
   /** Own units only. */
   order?: Order | null;
   xp?: number;
   pick?: PerkId | null;
   auto?: true;
+  /** Turns spent digging in. For others' units, only once the trenches are there to see. */
+  dug?: number;
+  until?: number;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -832,6 +887,15 @@ export interface ViewTown {
   /** The first turn on which it would accept peace. */
   peaceFrom?: number;
 }
+/** A raider camp this player knows of, and their own bargains with it. */
+export interface ViewCamp {
+  at: number;
+  /** Rivals it could be paid to bother, as far as this player can tell. */
+  targets: number[];
+  /** The last turn on which it leaves this player alone. */
+  truce?: number;
+  job?: { against: number; until: number };
+}
 /** A place with a name, as far as this player has explored it. */
 export interface ViewPlace {
   id: string;
@@ -846,6 +910,11 @@ export interface ViewPlace {
   found?: number;
   /** Names this player may still choose from. Only for whoever found it, until they have chosen. */
   options?: string[];
+}
+/** A mark on the map. `to` is only there on one's own. */
+export interface ViewPin extends Omit<Pin, 'to'> {
+  by: number;
+  to?: number[];
 }
 export interface View {
   seat: number;
@@ -862,6 +931,8 @@ export interface View {
   players: ViewPlayer[];
   towns: ViewTown[];
   places: ViewPlace[];
+  camps: ViewCamp[];
+  pins: ViewPin[];
   /**
    * Disasters this player has been warned of, with only the tiles in sight right now. Null in a match
    * without them.
@@ -882,6 +953,8 @@ export interface View {
     /** Trade routes planned, and how many are allowed. */
     routes: { used: number; limit: number };
     plan: Plan;
+    /** Soldiers for rent, and how many are in this country's pay or on their way. */
+    hire: { options: { unit: UnitTypeId; cost: number }[]; used: number };
     wonders: NaturalWonderId[];
     /** Improved sources of each luxury and strategic resource, after trade. */
     sources: Partial<Record<ResourceId, number>>;
@@ -930,6 +1003,8 @@ export interface View {
   laws: Laws;
   coalitions: ViewCoalition[];
   ending: Ending | null;
-  /** Every seat's score turn by turn. Only sent once the match is over. */
+  /** Every seat's score turn by turn. Only sent once the match is over, like the story and the medals. */
   history?: number[][];
+  story?: ViewStory;
+  medals?: Award[];
 }

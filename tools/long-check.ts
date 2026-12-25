@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Action, autoTask, SPEEDS, type SpeedId, seededRng, TECH_IDS, type View } from '@strata/engine';
-import type { MatchUpdate, Update } from '@strata/match';
+import type { Hall, MatchUpdate, Update } from '@strata/match';
 import { planTurn } from '../packages/engine/src/bots/index.ts';
 
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -35,7 +35,7 @@ const MOST_ACTIONS = 12;
 /** How many of the last requests are kept for the report of a failure. */
 const KEPT = 60;
 
-type Answer = { status: number; error?: string; update: Update };
+type Answer = { status: number; error?: string; update: Update; hall?: Hall };
 
 class Server {
   private process: ChildProcess | null = null;
@@ -242,6 +242,12 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (const who of PLAYERS) seen.set(who, await look(who));
     };
 
+    const fallen = () =>
+      PLAYERS.every((who) => {
+        const { view } = seen.get(who)!;
+        return !view.players[view.seat]!.alive;
+      });
+
     await refresh();
     for (let turn = 1; !seen.get('ann')!.view.ending; turn++) {
       if (seen.get('ann')!.view.turn !== turn) throw problem(`expected turn ${turn}`);
@@ -314,16 +320,41 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (let i = 0; ; i++) {
         await refresh();
         const { view } = seen.get('ann')!;
-        if (view.turn === turn + 1 || view.ending) break;
-        if (view.turn !== turn || i > 200) throw problem('the turn did not end');
+        // With both of them conquered, nobody is waited for and the bots play on at once.
+        if (view.turn === turn + 1 || view.ending || fallen()) break;
+        if (view.turn !== turn || i > 200) {
+          const people = PLAYERS.map((who) => {
+            const { view: v, waitingFor } = seen.get(who)!;
+            return `${who} is ${v.players[v.seat]!.alive ? 'alive' : 'out'} on turn ${v.turn}, waiting for [${waitingFor}]`;
+          });
+          throw problem(`turn ${turn} did not end properly after ${i} looks: ${people.join('; ')}`);
+        }
         await pause(100);
       }
-      if (living.length === 0) break;
+      if (!fallen()) continue;
+      for (let i = 0; !seen.get('ann')!.view.ending; i++) {
+        if (i > 600) throw problem('the bots did not finish the match');
+        await pause(500);
+        await refresh();
+      }
     }
+    // The other one may have looked just before the end.
+    await refresh();
     await server.crash();
     await server.start();
     await compare('at the end of the match');
     const { view } = seen.get('ann')!;
+    if (view.story?.frames[0]?.t !== 1) throw problem('the story of the match is not whole');
+    // Even if the server was cut off before the hall of fame heard of it, and only once however often one looks.
+    for (const who of PLAYERS) {
+      const { status, hall } = await server.ask(who, 'fame');
+      if (
+        status !== 200 ||
+        hall?.total !== 1 ||
+        hall.matches[0]?.players[0]?.score !== view.ending!.scores[view.ending!.winner]
+      )
+        throw problem(`the hall of fame shows ${who} something else: ${status} ${JSON.stringify(hall)}`);
+    }
     return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
   } catch (error) {
     throw await report(server, speed, id, error);

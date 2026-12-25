@@ -74,7 +74,7 @@ export function supplyOf(state: GameState, seat: number): Supply {
     if (resourceDef(r).kind === 'strategic') entry(r).have = n * UNITS_PER_SOURCE;
   for (const u of Object.values(state.units)) {
     const { resource } = UNITS[u.type];
-    if (u.owner === seat && resource) entry(resource).used += 1;
+    if (u.owner === seat && resource && u.until === undefined) entry(resource).used += 1;
   }
   return out;
 }
@@ -102,8 +102,8 @@ export function canSupply(state: GameState, city: City, type: UnitTypeId, supply
 /** Whether this unit's country no longer has enough of what it runs on. */
 export function isShort(state: GameState, u: Unit): boolean {
   const { resource } = UNITS[u.type];
-  // Raiders and independent towns have no economy to run short.
-  if (!resource || !state.players[u.owner]) return false;
+  // Raiders and independent towns have no economy to run short, and hired soldiers bring what they need.
+  if (!resource || u.until !== undefined || !state.players[u.owner]) return false;
   const s = supplyOf(state, u.owner)[resource];
   return !!s && s.used > s.have;
 }
