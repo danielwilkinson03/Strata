@@ -168,6 +168,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       return;
     }
     m.motion = !settings().calm && !frozen;
+    // Automatic checks run on computers without a graphics chip, which need far longer than a phone.
+    if (testing) m.filmWait = 60_000;
     m.onBeat = feel;
     m.setSky(settings().weather, settings().night);
     m.onSpeed = (text) => {
