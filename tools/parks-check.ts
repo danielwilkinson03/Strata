@@ -77,7 +77,7 @@ function stage(): GameState {
   me.society.total = 4000;
   ben.society.total = 8000;
   cat.society.total = 5;
-  leaver.drift = { to: ben.seat, n: need - 2 };
+  leaver.drift = { to: ben.seat, n: need - 1 };
   joiner.drift = { to: 0, n: need - 1 };
   for (const u of Object.values(s.units)) if (u.owner === 0) u.order = { do: 'fortify' };
   me.pins = [];
