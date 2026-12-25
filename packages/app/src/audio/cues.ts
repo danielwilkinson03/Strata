@@ -138,6 +138,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.seat === seat ? 'triumph' : null;
     case 'council':
       return e.leader === seat ? 'triumph' : e.leader === null ? null : 'warning';
+    case 'fair-open':
+      return 'met';
+    case 'fair-over':
+      return e.medal === 'gold' ? 'triumph' : e.medal ? 'learned' : null;
     case 'call':
       return 'warning';
     case 'law':
@@ -167,6 +171,7 @@ const plans = (view: View): string =>
     view.you.feats.aim?.aim,
     view.you.ages.picks,
     view.you.plan,
+    view.fairs.now?.share,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     view.you.society.heir,
     [view.you.society.guests, view.you.society.storage],

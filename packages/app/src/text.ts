@@ -15,6 +15,7 @@ import {
   type DistrictId,
   digsTrenches,
   ERAS,
+  FAIRS,
   type Feat,
   type GameEvent,
   GLORIES,
@@ -920,6 +921,25 @@ function newsOf(e: GameEvent, view: View): News | null {
         text: `The ${era} begins as ${article(name.toLowerCase())} for your country.${e.kind === 'steady' ? '' : ' Choose its focus under Country, Age.'}`,
         tone: e.kind === 'dark' ? 'bad' : e.kind === 'steady' ? 'plain' : 'good',
       };
+    }
+    case 'fair-open': {
+      const { name } = FAIRS[e.fair];
+      return {
+        text: `Preparations for the ${name} have begun. Every country can give work until turn ${e.until} ends. Open More, then Fairs and Games.`,
+        tone: 'plain',
+      };
+    }
+    case 'fair-over': {
+      const { name } = FAIRS[e.fair];
+      const winner =
+        e.winner === undefined
+          ? 'Nobody gave enough to win'
+          : `${e.winner === null ? 'A country you have not met' : who(e.winner)} won`;
+      const text =
+        e.medal === 'gold'
+          ? 'You won gold, ahead of everyone else'
+          : `${winner} gold${e.medal ? `, and you won ${e.medal}` : ''}`;
+      return { text: `The ${name} came to an end. ${text}.`, tone: e.medal ? 'good' : 'plain' };
     }
     case 'agenda':
       return {

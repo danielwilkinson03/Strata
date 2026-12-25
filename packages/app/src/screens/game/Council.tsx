@@ -307,8 +307,8 @@ function Votes({ view }: { view: View }) {
         ))}
       </div>
       <p className="note">
-        Every country has 2, and 2 more for each independent town it is allied with. A rule needs more votes
-        for it than against it.
+        Every country has 2, 2 more for each independent town it is allied with, and 1 more for each gold
+        medal from a World’s Fair or Olympic Games. A rule needs more votes for it than against it.
         {needed !== undefined && ` It takes ${plural(needed, 'vote')} to be elected leader.`}
       </p>
     </section>

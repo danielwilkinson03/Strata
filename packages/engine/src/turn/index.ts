@@ -20,6 +20,7 @@ import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
+import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
@@ -115,6 +116,11 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveRenown(
     state,
     harvest.map((h) => h.culture),
+  );
+  resolveFairs(
+    state,
+    harvest.map((h) => h.given),
+    rng,
   );
   resolveFeats(state, rng);
   resolveAges(state);

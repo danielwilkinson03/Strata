@@ -174,6 +174,7 @@ try {
   let rulers = 0;
   let focuses = 0;
   const ages = new Set();
+  let fairs = 0;
   const close = () => button('Close').last().tap();
   /** Taps around the city to look for a better place, and sees what each would bring. */
   const comparePlaces = async () => {
@@ -239,6 +240,14 @@ try {
         await page.locator('.sheet button.row').first().tap();
         await page.waitForFunction(() => window.strataTest.view().you.feats.aim);
         if (goals === 1) await shot('51-goal-chosen');
+        await close();
+        continue;
+      }
+      if (next === 'Join the Games' || next === 'Join the fair') {
+        await page.locator('.next').tap();
+        await page.locator('.shares button', { hasText: '10%' }).tap();
+        await page.waitForFunction(() => window.strataTest.view().fairs.now.share === 10);
+        if (!fairs++) await shot('54-fair');
         await close();
         continue;
       }
@@ -372,6 +381,7 @@ try {
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!focuses) throw new Error('No age ever had a focus to choose');
+  if (!fairs) throw new Error('No fair or Games ever began');
   if (!goals) throw new Error('No goal was ever offered');
   if (!districts) throw new Error('No district was ever built');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
@@ -494,6 +504,10 @@ try {
   await shot('11-towns');
   await page.getByRole('tab', { name: 'Winning' }).tap();
   await shot('12-winning');
+  await close();
+  await button('More').tap();
+  await page.locator('.sheet button.row', { hasText: 'Fairs and Games' }).tap();
+  await shot('55-fairs-held');
   await close();
   await button('Country').tap();
   await shot('13-country');

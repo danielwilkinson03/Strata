@@ -14,6 +14,7 @@ import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { givenShare, helpFor, medalMarks, nextFair } from './fairs.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { medalsOf } from './medals.ts';
 import { pinsFor } from './pins.ts';
@@ -50,7 +51,17 @@ import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
 import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, Race, View, ViewAges, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
+import type {
+  GameState,
+  Race,
+  View,
+  ViewAges,
+  ViewCity,
+  ViewFairs,
+  ViewFeats,
+  ViewPlayer,
+  ViewTile,
+} from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { campsFor } from './world/bargains.ts';
@@ -227,6 +238,40 @@ function agesFor(state: GameState, seat: number): ViewAges {
   };
 }
 
+/**
+ * Work given shows to those who have met a country, as the last turn left it. How much anyone gives now is a
+ * plan, and only they see it.
+ */
+function fairsFor(state: GameState, seat: number, production: number): ViewFairs {
+  const p = state.players[seat]!;
+  const { open, held } = state.fairs;
+  const knows = (other: number) => other === seat || p.met.includes(other);
+  const next = nextFair(state);
+  return {
+    now: open && {
+      fair: open.fair,
+      since: open.since,
+      until: open.until,
+      work: open.work[seat]!,
+      share: givenShare(state, seat),
+      production: Math.round(production * 10) / 10,
+      help: helpFor(state, seat, open.fair),
+      marks: medalMarks(open, seat),
+      others: state.players
+        .filter((o) => o.alive && p.met.includes(o.seat) && open.work[o.seat]! > 0)
+        .map((o) => ({ seat: o.seat, work: open.work[o.seat]! })),
+    },
+    next: next && { fair: next.fair, since: next.since },
+    past: held.map(({ fair, turn, places }) => ({
+      fair,
+      turn,
+      places: places.flatMap(({ seat: who, work, medal }): ViewFairs['past'][number]['places'] =>
+        knows(who) ? [{ seat: who, work, medal }] : medal ? [{ medal }] : [],
+      ),
+    })),
+  };
+}
+
 export function viewFor(state: GameState, seat: number): View {
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
@@ -247,6 +292,7 @@ export function viewFor(state: GameState, seat: number): View {
   const supply = supplyOf(state, seat);
   let gold = dealIncome(state, seat) - upkeep(state, seat);
   let science = 0;
+  let production = 0;
   let culture = 0;
   let faith = 0;
   const points = noHarvest().points;
@@ -264,6 +310,7 @@ export function viewFor(state: GameState, seat: number): View {
       yields,
       percent,
       surplus,
+      given,
       jobs,
       idle,
       happiness,
@@ -272,6 +319,7 @@ export function viewFor(state: GameState, seat: number): View {
     const cost = own.making && itemCost(own.making, state.speed);
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
+    production += yields.production + given;
     culture += yields.culture;
     faith += prayers;
     const made = pointsFrom(own, jobs, empire.society.people);
@@ -285,6 +333,7 @@ export function viewFor(state: GameState, seat: number): View {
         yields,
         percent,
         surplus,
+        given,
         culture: own.culture,
         cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
@@ -468,6 +517,7 @@ export function viewFor(state: GameState, seat: number): View {
       : null,
     laws: structuredClone(state.laws),
     coalitions: coalitionsFor(state, seat),
+    fairs: fairsFor(state, seat, production),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
     ...(over
       ? { history: state.history.map((h) => [...h]), story: storyOf(state), medals: medalsOf(state) }

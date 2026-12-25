@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -270,6 +270,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     cities: Object.fromEntries(
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, plots: {} }]),
     ),
+  }),
+  // World's Fairs and Olympic Games. Those already over are not made up for.
+  24: (old) => ({
+    ...old,
+    fairs: { open: null, held: [] },
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, medals: [] },
+      giving: 0,
+    })),
   }),
 };
 

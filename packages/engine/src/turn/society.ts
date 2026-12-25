@@ -32,11 +32,14 @@ export interface Harvest {
   culture: number;
   faith: number;
   points: Record<PersonKind, number>;
+  /** Production given to a World's Fair or Olympic Games. */
+  given: number;
 }
 export const noHarvest = (): Harvest => ({
   culture: 0,
   faith: 0,
   points: { scientist: 0, engineer: 0, merchant: 0, artist: 0, commander: 0 },
+  given: 0,
 });
 
 /** Great people do what was asked of them, in time for their help to count this turn. */

@@ -1,6 +1,7 @@
 import {
   type Action,
   type DistrictId,
+  FAIRS,
   type GameEvent,
   researchCost,
   TECHS,
@@ -35,6 +36,7 @@ import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
+import { FairSheet } from './game/Fair.tsx';
 import { HireSheet } from './game/Hire.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
@@ -47,6 +49,7 @@ import { Standing } from './game/Standing.tsx';
 import {
   ageNeeds,
   aimNeeds,
+  fairNeeds,
   heirNeeds,
   needsOrders,
   type Panel,
@@ -358,6 +361,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
   const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
+  const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
@@ -397,6 +401,14 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           seen('aims');
           only({ at: 'country', tab: 'goals' });
+        },
+      };
+    if (fair)
+      return {
+        text: FAIRS[view.fairs.now!.fair].kind === 'games' ? 'Join the Games' : 'Join the fair',
+        go: () => {
+          seen('fair');
+          only({ at: 'fair' });
         },
       };
     const unitNext = others[0] ?? idle[0];
@@ -525,6 +537,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <PinSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'fair':
+        return <FairSheet key={key} {...rest} {...{ view, locked, send }} />;
       case 'places':
         return <Places key={key} {...rest} view={view} />;
       case 'place':
@@ -816,7 +830,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           )}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
-          {dock('more', 'More', { at: 'more' })}
+          {dock('more', 'More', { at: 'more' }, fairNeeds(view) && !locked)}
           <button
             type="button"
             className={next.primary ? 'next primary' : 'next'}
