@@ -104,6 +104,18 @@ function stage(): GameState {
       camp: shore,
     };
   me.known[shore] = { ...s.tiles[shore]!, camp: 1 } as (typeof me.known)[number];
+  // One more was caught, in a city Ann knows, and waits to be freed.
+  const prison = Object.values(s.cities).find((c) => c.owner === rival.seat && me.known[c.at])!;
+  me.spies.push({
+    ...me.spies[0]!,
+    id: 'caught',
+    skill: 2,
+    held: { city: prison.id, by: rival.seat, until: s.turn + 4 },
+  });
+  Object.assign(me.society, { beliefs: ['pilgrimage', 'almsgiving'], faith: 400 });
+  prison.followers = { 0: 46 };
+  for (const c of Object.values(s.cities)) if (c.owner === 0) c.followers = { 1: 22, [rival.seat]: 44 };
+
   s.council.leader = rival.seat;
   s.council.last = {
     turn: councilTurns(s.turnLimit)[0]!,
@@ -286,6 +298,15 @@ try {
   await shot('57-where');
   await page.locator('.sheet .rival button.row').first().tap();
   await until('sending the spy', (you) => !!you.spies[0]!.next);
+  await button('Choose a mission').tap();
+  await scroll(1);
+  await shot('57b-more-missions');
+  await button(/^Free a captured spy/).tap();
+  await page.locator('.sheet .rival button.row').first().tap();
+  await until('planning a rescue', (you) => {
+    const next = you.spies[1]!.next;
+    return next !== null && next !== 'home' && next.mission === 'rescue';
+  });
   await tab(/^Council 4/);
   await shot('58a-council');
   await button('Join them').tap();
@@ -307,11 +328,24 @@ try {
   await shot('59-winning');
   await close();
 
+  await page.locator('.dock').getByRole('button', { name: 'Culture' }).tap();
+  await tab('Beliefs');
+  await button(/^Send pilgrims/).tap();
+  await scroll(1);
+  await shot('59b-send-pilgrims');
+  await page.locator('.sheet button.row').last().tap();
+  await until('sending pilgrims', (you) => you.plan.pilgrims !== null);
+  await shot('59c-pilgrims');
+  await close();
+
   const home = before.cities.find((c) => c.own)!;
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
   await page.locator('.card .gold').tap();
   await page.getByText('Space projects').waitFor();
+  await tab('Overview');
+  await shot('60b-beliefs-in-a-city');
+  await tab('Build');
   await shot('60-space-projects');
   await button(/^Moon Landing/).tap();
 
@@ -339,6 +373,8 @@ try {
   if (!after.camps.some((c: { truce?: number }) => c.truce)) throw new Error('The raiders were not paid');
   const soldier = after.units.find((u: { until?: number }) => u.until);
   if (!soldier) throw new Error('The hired soldier never came');
+  if (!after.you.events.some((e: { type: string; arrived?: boolean }) => e.type === 'pilgrims' && e.arrived))
+    throw new Error('The pilgrims never arrived');
   await shot('61-news');
   // A wonder finished this turn opens its story first.
   if (await page.locator('.sheet').first().isVisible()) await close();
@@ -430,6 +466,6 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'Deals, treaties, raiders, hired soldiers, spies, council votes, a coalition and space projects all worked. Pictures are in shots/.',
+  'Deals, treaties, raiders, hired soldiers, spies, pilgrims, council votes, a coalition and space projects all worked. Pictures are in shots/.',
 );
 process.exit(0);

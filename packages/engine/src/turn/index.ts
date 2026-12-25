@@ -25,6 +25,7 @@ import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
+import { spreadBeliefs } from './sharing.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
@@ -78,6 +79,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTraders(state);
   usePeople(state);
   resolveSpies(state, rng);
+  // Before anything new is learned, so that pilgrims cost what their country was told.
+  spreadBeliefs(state);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveHired(state, rng);
   easeDroughts(state);

@@ -9,7 +9,7 @@ import { Camps } from './Camps.tsx';
 import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
-import { type Place, type RivalsTab, type Send, toDecide } from './shared.ts';
+import { isIdle, type Place, type RivalsTab, type Send, toDecide } from './shared.ts';
 import { Winning } from './Winning.tsx';
 
 export function Rivals({
@@ -21,7 +21,7 @@ export function Rivals({
 }: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
   const [tab, setTab] = useState(first);
   const about = (id: EntryId) => place.open({ at: 'entry', id });
-  const idle = view.you.spies.filter((s) => !s.city && !s.next).length;
+  const idle = view.you.spies.filter(isIdle).length;
   return (
     <Sheet
       {...place}

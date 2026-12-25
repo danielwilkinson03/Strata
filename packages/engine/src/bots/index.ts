@@ -17,6 +17,7 @@ import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
+import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
 import { commandScouts } from './scouting.ts';
@@ -47,6 +48,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     hireSoldiers(m);
     manageCities(m, started);
     runCountry(m, started);
+    sendPilgrims(m);
     chooseAim(m);
   }
 

@@ -185,6 +185,11 @@ Daniel can change any of these.
 | What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
 | Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
+| How do beliefs travel? | Along trade routes with other countries, both ways, and with pilgrims, who cost faith and also visit towns. A city shares a country’s beliefs once 40% of its people do. That brings 1 gold and 1 culture a turn, and 1 culture to the city itself, so being visited never hurts. War and embargoes stop it. |
+| What happens to faith after the last belief? | Enough for one group of pilgrims is saved. The rest adds to culture, as before. |
+| What do false reports do? | They cost a country 10 trust, which fades. Others hear that nobody has shown proof, the country itself knows that they are false, and a second one does not add to the first. |
+| Can any treasure be stolen? | Only one that is on display. A guard makes it harder. |
+| What happens to a spy who is caught? | They are held in that city. Another spy can free them with their skill. If nobody does, someone new comes after the same time as before. |
 | How much is a deed worth? | 30% of the technology it belongs to. All technologies cost a little more in return, so matches last as long as before. |
 | How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
 | Can rivals see your goal? | No, only your score. |
@@ -234,7 +239,7 @@ Daniel can change any of these.
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
-| 45 | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
+| 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
 | 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |
 | 47 | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
 
