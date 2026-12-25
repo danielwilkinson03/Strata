@@ -10,7 +10,14 @@ import type { Tile, Unit, ViewTile, ViewUnit } from './types.ts';
 
 export const MAX_HP = 100;
 const BASE_DAMAGE = 30;
-const FORTIFIED = 1.25;
+/** What digging in is worth in defence: at once, once the trenches are finished, and inside a fort. */
+export const FORTIFIED = 1.25;
+export const IN_TRENCH = 1.5;
+export const IN_FORT = 1.6;
+/** Turns of digging in that it takes to finish trenches. */
+export const TRENCH_TURNS = 2;
+/** Riders, tanks and helicopters do not dig. */
+const DIGGERS: readonly Role[] = ['recon', 'melee', 'spear', 'ranged', 'siege', 'antiair'];
 const COVER = 1.25;
 /** A unit whose country has lost the resource it runs on. */
 export const SHORT_OF_SUPPLY = 0.75;
@@ -58,6 +65,17 @@ const health = (hp: number): number => 0.6 + 0.4 * (hp / MAX_HP);
 export const isAboard = (def: Pick<UnitDef, 'domain'>, tile: Tile | ViewTile): boolean =>
   def.domain === 'land' && !!terrainDef(tile.t).water;
 
+export const digsTrenches = (type: UnitTypeId): boolean => DIGGERS.includes(UNITS[type].role);
+export const inTrench = (u: Pick<AnyUnit, 'type' | 'dug'>): boolean =>
+  (u.dug ?? 0) >= TRENCH_TURNS && digsTrenches(u.type);
+
+/** What a land unit gains from whatever it stands in. Only the best of them counts. */
+function shelter(u: AnyUnit, tile: Tile | ViewTile): number {
+  if (tile.i === 'fort') return IN_FORT;
+  if (inTrench(u)) return IN_TRENCH;
+  return u.order?.do === 'fortify' ? FORTIFIED : 1;
+}
+
 export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role | 'city'): number {
   const def = UNITS[u.type];
   const defending = stance === 'defend' || stance === 'defend-shot';
@@ -76,7 +94,7 @@ export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role
   if (stance === 'defend-shot') s *= multiply(u, 'cover');
   if (def.domain === 'land' && !aboard) {
     if (scene.tile.h || scene.tile.f) s *= COVER;
-    if (u.order?.do === 'fortify') s *= FORTIFIED;
+    s *= shelter(u, scene.tile);
   }
   return s;
 }

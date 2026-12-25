@@ -7,7 +7,16 @@ import { ERAS } from './content/eras.ts';
 import { techDef } from './content/techs.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { distance } from './hex.ts';
-import { airDefencePower, airGuardPower, damageAt, powerOf, SHOT_AT_CITY, type Stance } from './strength.ts';
+import {
+  airDefencePower,
+  airGuardPower,
+  damageAt,
+  inTrench,
+  powerOf,
+  SHOT_AT_CITY,
+  type Stance,
+} from './strength.ts';
+import { flankBonus, flankersSeen } from './tactics.ts';
 import type { View, ViewCity, ViewUnit } from './types.ts';
 import { calendarEra, isTown, RAIDERS } from './world/owners.ts';
 import { crossing } from './world/rivers.ts';
@@ -22,6 +31,10 @@ export interface Preview {
   /** Settlers and workers are captured unharmed by whoever walks in. */
   captures: boolean;
   risky: boolean;
+  /** Friends on other sides of the target, who make this attack stronger. */
+  flank: number;
+  /** What shelters the target, if that can be seen. */
+  shelter: 'fort' | 'trench' | null;
 }
 
 export type Enemies = ReadonlySet<number>;
@@ -91,12 +104,22 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   if (!target || def.kind === 'civilian' || def.nuke) return null;
   const shooting = !!def.ranged && u.order?.do !== 'move';
   if (target.unit && UNITS[target.unit.type].kind === 'civilian' && !shooting)
-    return { target, dealt: [0, 0], taken: [0, 0], wins: true, captures: true, risky: false };
+    return {
+      target,
+      dealt: [0, 0],
+      taken: [0, 0],
+      wins: true,
+      captures: true,
+      risky: false,
+      flank: 0,
+      shelter: null,
+    };
   const scene = sceneOf(view, u);
   const role = target.unit && UNITS[target.unit.type].role;
   const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
+  const flank = shooting || !target.unit ? 0 : flankersSeen(view, u, at, target.unit.owner);
   const strength = (home: boolean) =>
-    powerOf(u, { ...scene, home }, shooting ? 'shoot' : 'attack', role ?? 'city') * river;
+    powerOf(u, { ...scene, home }, shooting ? 'shoot' : 'attack', role ?? 'city') * river * flankBonus(flank);
   // From further away it fights from the last tile on its way there, which may be on either side of a border.
   const walks = !shooting && def.domain !== 'air' && distance(view.grid, u.at, at) > 1;
   const least = strength(scene.home && !walks);
@@ -117,7 +140,19 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, most, 0), damageAt(strong, least, 1)];
   if (def.domain === 'air') taken[1] = airRisk(view, u, at, enemies ?? enemiesOf(view));
   const hp = target.city?.hp ?? target.unit!.hp;
-  return { target, dealt, taken, wins: dealt[0] >= hp, captures: false, risky: taken[1] >= u.hp };
+  const land = !!target.unit && UNITS[target.unit.type].domain === 'land';
+  const shelter =
+    land && view.tiles[at]?.i === 'fort' ? 'fort' : land && inTrench(target.unit!) ? 'trench' : null;
+  return {
+    target,
+    dealt,
+    taken,
+    wins: dealt[0] >= hp,
+    captures: false,
+    risky: taken[1] >= u.hp,
+    flank,
+    shelter,
+  };
 }
 
 /** The most damage visible anti-air crews and fighters in reach could do. Patrols are secret. */

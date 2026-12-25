@@ -1,12 +1,13 @@
 /** How the bot leads its soldiers: guarding cities, shooting first, and gathering before it attacks. */
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
-import { disc, distance } from '../hex.ts';
+import { disc, distance, neighbours } from '../hex.ts';
 import { type Preview, previewFight } from '../preview.ts';
 import { movesOf, rangeOf } from '../strength.ts';
 import type { ViewCity, ViewUnit } from '../types.ts';
 import { sworn } from './council.ts';
 import { bestShot, expectDamage, goodAttack, shoot } from './forces.ts';
+import { fortAt, frontOf } from './forts.ts';
 import { closest, type Mind } from './mind.ts';
 import { explore } from './scouting.ts';
 
@@ -109,7 +110,12 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     for (const c of m.foeCities) if (c !== target && tiles[c.at]?.v && c.hp < c.maxHp * 0.5) storm(c, true);
   }
 
+  const garrison = keepFort(strike);
   for (const u of ready()) {
+    if (u.id === garrison?.u.id) {
+      if (u.at === garrison.at || !m.go(u, garrison.at)) m.dig(u);
+      continue;
+    }
     const home = homes.get(u.id);
     const under = tiles[u.at]!;
     if (under.i && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
@@ -121,6 +127,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       continue;
     }
     if (hunt(u, home)) continue;
+    if (!home && flank(u)) continue;
     if (home) {
       if (u.at === home.at) m.dig(u);
       else if (m.claimed.has(home.at) || !m.go(u, home.at)) m.dig(u);
@@ -155,6 +162,35 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       const p = isSoldier(f) && distance(grid, u.at, f.at) <= moves && preview(u, f.at);
       if (p && m.skill.teamwork) expectDamage(m, p);
       return true;
+    }
+    return false;
+  }
+  /** Walks round to the far side of an enemy a friend already faces, so that both can strike together next. */
+  function flank(u: ViewUnit): boolean {
+    if (!m.skill.teamwork || rangeOf(u) || u.hp < 70) return false;
+    const near = foes.filter(
+      (f) =>
+        isSoldier(f) &&
+        !m.cityAt.has(f.at) &&
+        tiles[f.at]?.i !== 'fort' &&
+        distance(grid, u.at, f.at) <= movesOf(u) + 1,
+    );
+    for (const f of near) {
+      const friends = m.army.filter(
+        (x) => x !== u && x.order?.do !== 'move' && distance(grid, x.at, f.at) === 1,
+      );
+      if (
+        !friends.length ||
+        friends.some((x) => distance(grid, x.at, u.at) > 1 && distance(grid, u.at, f.at) === 1)
+      )
+        continue;
+      // Never into the arms of a second enemy.
+      const spot = neighbours(grid, f.at)
+        .filter((i) => friends.some((x) => distance(grid, x.at, i) > 1) && m.canStand(u, i))
+        .filter((i) => !terrainDef(tiles[i]!.t).water)
+        .filter((i) => !foes.some((x) => x !== f && isSoldier(x) && distance(grid, x.at, i) <= 1))
+        .find((i) => m.arrives(u, i));
+      if (spot !== undefined && m.go(u, spot)) return true;
     }
     return false;
   }
@@ -269,13 +305,26 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     );
   }
 
+  /** One soldier holds the fort at the front, unless every one is needed to attack. */
+  function keepFort(able: readonly ViewUnit[]): { u: ViewUnit; at: number } | null {
+    const front = m.skill.teamwork && (!target || able.length > 4) ? frontOf(m) : null;
+    const at = front && fortAt(m, front.city);
+    if (at === null || at === undefined) return null;
+    const u = closest(
+      view,
+      able.filter(
+        (x) =>
+          m.free(x) && x.hp >= 45 && distance(grid, x.at, at) <= 10 && (x.at === at || m.canStand(x, at)),
+      ),
+      at,
+    );
+    return u ? { u, at } : null;
+  }
+
   /** With nothing else to do, stands near the border with the closest neighbour, ready for either side to act. */
   function wait(u: ViewUnit): boolean {
-    const rivals = view.cities.filter((c) => !c.own && view.players[c.owner]?.alive);
-    if (!rivals.length || !m.myCities.length) return false;
-    const front = m.myCities
-      .map((c) => ({ c, d: Math.min(...rivals.map((r) => distance(grid, r.at, c.at))) }))
-      .sort((a, b) => a.d - b.d)[0]!.c;
+    const front = frontOf(m)?.city;
+    if (!front) return false;
     if (distance(grid, u.at, front.at) <= 3) return false;
     const spot = disc(grid, front.at, 2).find(
       (i) => tiles[i]?.o === view.seat && !terrainDef(tiles[i]!.t).water && m.canStand(u, i),

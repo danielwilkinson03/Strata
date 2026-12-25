@@ -31,6 +31,7 @@ import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
 import { endClosedRoutes, resolveTrade, resolveTraders } from './trade.ts';
+import { resolveTrenches } from './trenches.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
 
 /** How many turns of news each player keeps. */
@@ -91,6 +92,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const moved = new Set(units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id));
   const fought = new Set([...wounded, ...woundedSince(state, before)]);
   resolveHealing(state, fought, moved, walls);
+  resolveTrenches(state, moved);
   resolvePromotions(state);
 
   resolveTowns(state, rng);

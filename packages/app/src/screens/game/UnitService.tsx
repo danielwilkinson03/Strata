@@ -2,6 +2,7 @@
 import {
   type Action,
   enemiesOf,
+  flankBonus,
   hireCost,
   hireTurns,
   LEVELS,
@@ -17,7 +18,7 @@ import {
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
-import { plural, range } from '../../text.ts';
+import { percent, plural, range } from '../../text.ts';
 import { spareGold } from './Camps.tsx';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
@@ -63,6 +64,8 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
           : ' and take nothing.'}
       {p.wins && (target.city ? ' That breaks its defences.' : ' That destroys it.')}
       {p.risky && ' Your unit may be lost.'}
+      {p.flank > 0 && ` Flanking: ${percent(flankBonus(p.flank))} strength.`}
+      {p.shelter && ` It is in ${p.shelter === 'fort' ? 'a fort' : 'trenches'}, which helps it hold.`}
     </p>
   );
 }
@@ -165,7 +168,8 @@ export function ServiceOrders({
   const offer = upgradeOffer(view, unit);
   const wreckable = !!tile.i || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
   const canPillage =
-    def.domain === 'land' && wreckable && tile.o !== undefined && enemiesOf(view).has(tile.o);
+    def.domain === 'land' &&
+    (tile.o === undefined ? tile.i === 'fort' : wreckable && enemiesOf(view).has(tile.o));
   return (
     <>
       {def.domain === 'air' && def.guardsAir && (
@@ -173,7 +177,7 @@ export function ServiceOrders({
           Patrol
         </button>
       )}
-      <button type="button" disabled={locked} onClick={() => order({ do: 'fortify' })}>
+      <button type="button" data-hint="fortify" disabled={locked} onClick={() => order({ do: 'fortify' })}>
         {def.domain === 'air' ? 'Stand by' : 'Fortify'}
       </button>
       {canPillage && (

@@ -3,6 +3,7 @@ import {
   DISASTERS,
   FEATURES,
   IMPROVEMENTS,
+  IN_FORT,
   isFloodplain,
   isVolcano,
   NATURAL_WONDERS,
@@ -18,7 +19,7 @@ import {
   VOLCANOES,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { plural, threatText, workName } from '../../text.ts';
+import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { pinTitle } from './MapViews.tsx';
 import { creditOf, nameOf } from './Places.tsx';
@@ -165,7 +166,12 @@ export function TileCard(props: {
           </button>
         ))}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
-      {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
+      {tile.i && (
+        <p>
+          {IMPROVEMENTS[tile.i].name}
+          {tile.i === 'fort' && `. Soldiers here defend with ${percent(IN_FORT)} strength`}
+        </p>
+      )}
       {tile.rd && <p>{ROADS[roadOf(tile.rd)].name}</p>}
       {tile.w && (
         <p>

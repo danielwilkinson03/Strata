@@ -7,6 +7,7 @@
  * - Enemies who reach the same tile, or try to swap tiles, fight. If both live, nobody gets the tile.
  * - Players at peace who reach the same empty tile: chance picks who gets it. The others stop short.
  * - Moving into an enemy or an enemy city attacks it.
+ * - A land unit that comes next to an enemy soldier stops there for this turn, unless its next step attacks.
  */
 import {
   bury,
@@ -38,6 +39,7 @@ import {
   type Mover as Walker,
 } from '../rules.ts';
 import { movesOf, sightOf } from '../strength.ts';
+import { flankBonus, flankersIn, heldTiles, isHeld, lineFor } from '../tactics.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { knownTile } from '../view.ts';
 import { citiesByTile, reveal, seesUnit, visibleTo } from '../vision.ts';
@@ -77,11 +79,18 @@ export function planPath(
 ): number[] | null {
   const walker = walkerOf(state, u);
   const sight = seen ?? visibleTo(state, u.owner);
-  const occupied = new Set(
-    Object.values(state.units)
-      .filter((o) => o.owner !== u.owner && seesUnit(state, u.owner, o, sight))
-      .map((o) => o.at),
+  const strangers = Object.values(state.units).filter(
+    (o) => o.owner !== u.owner && seesUnit(state, u.owner, o, sight),
   );
+  const occupied = new Set(strangers.map((o) => o.at));
+  const foes = strangers.filter((o) => mayFight(state, o, u));
+  // Raiders and players alike go only by the enemies they can see.
+  const line = (tile: Parameters<typeof heldTiles>[1], goal: number | undefined) =>
+    lineFor(
+      u,
+      heldTiles(state.grid, tile, foes),
+      foes.some((o) => o.at === to) || (goal !== undefined && atWar(state, goal, u.owner)),
+    );
   if (!isSeat(u.owner)) {
     // They go around each other, or whoever guards a camp would keep the rest in.
     if (u.owner === RAIDERS)
@@ -95,6 +104,7 @@ export function planPath(
       fastest: fastestStep(state.tiles),
       from: u.at,
       to,
+      line: line((i) => state.tiles[i], Object.values(state.cities).find((c) => c.at === to)?.owner),
       blocked: (i) => {
         const { o } = state.tiles[i]!;
         if (occupied.has(i) || (o !== undefined && !borderOpen(state, u, o))) return true;
@@ -121,6 +131,8 @@ export function planPath(
   };
   if (byLand) walker.techs = p.techs.filter((t) => t !== 'sailing');
   const fastest = fastestStep(p.known);
+  const goal = p.known[to];
+  const around = line(known, goal ? goal.city?.owner : undefined);
   const route = (blocked: (i: number) => boolean) =>
     findPath({
       grid: state.grid,
@@ -129,6 +141,7 @@ export function planPath(
       fastest,
       from: u.at,
       to,
+      line: around,
       ownCity: (i) => {
         const k = p.known[i];
         // Ships may sail into a friendly port, and up against an enemy one.
@@ -179,6 +192,8 @@ export function resolveMovement(state: GameState, rng: Rng): void {
       port !== undefined && (port === owner || atWar(state, port, owner)),
     );
     if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
+    // Nobody walks past enemy soldiers, but anyone may stop to attack them.
+    if (!first && isHeld(state, m.unit) && !targetAt(state, owner, next)) return false;
     const moves = movesOf(m.unit) * MOVE_PARTS;
     if (!first && m.spent + cost > moves) return false;
     m.spent += cost;
@@ -249,6 +264,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
   const step = (m: Mover): void => {
     const u = m.unit;
     u.at = m.path.shift()!;
+    delete u.dug;
     for (const p of m.crew) p.at = u.at;
     waiting.delete(m);
     moved.add(m);
@@ -420,15 +436,18 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
   const share = Math.sqrt(attackers.length);
   const seat = target.city?.owner ?? target.unit!.owner;
   const blows = attackers.map((u) => {
+    const flank = target.city ? 0 : flankersIn(state, u, at, seat);
     const power =
       unitStrength(state, u, 'attack', target.city ? 'city' : roleOf(target.unit!)) *
-      crossing(state.grid, u, at, state.tiles[u.at], state.tiles[at]);
+      crossing(state.grid, u, at, state.tiles[u.at], state.tiles[at]) *
+      flankBonus(flank);
     const defence = target.city
       ? cityStrength(state, target.city)
       : unitStrength(state, target.unit!, 'defend', roleOf(u));
     return {
       u,
       power,
+      flank,
       dealt: damage(power, defence, rng),
       taken: Math.max(1, Math.round(damage(defence, power, rng) / share)),
     };
@@ -445,6 +464,7 @@ function assault(state: GameState, attackers: Unit[], at: number, rng: Rng): Uni
       { seat: b.u.owner, unit: b.u, dealt: b.dealt, dead: b.u.hp <= 0 },
       { seat, unit: target.unit ?? null, dealt: b.taken, dead: beaten },
       at,
+      b.flank > 0,
     );
     if (b.u.hp <= 0) bury(state, b.u);
     else train(state, b.u, XP.attack + (beaten ? XP.kill : 0));

@@ -42,6 +42,7 @@ import {
   firstStep,
   isAircraft,
   itemCost,
+  mayBuild,
   pathTo,
 } from './rules.ts';
 import { mayVisit, pilgrimCost, pilgrimsReach } from './sharing.ts';
@@ -770,7 +771,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       const inCity = Object.values(state.cities).some((c) => c.at === u.at);
       const fine =
         def.can?.includes('improve') &&
-        tile.o === u.owner &&
+        mayBuild(tile, u.owner, order.what) &&
         !inCity &&
         canImprove(tile, order.what, p.techs);
       return fine ? null : 'not-allowed';

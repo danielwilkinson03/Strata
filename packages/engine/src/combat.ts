@@ -90,6 +90,7 @@ export function reportFight(
   a: { seat: number; unit: Unit | null; dealt: number; dead: boolean },
   b: { seat: number; unit: Unit | null; dealt: number; dead: boolean },
   at: number,
+  flank = false,
 ): void {
   for (const [me, them] of [
     [a, b],
@@ -105,5 +106,6 @@ export function reportFight(
       taken: them.dealt,
       won: them.dead,
       lost: me.dead,
+      ...(flank ? { flank } : {}),
     } as Omit<GameEvent, 'turn'>);
 }

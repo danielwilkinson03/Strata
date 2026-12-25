@@ -7,7 +7,7 @@ import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, shuffle } from '../rng.ts';
 import { canPave, layRoad } from '../roads.ts';
-import { CITY_SPACING, canImprove, foodNeeded, scaled } from '../rules.ts';
+import { CITY_SPACING, canImprove, foodNeeded, mayBuild, scaled } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { citiesByTile } from '../vision.ts';
 
@@ -93,7 +93,7 @@ export function resolveWork(state: GameState): void {
     const techs = state.players[u.owner]!.techs;
     const inCity = cities.has(u.at);
     if (
-      tile.o !== u.owner ||
+      !mayBuild(tile, u.owner, what) ||
       inCity ||
       !canImprove(tile, what, techs) ||
       !UNITS[u.type].can?.includes('improve')
