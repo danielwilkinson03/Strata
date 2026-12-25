@@ -137,6 +137,8 @@ export function replacementFor(
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
+  // A small town has one job, and that is not making things.
+  if (city.small) return false;
   const { techs, civ } = state.players[city.owner]!;
   const { unit, building, district, wonder, project } = parseItem(item);
   const coastal = () => reachesSea(state, city);
@@ -413,10 +415,12 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
+/** Health each point of defence adds to a city. */
+export const CITY_HP_PER_DEFENCE = 3;
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'wars'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'speed' | 'wars'>,
   city: City,
-): number => 100 + 3 * cityDefence(state, city);
+): number => 100 + CITY_HP_PER_DEFENCE * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
 export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';

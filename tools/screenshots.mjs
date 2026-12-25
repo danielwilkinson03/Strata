@@ -279,6 +279,21 @@ try {
         await close();
         continue;
       }
+      if (next === 'Send a governor') {
+        await page.locator('.next').tap();
+        await page
+          .getByRole('button', { name: /^(Appoint|Send to a city)$/ })
+          .first()
+          .tap();
+        await page
+          .locator('[data-governor]', { hasText: 'To which city?' })
+          .locator('.actions button')
+          .first()
+          .tap();
+        await page.waitForFunction(() => Object.keys(window.strataTest.view().you.plan.governors).length);
+        await close();
+        continue;
+      }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const now = await view();

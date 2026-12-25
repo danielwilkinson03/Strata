@@ -19,13 +19,16 @@ import {
   type PersonKind,
   type PlacePart,
   type PlaceRule,
+  type Post,
   PROJECT_IDS,
   type ProjectId,
   type Prowess,
   parseItem,
   type personGift,
+  type RoleId,
   type RulerId,
   resourceDef,
+  roleDef,
   SPECIALIST_IDS,
   SPECIALISTS,
   TREASURES,
@@ -69,6 +72,29 @@ const GAIN_NAMES: Partial<Record<keyof Gains, string>> = { xp: 'experience for n
 /** "+3 science, +1 happiness" */
 export const gainsText = (g: Partial<Gains>): string =>
   (Object.entries(g) as [keyof Gains, number][]).flatMap(([k, n]) => plus(n, GAIN_NAMES[k] ?? k)).join(', ');
+
+/** What a job does beyond its gains. */
+export function roleExtra(id: RoleId): string[] {
+  const { sends, fort } = roleDef(id);
+  return [
+    ...(sends?.food ? [`sends ${sends.food}% of its spare food`] : []),
+    ...(sends?.production ? ['sends all of its production'] : []),
+    ...(fort ? ['walls that shoot', `${plural(fort.soldiers, 'soldier')} without upkeep`] : []),
+  ];
+}
+/** What a governor does for their city, at one rank. */
+export const postText = (p: Post): string =>
+  [
+    gainsText(p.gains ?? {}),
+    ...bonus(p.percent, '%'),
+    ...(p.growth ? [`${p.growth}% faster growth`] : []),
+    ...Object.entries(p.making ?? {}).map(
+      ([k, n]) => `${k === 'building' ? 'buildings and districts' : `${k}s`} made ${n}% faster`,
+    ),
+    ...(p.vigilance ? [`foreign spies ${p.vigilance}% less likely to succeed`] : []),
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 /** One thing that makes a place good for a district. */
 export function placeText({ by, each, most }: PlaceRule, id: DistrictId): string {

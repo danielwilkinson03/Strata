@@ -369,7 +369,7 @@ try {
   await shot('59c-pilgrims');
   await close();
 
-  const home = before.cities.find((c) => c.own)!;
+  const home = before.cities.find((c) => c.own && !c.own.small)!;
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
   await page.locator('.card .gold').tap();

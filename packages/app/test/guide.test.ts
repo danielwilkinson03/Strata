@@ -10,6 +10,7 @@ import {
   createMatch,
   DISASTER_KINDS,
   DISASTERS,
+  DISTRICTS,
   ERAS,
   FAIRS,
   firstStep,
@@ -18,6 +19,7 @@ import {
   GLORY_IDS,
   type GloryId,
   GOVERNMENTS,
+  GOVERNORS,
   heirNotice,
   heirsOf,
   IMPROVEMENTS,
@@ -34,6 +36,7 @@ import {
   pathTo,
   REIGNS,
   RESOURCES,
+  ROLES,
   RULER_IDS,
   RULERS,
   runStep,
@@ -111,6 +114,9 @@ describe('the encyclopedia', () => {
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
+      district: DISTRICTS,
+      role: ROLES,
+      governor: GOVERNORS,
     };
     for (const [kind, table] of Object.entries(tables))
       for (const id of Object.keys(table)) expect([...book.keys()]).toContain(`${kind}:${id}`);
@@ -376,6 +382,28 @@ describe('small things', () => {
     ]);
     expect([at(10), at(9.98), at(1.1), at(0.05)]).toEqual(['10 min', '9:59', '1:06', '0:03']);
   });
+  it('never asks a small town, or a city about to become one, what to make', () => {
+    const s = newMatch();
+    const id = 'town';
+    for (const u of Object.values(s.units)) if (u.owner === 0) u.order = { do: 'fortify' };
+    s.players[0]!.research = 'mining';
+    s.cities[id] = {
+      ...{ id: id, name: 'Ostia', owner: 0, at: 500, size: 2, hp: 100, food: 0, culture: 0, claimed: 0 },
+      ...{ making: null, queue: [], plots: {}, stock: {}, buildings: [], wonders: [], people: [] },
+      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null },
+    };
+    s.players[0]!.known[500] = { city: { id: id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100 } };
+    const asked = () => undecided(viewFor(s, 0)).join(' ').includes('Ostia');
+    expect(asked()).toBe(true);
+    s.players[0]!.plan.roles[id] = { to: 'farming', gold: 0 };
+    expect(asked()).toBe(false);
+    s.players[0]!.plan.roles = {};
+    s.cities[id]!.small = { role: 'farming', from: 1 };
+    s.players[0]!.known[500] = {
+      city: { id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100, small: 'farming' },
+    };
+    expect(asked()).toBe(false);
+  });
   it('says what is still undecided before a turn ends early', () => {
     const s = newMatch();
     expect(undecided(viewFor(s, 0))).toHaveLength(2);
@@ -484,6 +512,12 @@ describe('small things', () => {
       { type: 'hire-over', unit: 'archer', at: 5 },
       { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
       { type: 'unpaid', what: 'raiders', gold: 9 },
+      { type: 'unpaid', what: 'city', city: 'Rome', gold: 90 },
+      { type: 'role', role: 'mining', ...place },
+      { type: 'role', role: null, ...place },
+      { type: 'role', role: null, free: true, ...place },
+      { type: 'governor', governor: 'judge', news: 'rank', rank: 1, ...place },
+      { type: 'governor', governor: 'poet', news: 'home' },
       { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },

@@ -55,6 +55,7 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       trade: null,
       route: null,
       followers: {},
+      small: null,
       ...(first ? { capital: true as const } : {}),
     };
     for (const t of disc(state.grid, u.at, 1)) {

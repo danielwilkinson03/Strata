@@ -51,6 +51,10 @@ export type Panel =
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */
   | { at: 'camp'; tile: number }
+  /** What a small town lives from, or would. */
+  | { at: 'role'; city: string }
+  /** Governors. With a city, one to send there. */
+  | { at: 'governors'; city?: string }
   /** Soldiers for rent, for one city. */
   | { at: 'hire'; city: string }
   /** Map views and marks. */

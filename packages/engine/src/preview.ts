@@ -7,7 +7,9 @@ import { ERAS } from './content/eras.ts';
 import { techDef } from './content/techs.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
 import { ledIn } from './generals.ts';
+import { officesIn, postOf } from './governors.ts';
 import { distance } from './hex.ts';
+import { CITY_HP_PER_DEFENCE } from './rules.ts';
 import {
   airDefencePower,
   airGuardPower,
@@ -82,7 +84,8 @@ const sceneOf = (view: View, u: ViewUnit, onFoot = false) => {
 
 /**
  * Least and most strength a city may have. Its owner's era is secret, so this allows for one more or less
- * than the player's own, and for at least the era of the soldiers seen guarding it.
+ * than the player's own, and for at least the era of the soldiers seen guarding it. A governor who defends it
+ * is secret too.
  */
 function cityPower(view: View, c: ViewCity): [number, number] {
   const guards = view.units.filter(
@@ -95,8 +98,16 @@ function cityPower(view: View, c: ViewCity): [number, number] {
   if (isTown(c.owner)) return [at(townEra(view)), at(townEra(view))];
   const shown = Math.max(0, ...guards.map((u) => eraOfUnit(u.type)));
   const low = Math.max(view.you.era - 1, shown);
-  return [at(low), at(Math.max(view.you.era + 1, low))];
+  return [at(low), at(Math.max(view.you.era + 1, low)) + hiddenDefence(view, c)];
 }
+/** The most that a governor nobody else knows of could add to a rival's city by now. */
+function hiddenDefence(view: View, c: ViewCity): number {
+  if (isTown(c.owner) || c.owner === view.seat || c.small || !officesIn(view.you.era + 1)) return 0;
+  return postOf('defender', view.turn, view.speed).gains?.defence ?? 0;
+}
+/** Health a target may have. A city that looks unharmed may have more than is shown, thanks to its governor. */
+const mostHealth = (view: View, { city, unit }: Preview['target']): number =>
+  city ? city.hp + (city.hp >= city.maxHp ? hiddenDefence(view, city) * CITY_HP_PER_DEFENCE : 0) : unit!.hp;
 const townEra = (view: View): number => calendarEra(view.turn, view.turnLimit) - 1;
 const eraOfUnit = (type: UnitTypeId): number => {
   const { tech } = UNITS[type];
@@ -145,7 +156,6 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   ];
   const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, most, 0), damageAt(strong, least, 1)];
   if (def.domain === 'air') taken[1] = airRisk(view, u, at, enemies ?? enemiesOf(view));
-  const hp = target.city?.hp ?? target.unit!.hp;
   const land = !!target.unit && UNITS[target.unit.type].domain === 'land';
   const shelter =
     land && view.tiles[at] && isWalled(view.tiles[at], target.unit!.owner)
@@ -157,7 +167,7 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
     target,
     dealt,
     taken,
-    wins: dealt[0] >= hp,
+    wins: dealt[0] >= mostHealth(view, target),
     captures: false,
     risky: taken[1] >= u.hp,
     flank,

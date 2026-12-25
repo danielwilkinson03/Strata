@@ -46,6 +46,15 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A district takes the tile's improvement and its farmland, and nobody works the tile. Enemies, raiders, pirates, disasters and nuclear weapons can wreck it. It then gives nothing until `turn/districts.ts` has repaired it. A captured city keeps its districts.
 - To add a district: add it to `content/districts.ts`, make its three models in `art/blender/sets/districts.py`, and choose what gives it in `bots/cities.ts` a value.
 
+## Small towns and governors
+- A small town is a city whose `City.small` holds its job and the first turn that job brings anything. It makes nothing, has no list, jobs for citizens, new districts or trade route, and grows by itself. It counts as half a city for unhappiness. Work already done on something is kept for when it becomes a full city.
+- `content/roles.ts` lists the jobs and `content/governors.ts` the governors, with all their numbers. `roles.ts` and `governors.ts` work out what they bring. The rules, the bots and the app ask the same functions.
+- A town sends food or production to the nearest full city of its country (`marketOf`), straight away and from any distance. The rest of its production is sold for gold. So `economy.ts` works out the small towns first.
+- The capital, a city with a wonder or a district, and one with more than 6 citizens or 3 buildings can't become a small town (`obstacles`). A country always keeps at least one full city: `keepSeat` turns one back if it lost all the others.
+- What a player chooses is a plan (`plan.roles`, `plan.governors`). It is hidden from everyone else and carried out by `turn/towns.ts` when the turn ends. Others who can see a town see its job, because it shows on the map, but never see governors.
+- A governor belongs to the country, not the city. If the city is lost, they come home with their experience. `served` counts turns in office, and rank follows from it.
+- To add a job: add it to `content/roles.ts`, give it an icon in `ROLE_ICONS` and a workplace in `scenery.ts`. To add a governor: add it to `content/governors.ts`. The bots weigh both by what they bring.
+
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
 - `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.

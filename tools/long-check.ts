@@ -131,7 +131,7 @@ class Server {
 /** Ann leaves what she can to lists, a goal, and units that work alone. */
 function delegate(view: View): Action[] {
   const goal = TECH_IDS.findLast((t) => !view.you.techs.includes(t));
-  const city = view.cities.find((c) => c.own && c.own.queue.length < 2);
+  const city = view.cities.find((c) => c.own && !c.own.small && c.own.queue.length < 2);
   const own = city?.own;
   const next = own?.options.find(
     ({ item }) => item.startsWith('building:') && item !== own.making && !own.queue.includes(item),

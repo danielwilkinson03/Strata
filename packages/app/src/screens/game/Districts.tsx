@@ -126,7 +126,7 @@ export function PlotCard({
       <div className="actions">
         <button type="button" className="gold" disabled={locked || at === undefined} onClick={confirm}>
           {start
-            ? `Build here, ${turnsLeft(itemCost(item, view.speed), own.stock[item] ?? 0, paceOf(own.yields.production, item, view.you.making))}`
+            ? `Build here, ${turnsLeft(itemCost(item, view.speed), own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}`
             : 'Put it here'}
         </button>
         <button type="button" onClick={onClose}>
