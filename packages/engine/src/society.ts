@@ -11,12 +11,14 @@ import { type Effects, sumEffects, type Totals } from './content/effects.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
+import type { RulerId } from './content/rulers.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { ABILITIES } from './content/strengths.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
-import type { City, GameState } from './types.ts';
+import { nextSuccession, type Reign, reignEffects } from './rulers.ts';
+import type { City, GameState, View } from './types.ts';
 
 /** What to do with a great person: settle in a city for good, or give everything at once. */
 export type PersonUse = { do: 'settle'; city: string } | { do: 'gift'; city: string | null };
@@ -52,6 +54,10 @@ export interface Society {
   guests: { id: PersonId; use: PersonUse | null }[];
   /** Personal goals reached, oldest first. */
   honours: Honour[];
+  /** Everyone who has led the country in this match. The last one does now. */
+  reigns: Reign[];
+  /** Who the player wants to follow. Nobody else is told. */
+  heir: RulerId | null;
   /** The age the country is in. */
   age: CountryAge;
 }
@@ -81,6 +87,8 @@ export const newSociety = (): Society => ({
   met: 0,
   guests: [],
   honours: [],
+  reigns: [],
+  heir: null,
   age: newAge(),
 });
 
@@ -91,6 +99,14 @@ const knows = (techs: readonly TechId[], t: TechId | undefined): boolean => !t |
 
 /** Turns before a new government's own strengths count. Policies keep working all the while. */
 export const settlingTurns = (speed: SpeedId): number => scaled(6, speed);
+
+/** Turns before a succession on which players are told that it is near. */
+export const heirNotice = (speed: SpeedId): number => scaled(5, speed);
+/** Whether a new ruler comes soon and the player has not chosen one. Until then it can wait. */
+export function heirNeeded(view: Pick<View, 'turn' | 'turnLimit' | 'speed' | 'you'>): boolean {
+  const next = nextSuccession(view.turn, view.turnLimit);
+  return next !== null && next - view.turn < heirNotice(view.speed) && !view.you.society.heir;
+}
 
 export const MOST_BELIEFS = 4;
 /** Culture for the next policy after learning this many, and faith for the next belief. */
@@ -108,7 +124,7 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 /** What decides how a country is run. */
 export interface Run {
   civ: CivId;
-  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'age'>;
+  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'age'>;
 }
 
 /** Everything at work in a country on this turn. */
@@ -124,6 +140,7 @@ export function effectsOf(
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
+    ...s.reigns.slice(-1).map(reignEffects),
     ...ageEffects(s.age),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
@@ -138,6 +155,7 @@ export function defenceOf({ society: s, civ }: Run, turn: number, allies: readon
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
+  for (const r of s.reigns.slice(-1)) sum += reignEffects(r).defence ?? 0;
   for (const e of ageEffects(s.age)) sum += e.defence ?? 0;
   return sum;
 }

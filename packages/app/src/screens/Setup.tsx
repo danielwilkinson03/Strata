@@ -7,6 +7,9 @@ import {
   DIFFICULTIES,
   DIFFICULTY_IDS,
   type Difficulty,
+  foundersOf,
+  RULERS,
+  type RulerId,
   SPEEDS,
   type SpeedId,
   VICTORIES,
@@ -19,6 +22,7 @@ import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
+import { RulerRow } from './game/Rulers.tsx';
 import { Strengths } from './Strengths.tsx';
 import { WorldPicker } from './WorldPicker.tsx';
 
@@ -44,6 +48,7 @@ export function Setup(props: {
   const [wins, setWins] = useState<VictoryId[]>(VICTORY_IDS);
   const [disasters, setDisasters] = useState(true);
   const [civ, setCiv] = useState<CivId | null>(null);
+  const [ruler, setRuler] = useState<RulerId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +56,7 @@ export function Setup(props: {
     setBusy(true);
     setError('');
     if (name.trim()) localStorage.setItem(NAME, name.trim());
-    const options = { name: name.trim() || 'Player', civ };
+    const options = { name: name.trim() || 'Player', civ, ruler };
     let reply: Reply =
       kind === 'join'
         ? await client.join(code, options)
@@ -155,7 +160,14 @@ export function Setup(props: {
           </button>
         </fieldset>
       )}
-      <Countries chosen={civ} onChoose={setCiv} />
+      <Countries
+        chosen={civ}
+        ruler={ruler}
+        onChoose={(c, r) => {
+          setCiv(c);
+          setRuler(r);
+        }}
+      />
       {error && (
         <p className="error" role="alert">
           {error}
@@ -176,15 +188,22 @@ export function Setup(props: {
 
 export function Countries(props: {
   chosen: CivId | null;
+  ruler: RulerId | null;
   taken?: CivId[];
-  onChoose: (civ: CivId | null) => void;
+  onChoose: (civ: CivId | null, ruler: RulerId | null) => void;
 }) {
   const { chosen, taken = [], onChoose } = props;
+  const ruler = props.ruler ?? (chosen && foundersOf(chosen)[0]!);
   return (
     <fieldset>
       <legend>Your country</legend>
       <div className="civs">
-        <button type="button" className="civ" aria-pressed={chosen === null} onClick={() => onChoose(null)}>
+        <button
+          type="button"
+          className="civ"
+          aria-pressed={chosen === null}
+          onClick={() => onChoose(null, null)}
+        >
           <strong>Surprise me</strong>
         </button>
         {CIV_IDS.map((c) => (
@@ -194,14 +213,27 @@ export function Countries(props: {
               className="civ"
               aria-pressed={chosen === c}
               disabled={taken.includes(c)}
-              onClick={() => onChoose(c)}
+              onClick={() => chosen !== c && onChoose(c, foundersOf(c)[0]!)}
             >
               <i style={{ background: CIVS[c].colours[0], borderColor: CIVS[c].colours[1] }} />
               <strong>{CIVS[c].name}</strong>
-              <span>{taken.includes(c) ? 'Taken' : CIVS[c].leader}</span>
+              <span>
+                {taken.includes(c)
+                  ? 'Taken'
+                  : foundersOf(c)
+                      .map((r) => RULERS[r].name)
+                      .join(' or ')}
+              </span>
             </button>
             {chosen === c && (
               <div className="chosen">
+                <h3>Who leads first?</h3>
+                {foundersOf(c).map((r) => (
+                  <RulerRow key={r} ruler={r} stage={0} pressed={ruler === r} onPick={() => onChoose(c, r)} />
+                ))}
+                <p className="note">
+                  A new ruler follows after each quarter of the match, and you choose who.
+                </p>
                 <h3>{CIVS[c].name}: strengths</h3>
                 <Strengths civ={c} />
               </div>

@@ -7,6 +7,7 @@ import {
   type CivId,
   DISASTERS,
   type Effects,
+  giftOf,
   type Item,
   type LandKind,
   PERKS,
@@ -14,8 +15,10 @@ import {
   type PersonKind,
   PROJECT_IDS,
   type ProjectId,
+  type Prowess,
   parseItem,
   type personGift,
+  type RulerId,
   resourceDef,
   SPECIALIST_IDS,
   SPECIALISTS,
@@ -116,19 +119,28 @@ export function effectText(e: Effects): string {
   return parts.join('. ');
 }
 
+const prowessText = (prowess: Prowess | undefined) => [
+  prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
+  prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
+  prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+];
+const sentences = (parts: readonly unknown[]): string => parts.filter(Boolean).join('. ');
+
 /** What a country's ability does. */
 export function abilityText(civ: CivId): string {
   const { effects, prowess, founding } = ABILITIES[civ];
-  return [
+  return sentences([
     effectText(effects),
-    prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
-    prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
-    prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+    ...prowessText(prowess),
     founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
     founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
-  ]
-    .filter(Boolean)
-    .join('. ');
+  ]);
+}
+
+/** What a ruler does in one quarter of the match. */
+export function reignText(ruler: RulerId, stage: number): string {
+  const { effects, prowess } = giftOf(ruler);
+  return sentences([effectText(effects[stage]!), ...prowessText(prowess?.[stage])]);
 }
 
 export const ownUnit = (civ: CivId): UnitTypeId => UNIT_IDS.find((u) => UNITS[u].civ === civ)!;

@@ -13,12 +13,15 @@ import {
   DEFAULT_WORLD,
   type Difficulty,
   deserialize,
+  foundersOf,
   type GameEvent,
   type GameState,
+  isRuler,
   NewerSave,
   nextStep,
   parseAction,
   type Rng,
+  type RulerId,
   runStep,
   SEATS,
   SPEEDS,
@@ -50,12 +53,14 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 8;
+const META_VERSION = 9;
 
 interface Seat {
   uid: string;
   name: string;
   civ: CivId | null;
+  /** Who leads the country first. Left out, it is the first of its two founders. */
+  ruler?: RulerId | null;
 }
 interface SavedSeat extends Seat {
   /** This player left a running match. A bot plays for them until they come back. */
@@ -107,8 +112,8 @@ function readMeta(json: string): Meta {
   if (saved.version > META_VERSION) throw new NewerSave(saved.version);
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
   // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
-  // neither match nights nor days away, before version 7 no natural disasters, and before version 8 nothing
-  // was noted about the end, which `noteEnd` makes up for.
+  // neither match nights nor days away, before version 7 no natural disasters, before version 8 nothing
+  // was noted about the end, which `noteEnd` makes up for, and before version 9 no choice of ruler.
   return {
     ...saved,
     version: META_VERSION,
@@ -118,7 +123,12 @@ function readMeta(json: string): Meta {
     disasters: saved.disasters ?? false,
     night: saved.night ?? null,
     end: saved.end ?? null,
-    seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false, holiday: s.holiday ?? null })),
+    seats: saved.seats.map((s) => ({
+      ...s,
+      away: s.away ?? false,
+      holiday: s.holiday ?? null,
+      ruler: s.ruler ?? null,
+    })),
   };
 }
 
@@ -147,7 +157,7 @@ export interface Lobby {
   disasters: boolean;
   host: boolean;
   you: number;
-  seats: { name: string; civ: CivId | null }[];
+  seats: { name: string; civ: CivId | null; ruler: RulerId | null }[];
   night: NightView | null;
 }
 export interface MatchUpdate {
@@ -212,6 +222,9 @@ export const cleanName = (name: unknown): string | null => {
 };
 export const isSpeed = (v: unknown): v is SpeedId => typeof v === 'string' && Object.hasOwn(SPEEDS, v);
 export const isCiv = (v: unknown): v is CivId => typeof v === 'string' && Object.hasOwn(CIVS, v);
+/** Whether a country can begin a match under this ruler. */
+export const canFound = (ruler: unknown, civ: CivId | null): ruler is RulerId =>
+  isRuler(ruler) && civ !== null && foundersOf(civ).includes(ruler);
 
 export class Room {
   private meta: Meta | null = null;
@@ -377,7 +390,7 @@ export class Room {
     if (player.civ && meta.seats.some((s, i) => i !== seat && s.civ === player.civ))
       return no('country-taken');
     this.change(() => {
-      if (seat >= 0) meta.seats[seat] = { ...meta.seats[seat]!, ...player };
+      if (seat >= 0) meta.seats[seat] = { ...meta.seats[seat]!, ruler: null, ...player };
       else meta.seats.push({ ...player, away: false, holiday: null });
     });
     return OK;
@@ -571,7 +584,7 @@ export class Room {
       const seats = meta.seats.map((s) => ({
         kind: 'human' as const,
         name: s.name,
-        ...(s.civ ? { civ: s.civ } : {}),
+        ...(s.civ ? { civ: s.civ, ruler: s.ruler ?? undefined } : {}),
       }));
       this.game = createMatch(
         {
@@ -779,7 +792,7 @@ export class Room {
         disasters: meta.disasters,
         host: seat === 0,
         you: seat,
-        seats: meta.seats.map(({ name, civ }) => ({ name, civ })),
+        seats: meta.seats.map(({ name, civ, ruler }) => ({ name, civ, ruler: ruler ?? null })),
         night: this.nightView(),
       };
     return {

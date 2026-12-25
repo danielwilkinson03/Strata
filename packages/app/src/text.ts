@@ -7,6 +7,7 @@ import {
   BUILDINGS,
   type BuildingId,
   buildingFor,
+  CIVS,
   type CivId,
   DISASTERS,
   type DisasterKind,
@@ -51,6 +52,7 @@ import {
   type ResourceId,
   ROADS,
   type RoadId,
+  RULERS,
   resourceDef,
   type SpeedId,
   stepAt,
@@ -161,7 +163,10 @@ export function gloryRule(id: GloryId, speed: SpeedId): string {
 export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): string {
   const { steps, many } = GLORIES[id];
   if (steps) return many!.replace('#', `${stepAt(id, Number(of), view.speed)}`);
-  const seat = (s: string) => view.players[Number(s)]!.name;
+  const seat = (s: string) => {
+    const p = view.players[Number(s)]!;
+    return p.kind === 'bot' ? landOf(p.civ) : p.name;
+  };
   switch (id) {
     case 'wonder':
       return `World wonder: ${WONDERS[of as keyof typeof WONDERS].name}`;
@@ -357,8 +362,21 @@ export interface News {
   /** What a reaction to it is filed under. Left out if no other real player heard the same. */
   topic?: string;
 }
+/** A country's name in a sentence. */
+export const landOf = (civ: CivId): string =>
+  /Empire|States/.test(CIVS[civ].name) ? `the ${CIVS[civ].name}` : CIVS[civ].name;
+
 export function newsFor(e: GameEvent, view: View): News | null {
-  const who = (owner: number) => ownerLook(view, owner).name;
+  const news = newsOf(e, view);
+  return news?.text.startsWith('the ') ? { ...news, text: capital(news.text) } : news;
+}
+function newsOf(e: GameEvent, view: View): News | null {
+  // Bots go by their country, because their ruler may have changed since it happened.
+  const who = (owner: number) => {
+    const p = view.players[owner];
+    return p?.kind === 'bot' ? landOf(p.civ) : ownerLook(view, owner).name;
+  };
+  const youOr = (owner: number) => (owner === view.seat ? 'you' : who(owner));
   const whose = (owner: number) => (owner === RAIDERS ? "the raiders'" : `${who(owner)}'s`);
   switch (e.type) {
     case 'founded':
@@ -495,7 +513,11 @@ export function newsFor(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     case 'trade-ended':
-      return { text: `The trade route from ${e.city} to ${e.to} has ended.`, tone: 'bad', at: e.at };
+      return {
+        text: `The trade route from ${e.city} to ${e.to} has ended.${e.full ? ' You had more routes than your country can keep now.' : ''}`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'wonder':
       return {
         text: `You ${e.first ? 'were the first to find' : 'found'} ${NATURAL_WONDERS[e.wonder].name}, worth ${e.science} science. ${NATURAL_WONDERS[e.wonder].story}`,
@@ -854,6 +876,18 @@ export function newsFor(e: GameEvent, view: View): News | null {
         tone: 'good',
       };
     }
+    case 'heirs':
+      return {
+        text: `Every country gets a new ruler when turn ${e.on} ends. Choose yours under Country, Strengths.`,
+        tone: 'plain',
+      };
+    case 'ruler': {
+      const gone = e.was ? `The reign of ${RULERS[e.was].name} is over. ` : '';
+      return {
+        text: `${gone}${RULERS[e.ruler].name} now leads ${e.seat === view.seat ? 'your country' : landOf(view.players[e.seat]!.civ)}.`,
+        tone: e.seat === view.seat ? 'good' : 'plain',
+      };
+    }
     case 'aim-offer':
       return { text: 'Your people suggest new goals. Choose one under Country, Goals.', tone: 'plain' };
     case 'aim-reached':
@@ -895,9 +929,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       const mine = e.against === view.seat;
       const by = mine ? 'You' : who(e.against);
       const did =
-        e.why === 'nuke'
-          ? 'used a nuclear weapon'
-          : `took ${e.city}, the capital of ${nameOf(view, e.victim!)}`;
+        e.why === 'nuke' ? 'used a nuclear weapon' : `took ${e.city}, the capital of ${youOr(e.victim!)}`;
       return {
         text: `${by} ${did}. Others can join forces against ${mine ? 'you' : 'them'} until turn ${e.until} ends.${mine ? '' : ' Open Rivals, then Council.'}`,
         tone: mine ? 'bad' : 'plain',
@@ -906,12 +938,12 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'joined': {
       const me = e.seat === view.seat;
       return {
-        text: `${me ? 'You' : who(e.seat)} ${e.on ? 'signed up to join' : 'will not join'} forces against ${nameOf(view, e.against)}${e.on ? '' : ' after all'}.`,
+        text: `${me ? 'You' : who(e.seat)} ${e.on ? 'signed up to join' : 'will not join'} forces against ${youOr(e.against)}${e.on ? '' : ' after all'}.`,
         tone: e.against === view.seat ? (e.on ? 'bad' : 'good') : 'plain',
       };
     }
     case 'coalition': {
-      const on = nameOf(view, e.against);
+      const on = youOr(e.against);
       const mine = e.against === view.seat;
       const text = {
         formed: `A coalition ${e.mine ? 'you belong to ' : ''}went to war with ${on}.`,

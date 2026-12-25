@@ -38,6 +38,7 @@ import { Standing } from './game/Standing.tsx';
 import {
   ageNeeds,
   aimNeeds,
+  heirNeeds,
   needsOrders,
   type Panel,
   type Place,
@@ -311,6 +312,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     only(talks.panel);
   };
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
+  const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
@@ -324,6 +326,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           focus({ city: idleCity.id }, idleCity.at);
           only({ at: 'production', city: idleCity.id });
+        },
+      };
+    // Before anything that may be left waiting, because this has a last turn.
+    if (heirs)
+      return {
+        text: 'Choose a successor',
+        go: () => {
+          seen('heir');
+          only({ at: 'country', tab: 'strengths' });
         },
       };
     if (age)
@@ -748,7 +759,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           </div>
         )}
         <nav className="dock" aria-label="Match">
-          {dock('country', 'Country', { at: 'country' }, (aimNeeds(view) || ageNeeds(view)) && !locked)}
+          {dock(
+            'country',
+            'Country',
+            { at: 'country' },
+            (aimNeeds(view) || heirNeeds(view) || ageNeeds(view)) && !locked,
+          )}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
           {dock('more', 'More', { at: 'more' })}

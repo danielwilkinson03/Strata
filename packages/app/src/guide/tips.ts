@@ -4,6 +4,7 @@ import {
   CIVS,
   DISASTERS,
   digsTrenches,
+  heirNeeded,
   heldTiles,
   hostile,
   knowsPact,
@@ -355,6 +356,13 @@ export const TIPS: readonly Tip[] = [
     hint: 'research',
     when: (m) => m.view.turn > 12,
     done: (m) => m.view.you.goal !== null,
+  },
+  {
+    id: 'heir',
+    text: 'Your country will soon get a new ruler. Open Country, then Strengths, to choose between two. Each brings something else, so think about what comes next.',
+    hint: 'country',
+    when: (m) => heirNeeded(m.view),
+    done: (m) => !!m.view.you.society.heir,
   },
   {
     id: 'aim',

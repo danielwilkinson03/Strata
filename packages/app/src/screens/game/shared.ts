@@ -1,5 +1,6 @@
 import {
   type Action,
+  heirNeeded,
   type LawId,
   parseVow,
   type View,
@@ -89,6 +90,9 @@ export const isIdle = (s: ViewSpy): boolean => !s.city && !s.next && !s.held;
 /** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
 export const aimNeeds = (view: View): boolean =>
   view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
+/** Whether it is time to choose the next ruler. */
+export const heirNeeds = (view: View): boolean =>
+  heirNeeded(view) && !view.ending && view.players[view.seat]!.alive;
 /** Whether this age still has a focus to choose. */
 export const ageNeeds = (view: View): boolean => {
   const { options, open, picks } = view.you.ages;

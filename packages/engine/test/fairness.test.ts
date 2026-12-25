@@ -88,7 +88,14 @@ describe('hidden information', () => {
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
       if (p.seat !== 0)
-        Object.assign(p.society, { culture: 9999, faith: 9999, next: 'republic', goal: 'coinage', met: 9 });
+        Object.assign(p.society, {
+          culture: 9999,
+          faith: 9999,
+          next: 'republic',
+          goal: 'coinage',
+          met: 9,
+          heir: 'solon',
+        });
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
     s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
@@ -165,7 +172,7 @@ describe('hidden information', () => {
               ].includes(k),
           )
           .sort(),
-      ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
+      ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'reign', 'seat']);
   });
 
   it('hides resources until the technology that reveals them is known', () => {

@@ -3,6 +3,7 @@ import {
   type CivId,
   type Difficulty,
   NewerSave,
+  type RulerId,
   type SpeedId,
   secureRng,
   type VictoryId,
@@ -200,16 +201,19 @@ export class MatchObject extends DurableObject<Env> {
     uid: string,
     name: string,
     civ: CivId | null,
+    ruler: RulerId | null,
     speed: SpeedId,
     world: World,
     bots: Difficulty,
     wins: VictoryId[],
     disasters: boolean,
   ): Promise<Reply> {
-    return this.run(uid, () => this.room.create(id, { uid, name, civ }, speed, world, bots, wins, disasters));
+    return this.run(uid, () =>
+      this.room.create(id, { uid, name, civ, ruler }, speed, world, bots, wins, disasters),
+    );
   }
-  async join(uid: string, name: string, civ: CivId | null): Promise<Reply> {
-    return this.run(uid, () => this.room.join({ uid, name, civ }));
+  async join(uid: string, name: string, civ: CivId | null, ruler: RulerId | null): Promise<Reply> {
+    return this.run(uid, () => this.room.join({ uid, name, civ, ruler }));
   }
   async start(uid: string): Promise<Reply> {
     const waiting = !this.room.people();

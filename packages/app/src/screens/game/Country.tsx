@@ -6,7 +6,8 @@ import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
 import { Goals } from './Goals.tsx';
-import { ageNeeds, aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
+import { Rulers } from './Rulers.tsx';
+import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -76,7 +77,7 @@ export function Country({
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
               ['age', ageNeeds(view) ? 'Age !' : 'Age'],
-              ['strengths', 'Strengths'],
+              ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
               ['score', 'Score'],
             ]}
           />
@@ -116,7 +117,11 @@ export function Country({
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
       {tab === 'strengths' && (
-        <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        <>
+          <Rulers {...{ view, locked, send }} open={place.open} />
+          <h4>Your country</h4>
+          <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
       {tab === 'age' && <Ages {...{ view, locked, send }} />}

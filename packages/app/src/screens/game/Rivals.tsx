@@ -1,6 +1,7 @@
-import { ageDef, CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
+import { reignText } from '../../guide/effects.ts';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -115,7 +116,7 @@ function Countries({
                 <strong>{p.name}</strong>
                 <span>
                   {civ.name}
-                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[RULERS[p.reign!.ruler].manner].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>
@@ -136,6 +137,11 @@ function Countries({
             )}
             {p.trust !== undefined && p.alive && (
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
+            )}
+            {p.reign && p.alive && (
+              <p className="note">
+                {`${RULERS[p.reign.ruler].name} rules. ${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
+              </p>
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {p.age && p.age !== 'steady' && p.alive && (

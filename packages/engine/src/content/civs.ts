@@ -1,14 +1,11 @@
 export interface CivDef {
   name: string;
   people: string;
-  leader: string;
-  /** Who the leader was. States only what `sources` say. */
-  story: string;
   /** Territory and unit colours: main, then accent. Five countries share a map, so no two mains look alike. */
   colours: readonly [string, string];
   /** The capital comes first. */
   cities: readonly string[];
-  /** Where the story, the leader and the city names come from. */
+  /** Where the city names come from. Rulers are in rulers.ts. */
   sources: readonly string[];
 }
 
@@ -16,9 +13,6 @@ const DEFS = {
   egypt: {
     name: 'Egypt',
     people: 'Egyptians',
-    leader: 'Hatshepsut',
-    story:
-      'Hatshepsut ruled Egypt as pharaoh from about 1479 to 1458 BC. She sent an expedition to the Land of Punt that came home with 31 live myrrh trees.',
     colours: ['#d9a520', '#2b2140'],
     cities: [
       'Thebes',
@@ -40,9 +34,6 @@ const DEFS = {
   rome: {
     name: 'Rome',
     people: 'Romans',
-    leader: 'Augustus',
-    story:
-      'Augustus became the first Roman emperor in 27 BC. His reign began the long Pax Romana and gave Rome a standing army, police and a fire service.',
     colours: ['#a3263a', '#f4e3b2'],
     cities: [
       'Rome',
@@ -61,9 +52,6 @@ const DEFS = {
   mali: {
     name: 'Mali',
     people: 'Malians',
-    leader: 'Mansa Musa',
-    story:
-      'Mansa Musa ruled the Mali Empire from about 1312 to 1337 and made a famous pilgrimage to Mecca in 1324. Historians still argue over where his capital stood; Niani is one candidate.',
     colours: ['#349964', '#04170c'],
     cities: [
       'Niani',
@@ -82,9 +70,6 @@ const DEFS = {
   japan: {
     name: 'Japan',
     people: 'Japanese',
-    leader: 'Tokugawa Ieyasu',
-    story:
-      'Ieyasu seized power after the Battle of Sekigahara in 1600 and became shogun in 1603. The shogunate he founded lasted until 1868.',
     colours: ['#e8e4dc', '#a82315'],
     cities: [
       'Edo',
@@ -103,9 +88,6 @@ const DEFS = {
   inca: {
     name: 'Inca',
     people: 'Inca',
-    leader: 'Pachacuti',
-    story:
-      'Pachacuti defended Cusco against the Chankas, took the throne in the 15th century and rebuilt the city. His conquests began an empire that spread across western South America.',
     colours: ['#e2711d', '#3b1f0b'],
     cities: [
       'Cusco',
@@ -124,9 +106,6 @@ const DEFS = {
   england: {
     name: 'England',
     people: 'English',
-    leader: 'Elizabeth I',
-    story:
-      'Elizabeth reigned from 1558 to 1603. She never married, settled the Church of England under the crown and saw off the Spanish Armada in 1588.',
     colours: ['#d9608c', '#35081b'],
     cities: [
       'London',
@@ -144,9 +123,6 @@ const DEFS = {
   persia: {
     name: 'Persia',
     people: 'Persians',
-    leader: 'Cyrus the Great',
-    story:
-      'Cyrus founded the Achaemenid Empire in 550 BC and took Sardis and Babylon. He governed through provinces called satrapies and freed the Jews held captive in Babylon.',
     colours: ['#6c4ab6', '#f0d9ff'],
     cities: ['Pasargadae', 'Persepolis', 'Susa', 'Ecbatana', 'Sardis', 'Babylon', 'Anshan', 'Opis', 'Sippar'],
     sources: [
@@ -157,9 +133,6 @@ const DEFS = {
   maurya: {
     name: 'Maurya India',
     people: 'Mauryans',
-    leader: 'Ashoka',
-    story:
-      'Ashoka came to the throne in about 268 BC. After a brutal war in Kalinga his edicts spoke of remorse, and he gave himself to dhamma, the path of right living.',
     colours: ['#1f9aa8', '#04252a'],
     cities: [
       'Pataliputra',
@@ -177,9 +150,6 @@ const DEFS = {
   greece: {
     name: 'Greece',
     people: 'Greeks',
-    leader: 'Pericles',
-    story:
-      'Pericles led Athens from about 461 to 429 BC. He began the building of the Parthenon and turned the Delian League into an Athenian empire.',
     colours: ['#7cc4f0', '#123a6b'],
     cities: [
       'Athens',
@@ -198,9 +168,6 @@ const DEFS = {
   china: {
     name: 'China',
     people: 'Chinese',
-    leader: 'Taizong of Tang',
-    story:
-      'Taizong helped his father found the Tang dynasty and reigned from 626 to 649. He widened the examinations for choosing officials, and later emperors were measured against him.',
     colours: ['#f2e14c', '#a61c1c'],
     cities: [
       "Chang'an",
@@ -221,9 +188,6 @@ const DEFS = {
   ethiopia: {
     name: 'Ethiopia',
     people: 'Ethiopians',
-    leader: 'Menelik II',
-    story:
-      "Menelik became emperor in 1889. In 1896 his army defeated Italy at Adwa and secured Ethiopia's independence.",
     colours: ['#1f4d2e', '#f7d038'],
     cities: [
       'Addis Ababa',
@@ -242,9 +206,6 @@ const DEFS = {
   ottomans: {
     name: 'Ottoman Empire',
     people: 'Ottomans',
-    leader: 'Suleiman the Magnificent',
-    story:
-      'Suleiman reigned from 1520 to 1566, longer than any other Ottoman sultan. He took Belgrade, Rhodes and Baghdad, gave the empire a single code of law and backed the architect Mimar Sinan.',
     colours: ['#f29a86', '#5a1020'],
     cities: [
       'Constantinople',
@@ -263,9 +224,6 @@ const DEFS = {
   france: {
     name: 'France',
     people: 'French',
-    leader: 'Louis XIV',
-    story:
-      'Louis became king in 1643 and reigned for 72 years. He ruled from Versailles, founded the French Academy of Sciences and had the Canal du Midi dug across the south.',
     colours: ['#1467d6', '#ffffff'],
     cities: [
       'Paris',
@@ -288,9 +246,6 @@ const DEFS = {
   khmer: {
     name: 'Khmer Empire',
     people: 'Khmer',
-    leader: 'Jayavarman VII',
-    story:
-      'Jayavarman came to power in 1181 and won Angkor back from the Cham. He built Angkor Thom, the Bayon and 102 hospitals.',
     colours: ['#7a4a24', '#ffd9a0'],
     cities: [
       'Yasodharapura',
@@ -307,9 +262,6 @@ const DEFS = {
   maya: {
     name: 'Maya',
     people: 'Maya',
-    leader: "K'inich Janaab Pakal",
-    story:
-      'Pakal became ruler of Palenque in 615, aged 12, and reigned for 68 years. His carved tomb lay hidden inside the Temple of the Inscriptions until 1952.',
     colours: ['#7fe0b8', '#0f4d43'],
     cities: [
       'Palenque',
@@ -331,9 +283,6 @@ const DEFS = {
   aztec: {
     name: 'Aztec Empire',
     people: 'Aztecs',
-    leader: 'Moctezuma I',
-    story:
-      'Moctezuma ruled from 1440 to 1468 and pushed the empire towards the Gulf of Mexico and into Oaxaca. Under his laws every neighbourhood had a school.',
     colours: ['#9ccc3c', '#4a1f0c'],
     cities: [
       'Tenochtitlan',
@@ -352,9 +301,6 @@ const DEFS = {
   korea: {
     name: 'Korea',
     people: 'Koreans',
-    leader: 'Sejong the Great',
-    story:
-      'Sejong reigned from 1418 to 1450 and is credited with creating Hangul, the Korean alphabet. He also revived the Hall of Worthies, a government research body, and cut the land tax.',
     colours: ['#b79be8', '#2a2250'],
     cities: [
       'Hanyang',
@@ -377,9 +323,6 @@ const DEFS = {
   russia: {
     name: 'Russia',
     people: 'Russians',
-    leader: 'Catherine the Great',
-    story:
-      'Catherine overthrew her husband in 1762 and reigned until 1796. She founded new cities in the south, began the Hermitage collection and was inoculated against smallpox to promote it.',
     colours: ['#9a9fa8', '#4a0810'],
     cities: [
       'Saint Petersburg',
@@ -401,9 +344,6 @@ const DEFS = {
   brazil: {
     name: 'Brazil',
     people: 'Brazilians',
-    leader: 'Pedro II',
-    story:
-      'Pedro was emperor of Brazil from 1831 to 1889 and a supporter of science and schools. Slavery was abolished in 1888, near the end of his reign.',
     colours: ['#677411', '#f7ffd8'],
     cities: [
       'Rio de Janeiro',
@@ -425,9 +365,6 @@ const DEFS = {
   america: {
     name: 'United States',
     people: 'Americans',
-    leader: 'Abraham Lincoln',
-    story:
-      'Lincoln was president from 1861 until his murder in 1865. He led the country through civil war, issued the Emancipation Proclamation and promoted the amendment that abolished slavery.',
     colours: ['#1d2a5c', '#f5f5f5'],
     cities: [
       'Washington',

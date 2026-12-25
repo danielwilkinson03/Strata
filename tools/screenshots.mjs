@@ -57,6 +57,10 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByText('Who leads first?').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /^Ramesses II/ }).tap();
+  await shot('02d-rulers');
+  await page.getByRole('button', { name: /^Hatshepsut/ }).tap();
   await page.getByText('Egypt: strengths').scrollIntoViewIfNeeded();
   await page.getByText('instead of the Granary').scrollIntoViewIfNeeded();
   await shot('02c-country');
@@ -133,6 +137,7 @@ try {
   let wonders = 0;
   let policies = 0;
   let goals = 0;
+  let rulers = 0;
   let focuses = 0;
   const ages = new Set();
   const close = () => button('Close').last().tap();
@@ -185,6 +190,14 @@ try {
         await page.locator('.sheet button.row').first().tap();
         await page.waitForFunction(() => window.strataTest.view().you.feats.aim);
         if (goals === 1) await shot('51-goal-chosen');
+        await close();
+        continue;
+      }
+      if (next === 'Choose a successor') {
+        await page.locator('.next').tap();
+        if (!rulers++) await shot('59-successors');
+        await page.locator('.sheet button.ruler').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.society.heir);
         await close();
         continue;
       }
@@ -377,7 +390,7 @@ try {
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
   await shot('14-units');
-  await page.getByRole('tab', { name: 'Strengths' }).tap();
+  await page.getByRole('tab', { name: /^Strengths/ }).tap();
   await shot('14a-strengths');
   await button('About Monument Builders').tap();
   await shot('14b-country-page');
