@@ -1,4 +1,5 @@
 import type { CivId } from './civs.ts';
+import type { FuelId } from './climate.ts';
 import type { DisasterKind } from './disasters.ts';
 import { wiki } from './effects.ts';
 import type { SpecialistId } from './specialists.ts';
@@ -39,6 +40,18 @@ export interface BuildingDef {
   river?: true;
   /** Disasters that spare the city and its land. */
   guards?: DisasterKind;
+  /** Power it needs. Without any it gives half: see `UNPOWERED`. */
+  uses?: number;
+  /** Power it makes for the whole country. */
+  power?: number;
+  /** What it burns for that. It stands idle while the country has none. Power without a fuel here is clean. */
+  fuel?: FuelId;
+  /** Carbon it takes out of the air each turn. */
+  captures?: number;
+  /** Keeps the sea off the city's land. */
+  seawall?: true;
+  /** Only in matches with climate change. */
+  climate?: true;
 }
 
 const DEFS = {
@@ -324,6 +337,7 @@ const DEFS = {
     percent: { production: 20 },
     needs: 'workshop',
     slots: { engineer: 1 },
+    uses: 3,
   },
   'vaccination-clinic': {
     name: 'Vaccination Clinic',
@@ -349,12 +363,55 @@ const DEFS = {
     yields: { gold: 3, culture: 4 },
   },
   'power-station': {
-    name: 'Power Station',
+    name: 'Coal Power Station',
     cost: 440,
     tech: 'electricity',
     upkeep: 3,
     percent: { production: 15 },
     needs: 'factory',
+    power: 6,
+    fuel: 'coal',
+    story:
+      'The world’s first coal-fired power station for public use began work at Holborn Viaduct in London on 12 January 1882. At first it lit 968 lamps.',
+    sources: wiki('Holborn_Viaduct_power_station'),
+  },
+  'hydro-dam': {
+    name: 'Hydroelectric Dam',
+    cost: 620,
+    tech: 'electricity',
+    upkeep: 2,
+    yields: { food: 3 },
+    river: true,
+    power: 4,
+    climate: true,
+    story:
+      'The first hydroelectric scheme in the world lit a single lamp in the art gallery of William Armstrong at Cragside, England, in 1878. The Three Gorges Dam in China can make 22.5 gigawatts.',
+    sources: wiki('Hydroelectricity'),
+  },
+  'oil-power-station': {
+    name: 'Oil Power Station',
+    cost: 460,
+    tech: 'combustion',
+    upkeep: 3,
+    yields: { production: 3 },
+    power: 7,
+    fuel: 'oil',
+    climate: true,
+    story:
+      'Oil cost about 3 dollars a barrel until producers held it back in 1973. By 1974 it was nearly 12. France answered with a plan that put huge sums into nuclear energy.',
+    sources: wiki('1973_oil_crisis'),
+  },
+  'sea-walls': {
+    name: 'Sea Walls',
+    cost: 420,
+    tech: 'mass-production',
+    upkeep: 2,
+    yields: { gold: 2 },
+    seawall: true,
+    climate: true,
+    story:
+      'After the North Sea flood of 1953 the Dutch began the Delta Works: dams, sluices, dykes and storm surge barriers that shorten their coast. They were declared finished in 1997.',
+    sources: wiki('Delta_Works'),
   },
   'telegraph-office': {
     name: 'Telegraph Office',
@@ -370,6 +427,7 @@ const DEFS = {
     upkeep: 3,
     yields: { production: 8 },
     needs: 'foundry',
+    uses: 3,
   },
   sewers: {
     name: 'Sewers',
@@ -442,6 +500,19 @@ const DEFS = {
     yields: { production: 5 },
     percent: { production: 20 },
     needs: 'factory',
+    power: 8,
+  },
+  'wind-farm': {
+    name: 'Wind Farm',
+    cost: 700,
+    tech: 'computers',
+    upkeep: 1,
+    yields: { gold: 4 },
+    power: 5,
+    climate: true,
+    story:
+      'The first wind farm in the world was set up in December 1980 on Crotched Mountain in New Hampshire. It had 20 turbines of 30 kilowatts each.',
+    sources: wiki('Wind_farm'),
   },
   'rocket-range': {
     name: 'Rocket Test Range',
@@ -460,6 +531,7 @@ const DEFS = {
     percent: { science: 20 },
     needs: 'public-school',
     slots: { scholar: 1 },
+    uses: 2,
   },
   'computer-centre': {
     name: 'Computer Centre',
@@ -467,6 +539,7 @@ const DEFS = {
     tech: 'computers',
     upkeep: 4,
     yields: { production: 6, science: 8 },
+    uses: 2,
   },
   'air-cargo-hub': {
     name: 'Air Cargo Hub',
@@ -510,6 +583,7 @@ const DEFS = {
     upkeep: 4,
     yields: { production: 12, gold: 8 },
     slots: { engineer: 1 },
+    uses: 4,
   },
   'data-centre': {
     name: 'Data Centre',
@@ -517,6 +591,7 @@ const DEFS = {
     tech: 'internet',
     upkeep: 4,
     yields: { science: 14, gold: 8 },
+    uses: 5,
   },
   'mobile-network': {
     name: 'Mobile Network',
@@ -532,6 +607,7 @@ const DEFS = {
     tech: 'lithium-batteries',
     upkeep: 4,
     yields: { production: 14 },
+    uses: 4,
   },
   'solar-farm': {
     name: 'Solar Farm',
@@ -540,6 +616,7 @@ const DEFS = {
     upkeep: 2,
     yields: { gold: 6 },
     percent: { production: 15 },
+    power: 6,
   },
   'logistics-hub': {
     name: 'Logistics Hub',
@@ -565,6 +642,7 @@ const DEFS = {
     yields: { science: 12 },
     percent: { science: 20 },
     needs: 'data-centre',
+    uses: 5,
   },
   spaceport: {
     name: 'Spaceport',
@@ -580,6 +658,7 @@ const DEFS = {
     upkeep: 4,
     percent: { production: 30 },
     needs: 'factory',
+    power: 12,
   },
   'robot-factory': {
     name: 'Robot Factory',
@@ -588,6 +667,7 @@ const DEFS = {
     upkeep: 4,
     yields: { production: 25 },
     needs: 'factory',
+    uses: 6,
   },
   'quantum-lab': {
     name: 'Quantum Laboratory',
@@ -596,6 +676,7 @@ const DEFS = {
     upkeep: 4,
     yields: { science: 30 },
     needs: 'research-lab',
+    uses: 4,
   },
   'carbon-capture-plant': {
     name: 'Carbon Capture Plant',
@@ -604,6 +685,8 @@ const DEFS = {
     upkeep: 4,
     yields: { food: 10 },
     happiness: 2,
+    uses: 3,
+    captures: 8,
   },
   'neural-clinic': {
     name: 'Neural Clinic',
@@ -619,6 +702,7 @@ const DEFS = {
     tech: 'orbital-solar',
     upkeep: 4,
     yields: { production: 20, gold: 10 },
+    power: 10,
   },
   'asteroid-refinery': {
     name: 'Asteroid Refinery',

@@ -7,6 +7,7 @@ import { colOf, disc, distance, type Grid, neighbours, rowOf } from './hex.ts';
 import { type Rng, shuffle } from './rng.ts';
 import { tileYields } from './rules.ts';
 import type { Tile } from './types.ts';
+import { settleHomes, tillHomes, widenHomes } from './world/homes.ts';
 import { addResources } from './world/resources.ts';
 import { carveRivers } from './world/rivers.ts';
 
@@ -272,8 +273,46 @@ function pickStarts(
   return best;
 }
 
-/** Tries several worlds and keeps the one whose starting places are the most even. */
-export function generateMap(world: World, rng: Rng, players: number): { tiles: Tile[]; starts: number[] } {
+/**
+ * Earth with every country at home. The land lies where it does, so only chance in what grows on it is left to
+ * choose from: the most even of a few tries.
+ */
+function generateHomes(
+  world: World,
+  rng: Rng,
+  homes: readonly number[],
+): { tiles: Tile[]; starts: number[] } {
+  const g = MAP_SIZES[world.size].grid;
+  let best: { tiles: Tile[]; starts: number[]; fair: number } | null = null;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const { tiles, height } = terrainMap(g, 'earth', rng);
+    widenHomes(g, tiles, height, homes);
+    const starts = settleHomes(g, tiles, homes);
+    if (starts) {
+      carveRivers(g, tiles, height, rng);
+      tillHomes(g, tiles, starts);
+      placeWonders(g, tiles, rng, starts, world);
+      addResources(g, tiles, rng, starts);
+      const fair = evenness(starts.map((s) => startValue(g, tiles, s)));
+      if (!best || fair > best.fair) best = { tiles, starts, fair };
+    }
+    if (best && attempt >= 5) break;
+  }
+  if (!best) throw new Error('Could not find room for every country at home');
+  return best;
+}
+
+/**
+ * Tries several worlds and keeps the one whose starting places are the most even. With `homes`, the real
+ * home tile of each seat's country, everyone starts there instead.
+ */
+export function generateMap(
+  world: World,
+  rng: Rng,
+  players: number,
+  homes?: readonly number[],
+): { tiles: Tile[]; starts: number[] } {
+  if (homes) return generateHomes(world, rng, homes);
   const g = MAP_SIZES[world.size].grid;
   let best: { tiles: Tile[]; starts: number[]; fair: number } | null = null;
   for (let attempt = 0; attempt < 40; attempt++) {

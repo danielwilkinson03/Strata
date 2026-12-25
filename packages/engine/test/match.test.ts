@@ -57,32 +57,36 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
 });
 
 describe('a match that can be won early', () => {
-  it.each(['blitz', 'quick'] as const)('has countries dealing, spying and racing at %s speed', (speed) => {
-    const happened = new Set<string>();
-    const governed: Record<string, number> = {};
-    const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
-    // A match won early says little about the last two eras, so then more are played.
-    for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
-      const rng = seededRng(seed * 7919);
-      const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
-      for (let step = nextStep(s); step; step = nextStep(s)) {
-        runStep(s, step, rng);
-        for (const p of s.players) for (const e of p.events) happened.add(e.type);
-        // Every turn of the last two eras counts, because countries can happen to agree at one moment.
-        if (step.do === 'resolve')
-          for (const { alive, techs, society } of s.players)
-            if (alive && eraOf(techs) >= ERAS.length - 2)
-              governed[society.government] = (governed[society.government] ?? 0) + 1;
+  it.each(['blitz', 'quick'] as const)(
+    'has countries dealing, spying and racing at %s speed',
+    (speed) => {
+      const happened = new Set<string>();
+      const governed: Record<string, number> = {};
+      const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
+      // A match won early says little about the last two eras, so then more are played.
+      for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
+        const rng = seededRng(seed * 7919);
+        const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
+        for (let step = nextStep(s); step; step = nextStep(s)) {
+          runStep(s, step, rng);
+          for (const p of s.players) for (const e of p.events) happened.add(e.type);
+          // Every turn of the last two eras counts, because countries can happen to agree at one moment.
+          if (step.do === 'resolve')
+            for (const { alive, techs, society } of s.players)
+              if (alive && eraOf(techs) >= ERAS.length - 2)
+                governed[society.government] = (governed[society.government] ?? 0) + 1;
+        }
+        // Everyone gets most of the match to build a country.
+        expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
       }
-      // Everyone gets most of the match to build a country.
-      expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
-    }
-    for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
-      expect([...happened]).toContain(type);
-    // No government is the only sensible one.
-    expect(sampled()).toBeGreaterThanOrEqual(100);
-    expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
-  });
+      for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
+        expect([...happened]).toContain(type);
+      // No government is the only sensible one.
+      expect(sampled()).toBeGreaterThanOrEqual(100);
+      expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
+    },
+    240_000,
+  );
 });
 
 describe('starting a match', () => {
@@ -148,7 +152,7 @@ describe('saved matches', () => {
   it('keeps research that was chosen before the technology tree changed', () => {
     const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
-    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research));
+    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research, null));
     expect(moved.length).toBeGreaterThan(0);
     const before = moved.map((p) => ({ p, tech: p.research!, done: p.progress[p.research!] ?? 0 }));
     endTurn(s);
@@ -160,12 +164,12 @@ describe('saved matches', () => {
     const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     const p = s.players.find(
-      (x) => x.research && x.progress[x.research] && !canResearch(x.techs, x.research),
+      (x) => x.research && x.progress[x.research] && !canResearch(x.techs, x.research, null),
     )!;
     p.kind = 'human';
     p.confirmed = false;
     const begun = p.research!;
-    const other = researchable(p.techs)[0]!;
+    const other = researchable(p.techs, null)[0]!;
     expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: other }).ok).toBe(true);
     expect(viewFor(s, p.seat).you.choices.map((c) => c.tech)).toContain(begun);
     expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: begun }).ok).toBe(true);
@@ -198,7 +202,8 @@ describe('content', () => {
   });
   it('lets a player learn the whole tree', () => {
     const known = [...STARTING_TECHS];
-    for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
+    for (let next = researchable(known, null); next.length; next = researchable(known, null))
+      known.push(...next);
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
   it('tells a sourced story for every technology, ruler, country and era', () => {

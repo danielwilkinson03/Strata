@@ -25,7 +25,7 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
 /** The parts of the country screen. */
-export type CountryTab = 'cities' | 'units' | 'strengths' | 'goals' | 'age' | 'score';
+export type CountryTab = 'cities' | 'units' | 'companies' | 'strengths' | 'goals' | 'age' | 'score';
 
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
@@ -54,6 +54,8 @@ export type Panel =
   | { at: 'crises' }
   /** A crisis that was announced or is over, over the whole screen. */
   | { at: 'crisis' }
+  /** Power, carbon and the sea. */
+  | { at: 'climate' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */

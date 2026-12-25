@@ -1,4 +1,4 @@
-import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, TOWNS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, POWER_NAMES, RULERS, TOWNS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { effectText, reignText } from '../../guide/effects.ts';
@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
 import { Camps } from './Camps.tsx';
+import { companyLine } from './Companies.tsx';
 import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
@@ -155,6 +156,7 @@ function Countries({
                 </div>
               </div>
             )}
+            {p.power && p.alive && <p className="note">{POWER_NAMES[p.power.level]} in this era</p>}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {p.leads && p.alive && !you && (
               <p className="note" data-tone={p.friend === view.seat ? 'good' : undefined}>
@@ -164,6 +166,7 @@ function Countries({
                 {p.outOfRace && ' It cannot win the match.'}
               </p>
             )}
+            {p.alive && !!p.companies?.length && <p className="note">{companyLine(p.companies)}</p>}
             {you && p.leads && p.alive && (
               <div className="actions">
                 <button type="button" onClick={() => open({ at: 'lead' })}>

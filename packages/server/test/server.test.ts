@@ -84,6 +84,15 @@ describe('playing online', () => {
 
   it('plays on the map that was asked for', async () => {
     const world = { type: 'earth', size: 'small' };
+    const rules = {
+      era: 3,
+      nukes: false,
+      raiders: true,
+      shuffled: true,
+      homes: true,
+      power: true,
+      crises: false,
+    };
     await admit('wren');
     const made = await call('wren', '/matches', {
       name: 'Wren',
@@ -92,10 +101,16 @@ describe('playing online', () => {
       bots: 'easy',
       wins: [],
       disasters: false,
+      rules,
     });
     expect(made).toMatchObject({
       status: 200,
-      update: { kind: 'lobby', world, bots: 'easy', wins: [], disasters: false },
+      update: { kind: 'lobby', world, bots: 'easy', wins: [], disasters: false, rules },
+    });
+    // An app from before there was a choice sends no rules.
+    expect(await call('wren', '/matches', { name: 'Wren', speed: 'blitz' })).toMatchObject({
+      status: 200,
+      update: { rules: { era: 0, nukes: true, homes: false, power: false, crises: true } },
     });
   });
 
@@ -352,6 +367,8 @@ describe('keeping people out', () => {
       { name: 'x', speed: 'quick', bots: 'unbeatable' },
       { name: 'x', speed: 'quick', wins: ['luck'] },
       { name: 'x', speed: 'quick', disasters: 'often' },
+      { name: 'x', speed: 'quick', rules: null },
+      { name: 'x', speed: 'quick', rules: { era: 99 } },
       { name: 'x', speed: 'quick', civ: 'rome', ruler: 'constructor' },
       { name: 'x', speed: 'quick', civ: 'rome', ruler: 'solon' },
       // Only someone a country can begin with.

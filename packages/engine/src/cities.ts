@@ -2,6 +2,9 @@
  * How a city is doing: its citizens, happiness, trade and wonders. These rules only read the match, so the
  * server, the bots and the app all get the same answers.
  */
+
+import { type Grids, gridOf } from './climate.ts';
+import { companyGains } from './companies.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { DisasterKind } from './content/disasters.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
@@ -45,6 +48,8 @@ export interface Happiness {
     society: number;
     laws: number;
     governor: number;
+    /** Its people look to a stronger culture abroad. */
+    abroad: number;
   };
 }
 /** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
@@ -89,11 +94,16 @@ export interface Empire {
   shared: number;
   /** The road or railway each city's own trade route can follow all the way, as far as the country knows. */
   roads: Map<string, RoadGrade>;
+  /** What the companies run from each city earn. */
+  companies: Map<string, Yields>;
+  /** The power its cities share. */
+  grid: Grids;
 }
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
   const society = player ? effectsOf(player, state.turn, allyEffects(state, seat)) : sumEffects([]);
+  const sources = sourcesOf(state, seat);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -108,6 +118,8 @@ export function empireOf(state: GameState, seat: number): Empire {
     incoming: new Map(),
     shared: 0,
     roads: new Map(),
+    companies: player ? companyGains(state, seat) : new Map(),
+    grid: gridOf(state, seat, sources),
   };
   let net: ReturnType<typeof networkOf> | undefined;
   for (const c of Object.values(state.cities)) {
@@ -132,7 +144,6 @@ export function empireOf(state: GameState, seat: number): Empire {
   }
   if (player && lawOn(state, 'luxury-tax')) out.everywhere.culture += LAW_NUMBERS.luxuryCulture;
   if (player && lawOn(state, 'work-hours')) out.everywherePercent.production -= LAW_NUMBERS.production;
-  const sources = sourcesOf(state, seat);
   out.luxuries = (Object.keys(sources) as ResourceId[]).filter(
     (r) => resourceDef(r).kind === 'luxury' && sources[r]! > 0,
   ).length;
@@ -144,8 +155,8 @@ export function empireOf(state: GameState, seat: number): Empire {
   return out;
 }
 
-/** `districts` is what the city's districts add, and `governor` what its governor does. */
-export function happinessOf(city: City, empire: Empire, districts = 0, governor = 0): Happiness {
+/** `districts` is what the city's districts, park and job add, `governor` what its governor does, and `lure` what a foreign culture takes away. */
+export function happinessOf(city: City, empire: Empire, districts = 0, governor = 0, lure = 0): Happiness {
   const parts = {
     base: BASE_HAPPINESS,
     luxuries: empire.luxuries,
@@ -157,6 +168,7 @@ export function happinessOf(city: City, empire: Empire, districts = 0, governor 
     society: empire.society.happiness,
     laws: empire.laws,
     governor,
+    abroad: -lure,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total, mood: moodAt(total), parts };

@@ -51,6 +51,8 @@ describe('hidden information', () => {
         t.rd = 2;
         t.q = 'market';
         t.qw = 3;
+        t.pk = 1;
+        t.fl = 1;
         delete t.o;
         delete t.w;
       }
@@ -74,6 +76,7 @@ describe('hidden information', () => {
         // How they run their settlements.
         const theirs = Object.values(s.cities).find((c) => c.owner === p.seat)!.id;
         Object.assign(p.plan, { roles: { [theirs]: { to: 'fort', gold: 0 } }, governors: { judge: theirs } });
+        Object.assign(p.plan, { parks: { [theirs]: { at: 3, gold: 50 } } });
         p.governors = [{ id: 'scholar', city: theirs, from: 0, served: 50 }];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         if (own) p.proposals[0] = own;
@@ -96,6 +99,7 @@ describe('hidden information', () => {
         };
         Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
         p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
+        p.plan.companies = { tea: { do: 'found', city: mine.id, gold: 9 } };
         p.giving = 50;
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
@@ -119,6 +123,8 @@ describe('hidden information', () => {
     for (const u of Object.values(s.units)) if (u.owner === 1) u.until = 99;
     for (const c of Object.values(s.cities))
       if (c.owner !== 0) Object.assign(c, { stock: { 'unit:warrior': 5 }, plots: { campus: 5 } });
+    // A city that looks to somebody else is between those two.
+    for (const c of Object.values(s.cities)) if (c.owner > 1 && c.owner < 5) c.drift = { to: 1, n: 3 };
     // Scores of met rivals are public and depend on land and buildings, so compare everything else.
     const strip = (json: string) => json.replace(/"score":\d+/g, '');
     expect(strip(JSON.stringify(viewFor(s, 0)))).toBe(strip(before));
@@ -188,6 +194,7 @@ describe('hidden information', () => {
                 'government',
                 'age',
                 'race',
+                'companies',
                 'allies',
                 'wars',
                 'pacts',
@@ -199,6 +206,9 @@ describe('hidden information', () => {
           )
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'reign', 'seat']);
+    // Its companies are heard of, but not where they are run from, what they earn or how many sources they use.
+    for (const c of v.players.flatMap((p) => p.companies ?? []))
+      expect(Object.keys(c).sort()).toEqual(['good', 'size', 'sole']);
   });
 
   it('hides resources until the technology that reveals them is known', () => {
@@ -294,6 +304,8 @@ describe('turn rules', () => {
       { type: 'pay-raiders', camp: 5, on: true },
       { type: 'hire', city: 'abc', unit: 'constructor', on: true },
       { type: 'keep-hired', unit: '__proto__', on: true },
+      { type: 'company', good: 'constructor', want: { do: 'close' } },
+      { type: 'company', good: 'tea', want: { do: 'move', city: '__proto__' } },
     ])
       expect(parseAction(bad)).toBeNull();
     expect(parseAction({ type: 'confirm', extra: 1 })).toEqual({ type: 'confirm' });

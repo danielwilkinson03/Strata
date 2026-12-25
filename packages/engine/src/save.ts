@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 34;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -314,10 +314,49 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       fate: { part: -1, open: null, coming: [], past: [] },
     })),
   }),
+  // Power and climate change. A match begun without them stays without, because its countries were not built for it.
+  29: (old) => ({ ...old, climate: null }),
+  // Rules chosen with the match. One already under way keeps the usual ones.
+  30: (old) => ({
+    ...old,
+    rules: { era: 0, nukes: true, raiders: false, shuffled: false, homes: false, power: false },
+    tree: null,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, power: null },
+    })),
+  }),
+  // Companies. Nobody has founded any yet.
+  31: (old) => ({
+    ...old,
+    companies: [],
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, companies: {} } })),
+  }),
+  // Cities that change sides, and national parks. No city is on its way out yet, and no land is protected.
+  32: (old) => ({
+    ...old,
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, drift: null }]),
+    ),
+    players: (old.players as { plan: object; ages: { glories: { id: string; fame: number }[] } }[]).map(
+      (p) => ({
+        ...p,
+        plan: { ...p.plan, parks: {} },
+        // A city that once was theirs is no great deed when it comes back, whichever way it does.
+        ages: {
+          ...p.ages,
+          glories: p.ages.glories.flatMap((g) =>
+            g.id === 'conquest' && !g.fame ? [g, { ...g, id: 'welcome' }] : [g],
+          ),
+        },
+      }),
+    ),
+  }),
   // Crises at the end of an era. A match begun without them stays without, like the one with disasters.
-  29: (old) => ({
+  33: (old) => ({
     ...old,
     crises: null,
+    rules: { ...(old.rules as object), crises: false },
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, welcome: {} } })),
   }),
 };

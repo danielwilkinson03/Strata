@@ -79,7 +79,7 @@ export const inTrench = (u: Pick<AnyUnit, 'type' | 'dug'>): boolean =>
 
 /** Whether a unit of this country is inside walls here: any fort, or one of its own garrisons. */
 export const isWalled = (tile: Tile | ViewTile, owner: number): boolean =>
-  tile.i === 'fort' || (tile.q === 'garrison' && !tile.qw && tile.o === owner);
+  tile.i === 'fort' || (tile.q === 'garrison' && !tile.qw && !tile.fl && tile.o === owner);
 
 /** What a land unit gains from whatever it stands in. Only the best of them counts. */
 function shelter(u: AnyUnit, tile: Tile | ViewTile): number {

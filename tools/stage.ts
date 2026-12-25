@@ -2,7 +2,7 @@
  * Matches that bots have played on for a while, as the start of a staged scene. Which map comes out, and who does
  * well on it, changes with nearly every rule, so nothing here may count on luck.
  */
-import { createMatch, type GameState, nextStep, runStep, seededRng } from '@strata/engine';
+import { createMatch, DEFAULT_RULES, type GameState, nextStep, runStep, seededRng } from '@strata/engine';
 
 /** How many maps to try before the scene itself must be at fault. */
 const TRIES = 8;
@@ -29,7 +29,7 @@ export function stageMatch<T>(
   for (let n = 0; ; n++) {
     const rng = seededRng(seed + n);
     // A crisis opens a panel of its own, and has its own play-through.
-    const s = createMatch({ speed: 'quick', seats: [], crises: false }, rng);
+    const s = createMatch({ speed: 'quick', seats: [], rules: { ...DEFAULT_RULES, crises: false } }, rng);
     // A truce is the game's own rule that nobody may declare war.
     s.pacts = s.players.flatMap(({ seat: b }) =>
       Array.from({ length: b }, (_, a) => ({

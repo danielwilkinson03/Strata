@@ -2,6 +2,7 @@
 import { BUILDING_IDS, BUILDINGS, isBuildingOf } from '../content/buildings.ts';
 import { DISTRICT_IDS, districtDef } from '../content/districts.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS } from '../content/governments.ts';
+import { PARK_TECH } from '../content/parks.ts';
 import { POLICIES, POLICY_IDS } from '../content/policies.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
 import {
@@ -14,14 +15,16 @@ import {
 import { isUnitOf, UNIT_IDS, UNITS } from '../content/units.ts';
 import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
 import { DIG_TECH } from '../society.ts';
+import { needsOf, type Tree } from '../techtree.ts';
 import { RENOWN_TECH, RENOWN_WIN_TECH } from '../victory.ts';
 import { worth } from './cities.ts';
 import type { Mind } from './mind.ts';
 import { countryValues } from './society.ts';
 
-const LATER = new Map<TechId, TechId[]>(
-  TECH_IDS.map((t) => [t, TECH_IDS.filter((x) => techDef(x).needs.includes(t))]),
-);
+/** What each technology leads to. The ordinary tree is worked out only once. */
+const leadsTo = (tree: Tree) =>
+  new Map<TechId, TechId[]>(TECH_IDS.map((t) => [t, TECH_IDS.filter((x) => needsOf(x, tree).includes(t))]));
+const USUAL = leadsTo(null);
 const SOLDIERS = UNIT_IDS.filter((u) => UNITS[u].kind === 'military' && !UNITS[u].nuke);
 const punch = (id: (typeof UNIT_IDS)[number]): number =>
   Math.max(UNITS[id].strength, UNITS[id].ranged?.strength ?? 0);
@@ -37,7 +40,7 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
   let v = 0;
   for (const id of BUILDING_IDS) {
     const b = BUILDINGS[id];
-    if (b.tech !== tech || !isBuildingOf(civ, id)) continue;
+    if (b.tech !== tech || !isBuildingOf(civ, id) || (b.climate && !view.climate)) continue;
     const percent: Partial<Yields> = {};
     for (const k of YIELD_KEYS)
       if (b.percent?.[k]) percent[k] = (b.percent[k]! / 100) * (5 + view.you.era * 6);
@@ -47,7 +50,9 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
         worth(m, percent) +
         (b.happiness ?? 0) * 5 +
         (b.routes ?? 0) * 6 * manner.trade +
-        (b.defence ?? 0) * 0.12 * manner.defence -
+        (b.defence ?? 0) * 0.12 * manner.defence +
+        // One station serves several cities.
+        (view.climate ? (b.power ?? 0) * 0.5 : 0) -
         b.upkeep) *
       share *
       cities;
@@ -95,7 +100,7 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
     const more = Math.max(0, g.slots - now.slots);
     v += Math.max(0, price(g.effects) - price(now.effects, true)) * 0.7 + more * cities * 3;
   }
-  if (tech === DIG_TECH || tech === RENOWN_TECH) v += 6 * scale;
+  if (tech === DIG_TECH || tech === RENOWN_TECH || tech === PARK_TECH) v += 6 * scale;
   // The last step of a culture victory, for a country that is already admired abroad.
   if (tech === RENOWN_WIN_TECH && view.wins.includes('culture'))
     v += (view.players[view.seat]!.race?.favourites ?? 0) * 12 * scale;
@@ -111,11 +116,12 @@ export function chooseResearch(m: Mind): void {
   if (you.research || !you.choices.length) return;
   const price = countryValues(m);
   const memo = new Map<TechId, number>();
+  const later = m.view.tree ? leadsTo(m.view.tree) : USUAL;
   const value = (t: TechId, depth: number): number => {
     const own = memo.get(t) ?? techWorth(m, t, price);
     memo.set(t, own);
     if (!depth || !m.skill.foresight) return own;
-    const next = LATER.get(t)!.filter((x) => !known(m, x));
+    const next = later.get(t)!.filter((x) => !known(m, x));
     return own + 0.45 * Math.max(0, ...next.map((x) => value(x, depth - 1)));
   };
   const ranked = you.choices

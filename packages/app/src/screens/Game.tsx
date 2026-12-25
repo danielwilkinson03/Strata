@@ -17,7 +17,7 @@ import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newAge, newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
-import { type LensId, lensOf, plotLens } from '../map/lenses.ts';
+import { type LensId, lensOf, parkLens, plotLens } from '../map/lenses.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
@@ -35,6 +35,7 @@ import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { AgeMoment } from './game/Ages.tsx';
 import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
+import { ClimateSheet } from './game/Climate.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { CrisisMoment, CrisisSheet, crisisNews, homeless } from './game/Crises.tsx';
@@ -47,6 +48,7 @@ import { LeadSheet } from './game/Lead.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
 import { MomentSheet, Moments } from './game/Moments.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
+import { canParkAt, firstPark, ParkCard, type Parking } from './game/Parks.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
@@ -106,11 +108,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [lens, setLens] = useState<LensId | null>(null);
   /** The next tap on the map says where a new mark goes. */
   const [placing, setPlacing] = useState(false);
-  /** The district the player is choosing a place for. */
-  const [plotting, setPlotting] = useState<Plotting | null>(null);
+  /** The district or national park the player is choosing a place for. */
+  const [plotting, setPlotting] = useState<Plotting | Parking | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
-  const book = useMemo(() => buildBook(view.speed), [view.speed]);
+  const warming = !!view.climate;
+  const book = useMemo(() => buildBook(view.speed, warming, view.tree), [view.speed, warming, view.tree]);
   const { alive } = view.players[view.seat]!;
   /** Their country has just fallen, and everyone waits for them to choose a town to lead. */
   const choosing = !alive && !!you.lead && !you.confirmed;
@@ -151,7 +154,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const tap = useRef<(tile: number) => void>(() => {});
   tap.current = (tile) => {
     if (plotting) {
-      if (canPlotAt(view, plotting, tile)) {
+      if ('park' in plotting ? canParkAt(view, plotting, tile) : canPlotAt(view, plotting, tile)) {
         feel('pick');
         setPlotting({ ...plotting, at: tile });
       }
@@ -277,7 +280,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const drawn = useMemo(() => (lens ? lensOf(view, lens) : null), [view, lens]);
   const plots = useMemo(() => {
     const c = plotting && view.cities.find((o) => o.id === plotting.city);
-    return c?.own ? plotLens(view, c, plotting!.district, plotting!.at) : null;
+    if (!plotting || !c?.own) return null;
+    return 'park' in plotting
+      ? parkLens(view, c, plotting.at)
+      : plotLens(view, c, plotting.district, plotting.at);
   }, [view, plotting]);
   const shown = plots ?? drawn;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be told again
@@ -305,6 +311,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       close();
       focus({ city: c.id }, c.at);
       setPlotting({ city: c.id, district, start, at: firstPlot(view, c, district) });
+    },
+    [close, focus, view],
+  );
+
+  const park = useCallback(
+    (c: ViewCity) => {
+      close();
+      focus({ city: c.id }, c.at);
+      setPlotting(firstPark(view, c));
     },
     [close, focus, view],
   );
@@ -524,6 +539,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             first={panel.tab ?? 'build'}
             canFilm={(id) => map.current?.canFilm([id]) ?? false}
             onPlot={(district, start) => plot(c, district, start)}
+            onPark={() => park(c)}
           />
         ) : null;
       }
@@ -638,6 +654,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             view={view}
             onClose={() => setPanels((p) => p.slice(0, i))}
             onMore={() => setPanels((p) => [...p.slice(0, i), { at: 'crises' }])}
+          />
+        );
+      case 'climate':
+        return (
+          <ClimateSheet
+            key={key}
+            {...rest}
+            view={view}
+            onMap={() => {
+              setLens('sea');
+              close();
+            }}
           />
         );
       case 'places':
@@ -888,9 +916,16 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       </div>
 
       <footer className="bottom" ref={bottom}>
-        {plotting && (
-          <PlotCard {...{ view, plotting, locked, send, explain }} onClose={() => setPlotting(null)} />
-        )}
+        {plotting &&
+          ('park' in plotting ? (
+            <ParkCard
+              {...{ view, locked, send, explain }}
+              parking={plotting}
+              onClose={() => setPlotting(null)}
+            />
+          ) : (
+            <PlotCard {...{ view, plotting, locked, send, explain }} onClose={() => setPlotting(null)} />
+          ))}
         {placing && (
           <section className="card placing" role="status">
             <p>Tap the place on the map for your mark.</p>
@@ -931,6 +966,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             onHire={() => only({ at: 'hire', city: city.id })}
             onRole={() => only({ at: 'role', city: city.id })}
             onPlot={(district) => plot(city, district, false)}
+            onPark={() => park(city)}
             onClose={deselect}
           />
         )}

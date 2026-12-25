@@ -7,12 +7,14 @@ import {
   IN_FORT,
   isFloodplain,
   isVolcano,
+  lowAt,
   NATURAL_WONDERS,
   ownerLook,
   RESOURCES,
   ROADS,
   resourceDef,
   roadOf,
+  SEA_STEPS,
   terrainDef,
   tileYields,
   type View,
@@ -24,6 +26,7 @@ import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { DistrictNote } from './Districts.tsx';
 import { pinTitle } from './MapViews.tsx';
+import { ParkNote } from './Parks.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
 import { CampNote, CardHead } from './UnitCard.tsx';
@@ -87,6 +90,7 @@ export function TileCard(props: {
   const resource = tile.r && resourceDef(tile.r);
   const coming = view.disasters?.filter((d) => d.tiles.includes(props.at)) ?? [];
   const fits = resource && resource.improvement;
+  const low = view.climate && view.climate.warmth >= 0.05 ? lowAt(view, props.at) : 0;
   return (
     <section className="card">
       <CardHead
@@ -115,11 +119,13 @@ export function TileCard(props: {
                   ? `natural:${tile.n}`
                   : tile.vo
                     ? `volcano:${tile.vo}`
-                    : tile.r
-                      ? `resource:${tile.r}`
-                      : tile.f
-                        ? `land:${tile.f}`
-                        : `land:${tile.t}`
+                    : tile.pk
+                      ? 'guide:parks'
+                      : tile.r
+                        ? `resource:${tile.r}`
+                        : tile.f
+                          ? `land:${tile.f}`
+                          : `land:${tile.t}`
         }
       />
       {tile.q ? (
@@ -131,6 +137,7 @@ export function TileCard(props: {
           />
         </p>
       )}
+      {tile.pk && <ParkNote view={view} at={props.at} />}
       {coming.map((d) => (
         <p key={d.kind} data-tone="bad">
           {DISASTERS[d.kind].signs}. {DISASTERS[d.kind].name} expected when{' '}
@@ -151,6 +158,19 @@ export function TileCard(props: {
       )}
       {view.disasters && isVolcano(tile) && (
         <p>A volcano. Its ash can wreck the land around it, and leaves richer soil.</p>
+      )}
+      {tile.fl ? (
+        <p data-tone="bad">
+          Under water since the sea rose. Nothing can be built here until it is dry again. Sea Walls in its
+          city drain it.
+        </p>
+      ) : (
+        low > 0 && (
+          <p>
+            Low land. It floods when the sea rises {low === 1 ? 'for the first time' : 'further'}, at +
+            {SEA_STEPS[low - 1]} °C, unless its city has Sea Walls.
+          </p>
+        )
       )}
       {!!tile.dr && (
         <p data-tone="bad">Drought: the land gives a third less food for {plural(tile.dr, 'more turn')}.</p>

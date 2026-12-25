@@ -1,10 +1,13 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
+import { lowlandOf } from './climate.ts';
 import { AIM_SCORE } from './content/aims.ts';
 import { BUILDING_IDS, BUILDINGS, hasBuilding, isBuildingOf } from './content/buildings.ts';
+import { FLOODED_YIELDS } from './content/climate.ts';
 import { DISTRICT_IDS, DISTRICTS, type DistrictId } from './content/districts.ts';
 import { type LandBonus, onLand } from './content/effects.ts';
 import { FAIR_SCORE } from './content/fairs.ts';
+import type { MatchRules } from './content/matchrules.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -31,6 +34,7 @@ import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
 import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
+import { needsOf, type Tree } from './techtree.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { canStartProject } from './victory.ts';
 import { inRace, isTown, RAIDERS } from './world/owners.ts';
@@ -55,36 +59,42 @@ export const scaled = (cost: number, speed: SpeedId): number =>
 export const researchCost = (tech: TechId, speed: SpeedId): number =>
   scaled(techCost(tech) * SPEEDS[speed].research, speed);
 
-export const canResearch = (known: readonly TechId[], tech: TechId): boolean =>
-  !known.includes(tech) && techDef(tech).needs.every((n) => known.includes(n));
-export const researchable = (known: readonly TechId[]): TechId[] =>
-  TECH_IDS.filter((t) => canResearch(known, t));
+export const canResearch = (known: readonly TechId[], tech: TechId, tree: Tree): boolean =>
+  !known.includes(tech) && needsOf(tech, tree).every((n) => known.includes(n));
+export const researchable = (known: readonly TechId[], tree: Tree): TechId[] =>
+  TECH_IDS.filter((t) => canResearch(known, t, tree));
 
 /**
  * What a player may study. Work already begun was allowed when it began, so it stays open even if an update
  * has since moved it in the tree.
  */
-export const canStudy = (p: Pick<Player, 'techs' | 'research' | 'progress'>, tech: TechId): boolean =>
-  canResearch(p.techs, tech) ||
+type Student = Pick<Player, 'techs' | 'research' | 'progress'>;
+export const canStudy = (p: Student, tech: TechId, tree: Tree): boolean =>
+  canResearch(p.techs, tech, tree) ||
   (!p.techs.includes(tech) && (p.research === tech || (p.progress[tech] ?? 0) > 0));
-export const studyOptions = (p: Pick<Player, 'techs' | 'research' | 'progress'>): TechId[] =>
-  TECH_IDS.filter((t) => canStudy(p, t));
+export const studyOptions = (p: Student, tree: Tree): TechId[] =>
+  TECH_IDS.filter((t) => canStudy(p, t, tree));
 
 /** Everything still to learn before `goal`, with the goal itself last. */
-export function pathTo(goal: TechId, known: readonly TechId[]): TechId[] {
+export function pathTo(goal: TechId, known: readonly TechId[], tree: Tree): TechId[] {
   const path: TechId[] = [];
   const visit = (t: TechId) => {
     if (known.includes(t) || path.includes(t)) return;
-    for (const n of techDef(t).needs) visit(n);
+    for (const n of needsOf(t, tree)) visit(n);
     path.push(t);
   };
   visit(goal);
   return path;
 }
 /** The cheapest technology that can be studied now and leads to `goal`. */
-export const firstStep = (goal: TechId, known: readonly TechId[], speed: SpeedId): TechId | undefined =>
-  pathTo(goal, known)
-    .filter((t) => canResearch(known, t))
+export const firstStep = (
+  goal: TechId,
+  known: readonly TechId[],
+  speed: SpeedId,
+  tree: Tree,
+): TechId | undefined =>
+  pathTo(goal, known, tree)
+    .filter((t) => canResearch(known, t, tree))
     .sort((a, b) => researchCost(a, speed) - researchCost(b, speed))[0];
 
 interface ParsedItem {
@@ -145,7 +155,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   if (unit) {
     const def = UNITS[unit];
     if (!isUnitOf(civ, unit) || def.crisis) return false;
-    if (def.nuke && lawOn(state, 'no-nukes')) return false;
+    if (def.nuke && (!state.rules.nukes || lawOn(state, 'no-nukes'))) return false;
     // A town keeps to itself. Only a country founds new cities.
     if (def.can?.includes('found') && !inRace(state, city.owner)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
@@ -161,12 +171,15 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     if (!isBuildingOf(civ, building) || hasBuilding(city.buildings, building)) return false;
     if (!has(techs, def.tech) || (def.needs && !hasBuilding(city.buildings, def.needs))) return false;
     if (def.river && !disc(state.grid, city.at, 1).some((i) => state.tiles[i]!.rv)) return false;
+    if (def.climate && !state.climate) return false;
+    if (def.seawall && !lowlandOf(state, city).length) return false;
     return !def.coastal || coastal();
   }
   if (district) return has(techs, DISTRICTS[district].tech) && hasPlaceFor(state, city, district);
   if (wonder) {
     const { tech, near } = WONDERS[wonder];
     if (state.wonders[wonder] || !has(techs, tech)) return false;
+    if (isPast(wonder, state.rules)) return false;
     return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
   }
   return !!project && canStartProject(state, city.owner, project);
@@ -179,6 +192,9 @@ function generalWanted(state: GameState, city: City): boolean {
   ).length;
   return serving + coming < generalsAllowed(eraOf(state.players[city.owner]!.techs));
 }
+/** In a match that starts in a later era, the great works of the eras before it belong to the past. */
+export const isPast = (wonder: WonderId, { era }: Pick<MatchRules, 'era'>): boolean =>
+  techDef(WONDERS[wonder].tech).era < era;
 export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
   return [
     ...UNIT_IDS.map((u) => `unit:${u}` as const),
@@ -203,6 +219,7 @@ export function tileYields(
   if (tile.x) return noYields();
   // A district takes up its whole tile. What it brings is in districts.ts.
   if (tile.q) return noYields();
+  if (tile.fl) return addYields(noYields(), FLOODED_YIELDS);
   if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
   const out = addYields(noYields(), terrainDef(tile.t).yields);
   if (terrainDef(tile.t).impassable) return out;
@@ -230,6 +247,8 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
     terrain.impassable ||
     tile.n ||
     tile.q ||
+    tile.pk ||
+    tile.fl ||
     tile.i === what ||
     !has(techs, IMPROVEMENTS[what].tech)
   )

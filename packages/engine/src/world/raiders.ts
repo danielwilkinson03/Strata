@@ -4,6 +4,7 @@
  */
 import { tell, unitStrength } from '../combat.ts';
 import { MAP_SIZES } from '../content/maps.ts';
+import { MORE_RAIDERS, turnsPlayed } from '../content/matchrules.ts';
 import type { TechId } from '../content/techs.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { type Role, UNIT_IDS, UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
@@ -35,8 +36,14 @@ const HIRED_HANDS = 2;
 const SOLDIERS: readonly Role[] = ['melee', 'spear', 'ranged', 'siege', 'mounted', 'armour'];
 
 /** Soldiers an army with these technologies would field today. */
-export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTypeId[] => {
-  const known = (id: UnitTypeId) => !UNITS[id].tech || techs.includes(UNITS[id].tech);
+export const landSoldiers = (
+  techs: readonly TechId[],
+  ranged: boolean,
+  /** Only those that need no resource. */
+  free = false,
+): UnitTypeId[] => {
+  const known = (id: UnitTypeId) =>
+    (!UNITS[id].tech || techs.includes(UNITS[id].tech)) && !(free && UNITS[id].resource);
   return UNIT_IDS.filter((id) => {
     const u = UNITS[id];
     // Raiders and towns belong to no country, so they never field one's own soldiers.
@@ -45,6 +52,17 @@ export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTyp
     );
   });
 };
+
+/** The best soldiers of the time for close and for ranged combat, among those that need no resource. */
+export function plainSoldiers(techs: readonly TechId[]): UnitTypeId[] {
+  return [false, true].flatMap((ranged) =>
+    landSoldiers(techs, ranged, true)
+      .filter((id) => UNITS[id].role !== 'siege')
+      .sort((a, b) => UNITS[b].cost - UNITS[a].cost)
+      // Without Archery there is nobody to shoot.
+      .slice(0, 1),
+  );
+}
 
 export function addUnit(state: GameState, type: UnitTypeId, owner: number, at: number, rng: Rng): Unit {
   const u = makeUnit(rng, type, owner, at);
@@ -87,8 +105,14 @@ export function reinforce(state: GameState, camp: Camp, rng: Rng): void {
 }
 
 /** Early on raiders keep to their camps, and nobody can pay them to do otherwise. */
-export const isCalm = (state: Pick<GameState, 'turn' | 'speed'>): boolean =>
-  state.turn <= scaled(CALM_START, state.speed);
+export const isCalm = (state: Pick<GameState, 'turn' | 'turnLimit' | 'speed' | 'rules'>): boolean =>
+  turnsPlayed(state) < scaled(CALM_START * (state.rules.raiders ? MORE_RAIDERS.calm : 1), state.speed);
+
+/** The most camps there can be at once. */
+const mostCamps = (state: GameState): number =>
+  Math.round(MAP_SIZES[state.world.size].camps * (state.rules.raiders ? MORE_RAIDERS.camps : 1));
+const paceOf = (state: GameState, turns: number): number =>
+  scaled(turns * (state.rules.raiders ? MORE_RAIDERS.pace : 1), state.speed);
 
 const openGround = (state: GameState, i: number): boolean => {
   const t = terrainDef(state.tiles[i]!.t);
@@ -123,7 +147,7 @@ export function pitchCamp(state: GameState, rng: Rng): void {
 }
 
 export function pitchFirstCamps(state: GameState, rng: Rng): void {
-  for (let n = 0; n < MAP_SIZES[state.world.size].camps; n++) pitchCamp(state, rng);
+  for (let n = 0; n < mostCamps(state); n++) pitchCamp(state, rng);
 }
 
 /** Raiders never take the settlers of a country that has no city yet, so nobody is out before they begin. */
@@ -264,12 +288,12 @@ export function resolveCamps(state: GameState, rng: Rng): void {
 
   const jobs = state.camps.filter((c) => c.job).length;
   let room =
-    state.camps.length * RAIDERS_PER_CAMP +
+    state.camps.length * (RAIDERS_PER_CAMP + (state.rules.raiders ? MORE_RAIDERS.perCamp : 0)) +
     jobs * HIRED_HANDS -
     raiders.filter((u) => isMilitary(u) && !isShip(u)).length;
   for (const camp of state.camps) {
     camp.ready += camp.job ? 2 : 1;
-    if (camp.ready < scaled(PACE, state.speed)) continue;
+    if (camp.ready < paceOf(state, PACE)) continue;
     if (rng() < 0.5 && launch(state, camp, rng)) {
       camp.ready = 0;
       continue;
@@ -278,8 +302,7 @@ export function resolveCamps(state: GameState, rng: Rng): void {
     camp.ready = 0;
     room--;
   }
-  const most = MAP_SIZES[state.world.size].camps;
-  if (state.camps.length < most && rng() < 1 / scaled(NEW_CAMP, state.speed)) pitchCamp(state, rng);
+  if (state.camps.length < mostCamps(state) && rng() < 1 / paceOf(state, NEW_CAMP)) pitchCamp(state, rng);
 
   joinCamps(state);
 }

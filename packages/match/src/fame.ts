@@ -6,6 +6,7 @@
 import {
   type CivId,
   type Ending,
+  firstTurn,
   type GameState,
   type Marks,
   MEDAL_IDS,
@@ -26,6 +27,10 @@ export interface MatchResult {
   world: World['type'];
   turn: number;
   turnLimit: number;
+  /** The turn it began on, if it started in a later era. */
+  from?: number;
+  /** It was played with realistic power, which is not fair. */
+  power?: true;
   reason: Ending['reason'];
   /** Best first, so the winner is at the start. */
   players: {
@@ -62,6 +67,8 @@ export function resultOf(
     world: state.world.type,
     turn: state.turn,
     turnLimit: state.turnLimit,
+    ...(state.rules.era ? { from: firstTurn(state.rules, state.turnLimit) } : {}),
+    ...(state.rules.power ? { power: true as const } : {}),
     reason: ending.reason,
     players: placesOf(state).map((seat) => {
       const { name, civ, alive } = state.players[seat]!;
@@ -99,6 +106,8 @@ export interface HallRecord {
   /** What the match was like, because turns mean little without it. */
   speed: SpeedId;
   turnLimit: number;
+  /** The turn that match began on, if not the first. */
+  from?: number;
   holders: { name: string; civ: CivId; you: boolean }[];
 }
 export interface HallMatch {
@@ -108,8 +117,10 @@ export interface HallMatch {
   world: World['type'];
   turn: number;
   turnLimit: number;
+  from?: number;
+  power?: true;
   reason: Ending['reason'];
-  /** False for a match alone against bots, which is listed but does not count. */
+  /** False for a match that is listed but does not count: alone against bots, or with realistic power. */
   counts: boolean;
   players: {
     name: string;
@@ -133,8 +144,12 @@ export interface Hall {
 
 const SHOWN = 30;
 
-/** With fewer than two real players there is nobody to win against, and it would be easy to collect wins. */
-export const resultCounts = (r: MatchResult): boolean => r.players.filter((p) => p.uid).length > 1;
+/**
+ * With fewer than two real players there is nobody to win against, and it would be easy to collect wins. With
+ * realistic power some countries are far stronger than others, so winning says little about who played best.
+ */
+export const resultCounts = (r: MatchResult): boolean =>
+  !r.power && r.players.filter((p) => p.uid).length > 1;
 
 /**
  * The hall as one of the friends sees it. `names` are the people on the friends list, by account, with the name
@@ -189,28 +204,29 @@ export function hallFor(
                 : 0;
         if (!value) return [];
         // Turns are compared as a share of the match, or the slowest speed would always hold the record.
+        const before = (r.from ?? 1) - 1;
+        const length = r.turnLimit - before;
         const share =
           id === 'early'
-            ? -value / r.turnLimit
+            ? -(value - before) / length
             : id !== 'score' && MEDALS[id].turns
-              ? value / r.turnLimit
+              ? value / length
               : value;
-        return [
-          { value, share, speed: r.speed, turnLimit: r.turnLimit, civ: p.civ, name: nameOf(p), who: p.uid },
-        ];
+        return [{ value, share, match: r, civ: p.civ, name: nameOf(p), who: p.uid }];
       }),
     );
     if (!tries.length) return [];
     const best = Math.max(...tries.map((t) => t.share));
     // Whoever did it first is named first, and nobody is named twice.
     const holders = tries.filter((t) => t.share === best).reverse();
-    const { value, speed, turnLimit } = holders[0]!;
+    const { value, match } = holders[0]!;
     return [
       {
         id,
         value,
-        speed,
-        turnLimit,
+        speed: match.speed,
+        turnLimit: match.turnLimit,
+        ...(match.from ? { from: match.from } : {}),
         holders: holders
           .filter((h, i) => holders.findIndex((o) => o.who === h.who) === i)
           .map((h) => ({ name: h.name, civ: h.civ, you: h.who === uid })),
@@ -228,6 +244,8 @@ export function hallFor(
       world: r.world,
       turn: r.turn,
       turnLimit: r.turnLimit,
+      ...(r.from ? { from: r.from } : {}),
+      ...(r.power ? { power: r.power } : {}),
       reason: r.reason,
       counts: resultCounts(r),
       players: r.players.map((p) => ({

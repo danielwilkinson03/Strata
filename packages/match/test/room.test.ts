@@ -1,4 +1,4 @@
-import { seededRng, TURN_LIMIT_MS } from '@strata/engine';
+import { DEFAULT_RULES, seededRng, TURN_LIMIT_MS } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIONS_PER_TURN,
@@ -140,6 +140,48 @@ describe('lobby', () => {
       expect(restored.start('a').ok).toBe(true);
       expect(view(restored, 'a').disasters).toBeNull();
     }
+  });
+
+  it('keeps the rules that were chosen, and has the usual ones in a lobby saved before there was a choice', () => {
+    const store = new MemoryStore();
+    const open = () => new Room(store, seededRng(1), () => T0);
+    const rules = { ...DEFAULT_RULES, era: 2, nukes: false, shuffled: true, power: true, crises: false };
+    open().create(
+      'm',
+      { uid: 'a', name: 'A', civ: null },
+      'blitz',
+      { type: 'earth', size: 'small' },
+      undefined,
+      undefined,
+      true,
+      rules,
+    );
+    const room = open();
+    expect(room.updateFor('a')).toMatchObject({ kind: 'lobby', rules });
+    const { rules: _, ...old } = JSON.parse(store.read('meta')!);
+    expect(room.start('a').ok).toBe(true);
+    const mine = view(open(), 'a');
+    expect(mine.rules).toEqual(rules);
+    expect(mine.turn).toBeGreaterThan(1);
+    expect(mine.tree).not.toBeNull();
+    // The clock and the turn number of a later start work like those of any other match.
+    expect(room.act('a', { id: 'too-early', turn: 1, action: { type: 'confirm' } }).ok).toBe(false);
+    expect(room.act('a', { id: 'on-time-1', turn: mine.turn, action: { type: 'confirm' } }).ok).toBe(true);
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 9 }));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.updateFor('a')).toMatchObject({ kind: 'lobby', rules: DEFAULT_RULES });
+    expect(restored.start('a').ok).toBe(true);
+    expect(view(restored, 'a')).toMatchObject({ rules: DEFAULT_RULES, turn: 1 });
+
+    // A lobby from just before crises could be switched off has all the other rules.
+    const { crises: _c, ...fewer } = { ...DEFAULT_RULES, nukes: false };
+    const later = new MemoryStore();
+    later.write('meta', JSON.stringify({ ...old, rules: fewer, version: 10 }));
+    expect(new Room(later, seededRng(1), () => T0).updateFor('a')).toMatchObject({
+      rules: { ...DEFAULT_RULES, nukes: false },
+    });
   });
 
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {

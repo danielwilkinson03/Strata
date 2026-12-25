@@ -127,7 +127,7 @@ const DEFS = {
     name: 'Union of Nations',
     tech: 'satellites',
     slots: 6,
-    effects: { routes: 2, everywherePercent: { gold: 25, culture: 25 }, everywhere: { culture: 4 } },
+    effects: { routes: 2, everywherePercent: { gold: 18, culture: 20 }, everywhere: { culture: 3 } },
     story:
       'The treaty that founded the European Union came into force on 1 November 1993. Its 27 member countries share a single market, and their citizens elect its parliament directly every five years.',
     sources: wiki('European_Union'),

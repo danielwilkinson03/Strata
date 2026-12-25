@@ -1,13 +1,17 @@
 import type { Ages, Glory } from './ages.ts';
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
+import type { Carbon, Climate, Grids, ViewClimate } from './climate.ts';
 import type { Coalition } from './coalitions.ts';
+import type { Company, CompanyPlan, CompanyReport } from './companies.ts';
 import type { AgeKind, FocusId, GloryId } from './content/ages.ts';
 import type { AimId } from './content/aims.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
+import type { SeaLevel } from './content/climate.ts';
+import type { GoodId } from './content/companies.ts';
 import type { CrisisEra, CrisisGrade, CrisisKind } from './content/crises.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DilemmaId } from './content/dilemmas.ts';
@@ -19,6 +23,7 @@ import type { GovernmentId } from './content/governments.ts';
 import type { GovernorId } from './content/governors.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
+import type { MatchRules } from './content/matchrules.ts';
 import type { MissionId } from './content/missions.ts';
 import type { NamedKind, PlaceKind } from './content/names.ts';
 import type { NaturalWonderId } from './content/natural.ts';
@@ -26,6 +31,7 @@ import type { PactId } from './content/pacts.ts';
 import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
+import type { Might, PowerLevel } from './content/power.ts';
 import type { RoadGrade, RoadId } from './content/roads.ts';
 import type { RoleId } from './content/roles.ts';
 import type { RulerId } from './content/rulers.ts';
@@ -41,6 +47,7 @@ import type { WonderId } from './content/wonders.ts';
 import type { Crises, Tally, ViewCrises, ViewFolk } from './crises.ts';
 import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
+import type { Drift, ViewDrift } from './drift.ts';
 import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
 import type { Governor } from './governors.ts';
@@ -53,6 +60,7 @@ import type { Reign } from './rulers.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Story, ViewStory } from './story.ts';
+import type { Tree } from './techtree.ts';
 import type { Council } from './victory.ts';
 import type { Ask, AskKind, Wish } from './world/asks.ts';
 
@@ -93,6 +101,10 @@ export interface Tile {
   q?: DistrictId;
   /** The district is in ruins, and the turns until it works again */
   qw?: number;
+  /** Part of the national park of the city that works this tile. Protected for good. */
+  pk?: 1;
+  /** Low land under water since the sea rose */
+  fl?: 1;
 }
 
 /** An improvement or road being built, and the turns of work left. */
@@ -115,6 +127,9 @@ export interface TileMemory {
   q?: DistrictId;
   /** The district lay in ruins */
   qw?: 1;
+  /** National park */
+  pk?: 1;
+  fl?: 1;
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
@@ -258,6 +273,8 @@ export interface City {
   closed?: true;
   /** Set for a small town, which does one job and makes nothing itself. Null for a full city. */
   small: Small | null;
+  /** Set while its people want to leave for another country. */
+  drift: Drift | null;
   capital?: true;
 }
 
@@ -413,17 +430,38 @@ export type GameEvent = { turn: number } & (
   /** There was too little gold left when the turn ended, so nothing was paid. */
   | {
       type: 'unpaid';
-      what: 'hire' | 'stay' | 'raiders' | 'city';
+      what: 'hire' | 'stay' | 'raiders' | 'city' | 'park' | 'company';
       unit?: UnitTypeId;
       city?: string;
       gold: number;
     }
+  /** A city chose to join another country. Told to both sides. */
+  | { type: 'joined-city'; city: string; from: number; to: number; at: number }
+  /**
+   * A city of `owner` wants to leave for `to`, or has changed its mind. Told to both. Only its owner hears in
+   * how many turns it could go.
+   */
+  | { type: 'drift'; city: string; at: number; owner: number; to: number; on: boolean; turns?: number }
+  /** A national park was opened. */
+  | { type: 'park'; city: string; tiles: number; at: number }
+  /** The land had changed too much for one. No gold was spent. */
+  | { type: 'park-failed'; city: string; at: number }
   /** A settlement took up a job as a small town, or became a full city. `free` if that was not its owner's choice. */
   | { type: 'role'; city: string; role: RoleId | null; free?: true; at: number }
   /** A governor has no city any more. */
   | { type: 'governor'; governor: GovernorId; news: 'home' }
   | { type: 'governor'; governor: GovernorId; news: 'rank'; rank: number; city: string; at: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
+  /** Everyone who has met a country hears of its companies. Only its own people are told the city. */
+  | { type: 'company'; good: GoodId; seat: number; city?: string; at?: number }
+  /** The city or the sources for it were lost first, so the gold came back. */
+  | { type: 'company-failed'; good: GoodId; gold: number }
+  | { type: 'company-grew'; good: GoodId; size: number; at: number }
+  /** Too few sources are left for it to do business. */
+  | { type: 'company-idle'; good: GoodId; at: number }
+  /** Its city was lost, so it is now run from another. */
+  | { type: 'company-fled'; good: GoodId; city: string; shrank: boolean; at: number }
+  | { type: 'monopoly'; good: GoodId; seat: number; on: boolean }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId | DistrictId; at: number; sea?: true }
   | { type: 'town-met'; town: TownId; at: number }
@@ -537,12 +575,19 @@ export type GameEvent = { turn: number } & (
   | { type: 'folk-missed'; poor: boolean }
   | { type: 'folk-stripped'; what: ImprovementId; at: number }
   | { type: 'folk-risen'; at: number }
+  /** The sea will rise when this turn ends. Everyone hears of it, and of what follows. */
+  | { type: 'sea-warning'; on: number }
+  | { type: 'sea'; level: SeaLevel; up: boolean }
+  /** Land of this country's own that the sea took, or gave back. */
+  | { type: 'flooded'; tiles: number[]; dry: boolean; at: number }
   /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
   /** The next rulers take over as turn `on` ends. */
   | { type: 'heirs'; on: number }
   /** `ruler` now leads the country of `seat`. */
   | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
+  /** With realistic power: a country rose or fell as a new era of the calendar began. */
+  | { type: 'power'; seat: number; from: PowerLevel; to: PowerLevel }
   | { type: 'aim-offer' }
   /** History asks this country for a decision. */
   | ({ type: 'dilemma'; dilemma: DilemmaId } & Occasion)
@@ -616,10 +661,14 @@ export interface Plan {
   welcome: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Companies to found, move or close, by the luxury each trades in. */
+  companies: Partial<Record<GoodId, CompanyPlan>>;
   /** Settlements that become small towns, change their job or become full cities, and what each costs. */
   roles: Record<string, { to: RoleId | 'city'; gold: number }>;
   /** Governors to send, and the city each goes to. */
   governors: Partial<Record<GovernorId, string>>;
+  /** Land to protect as a national park, by city: the tile it grows from, and what it costs. */
+  parks: Record<string, { at: number; gold: number }>;
   /** Without a country: the town to take over, or any at all for someone who knows none. */
   lead: number | 'any' | null;
   /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
@@ -705,6 +754,10 @@ export interface GameState {
   turnLimit: number;
   turn: number;
   world: World;
+  /** Rules chosen with the match. */
+  rules: MatchRules;
+  /** What technologies need, if that was shuffled for this match. */
+  tree: Tree;
   /** How well bots play. Everyone in the match knows. */
   bots: Difficulty;
   grid: Grid;
@@ -730,6 +783,8 @@ export interface GameState {
   disasters: { coming: Coming[]; past: { at: number; turn: number }[] } | null;
   /** Plagues and peoples on the move. Null in a match without them. */
   crises: Crises | null;
+  /** Power, carbon and the sea. Null in a match begun before they existed, which stays without them. */
+  climate: Climate | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   /** Ways to win early, chosen with the match. */
@@ -748,6 +803,7 @@ export interface GameState {
   laws: Laws;
   /** Calls to join forces and the coalitions that came of them. */
   coalitions: Coalition[];
+  companies: Company[];
   /** World's Fairs and Olympic Games. */
   fairs: Fairs;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
@@ -780,6 +836,8 @@ export type Action =
   | { type: 'trade'; city: string; to: string | null }
   /** Make a small town of a settlement, change its job or make it a full city. Null takes back this turn's choice. */
   | { type: 'role'; city: string; to: RoleId | 'city' | null }
+  /** Protect land round this tile as a city's national park. Null takes back this turn's choice. */
+  | { type: 'park'; city: string; at: number | null }
   /** Send a governor to a city, or take back this turn's choice. */
   | { type: 'appoint'; governor: GovernorId; city: string | null }
   | { type: 'declare-war'; seat: number; on: boolean }
@@ -834,6 +892,12 @@ export type Action =
   | { type: 'gates'; city: string; shut: boolean }
   /** Offer a people on the move a home, or take that back. */
   | { type: 'welcome'; unit: string; on: boolean }
+  /** Found, move or close the company for a luxury, or null to take that back. */
+  | {
+      type: 'company';
+      good: GoodId;
+      want: { do: 'found' | 'move'; city: string } | { do: 'close' } | null;
+    }
   /** Put a mark on the map for oneself or allies, or take it away. */
   | { type: 'pin'; at: number; pin: Omit<Pin, 'at'> | null }
   | { type: 'confirm' };
@@ -877,6 +941,10 @@ export interface ViewTile {
   q?: DistrictId;
   /** The district lies in ruins. On own tiles, the turns until it works again. */
   qw?: number;
+  /** National park */
+  pk?: 1;
+  /** Under water */
+  fl?: 1;
   camp?: 1;
   /** An abandoned settlement, which rewards the first to get here. */
   find?: 1;
@@ -923,6 +991,8 @@ export interface ViewCity extends CityGlimpse {
    * yours. `seat` is null for a country not met yet. Left out when there are none.
    */
   followers?: { seat: number | null; share: number }[];
+  /** Set for a city abroad whose people want to join this player: how far they have come, in percent. */
+  drawn?: number;
   /** Own cities only. */
   own?: {
     food: number;
@@ -950,6 +1020,8 @@ export interface ViewCity extends CityGlimpse {
     small: (Small & { sends: Goods | null; to: string | null }) | null;
     /** What comes in from small towns. Already part of its yields. */
     received: Goods;
+    /** A foreign culture that is stronger here, and how close the city is to leaving. */
+    drift: ViewDrift | null;
     /** What keeps it from becoming a small town. */
     obstacles: Obstacle[];
     /** Percentage added to production of each kind of thing, by its country and its governor. */
@@ -984,6 +1056,8 @@ export interface ViewPlayer {
   civ: CivId;
   /** Who leads the country now. */
   reign?: Reign;
+  /** How strong it is in this era. Only in a match with realistic power. */
+  power?: Might;
   alive: boolean;
   /** The town they lead since their country fell. Everyone hears of it. */
   leads?: TownId;
@@ -1022,6 +1096,8 @@ export interface ViewPlayer {
   statements?: { on: number; say: Say; since: number; until: number }[];
   /** Whom they refuse to trade with. */
   embargoes?: number[];
+  /** Its companies, for yourself and those you have met. All of this is news that spreads as a turn ends. */
+  companies?: { good: GoodId; size: number; sole: boolean }[];
   /** Promises between you: `mine` are those you made. */
   vows?: { mine: boolean; what: VowKey; until: number }[];
   /** Good reasons you have to go to war with them, and what a war begun now would be remembered as. */
@@ -1183,6 +1259,10 @@ export interface View {
   year: number;
   speed: SpeedId;
   world: World;
+  /** Rules chosen with the match. */
+  rules: MatchRules;
+  /** What technologies need, if that was shuffled for this match. */
+  tree: Tree;
   bots: Difficulty;
   grid: Grid;
   tiles: (ViewTile | null)[];
@@ -1200,6 +1280,8 @@ export interface View {
   disasters: Omit<Coming, 'at'>[] | null;
   /** Null in a match without crises. */
   crises: ViewCrises | null;
+  /** Null in a match without climate change. */
+  climate: ViewClimate | null;
   you: {
     confirmed: boolean;
     gold: number;
@@ -1222,6 +1304,15 @@ export interface View {
     sources: Partial<Record<ResourceId, number>>;
     /** The part of them that could be sent abroad: from the country's own land, and not promised yet. */
     goods: Partial<Record<ResourceId, number>>;
+    companies: {
+      own: CompanyReport[];
+      /** Luxuries in use at home that have no company yet, with all there is of them in the world. */
+      open: { good: GoodId; sources: number; world: number }[];
+      /** How many there will be as the turn ends, the most there can be, and the price of the next one. */
+      used: number;
+      room: number;
+      cost: number;
+    };
     spies: ViewSpy[];
     spiesAllowed: number;
     governors: Governor[];
@@ -1231,6 +1322,9 @@ export interface View {
     renown: number;
     /** Strategic resources: units they can support, and units that use them. */
     supply: Partial<Record<ResourceId, { have: number; used: number }>>;
+    /** The power its cities share, and the carbon it gives off. */
+    grid: Grids;
+    carbon: Carbon;
     society: Society & {
       /** What the next policy, belief and great person take, and what comes in each turn. */
       policyCost: number;

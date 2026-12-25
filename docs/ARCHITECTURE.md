@@ -46,6 +46,13 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A district takes the tile's improvement and its farmland, and nobody works the tile. Enemies, raiders, pirates, disasters and nuclear weapons can wreck it. It then gives nothing until `turn/districts.ts` has repaired it. A captured city keeps its districts.
 - To add a district: add it to `content/districts.ts`, make its three models in `art/blender/sets/districts.py`, and choose what gives it in `bots/cities.ts` a value.
 
+## Companies
+- `content/companies.ts` holds the sixteen companies, one for each luxury, and every number about them. `companies.ts` works out room, price, size, earnings and monopolies. The rules, the bots and the app ask the same functions.
+- `GameState.companies` lists them all. `Plan.companies` is what a player wants to found, move or close this turn. Gold for a new one is set aside at once and given back if it cannot open.
+- `turn/companies.ts` first takes the payment, along with everything else that costs gold. Then it carries out the plans and grows each company, after the fighting and before the economy, so earnings belong to the turn that just ended. Last of all, after peace deals have moved cities, companies whose city was lost go to another.
+- Earnings go to the city that a company is run from, before that city's percentages.
+- Only sources on a country's own land count. The world's supply counts every source on the map, used or not, so the share a player sees says nothing about what others do. It is only sent for luxuries the player has in use.
+
 ## Small towns and governors
 - A small town is a city whose `City.small` holds its job and the first turn that job brings anything. It makes nothing, has no list, jobs for citizens, new districts or trade route, and grows by itself. It counts as half a city for unhappiness. Work already done on something is kept for when it becomes a full city.
 - `content/roles.ts` lists the jobs and `content/governors.ts` the governors, with all their numbers. `roles.ts` and `governors.ts` work out what they bring. The rules, the bots and the app ask the same functions.
@@ -54,6 +61,29 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - What a player chooses is a plan (`plan.roles`, `plan.governors`). It is hidden from everyone else and carried out by `turn/towns.ts` when the turn ends. Others who can see a town see its job, because it shows on the map, but never see governors.
 - A governor belongs to the country, not the city. If the city is lost, they come home with their experience. `served` counts turns in office, and rank follows from it.
 - To add a job: add it to `content/roles.ts`, give it an icon in `ROLE_ICONS` and a workplace in `scenery.ts`. To add a governor: add it to `content/governors.ts`. The bots weigh both by what they bring.
+
+## Cities that change sides
+- The code calls it drift. `drift.ts` works out which foreign culture a city feels most (`tiesOf`), and `content/drift.ts` has the numbers. `City.drift` holds the country it looks to and how many steps it has come.
+- `turn/drift.ts` moves it on as the turn ends, after peace is made and before anything counts cities. It takes a step only if the foreign culture is stronger and the city is unhappy, and goes back otherwise. `cedeCity` then hands the city over, as it does in a deal.
+- The owner sees what draws the city, so `tiesOf` reads only the owner's own map and the culture totals that all who have met a country see. Never let it look at a city the owner doesn't know.
+- The owner gets everything (`own.drift`). The country it looks to gets only how far it has come (`drawn`), and never how unhappy it is. Nobody else hears of it.
+- A foreign pull also costs happiness (`parts.abroad`), and the mood decides whether the city leaves. So anything that makes cities happier also keeps them.
+
+## National parks
+- `Tile.pk` marks protected land. The park belongs to the city that owns the tile, so it needs no record of its own and goes with the city. `parks.ts` works out where one fits and what it brings, for the rules, the bots and the app alike, and `content/parks.ts` has the numbers.
+- Opening one is a plan (`plan.parks`), hidden from others and paid for when the turn ends by `turn/parks.ts`. If the land or the gold is gone by then, nothing is spent.
+- Anything new that builds on a tile must refuse one with `pk`, as `canImprove`, `canPave` and `fits` in `districts.ts` do. Whoever builds a road goes round one (`isRoadless`), but a road that was there first can still become a railway.
+- A resource the player can't see yet must not give itself away, so land that hides one can still become a park.
+
+## Power and climate
+- `content/climate.ts` holds the numbers, `climate.ts` the sums, and `turn/climate.ts` what happens as a turn ends. `GameState.climate` is null in a match that began before this was added. Such a match has no power rules, no carbon tax, and none of the buildings marked `climate` in `content/buildings.ts`.
+- **Power**: a country has one grid (`gridOf`). A building with `uses` gives `UNPOWERED` of its output without power, and more with each part of the need that is met. Clean power is used first, then oil, then coal, so nobody has to switch a power station off. A coal or oil station stands idle without a source of that fuel.
+- **Carbon** comes from power stations, from factories short of power (they burn coal of their own) and from units that need coal or oil. All countries' carbon together sets `warmth`, and nature takes some of it back. Both are spread over the length of the match, so every speed warms alike.
+- **The sea** rises a step at each of `SEA_STEPS`, some turns after everyone is warned, and falls again only once the world is `SEA_LAG` cooler. Which land floods depends only on the map (`lowAt`: flat land by how many sides have water), so there is no luck in it. `Tile.fl` marks flooded land. It gives 1 food, loses its improvement, and a district there rests. Cities, hills and roads stay dry, and Sea Walls keep a city's land dry.
+- A warmer world has more disasters: `warms` in `content/disasters.ts`.
+- Everyone sees the warmth, the sea and each met country's share of the carbon, all as the last turn ended. Countries not met are one group. A country's grid and carbon in numbers are only its own.
+- Bots price power with `powerWorth` and Sea Walls with `wallWorth` in `bots/cities.ts`.
+- To add a power station: give a building `power`, and `fuel` if it burns something. The rules, bots and encyclopedia follow.
 
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
@@ -112,6 +142,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Who else sees trenches: only once they are finished. While soldiers dig, rivals learn nothing (`dug` in `viewFor`).
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
+- Those who have met a country hear of its companies, their size and its monopolies. The city, the earnings and the number of sources stay its own.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - Which age a country is in is known to those who have met it, and its fame to nobody else.
@@ -180,6 +211,7 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
 - Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
+- Units of one country cannot trade places, so two that want each other's tile block one another every turn. `sneak` in `bots/mind.ts` sends them around. Settlers have no memory of where they were going, so `haste` in `bots/skill.ts` makes them prefer land close by: too little, and they turn around whenever they see something new.
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
 - `bots/generals.ts` comes after every soldier has orders, and puts each general where most of them will stand.
 - `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
@@ -206,8 +238,16 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - A ruler steps forward (`Audience.tsx`) when a turn brought a first meeting, a war or a peace. At most three do so in one turn.
 - A new ruler needs a look and four lines, or the types and tests fail. To see all of them, run `npm run dev:app` and open `/portraits.html`.
 
+## Match rules
+- `content/matchrules.ts` holds what whoever makes a match can change: the era it starts in, nuclear weapons, more raiders, a shuffled tree, true starting places and realistic power. The server checks them with `parseRules`. They are saved with the match and never change in it. `DEFAULT_RULES` must keep giving the same matches as before there was a choice, down to the random numbers.
+- A match that starts in a later era begins on a later turn (`firstTurn`), so everything that follows the calendar needs no special case. Never write `turn === 1` or count from turn 1: use `turnsPlayed`. What everyone starts with is in `LATE_STARTS`.
+- What a technology needs comes from `needsOf(tech, state.tree)`, never from `techDef(tech).needs`. The tree is null unless it was shuffled.
+- `world/homes.ts` puts countries in their real places, from the coordinates in `content/homes.ts`.
+- `content/power.ts` says how strong each country is in each era and what that gives. `shiftPower` in `turn/rulers.ts` moves everyone to a new level when a new era begins. A new country needs an entry in both files. A town led by a player has no level.
+- `npm run rules-check` chooses all of them in the app and plays on.
+
 ## Balance
-`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. Match rules can be added at the end, such as `era=3,homes,power`. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
 
 - A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.

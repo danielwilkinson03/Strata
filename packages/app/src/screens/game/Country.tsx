@@ -1,10 +1,13 @@
-import { CIVS, MOODS, roleDef, type ScoreParts, type View } from '@strata/engine';
+import { CIVS, MOODS, POWER_NAMES, roleDef, type ScoreParts, type View } from '@strata/engine';
 import { useState } from 'react';
+import { powerText } from '../../guide/effects.ts';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
+import { itemName, plural, rulesText, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
+import { climateLine, hasClimate } from './Climate.tsx';
+import { Companies } from './Companies.tsx';
 import { Goals } from './Goals.tsx';
 import { Rulers } from './Rulers.tsx';
 import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
@@ -55,6 +58,8 @@ export function Country({
   const [tab, setTab] = useState(first);
   const { you } = view;
   const cities = view.cities.filter((c) => c.own);
+  const { power } = view.players[view.seat]!;
+  const rules = rulesText(view.rules, view.turnLimit);
   const units = view.units
     .filter((u) => u.owner === view.seat)
     .sort((a, b) => Number(!!a.order) - Number(!!b.order) || a.type.localeCompare(b.type));
@@ -77,6 +82,7 @@ export function Country({
             tabs={[
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
+              ['companies', 'Companies'],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
               ['age', ageNeeds(view) ? 'Age !' : 'Age'],
               ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
@@ -90,6 +96,12 @@ export function Country({
         <button type="button" className="row" onClick={() => place.open({ at: 'governors' })}>
           <strong>Governors{governorNeeds(view) && ' !'}</strong>
           <span>{you.offices ? officesText(view) : 'From the Classical era on'}</span>
+        </button>
+      )}
+      {tab === 'cities' && hasClimate(view) && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'climate' })}>
+          <strong>Power and climate</strong>
+          <span data-tone={you.grid.share < 1 ? 'bad' : undefined}>{climateLine(view)}</span>
         </button>
       )}
       {tab === 'cities' &&
@@ -128,11 +140,31 @@ export function Country({
         ) : (
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
+      {tab === 'companies' && (
+        <Companies {...{ view, locked, send }} about={(id) => place.open({ at: 'entry', id })} />
+      )}
       {tab === 'strengths' && (
         <>
           <Rulers {...{ view, locked, send }} open={place.open} />
+          {power && (
+            <>
+              <h4>Power in this era</h4>
+              <button
+                type="button"
+                className="row"
+                onClick={() => place.open({ at: 'entry', id: 'guide:realistic-power' })}
+              >
+                <strong>{POWER_NAMES[power.level]}</strong>
+                <span>{powerText(power)}</span>
+              </button>
+            </>
+          )}
           <h4>Your country</h4>
-          <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+          <Strengths
+            climate={!!view.climate}
+            civ={view.players[view.seat]!.civ}
+            about={(id) => place.open({ at: 'entry', id })}
+          />
         </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
@@ -146,6 +178,16 @@ export function Country({
                 view.turnLimit - view.turn + 1 === 1 ? 'is' : 'are'
               } ${plural(view.turnLimit - view.turn + 1, 'turn')} to go, counting this one.`}
             </p>
+          )}
+          {rules.length > 0 && (
+            <>
+              <h4>Rules of this match</h4>
+              {rules.map((r) => (
+                <p key={r} className="note">
+                  {r}
+                </p>
+              ))}
+            </>
           )}
         </>
       )}

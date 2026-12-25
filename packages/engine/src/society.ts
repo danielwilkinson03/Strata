@@ -12,6 +12,7 @@ import { FAIR_PRIZES, FAIRS } from './content/fairs.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
+import { type Might, powerEffects } from './content/power.ts';
 import type { RulerId } from './content/rulers.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { ABILITIES } from './content/strengths.ts';
@@ -67,6 +68,8 @@ export interface Society {
   age: CountryAge;
   /** Medals won at World's Fairs and Olympic Games, oldest first. */
   medals: FairWin[];
+  /** How strong the country is in this era. Null in a match without realistic power. */
+  power: Might | null;
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -99,6 +102,7 @@ export const newSociety = (): Society => ({
   heir: null,
   age: newAge(),
   medals: [],
+  power: null,
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -135,7 +139,16 @@ export interface Run {
   civ: CivId;
   society: Pick<
     Society,
-    'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'medals' | 'reigns' | 'age' | 'boons'
+    | 'government'
+    | 'settled'
+    | 'active'
+    | 'beliefs'
+    | 'honours'
+    | 'medals'
+    | 'reigns'
+    | 'age'
+    | 'boons'
+    | 'power'
   >;
 }
 
@@ -156,6 +169,7 @@ export function effectsOf(
     ...ageEffects(s.age),
     ...boonsOn(s.boons, turn).map(boonEffects),
     ...s.medals.filter((x) => turn <= x.until).map((x) => FAIR_PRIZES[FAIRS[x.fair].kind][x.medal]),
+    ...(s.power ? [powerEffects(s.power)] : []),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);

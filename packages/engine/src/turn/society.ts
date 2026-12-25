@@ -1,6 +1,7 @@
 /** Everything about how a country is run that changes as a turn ends. */
 import { gainXp, tell } from '../combat.ts';
 import { GOVERNMENTS } from '../content/governments.ts';
+import { governsAtOnce } from '../content/matchrules.ts';
 import { PEOPLE, PERSON_IDS, PERSON_KIND_IDS, type PersonId, type PersonKind } from '../content/people.ts';
 import { TREASURES, type TreasureId } from '../content/treasures.ts';
 import { type Rng, randomInt, shuffle } from '../rng.ts';
@@ -140,7 +141,7 @@ function changeGovernment(state: GameState, p: Player): void {
   s.next = null;
   if (!next || !governmentOptions(p.techs, s.government).includes(next)) return;
   s.government = next;
-  s.settled = state.turn + 1 + settlingTurns(state.speed);
+  s.settled = state.turn + 1 + (governsAtOnce(state) ? 0 : settlingTurns(state.speed));
   tell(state, p.seat, { type: 'government', government: next } as never);
 }
 

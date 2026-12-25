@@ -2,6 +2,7 @@ import {
   BUILDINGS,
   CITIZENS_PER_DISTRICT,
   CIVS,
+  COMPANIES,
   DISTRICTS,
   type DistrictId,
   districtGains,
@@ -13,6 +14,7 @@ import {
   HOST_GOLD,
   hostOf,
   type Item,
+  isPast,
   isSeat,
   itemCost,
   type Jobs,
@@ -23,6 +25,7 @@ import {
   paceOf,
   parseItem,
   roleDef,
+  runsAt,
   SETTINGS,
   SHARED_FROM,
   SPECIALIST_IDS,
@@ -49,6 +52,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
 import { CityHealth } from './game/Crises.tsx';
 import { districtHere } from './game/Districts.tsx';
+import { CityPark, DriftNote, parkOpen } from './game/Parks.tsx';
 import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
 import { CityGovernor, TownCard, whyNot } from './game/Towns.tsx';
 import { CardHead } from './game/UnitCard.tsx';
@@ -67,6 +71,8 @@ export function CityCard(props: {
   onRole: () => void;
   /** Lets the player point out where a district goes. */
   onPlot: (district: DistrictId) => void;
+  /** Lets the player point out where a national park goes. */
+  onPark: () => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -85,6 +91,11 @@ export function CityCard(props: {
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
         {city.followers && (
           <p className="status">{Math.round(shareIn(view, city))}% of its people share your beliefs.</p>
+        )}
+        {city.drawn !== undefined && (
+          <p className="status" data-tone="good">
+            Its people are unhappy and want to join you. They are {city.drawn}% of the way there.
+          </p>
         )}
         {city.spied && (
           <>
@@ -114,13 +125,22 @@ export function CityCard(props: {
       {MOODS[own.happiness.mood].name} {signed(own.happiness.total)}
     </button>
   );
+  const parkButton = parkOpen(view, city) && (
+    <button type="button" data-hint="park" disabled={locked} onClick={props.onPark}>
+      Open a national park
+    </button>
+  );
   if (own.small)
     return (
       <section className="card">
         <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:small-towns" />
         <TownCard {...{ view, locked, send }} city={{ ...city, own }} onJob={props.onRole} />
         <CityHealth {...{ view, city, locked, send }} />
-        <div className="actions">{moodButton}</div>
+        <DriftNote view={view} city={{ ...city, own }} />
+        <div className="actions">
+          {parkButton}
+          {moodButton}
+        </div>
       </section>
     );
   const plan = view.you.plan.roles[city.id];
@@ -171,6 +191,7 @@ export function CityCard(props: {
         <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
       )}
       <CityHealth {...{ view, city, locked, send }} />
+      <DriftNote view={view} city={{ ...city, own }} />
       <div className="actions">
         <button type="button" className="gold" disabled={locked} onClick={() => onOpen('build')}>
           {own.making ? 'Change' : 'Choose production'}
@@ -209,6 +230,7 @@ export function CityCard(props: {
             {plan && plan.to !== 'city' ? `${roleDef(plan.to).name} next turn` : 'Keep it a small town'}
           </button>
         )}
+        {parkButton}
         {moodButton}
       </div>
     </section>
@@ -231,6 +253,7 @@ export function CitySheet({
   send,
   canFilm,
   onPlot,
+  onPark,
   ...place
 }: Place & {
   view: View;
@@ -241,6 +264,7 @@ export function CitySheet({
   canFilm: (wonder: WonderId) => boolean;
   /** Lets the player point out where a district goes, to start on it now or for later. */
   onPlot: (district: DistrictId, start: boolean) => void;
+  onPark: () => void;
 }) {
   const [picked, setTab] = useState(first);
   const { own } = city;
@@ -267,10 +291,11 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
-      {own.small && <Mood own={own} />}
+      {own.small && <Mood {...{ view, city }} />}
       {tab === 'about' && (
         <CityGovernor {...{ view, city }} onOpen={() => place.open({ at: 'governors', city: city.id })} />
       )}
+      {tab === 'about' && <CityPark {...{ view, city, locked, send, onPark }} />}
       {tab === 'about' && (
         <About
           view={view}
@@ -362,7 +387,7 @@ function Build(props: {
   );
   const built = new Map(view.wonders.map((w) => [w.id, w]));
   const offered = new Set(own.options.map((o) => o.item));
-  const elsewhere = WONDER_IDS.filter(
+  const elsewhere = WONDER_IDS.filter((id) => !isPast(id, view.rules)).filter(
     (id) => view.you.techs.includes(WONDERS[id].tech) && !offered.has(`wonder:${id}`),
   );
   return (
@@ -384,7 +409,7 @@ function Build(props: {
                 <span>
                   {turnsLeft(cost, own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}
                 </span>
-                <em>{itemBlurb(item)}</em>
+                <em>{itemBlurb(item, !!view.climate)}</em>
               </div>
               {add(item)}
             </div>
@@ -425,7 +450,7 @@ function Build(props: {
                   <span>
                     {turnsLeft(cost, own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}
                   </span>
-                  <em>{districtHere(view, city, item) ?? itemBlurb(item)}</em>
+                  <em>{districtHere(view, city, item) ?? itemBlurb(item, !!view.climate)}</em>
                 </button>
                 {add(item)}
                 <button
@@ -551,6 +576,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   society: 'Government, policies, beliefs, towns',
   laws: 'Rules of the World Council',
   governor: 'Its governor',
+  abroad: 'Drawn to a stronger culture abroad',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -559,7 +585,8 @@ const EFFECT: Record<Happiness['mood'], string> = {
   unrest: 'The city works 35% worse and does not grow.',
 };
 
-function Mood({ own }: { own: Own }) {
+function Mood({ view, city }: { view: View; city: ViewCity & { own: Own } }) {
+  const { own } = city;
   return (
     <>
       <h4>
@@ -580,6 +607,7 @@ function Mood({ own }: { own: Own }) {
           <dd>{signed(own.happiness.total)}</dd>
         </div>
       </dl>
+      <DriftNote {...{ view, city }} />
     </>
   );
 }
@@ -599,7 +627,7 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
   const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
   return (
     <>
-      <Mood own={own} />
+      <Mood view={view} city={{ ...city, own }} />
       <h4>Citizens: {city.size}</h4>
       <p className="note">
         {city.size - working - own.idle} on the land, {working} in jobs
@@ -743,6 +771,13 @@ function About({
           note={turnsLeft(own.cultureNeeded, own.culture, own.yields.culture)}
         />
       </div>
+      {view.you.companies.own
+        .filter((c) => c.city === city.id)
+        .map((c) => (
+          <p key={c.good} className="note">
+            The {COMPANIES[c.good].name} is run from here: {bonus(c.yields).join(', ') || 'at a standstill'}.
+          </p>
+        ))}
       {own.people.length > 0 && (
         <p className="note">Home of {own.people.map((id) => PEOPLE[id].name).join(', ')}.</p>
       )}
@@ -764,7 +799,9 @@ function About({
           <em>
             {d.runs
               ? gainsText(districtGains(view, hostOf(city), d.id, d.at, view.you.techs))
-              : 'In ruins, and being repaired'}
+              : view.tiles[d.at]?.fl
+                ? 'Under water'
+                : 'In ruins, and being repaired'}
           </em>
         </div>
       ))}
@@ -773,7 +810,12 @@ function About({
       {own.buildings.map((b) => (
         <div key={b} className="row">
           <strong>{BUILDINGS[b].name}</strong>
-          <em>{itemBlurb(`building:${b}`)}</em>
+          <em>
+            {itemBlurb(`building:${b}`, !!view.climate)}
+            {BUILDINGS[b].uses && view.you.grid.share < 1 && (
+              <>. Works at {Math.round(runsAt(b, view.you.grid.share) * 100)}% for lack of power</>
+            )}
+          </em>
         </div>
       ))}
     </>

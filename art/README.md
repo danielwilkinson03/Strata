@@ -49,7 +49,7 @@ closest thing it has.
 | Boat for land units at sea | `units/embarked` | metres |
 | City buildings | `cities/<style>/house-a`, `house-b`, `house-c`, `grand` | tile units |
 | Later buildings, every country | `cities/industrial/{factory,terrace}`, `cities/modern/{block-a,block-b,tower-a,tower-b}`, `cities/future/{tower-a,tower-b}` | tile units |
-| Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge`, `rail-bridge` and `trenches` | tile units |
+| Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge`, `rail-bridge`, `trenches`, `park-lodge`, `park-lookout` and `park-sign` | tile units |
 | City districts, in the look of three ages | `districts/{old,steam,new}/<district id>` | tile units |
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |

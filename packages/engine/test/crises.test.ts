@@ -15,6 +15,7 @@ import {
   createMatch,
   crisisDates,
   crisisGrade,
+  DEFAULT_RULES,
   deserialize,
   distance,
   eraEnds,
@@ -33,6 +34,7 @@ import {
   viewFor,
   welcomePrice,
 } from '../src/index.ts';
+import { cedeCity } from '../src/turn/capture.ts';
 import { resolveCrises } from '../src/turn/crises.ts';
 import { cityReport } from '../src/turn/economy.ts';
 import { syncVision } from '../src/vision.ts';
@@ -141,7 +143,10 @@ describe('when a crisis comes', () => {
   });
 
   it('can be switched off', () => {
-    const s = createMatch({ speed: 'blitz', seats: [], crises: false }, seededRng(6));
+    const s = createMatch(
+      { speed: 'blitz', seats: [], rules: { ...DEFAULT_RULES, crises: false } },
+      seededRng(6),
+    );
     playTo(s, 26);
     expect(s.crises).toBeNull();
     expect(viewFor(s, 0).crises).toBeNull();
@@ -150,9 +155,9 @@ describe('when a crisis comes', () => {
 
   it('leaves the start of a match as it was', () => {
     const [on, off] = [true, false].map((crises) =>
-      createMatch({ speed: 'blitz', seats: [], crises }, seededRng(6)),
+      createMatch({ speed: 'blitz', seats: [], rules: { ...DEFAULT_RULES, crises } }, seededRng(6)),
     );
-    expect(serialize({ ...on!, crises: null })).toBe(serialize(off!));
+    expect(serialize({ ...on!, crises: null, rules: off!.rules })).toBe(serialize(off!));
   });
 
   it('has a source for every story', () => {
@@ -481,9 +486,10 @@ it('no city can train what only a crisis brings', () => {
 });
 
 it('loads a match from before crises, which stays without them', () => {
-  const file = new URL('./fixtures/match-v29.json.gz', import.meta.url);
+  const file = new URL('./fixtures/match-v33.json.gz', import.meta.url);
   const s = deserialize(gunzipSync(readFileSync(file)).toString());
   expect(s.crises).toBeNull();
+  expect(s.rules.crises).toBe(false);
   for (const p of s.players) expect(p.plan.welcome).toEqual({});
   const { turn } = s;
   endTurn(s);
@@ -522,4 +528,23 @@ it('makes a people the concern of whoever takes the city they are heading for', 
   resolveCrises(s, never);
   expect(u.folk!.seat).toBe(1);
   expect(now.tally.map((t) => t.all)).toEqual([0, 1, 0, 0, 0]);
+});
+
+it('goes on in a city that chose another country', () => {
+  const { state, now, unit } = crisis('plague', [{ type: 'healers', owner: 0, at: HERE }]);
+  const c = put(state, 'a', 0, HERE, { ill: ill(0, 2), shut: true, closed: true });
+  now.tally[0]!.all = 1;
+  // Its old country's Healers have to leave, and nobody else is there to help.
+  const healers = unit[0]!;
+  cedeCity(state, c, 1, 'joined-city');
+  expect(healers.at).not.toBe(HERE);
+  delete state.units[healers.id];
+  resolveCrises(state, seededRng(1));
+  // Its new country decides about the gates, and answers for how it ends.
+  expect(c).toMatchObject({ owner: 1, ill: { left: 1 } });
+  expect(c.shut ?? c.closed).toBeUndefined();
+  resolveCrises(state, seededRng(1));
+  expect(c.ill!.left).toBe(0);
+  expect(now.tally[0]!.all).toBe(0);
+  expect(now.tally[1]).toMatchObject({ all: 1, good: 1 });
 });

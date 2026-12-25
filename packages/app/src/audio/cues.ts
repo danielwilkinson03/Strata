@@ -59,6 +59,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'raid-refused':
     case 'hire-failed':
     case 'unpaid':
+    case 'company-failed':
+    case 'company-idle':
+    case 'company-fled':
     case 'disaster-coming':
     case 'crisis-omen':
     case 'crisis':
@@ -66,7 +69,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'folk-missed':
     case 'folk-stripped':
     case 'folk-risen':
+    case 'sea-warning':
       return 'warning';
+    case 'flooded':
+      return e.dry ? null : 'loss';
     case 'disaster':
       return e.hurt || e.land || e.cities.length ? 'loss' : null;
     case 'nuke-loss':
@@ -129,9 +135,19 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'raid-deal':
       return 'peace';
     case 'hired':
+    case 'park':
       return 'built';
+    case 'drift':
+      return e.owner === seat && e.on ? 'warning' : null;
+    case 'company-grew':
+      return 'built';
+    case 'company':
+      return e.seat === seat ? 'built' : null;
+    case 'monopoly':
+      return e.seat !== seat ? null : e.on ? 'triumph' : 'warning';
     case 'ally-war':
       return 'war';
+    case 'joined-city':
     case 'ceded':
       return e.to === seat ? 'triumph' : 'loss';
     case 'promise':
@@ -156,6 +172,8 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.seat === seat ? 'loss' : null;
     case 'favourite':
       return (e.by === seat) === e.on ? 'triumph' : 'warning';
+    case 'power':
+      return e.seat !== seat ? null : e.to > e.from ? 'triumph' : 'warning';
     case 'ruler':
       return e.seat === seat ? 'triumph' : null;
     case 'council':

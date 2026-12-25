@@ -118,7 +118,8 @@ function settleFriend(state: GameState, p: Player, leads: NonNullable<Player['le
 export function forgetLand(state: GameState, p: Player): void {
   const takers = new Map<number, number>();
   for (const e of p.events)
-    if (e.type === 'lost-city' || (e.type === 'ceded' && e.from === p.seat)) takers.set(e.at, e.to);
+    if (e.type === 'lost-city' || ((e.type === 'ceded' || e.type === 'joined-city') && e.from === p.seat))
+      takers.set(e.at, e.to);
   p.known.forEach((memory, i) => {
     if (!memory) return;
     const taker = takers.get(state.cities[state.tiles[i]!.c ?? '']?.at ?? -1);
@@ -200,6 +201,7 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   Object.assign(p.fate, { open: null, coming: [] });
   p.society.boons = [];
   leaveCrisis(state, seat);
+  p.society.power = null;
   catchUpRuler(state, p);
   settleIn(state, p, city.id, era, rng);
   rejoinFair(state, seat, city);

@@ -60,7 +60,7 @@ function resolvePlayer(state: GameState, p: Player, rng: Rng): void {
   if (earned.length) {
     for (const t of earned) feats.starts[t] = state.turn;
     feats.waiting.push(...earned);
-    useHeadStarts(p, state.speed);
+    useHeadStarts(p, state.speed, state.tree);
     tell(state, seat, { type: 'head-start', techs: earned } as never);
   }
 

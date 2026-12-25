@@ -26,6 +26,7 @@ export const newPlan = (): Plan => ({
   laws: {},
   pledged: 0,
   pilgrims: null,
+  companies: {},
   vote: null,
   names: {},
   camps: {},
@@ -34,6 +35,7 @@ export const newPlan = (): Plan => ({
   welcome: {},
   roles: {},
   governors: {},
+  parks: {},
   lead: null,
 });
 

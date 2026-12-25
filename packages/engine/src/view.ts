@@ -4,7 +4,9 @@
  */
 import { eraEnds, fameIn, focusOptions, lastAge, picksOpen } from './ages.ts';
 import { buyPrice, chosenJobs, empireOf, makingIn, routeLimit, slotsOf } from './cities.ts';
+import { carbonOf, climateFor } from './climate.ts';
 import { coalitionsFor } from './coalitions.ts';
+import { companiesOf, companyCount, companyRoom, companySize, openGoods, reportOf } from './companies.ts';
 import { AIMS } from './content/aims.ts';
 import { yearOf } from './content/eras.ts';
 import { TASKS } from './content/feats.ts';
@@ -17,6 +19,7 @@ import { WONDER_IDS } from './content/wonders.ts';
 import { careFor, crisesFor, folkFor, isIll } from './crises.ts';
 import { fateFor } from './dilemmas.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
+import { drawnTo, driftFor } from './drift.ts';
 import { givenShare, helpFor, medalMarks, nextFair } from './fairs.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { officesIn } from './governors.ts';
@@ -96,6 +99,8 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.rd) out.rd = memory.rd;
   if (memory.q) out.q = memory.q;
   if (memory.qw) out.qw = 1;
+  if (memory.pk) out.pk = 1;
+  if (memory.fl) out.fl = 1;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -166,6 +171,13 @@ function standingOf(state: GameState, seat: number, other: number): Partial<View
       .map((e) => e.on),
   };
 }
+
+const companiesSeen = (state: GameState, seat: number): NonNullable<ViewPlayer['companies']> =>
+  companiesOf(state, seat).map(({ good, grown, sole }) => ({
+    good,
+    size: companySize(grown, state.speed),
+    sole: !!sole,
+  }));
 
 /** Whom the town that a player leads stands by. The one it helps always knows. */
 function friendOf(state: GameState, seat: number, leader: number): { friend?: number } {
@@ -244,7 +256,11 @@ function agesFor(state: GameState, seat: number): ViewAges {
       .filter((g) => g.fame && calendarEra(g.turn, state.turnLimit) === era)
       .map((g) => ({ ...g })),
     // A city that was lost is noted without fame, and is no conquest.
-    done: [...new Set(ages.glories.filter((g) => g.fame || g.id !== 'conquest').map((g) => g.id))],
+    done: [
+      ...new Set(
+        ages.glories.filter((g) => g.fame || (g.id !== 'conquest' && g.id !== 'welcome')).map((g) => g.id),
+      ),
+    ],
     options: focusOptions(state, state.players[seat]!),
     open: picksOpen(society.age),
     picks: [...ages.picks],
@@ -367,6 +383,7 @@ export function viewFor(state: GameState, seat: number): View {
           to: (roleDef(own.small.role).sends && marketFor(state, own)?.id) ?? null,
         },
         received,
+        drift: driftFor(state, own),
         obstacles: own.small ? [] : cityObstacles(state, own),
         helps: makingIn(state, own, empire.society.making),
         buildings: [...own.buildings],
@@ -400,6 +417,8 @@ export function viewFor(state: GameState, seat: number): View {
   for (const c of cities) {
     const followers = followersIn(state, seat, c.id);
     if (followers.length) c.followers = followers;
+    const drawn = drawnTo(state, seat, c.id);
+    if (drawn !== null) c.drawn = drawn;
   }
   const next = nextCouncil(state);
 
@@ -410,6 +429,8 @@ export function viewFor(state: GameState, seat: number): View {
     year: yearOf(state.turn, state.turnLimit),
     speed: state.speed,
     world: { ...state.world },
+    rules: { ...state.rules },
+    tree: structuredClone(state.tree),
     bots: state.bots,
     grid: { ...state.grid },
     tiles,
@@ -448,6 +469,8 @@ export function viewFor(state: GameState, seat: number): View {
         name: o.name,
         civ: o.civ,
         ...(o.society.reigns.length ? { reign: { ...o.society.reigns.at(-1)! } } : {}),
+        // It follows from the country and the calendar alone, so everyone can know it.
+        ...(o.society.power ? { power: { ...o.society.power } } : {}),
         // Public to everyone: names, countries and who is still in the match.
         alive: o.alive,
         ...(o.leads ? { leads: o.leads.town } : {}),
@@ -460,7 +483,13 @@ export function viewFor(state: GameState, seat: number): View {
           ? { score: scoreOf(state, o), government: o.society.government, age: o.society.age.kind }
           : {}),
         ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
-        ...(met ? { race: raceOf(state, seat, o.seat), ...standingOf(state, seat, o.seat) } : {}),
+        ...(met
+          ? {
+              race: raceOf(state, seat, o.seat),
+              ...standingOf(state, seat, o.seat),
+              companies: companiesSeen(state, o.seat),
+            }
+          : {}),
       };
     }),
     towns: townsFor(state, seat),
@@ -474,6 +503,7 @@ export function viewFor(state: GameState, seat: number): View {
         return near.length ? [{ kind, tiles: near, strikes }] : [];
       }),
     crises: crisesFor(state, seat),
+    climate: climateFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,
@@ -488,7 +518,7 @@ export function viewFor(state: GameState, seat: number): View {
       research: p.research,
       goal: p.goal,
       progress: { ...p.progress },
-      choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
+      choices: studyOptions(p, state.tree).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
       routes: {
         used: mine.filter((c) => c.trade !== null).length,
         limit: routeLimit(p.techs, mine, empire.society.routes),
@@ -501,6 +531,12 @@ export function viewFor(state: GameState, seat: number): View {
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
+      companies: {
+        own: companiesOf(state, seat).map((c) => reportOf(state, c)),
+        open: openGoods(state, seat),
+        room: companyRoom(p.techs),
+        ...companyCount(state, seat, p.plan.companies),
+      },
       spies: p.spies.map(({ report: _, ...spy }) => {
         const place = spy.city ?? spy.held?.city;
         const at = place ? p.known.findIndex((k) => k && k.city?.id === place) : -1;
@@ -537,6 +573,8 @@ export function viewFor(state: GameState, seat: number): View {
       ages: agesFor(state, seat),
       fate: fateFor(state, seat),
       supply,
+      grid: structuredClone(empire.grid),
+      carbon: carbonOf(state, seat, empire.grid),
       events: p.events.map((e) => ({ ...e })),
     },
     wonders: WONDER_IDS.flatMap((id) => {

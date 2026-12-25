@@ -26,7 +26,7 @@ export function ownSources(state: GameState, seat: number): Sources {
     if (def.revealedBy && !techs.includes(def.revealedBy)) return;
     const counts =
       def.kind === 'strategic'
-        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i) || !!t.q
+        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i) || (!!t.q && !t.fl)
         : def.kind === 'luxury' && t.i === def.improvement;
     if (counts) out[t.r] = (out[t.r] ?? 0) + 1;
   });

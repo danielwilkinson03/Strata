@@ -8,9 +8,11 @@ import {
   CALLS,
   CIV_IDS,
   CIVS,
+  COMPANIES,
   CRISIS_ERAS,
   CRISIS_KINDS,
   createMatch,
+  DEFAULT_RULES,
   DILEMMA_IDS,
   DILEMMAS,
   DISASTER_KINDS,
@@ -32,6 +34,7 @@ import {
   type LawId,
   MISSIONS,
   NATURAL_WONDERS,
+  needsOf,
   nextStep,
   noTerms,
   PACTS,
@@ -46,6 +49,7 @@ import {
   RULERS,
   runStep,
   seededRng,
+  shuffleTree,
   successionTurns,
   TASKS,
   TECH_IDS,
@@ -63,7 +67,7 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
-import { abilityText, ownBuilding, ownUnit, reignText, unitEdge } from '../src/guide/effects.ts';
+import { abilityText, ownBuilding, ownUnit, powerText, reignText, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
@@ -79,7 +83,7 @@ import {
 } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, gloryRule, gloryText, inPlace, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, inPlace, newsFor, rulesText } from '../src/text.ts';
 
 type Untimed = GameEvent extends infer E ? (E extends GameEvent ? Omit<E, 'turn'> : never) : never;
 const newMatch = () =>
@@ -103,6 +107,7 @@ describe('the encyclopedia', () => {
       wonder: WONDERS,
       improvement: IMPROVEMENTS,
       resource: RESOURCES,
+      company: COMPANIES,
       civ: CIVS,
       natural: NATURAL_WONDERS,
       volcano: VOLCANOES,
@@ -137,6 +142,19 @@ describe('the encyclopedia', () => {
       expect(e.name && e.brief, e.id).toBeTruthy();
       for (const [label, to] of e.links)
         for (const id of to) expect(book.has(id), `${e.id} ${label} ${id}`).toBe(true);
+    }
+  });
+  it('says nothing of power in a match from before power and climate change', () => {
+    const old = buildBook('standard', false);
+    for (const id of ['building:wind-farm', 'building:sea-walls', 'guide:power', 'law:carbon-tax'] as const) {
+      expect(book.has(id)).toBe(true);
+      expect(old.has(id)).toBe(false);
+    }
+    expect(book.get('building:factory')!.brief).toContain('needs 3 power');
+    for (const e of old.values()) {
+      if (e.id.startsWith('building:')) expect(e.brief, e.id).not.toMatch(/ power|carbon/);
+      for (const [label, to] of e.links)
+        for (const id of to) expect(old.has(id), `${e.id} ${label} ${id}`).toBe(true);
     }
   });
   it('says what is special about every country, and where that is known from', () => {
@@ -174,8 +192,11 @@ describe('the encyclopedia', () => {
   });
 });
 
-describe('the technology tree', () => {
-  const tree = layoutTree();
+describe.each([
+  ['the technology tree', null],
+  ['a shuffled technology tree', shuffleTree(seededRng(7))],
+])('%s', (_, order) => {
+  const tree = layoutTree(order);
   it('gives every technology its own place, after everything it needs', () => {
     expect(tree.spots.size).toBe(TECH_IDS.length);
     const places = new Set<string>();
@@ -183,7 +204,7 @@ describe('the technology tree', () => {
       expect(s.row).toBeGreaterThanOrEqual(0);
       expect(s.row).toBeLessThan(tree.rows);
       places.add(`${s.col},${s.row}`);
-      for (const n of techDef(s.tech).needs) expect(tree.spots.get(n)!.col).toBeLessThan(s.col);
+      for (const n of needsOf(s.tech, order)) expect(tree.spots.get(n)!.col).toBeLessThan(s.col);
     }
     expect(places.size).toBe(TECH_IDS.length);
   });
@@ -193,14 +214,23 @@ describe('the technology tree', () => {
       expect(s.col >= era.from && s.col < era.from + era.width).toBe(true);
     }
   });
+  it('is what the encyclopedia shows', () => {
+    const book = buildBook('quick', true, order);
+    for (const t of TECH_IDS) {
+      const links = new Map(book.get(`tech:${t}`)!.links);
+      expect(links.get('Needs') ?? []).toEqual(needsOf(t, order).map((n) => `tech:${n}`));
+      for (const n of needsOf(t, order))
+        expect(new Map(book.get(`tech:${n}`)!.links).get('Leads to')).toContain(`tech:${t}`);
+    }
+  });
   it('can always say what to study first for a far-off goal', () => {
     for (const goal of TECH_IDS) {
       const known = ['agriculture'] as const;
-      const path = pathTo(goal, known);
+      const path = pathTo(goal, known, order);
       if (goal === 'agriculture') expect(path).toEqual([]);
       else {
         expect(path.at(-1)).toBe(goal);
-        expect(path).toContain(firstStep(goal, known, 'standard'));
+        expect(path).toContain(firstStep(goal, known, 'standard', order));
       }
     }
   });
@@ -452,7 +482,7 @@ describe('small things', () => {
     s.cities[id] = {
       ...{ id: id, name: 'Ostia', owner: 0, at: 500, size: 2, hp: 100, food: 0, culture: 0, claimed: 0 },
       ...{ making: null, queue: [], plots: {}, stock: {}, buildings: [], wonders: [], people: [] },
-      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null },
+      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null, drift: null },
     };
     s.players[0]!.known[500] = { city: { id: id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100 } };
     const asked = () => undecided(viewFor(s, 0)).join(' ').includes('Ostia');
@@ -617,9 +647,28 @@ describe('small things', () => {
       { type: 'hired', unit: 'archer', until: 9, ...place },
       { type: 'hire-failed', unit: 'archer', city: 'Rome', gold: 9 },
       { type: 'hire-over', unit: 'archer', at: 5 },
+      { type: 'unpaid', what: 'company', gold: 9 },
+      { type: 'company', good: 'tea', seat: 0, ...place },
+      { type: 'company', good: 'tea', seat },
+      { type: 'company-failed', good: 'gems', gold: 100 },
+      { type: 'company-grew', good: 'gems', size: 2, at: 5 },
+      { type: 'company-idle', good: 'furs', at: 5 },
+      { type: 'company-fled', good: 'silk', shrank: true, ...place },
+      { type: 'monopoly', good: 'silk', seat: 0, on: true },
+      { type: 'monopoly', good: 'silk', seat: 0, on: false },
+      { type: 'monopoly', good: 'silk', seat, on: true },
       { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
       { type: 'unpaid', what: 'raiders', gold: 9 },
       { type: 'unpaid', what: 'city', city: 'Rome', gold: 90 },
+      { type: 'unpaid', what: 'park', city: 'Rome', gold: 90 },
+      { type: 'joined-city', from: seat, to: 0, ...place },
+      { type: 'joined-city', from: 0, to: seat, ...place },
+      { type: 'drift', owner: 0, to: seat, on: true, turns: 5, ...place },
+      { type: 'drift', owner: 0, to: seat, on: false, ...place },
+      { type: 'drift', owner: seat, to: 0, on: true, ...place },
+      { type: 'drift', owner: seat, to: 0, on: false, ...place },
+      { type: 'park', tiles: 4, ...place },
+      { type: 'park-failed', ...place },
       { type: 'role', role: 'mining', ...place },
       { type: 'role', role: null, ...place },
       { type: 'role', role: null, free: true, ...place },
@@ -692,5 +741,49 @@ describe('bots in the news', () => {
     expect(newsFor({ turn: 1, type: 'peace', seat: 1 }, view)!.text).toBe(
       'You are at peace with the Ottoman Empire.',
     );
+  });
+});
+
+describe('the rules of a match', () => {
+  const odd = {
+    era: 3,
+    nukes: false,
+    raiders: true,
+    shuffled: true,
+    homes: true,
+    power: true,
+    crises: false,
+  };
+  it('are told in full, and only where they differ from usual', () => {
+    expect(rulesText(DEFAULT_RULES, 160)).toEqual([]);
+    const said = rulesText(odd, 160);
+    expect(said).toHaveLength(7);
+    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves 106 turns.*fair/);
+  });
+  it('say what each level of power gives', () => {
+    for (const level of [0, 1, 2, 3, 4] as const)
+      for (const era of ERAS.keys()) expect(powerText({ level, era })).not.toMatch(/undefined|NaN|\.$/);
+  });
+  it('tell of countries that rise and fall', () => {
+    const s = createMatch(
+      {
+        speed: 'blitz',
+        seats: [{ kind: 'human', name: 'Ann', civ: 'rome' }],
+        world: { type: 'earth', size: 'small' },
+        rules: { ...DEFAULT_RULES, power: true },
+      },
+      seededRng(2),
+    );
+    const view = viewFor(s, 0);
+    const other = view.players.find((p) => p.seat)!;
+    const news = (seat: number, from: 1 | 4, to: 1 | 4) =>
+      newsFor({ type: 'power', turn: 12, seat, from, to }, view)!;
+    expect(news(0, 1, 4)).toMatchObject({ tone: 'good', text: expect.stringMatching(/a superpower/) });
+    expect(news(0, 4, 1)).toMatchObject({
+      tone: 'bad',
+      text: expect.stringMatching(/a local power.*leaving/),
+    });
+    expect(news(other.seat, 1, 4).text).toMatch(/ is now a superpower\.$/);
+    expect(news(other.seat, 4, 1).text).toMatch(/ is no longer a superpower\.$/);
   });
 });

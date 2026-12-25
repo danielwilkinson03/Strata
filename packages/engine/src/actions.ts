@@ -10,6 +10,7 @@ import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { COMPANIES } from './content/companies.ts';
 import { DILEMMAS, type DilemmaId } from './content/dilemmas.ts';
 import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
@@ -71,10 +72,12 @@ import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
+import { planCompany } from './turn/companies.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
 import { leadArmy, setArmy } from './turn/generals.ts';
 import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
+import { planPark } from './turn/parks.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
 import { planGovernor, planRole } from './turn/towns.ts';
@@ -247,6 +250,9 @@ export function parseAction(a: unknown): Action | null {
     case 'role':
       if (!isId(a.city) || !(a.to === null || a.to === 'city' || isKey(ROLES, a.to))) return null;
       return { type: 'role', city: a.city, to: a.to };
+    case 'park':
+      if (!isId(a.city) || !(a.at === null || isCount(a.at))) return null;
+      return { type: 'park', city: a.city, at: a.at };
     case 'appoint':
       if (!isKey(GOVERNORS, a.governor) || !(a.city === null || isId(a.city))) return null;
       return { type: 'appoint', governor: a.governor, city: a.city };
@@ -368,6 +374,16 @@ export function parseAction(a: unknown): Action | null {
         : null;
     case 'welcome':
       return isId(a.unit) && typeof a.on === 'boolean' ? { type: 'welcome', unit: a.unit, on: a.on } : null;
+    case 'company': {
+      const { good, want } = a;
+      if (!isKey(COMPANIES, good)) return null;
+      if (want === null) return { type: 'company', good, want };
+      if (!isRecord(want)) return null;
+      if (want.do === 'close') return { type: 'company', good, want: { do: 'close' } };
+      return (want.do === 'found' || want.do === 'move') && isId(want.city)
+        ? { type: 'company', good, want: { do: want.do, city: want.city } }
+        : null;
+    }
     case 'pin': {
       if (!isCount(a.at)) return null;
       if (a.pin === null) return { type: 'pin', at: a.at, pin: null };
@@ -400,7 +416,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       p.confirmed = true;
       return OK;
     case 'research':
-      if (!canStudy(p, action.tech)) return no('not-allowed');
+      if (!canStudy(p, action.tech, state.tree)) return no('not-allowed');
       p.research = action.tech;
       return OK;
     case 'goal': {
@@ -408,8 +424,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (tech && p.techs.includes(tech)) return no('not-allowed');
       p.goal = tech;
       // Anything already being studied for this goal is as good a start as any.
-      if (tech && !(p.research && pathTo(tech, p.techs).includes(p.research)))
-        p.research = firstStep(tech, p.techs, state.speed) ?? p.research;
+      if (tech && !(p.research && pathTo(tech, p.techs, state.tree).includes(p.research)))
+        p.research = firstStep(tech, p.techs, state.speed, state.tree) ?? p.research;
       return OK;
     }
     case 'aim': {
@@ -529,6 +545,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = planRole(state, p, action.city, action.to);
       return error ? no(error) : OK;
     }
+    case 'park': {
+      const error = planPark(state, p, action.city, action.at);
+      return error ? no(error) : OK;
+    }
     case 'appoint': {
       const error = planGovernor(state, p, action.governor, action.city);
       return error ? no(error) : OK;
@@ -632,6 +652,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (freeGold(p, ownUnits(state, seat), state.speed) < gold) return no('too-poor');
       welcome[action.unit] = gold;
       return OK;
+    }
+    case 'company': {
+      const error = planCompany(state, seat, action.good, action.want);
+      return error ? no(error) : OK;
     }
     case 'pin': {
       const error = setPin(state, seat, action.at, action.pin);
@@ -952,7 +976,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       return enemy ? null : 'no-target';
     }
     case 'found': {
-      if (!def.can?.includes('found') || terrainDef(tile.t).water) return 'not-allowed';
+      if (!def.can?.includes('found') || terrainDef(tile.t).water || tile.fl) return 'not-allowed';
       if (tile.o !== undefined && tile.o !== u.owner) return 'not-allowed';
       // A city the player has not discovered is not mentioned here. The order simply fails at turn end.
       const close = disc(state.grid, u.at, CITY_SPACING - 1).some((i) => {
@@ -1012,6 +1036,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
 function checkNuke(state: GameState, u: Unit, to: number): ActionError | null {
   const { nuke } = UNITS[u.type];
   if (!nuke) return 'not-allowed';
+  if (!state.rules.nukes) return 'not-allowed';
   if (lawOn(state, 'no-nukes')) return 'law';
   if (!inGrid(state.grid, to) || distance(state.grid, u.at, to) > nuke.range) return 'cannot-reach';
   const p = state.players[u.owner]!;

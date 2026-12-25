@@ -66,6 +66,13 @@ function worthOf(m: Mind, law: LawId): number {
       const share = (N.scienceGift * scale) / Math.max(10, you.income.science);
       return N.scienceGift * scale * Math.min(1.2, share * 3) - N.scienceDues * scale;
     }
+    case 'carbon-tax': {
+      const part = view.climate?.shares.find((s) => s.seat === view.seat)?.now ?? 0;
+      if (!part) return view.climate ? 3 * scale : 0;
+      // Whoever gives off more than a fifth of it all pays for the others.
+      const all = (Math.max(0, you.carbon.net) * 100) / part;
+      return ((all * N.carbon) / 5) * (1 - part / 20) * scale + 1;
+    }
     case 'no-nukes': {
       const own = m.planes.filter((u) => UNITS[u.type].nuke).length;
       return 12 - own * 15 - (manner.war - 1) * 12;

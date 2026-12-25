@@ -7,6 +7,7 @@ import {
   findPath,
   heldTiles,
   hostile,
+  isRoadless,
   keepsUp,
   lineFor,
   MOVE_PARTS,
@@ -120,7 +121,7 @@ export function threatened(view: View, u: ViewUnit): number[] {
   // An invader gets no help from its victim's roads.
   const def: UnitDef = UNITS[u.type];
   const here = view.tiles[u.at]?.t;
-  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, []) : [])];
+  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, [], view.tree) : [])];
   if (here === 'ocean') techs.push('navigation');
   if (here && terrainDef(here).water) techs.push('sailing');
   const m: Mover = { def, techs, shut: (o) => o === view.seat };
@@ -238,7 +239,7 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       ownCity: ownCityAt(view),
       line: lineFor(u, heldIn(view), foeAt(view, to)),
       fastest: fastestStep(view.tiles),
-      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o),
+      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o) || (byLand && isRoadless(view.tiles[i])),
     }) ?? []
   );
 }

@@ -1,7 +1,7 @@
 /**
  * Plays many bot matches at once and shows who wins them, to find a country, start or choice with an edge.
- * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match]
- * Speeds and maps are names with commas between them, or `all`. Example: npm run balance -- blitz,quick 40 all
+ * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match] [match rules]
+ * Speeds and maps are names with commas between them, or `all`, and match rules are words such as `era=3,homes,power`. Example: npm run balance -- blitz,quick 40 all
  */
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -16,6 +16,7 @@ import {
   type GovernmentId,
   MAP_TYPES,
   type MapTypeId,
+  type MatchRules,
   nextStep,
   RULERS,
   type RulerId,
@@ -28,12 +29,14 @@ import {
   tileYields,
   type World,
 } from '@strata/engine';
+import { readRules } from './rules.ts';
 
 interface Job {
   speed: SpeedId;
   map: MapTypeId;
   size: string;
   bots: Difficulty;
+  rules: MatchRules;
   n: number;
 }
 interface SeatResult {
@@ -63,6 +66,9 @@ interface Result extends Job {
   winner: number;
   wars: number;
   captures: number;
+  /** Cities that chose another country, and national parks at the end. */
+  joined: number;
+  parks: number;
   seats: SeatResult[];
 }
 
@@ -88,7 +94,13 @@ function startOf(s: GameState, seat: number): Pick<SeatResult, 'land' | 'room' |
 function play(job: Job): Result {
   const rng = seededRng(job.n * 7919);
   const s = createMatch(
-    { speed: job.speed, seats: [], world: { type: job.map, size: job.size } as World, bots: job.bots },
+    {
+      speed: job.speed,
+      seats: [],
+      world: { type: job.map, size: job.size } as World,
+      bots: job.bots,
+      rules: job.rules,
+    },
     rng,
   );
   const starts = s.players.map((p) => startOf(s, p.seat));
@@ -96,6 +108,7 @@ function play(job: Job): Result {
   let half: number[] = [];
   let wars = 0;
   let captures = 0;
+  let joined = 0;
   for (let step = nextStep(s); step; step = nextStep(s)) {
     const before = new Set(Object.keys(s.wars));
     const at = s.turn;
@@ -105,6 +118,7 @@ function play(job: Job): Result {
     if (at === Math.round(s.turnLimit / 2)) half = s.players.map((p) => scoreOf(s, p));
     for (const p of s.players) {
       captures += p.events.filter((e) => e.turn === at && e.type === 'took-city').length;
+      joined += p.events.filter((e) => e.turn === at && e.type === 'joined-city' && e.to === p.seat).length;
       const key = `${eraOf(p.techs)} ${p.society.government}`;
       if (p.alive) ruled[p.seat]![key] = (ruled[p.seat]![key] ?? 0) + 1;
     }
@@ -116,6 +130,8 @@ function play(job: Job): Result {
     winner: s.ending!.winner,
     wars,
     captures,
+    joined,
+    parks: new Set(s.tiles.flatMap((t) => (t.pk ? [t.c] : []))).size,
     seats: s.players.map((p) => ({
       civ: p.civ,
       alive: p.alive,
@@ -174,7 +190,7 @@ function report(results: readonly Result[]): void {
     const seats = list.flatMap((r) => r.seats);
     const avg = (f: (r: Result) => number) => (list.reduce((n, r) => n + f(r), 0) / list.length).toFixed(1);
     console.log(
-      `\n${speed}: ${list.length} matches of ${SPEEDS[speed].turns} turns, wars ${avg((r) => r.wars)}, cities taken ${avg((r) => r.captures)}`,
+      `\n${speed}: ${list.length} matches of ${SPEEDS[speed].turns} turns, wars ${avg((r) => r.wars)}, cities taken ${avg((r) => r.captures)}, joined another country ${avg((r) => r.joined)}, national parks ${avg((r) => r.parks)}`,
       `\n  ends: ${[...ends]
         .map(([k, l]) => {
           const t = l.map((r) => r.turns).sort((a, b) => a - b);
@@ -262,14 +278,21 @@ function report(results: readonly Result[]): void {
 }
 
 if (isMainThread) {
-  const [speeds = 'all', each = '20', maps = 'continents', size = 'standard', bots = 'hard', first = '1'] =
-    process.argv.slice(2);
+  const [
+    speeds = 'all',
+    each = '20',
+    maps = 'continents',
+    size = 'standard',
+    bots = 'hard',
+    first = '1',
+    words,
+  ] = process.argv.slice(2);
   const pick = (given: string, all: object) => (given === 'all' ? Object.keys(all) : given.split(','));
   const jobs: Job[] = pick(speeds, SPEEDS).flatMap((speed) =>
     pick(maps, MAP_TYPES).flatMap((map) =>
       Array.from(
         { length: Number(each) },
-        (_, i) => ({ speed, map, size, bots, n: Number(first) + i }) as Job,
+        (_, i) => ({ speed, map, size, bots, rules: readRules(words), n: Number(first) + i }) as Job,
       ),
     ),
   );

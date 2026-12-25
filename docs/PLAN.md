@@ -137,9 +137,17 @@ Attacking an enemy with friends on its other sides makes the blow stronger. Sold
 
 A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 42, companies
+
+A country with two or more sources of one luxury in use can found a company that trades in it. It earns gold and something of its own, such as science for tea, and grows through five sizes the longer it does business. Holding more than half of all sources in the world makes it a monopoly, which earns double. Each of the sixteen companies has a true story from history. Bots found them too, and like to sell the luxury they trade in. See "Companies" in `ARCHITECTURE.md`.
+
 ## Done: piece 41, small towns and governors
 
 A settlement can be a small town with one job: farming, mining, trade, a fort, a college or a holy place. It needs no care, counts as half a city for unhappiness, and can become a full city for gold. A country can also appoint up to five of seven governors, more with later eras. Each has one speciality, improves with time in office, and can be sent to another city. Bots use both. See "Small towns and governors" in `docs/ARCHITECTURE.md`, and look at it with `npm run towns-check`.
+
+## Done: piece 50, cities that change sides, and national parks
+
+An unhappy city that lives close to a stronger foreign culture may leave and join that country. Its owner is warned well before, and can keep it with happiness, soldiers or more culture. From Photography on, a city can protect beautiful land around it as a national park, which brings culture, gold from visitors, happiness and renown, and can never be built on. Bots use both. See "Cities that change sides" and "National parks" in `docs/ARCHITECTURE.md`, and look at them with `npm run parks-check`.
 
 ## Done: piece 43, generals
 
@@ -182,7 +190,12 @@ Daniel can change any of these.
 | Where do they strike? | Anywhere that fits, by chance alone, whoever owns the land. The area is then left alone for a while, and the first twentieth of a match is calm. |
 | Can they be good or be prevented? | Floods and ash often leave richer soil for good. Levees keep floods away, and that soil with them, and an Aqueduct spares a city from drought. |
 | Which matches have them? | New ones, unless whoever makes the match switches them off. A match begun before them stays without. |
-| Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
+| Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. Such a match is listed in the hall of fame but does not count. |
+| How strong is every country, and when? | Five levels, from minor country to superpower, set for all nine eras in `content/power.ts`. They are Claude's reading of history and not a measurement. A country gets stronger cities and soldiers with each level. When it rises, people and Settlers come. When it falls, people leave. |
+| When does power change? | When a new era begins on the calendar, for everyone at once, whatever they have learned. Everyone can see how strong everyone is. |
+| How late can a match start? | In any era up to the Modern one. It begins on the turn that era begins on, so it is shorter. Everyone gets the same: all earlier technologies, more Settlers, Workers and soldiers, gold, and culture and faith to spend. New cities are larger and have some buildings. |
+| What does a shuffled tree change? | Technologies trade places within their era. The tree keeps its shape, everyone gets the same one, and everyone can see it from the start. |
+| How true are true starting places? | As close to the real capital as the map allows, and never more than 3 tiles away. Crowded neighbours give way a little. Bots choose countries that are far apart. Land that is too small or too poor for a first city is made a little better, as with Japan and England. |
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
 | Who may use a road? | Everyone, except on the land of a country they are at war with. An invader gets no help from its victim's roads. |
 | Where can a road go? | On a country's own land or on nobody's. Traders may also pave land of others that they pass through in peace. |
@@ -194,7 +207,7 @@ Daniel can change any of these.
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
 | When does the World Council vote on rules? | Six times, at 50, 58, 66, 74, 82 and 90% of the match, in every match. Two proposals are drawn by chance and announced at least 3 turns ahead. More votes for than against passes, and a tie changes nothing. A rule in force can come up again to be ended. |
-| Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science and a ban on nuclear weapons. Numbers are in `content/laws.ts`. |
+| Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science, a ban on nuclear weapons and a tax on carbon. Numbers are in `content/laws.ts`. |
 | How do you bargain for votes? | A vote on a rule, or for a leader, can be promised in a deal. The promise votes for whoever does not vote. Voting the other way breaks it. |
 | When can others join forces? | When someone takes a capital or uses a nuclear weapon. Everyone who has met those involved has 4 turns to sign up at standard speed. With two or more members, all go to war together at no cost in trust. |
 | How much does a general help? | Soldiers of the same country within 2 tiles are 10% stronger in attack and defence. Two generals do not add up. It is a bonus worth having, but numbers, ground and flanking still matter more. |
@@ -266,12 +279,29 @@ Daniel can change any of these.
 | What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
 | Do buildings need a district? | No. Buildings stay in the city, and strengthen the district they belong to. So matches that already began lose nothing. |
 | Can a district be lost? | It can be wrecked, and repairs itself in 5 turns at standard speed once no enemy stands on it. A captured city keeps its districts. |
+| What does a company need? | Two sources of one luxury in use on your own land. Borrowed ones do not count, and ones lent to others still do. |
+| How many companies can a country have? | One for each of Guilds, Banking and Economics, and one per luxury. The first costs 100 gold at standard speed, and each one after that 100 more. |
+| How does a company grow? | By itself, after 12, 30, 55 and 90 turns of business at standard speed. With fewer than two sources it stands still but keeps its size. |
+| What is a monopoly? | More than half of all sources on the map, whether anyone uses them or not. It doubles what the company earns. |
+| Can a company be lost? | If its city is captured or handed over, it moves to another city and loses a size. It is gone only if no city is left. |
+| What do others learn? | Those who have met you hear of your companies, their size and your monopolies, but not the city, earnings or number of sources. |
 | Which cities can be small towns? | Any except the capital and cities with a wonder, a district, more than 6 citizens or more than 3 buildings. A new settlement starts as a full city, and its card offers to keep it small. |
 | What does a small town cost? | Nothing, but its new job takes 3 turns to learn at standard speed. Turning it into a full city costs gold, more in later eras, so nobody switches back and forth. |
 | Where does a small town's food go? | Half of what a farming town can spare goes to the nearest full city. A mining town sends all its production. Other towns sell their production for gold. |
 | How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
+| When does a city change sides? | When it is unhappy and a foreign culture is stronger there than its own, for 15 turns at standard speed, or half that in unrest. No luck is involved. |
+| What makes a foreign culture stronger? | All the culture that country ever made, and large, close cities, wonders and a capital within 10 tiles. The country's own cities hold it in the same way, and soldiers in the city add 25%. |
+| Which cities never leave? | Capitals, a country's last full city, and the city that guides a ship to Mars. Nobody joins an enemy, and a country loses one city a turn at most. Allies do draw each other's cities, because nearly all neighbours are allies by then. |
+| Who is told? | The owner, at the start and near the end, with the number of turns. The country it looks to hears that it wants to come, but not how long that takes. |
+| What does a national park need? | Photography, gold, and at least three tiles of mountain, forest, rainforest, marsh, oasis or natural wonder that nobody has built on. A city can have one, and it is for good. |
+| Can a park be lost? | Only with its city. An enemy can keep visitors away but not destroy it. |
 | Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
+| How does power work? | All cities of a country share it. Factories and later buildings give half without it. Clean power is used first, so building it cuts carbon by itself. |
+| How bad does the climate get? | With the bots' habits the sea first rises about three quarters of the way through a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
+| Can it be stopped? | Yes. Burning less, taking carbon back out of the air and a tax on carbon by the World Council cool the world, and the sea falls again. Sea Walls keep a city's land dry. |
+| Who sees who is to blame? | Everyone. Each country's share of the carbon is public, under its own name once you have met it. |
+| Can climate change be switched off? | Not for now. A match begun before it stays without. |
 
 ### Wave 4: can start now, side by side
 
@@ -307,14 +337,14 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
+| 35 ✓ | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `content/matchrules.ts`, `content/power.ts`, `techtree.ts`, `RulesPicker` | 17, 21, 23, 27 |
 | 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 ✓ | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | `content/dilemmas.ts`, `dilemmas.ts`, `turn/dilemmas.ts`, `Moments` | 27, 28 |
 | 41 ✓ | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
-| 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
+| 42 ✓ | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
-| 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
+| 44 ✓ | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
 | 46 ✓ | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/leads.ts`, `Lead` | 21, 32 |
 | 47 ✓ | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
@@ -325,7 +355,7 @@ Daniel can change any of these.
 | --- | --- | --- | --- | --- |
 | 48 ✓ | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | `content/crises.ts`, `crises.ts`, `turn/crises.ts`, `Crises` | 34, 39, 40 |
 | 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
-| 50 | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | `cities.ts`, `content/renown.ts`, `turn/society.ts` | 39, 41 |
+| 50 ✓ | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | new `drift.ts`, `parks.ts`, `Parks` | 39, 41 |
 | 51 | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
 
 ### Wave 8: finishing

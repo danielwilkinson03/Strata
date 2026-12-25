@@ -17,6 +17,7 @@ import {
   BUILDING_IDS,
   BUILDINGS,
   BUY_RATE,
+  BUYER_GOLD,
   bargainTurns,
   CALLS,
   CITIZENS_PER_DISTRICT,
@@ -26,11 +27,16 @@ import {
   CIVS,
   type CivId,
   COLLECTION,
+  COMPANY_COST,
+  COMPANY_GROWTH,
+  COMPANY_SOURCES,
+  COMPANY_TECHS,
   COUNTRY_AGAIN,
   CRISES,
   CRISIS_ERAS,
   CRISIS_KINDS,
   coalitionTurns,
+  companyDef,
   DARK_FAME,
   DEEDS,
   DIFFICULTIES,
@@ -41,6 +47,10 @@ import {
   DISTRICT_IDS,
   DISTRICT_REPAIR,
   DISTRICTS,
+  DRIFT_REACH,
+  DRIFT_SOURCES,
+  DRIFT_STORY,
+  DRIFT_TURNS,
   dealTurns,
   deedTurns,
   districtDef,
@@ -58,6 +68,7 @@ import {
   FOCUSES,
   FORTIFIED,
   FRIEND,
+  FUELS,
   fairTurns,
   featureDef,
   flightTurns,
@@ -65,9 +76,11 @@ import {
   GATHER_REACH,
   GENERAL_IDS,
   GENERALS,
+  GOOD_IDS,
   GOVERNMENTS,
   GOVERNOR_IDS,
   GUARD_ODDS,
+  GUARD_TIES,
   governorDef,
   HEAD_START,
   HEALTHY,
@@ -87,15 +100,19 @@ import {
   isUnitOf,
   itemCost,
   joinTurns,
+  LAST_START,
   LAWS,
   LEAD_REACH,
   LEADERSHIP,
   LEAST_MEMBERS,
   LIST_LIMIT,
+  LURE,
   lawTurns,
   MANNERS,
+  MARKET_GOLD,
   MEDALS,
   MISSIONS,
+  MONOPOLY,
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_FLANKS,
@@ -111,11 +128,20 @@ import {
   NEAR,
   type Need,
   neededCount,
+  needsOf,
   noticeTurns,
   OFFICE_ERAS,
   ON_DISPLAY,
   PACT_IDS,
   PACTS,
+  PARK_BEAUTY,
+  PARK_EACH,
+  PARK_FLIGHT,
+  PARK_GAINS,
+  PARK_SOURCES,
+  PARK_STORY,
+  PARK_TECH,
+  PARK_TILES,
   type PactDef,
   PEOPLE,
   PERK_IDS,
@@ -123,12 +149,16 @@ import {
   PERSON_KINDS,
   PILGRIM_SHARE,
   POLICIES,
+  POWER,
+  POWER_NAMES,
+  type PowerLevel,
   PRAISE_TRUST,
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
   partyTurns,
   plainBuilding,
+  powerEffects,
   RANK_TURNS,
   REIGNS,
   RELIEF,
@@ -149,6 +179,9 @@ import {
   resourceDef,
   roleDef,
   rulersOf,
+  SCENERY,
+  SEA_NOTICE,
+  SEA_STEPS,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
@@ -171,6 +204,7 @@ import {
   TRAVEL_TURNS,
   TREASURES,
   TRENCH_TURNS,
+  type Tree,
   TURN_LIMIT_MS,
   taskOf,
   techDef,
@@ -179,6 +213,7 @@ import {
   UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
+  UNPOWERED,
   VICTORIES,
   type View,
   VOLCANOES,
@@ -193,6 +228,7 @@ import {
   wordTurns,
   type Yields,
 } from '@strata/engine';
+
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
 import {
   capital,
@@ -216,6 +252,7 @@ import {
   ownUnit,
   placeText,
   postText,
+  powerText,
   projectText,
   reignText,
   roleExtra,
@@ -236,6 +273,7 @@ export const SECTIONS = [
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
+  ['company', 'Companies', 'gold'],
   ['land', 'Land and sea', 'land'],
   ['natural', 'Natural wonders', 'land'],
   ['volcano', 'Volcanoes', 'land'],
@@ -492,6 +530,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'Each city can send one trade route to a city you know, up to a limit for your country. Technologies such as Currency raise the limit, and so do some buildings and wonders.',
       `Trade with another country brings gold and science, and gives them ${HOST_GOLD} gold a turn. Trade between your own cities brings food and production. Traders also tell you what is happening in the city they visit.`,
       'Traders on land leave a road behind, and earn more once it is complete. Routes start and stop when the turn ends. War and embargoes end every route between the two sides.',
+    ],
+  ],
+  [
+    'companies',
+    'Companies and monopolies',
+    [
+      `Once ${COMPANY_SOURCES} sources of the same luxury are in use on your own land, you can found a company that trades in it. Open Country, then Companies. ${listed(COMPANY_TECHS.map((t) => techDef(t).name))} each make room for one. The first costs ${COMPANY_COST} gold at standard speed, and each one after that costs more.`,
+      `Each turn it brings its city 1 gold for every source, and as much again for each size it has. It also brings something of its own, such as science for tea. It grows with time: after ${listed(COMPANY_GROWTH.slice(1).map(String))} turns of business at standard speed.`,
+      `Every country that gets this luxury from you in a deal adds ${BUYER_GOLD} gold. A working Market Quarter in its city adds ${MARKET_GOLD} gold for each size. The city’s banks and markets then raise all of it, so choose the city well. You can move a company at any time.`,
+      `If you use more than half of all the sources in the world, you hold a monopoly, and the company earns ${MONOPOLY} times as much. Sources that nobody uses count too. So settle near more of them, or take them.`,
+      'With too few sources, a company earns nothing until you have enough again, but it keeps its size. If its city falls or is handed over, it moves to another city and loses a size.',
+      'Everyone who has met you hears of your companies and monopolies, but not what they earn or where they are run from.',
     ],
   ],
   [
@@ -845,6 +895,56 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'drift',
+    'Cities that change sides',
+    [
+      `An unhappy city may leave its country for one whose culture it admires, without a fight. It looks to cities up to ${DRIFT_REACH} tiles away: large ones, close ones, capitals and those with wonders draw it most, and more so the more culture their country has made.`,
+      `Your own cities hold it in the same way, and soldiers in the city make those ties ${GUARD_TIES}% stronger. While a foreign culture is stronger, the city also loses up to ${LURE.most} happiness.`,
+      `A city that is unhappy and drawn abroad leaves after ${DRIFT_TURNS} turns at standard speed, or half that if it is in unrest. You are told when this starts and again just before the end. Make it content and it calms down.`,
+      'A city that changes sides keeps its people, buildings and wonders. Your soldiers and treasures come home. It never happens to a capital, to your last full city, or between countries at war, and never to more than one of your cities in a turn.',
+      'Select a city to see whether its people look abroad. If a foreign city wants to join you, you hear of it too, and its card shows how far it has come.',
+      DRIFT_STORY,
+    ],
+    DRIFT_SOURCES,
+  ],
+  [
+    'parks',
+    'National parks',
+    [
+      `Once you know ${techDef(PARK_TECH).name}, a city can protect the most beautiful land around it as a national park. Select the city and tap Open a national park.`,
+      `A park grows from one place into the wild land beside it. It needs at least ${PARK_TILES} tiles and ${PARK_BEAUTY} beauty. A natural wonder counts for ${SCENERY.landmark.beauty}, a mountain for ${SCENERY.mountain.beauty}, and a forest, rainforest, marsh, oasis or tile of sea round a natural wonder for ${SCENERY.wild.beauty}. Land with an improvement, a district or a resource you know of cannot be part of it.`,
+      `Each point of beauty brings the city ${gainsText(PARK_EACH)}, and the park as a whole ${gainsText(PARK_GAINS)}. After ${techDef(PARK_FLIGHT.tech).name}, visitors bring ${PARK_FLIGHT.gold} gold more for each point. Parks also add to your renown abroad.`,
+      'Protected land stays wild for good. Nobody can build on it, not even a new road, though your citizens can still live from it. If the city changes hands, the park goes with it. A city can have one park.',
+      'Visitors stay away from tiles where an enemy stands or that are flooded or under fallout.',
+      PARK_STORY,
+    ],
+    PARK_SOURCES,
+  ],
+  [
+    'power',
+    'Power',
+    [
+      `Factories and many later buildings need power. Without any they give ${UNPOWERED * 100}% of what they could, and the more power they have, the more they give. All your cities share one supply, so a power station helps everywhere, whichever city builds it.`,
+      'Coal and oil power stations are the cheapest way to begin. They need a mine on coal or oil somewhere in your country, or a trade that brings it, and stand idle without. They also warm the world.',
+      'Dams, wind farms, solar farms and nuclear, fusion and orbital power are clean. Most cost more to build. Clean power is always used first, so every clean station burns less coal and oil by itself. You never have to tear anything down.',
+      'Factories without power run on steam engines of their own, which burn coal as well. Country, then Power and climate, shows what you need, what you make, and what you burn.',
+    ],
+  ],
+  [
+    'climate',
+    'The climate',
+    [
+      'Burning coal and oil gives off carbon, and so do tanks, aircraft and ships that run on them. The carbon of all countries together warms the world, whoever it came from. Everyone can see who gives off how much.',
+      `At ${SEA_STEPS.map((n) => `+${n}`).join(', ')} °C the sea rises a step, and you are warned ${plural(SEA_NOTICE, 'turn')} ahead at standard speed. Flat land beside the sea then floods: first where water is on three or more sides, then on two, then on one. The city itself, hills and roads stay above the water.`,
+      'Flooded land gives only 1 food. Its farm or mine is lost, and a district there stops working until the land is dry. Sea Walls keep all the land of a city dry, and drain what has already flooded.',
+      'With each degree, floods, droughts, sandstorms and above all hurricanes come more often, if the match has natural disasters.',
+      'Nature slowly undoes the warming. If countries burn less and build Carbon Capture Plants, the world cools and the sea falls again. The World Council can also vote for a tax on carbon.',
+      'Between 1901 and 2018 the sea really rose by 15 to 25 centimetres. Most of the rise since 1993 came from melting ice, and from water that takes up more room as it warms.',
+      'A match that began before power and climate change were added goes on without them.',
+    ],
+    wiki('Sea_level_rise'),
+  ],
+  [
     'winning',
     'Winning the match',
     [
@@ -867,7 +967,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'renown',
     'Winning by culture',
     [
-      `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display and settled great artists make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
+      `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display, settled great artists and national parks make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
       `Renown grows ${RENOWN_TIES.borders}% faster where you have open borders, ${RENOWN_TIES.route}% faster along a trade route, and ${RENOWN_TIES.government}% faster under the same government. War halves it.`,
       `When your renown in a country passes all the culture that country ever made, your culture is its favourite. You win once that is true in every other country still in the match and you know ${techDef(RENOWN_WIN_TECH).name}. Making a lot of culture yourself is the best defence.`,
     ],
@@ -943,6 +1043,33 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'rules',
+    'Match rules',
+    [
+      'Whoever makes a match can change some of its rules. They are the same for everyone, and you can read them before the match starts and later under Country, then Score.',
+      `A match can start in a later era, up to the ${ERAS[LAST_START]!.name}. It then begins on a later turn, so there are fewer left to play. Everyone starts with all earlier technologies, more Settlers, Workers and soldiers, gold, and enough culture and faith for a few policies and a belief. New cities are larger and have some buildings already. World wonders of the skipped eras cannot be built any more. On the first turn, a new government starts at once, with all its strengths.`,
+      'Without nuclear weapons, nobody can make them. Everything else that comes with those technologies is still there.',
+      'With more raiders there are more camps, they send people out more often, and they start sooner.',
+      'With a shuffled technology tree, technologies trade places within their era, so they need and lead to other things than usual. Everyone has the same tree and can see all of it from the start. What a technology unlocks and costs stays the same.',
+      'On the Earth map, countries can start in their true places, as close to their real capitals as the map allows. Where neighbours are too close together, they give way a little. It is less even than usual, because some parts of the world are crowded and others are not.',
+    ],
+  ],
+  [
+    'realistic-power',
+    'Realistic power',
+    [
+      'On the Earth map, a match can have realistic power: countries are as strong in each era as they were in real history. It is off unless whoever makes the match chooses it. It isn’t fair, so such a match does not count in the hall of fame.',
+      `There are five levels, from ${lowerFirst(POWER_NAMES[0])} to ${lowerFirst(POWER_NAMES[4])}. All countries move to a new one on the turn a new era begins on the calendar, whatever they have learned. Each country’s own page shows what lies ahead.`,
+      ...([1, 2, 3, 4] as PowerLevel[]).map(
+        (level) =>
+          `${POWER_NAMES[level]}. In the ${ERAS[0]!.name}: ${lowerFirst(powerText({ level, era: 0 }))}. The help for production, science and gold grows with every era, up to +${powerEffects({ level, era: ERAS.length - 1 }).everywherePercent!.production}% production in the last.`,
+      ),
+      'When a country rises, people move to all of its cities, and Settlers and soldiers gather at its capital. When it falls, people leave its cities. Moving between the two lowest levels brings and takes nobody.',
+      'The levels are our own reading of history, for the land a country stands for and not only for the state it is named after. Nobody can measure this exactly.',
+    ],
+    wiki('Great_power', 'Superpower'),
+  ],
+  [
     'story',
     'The story of a match',
     [
@@ -961,7 +1088,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
         .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
         .join(', ')}.`,
       'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
-      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match with realistic power, because it isn’t fair, or one you had left when it ended.',
     ],
   ],
   [
@@ -1037,10 +1164,19 @@ const NATIONAL = new Set<EntryId>([
   ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
   ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
 ]);
+/** What a match from before power and climate change does not have. */
+const CLIMATE_ONLY: ReadonlySet<EntryId> = new Set<EntryId>([
+  'guide:power',
+  'guide:climate',
+  'law:carbon-tax',
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].climate).map((b) => `building:${b}` as const),
+]);
 /** Everything a technology makes possible, for one country or for all of them. */
-export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+export function unlockedBy(id: string, civ?: CivId, climate = true): EntryId[] {
   const out = civ && barred(civ);
-  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+  return builds
+    .filter((b) => b.tech === id && !out?.has(b.id) && (climate || !CLIMATE_ONLY.has(b.id)))
+    .map((b) => b.id);
 }
 
 /** More about what each promise is about. */
@@ -1052,7 +1188,11 @@ const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
   elect: ['guide:council'],
 };
 
-export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
+export function buildBook(
+  speed: SpeedId = 'standard',
+  climate = true,
+  tree: Tree = null,
+): Map<EntryId, Entry> {
   const entries: Entry[] = [];
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
@@ -1079,11 +1219,11 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
           'Improves',
           builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
         ],
-        ['Needs', techDef(id).needs.map((n) => `tech:${n}` as const)],
+        ['Needs', needsOf(id, tree).map((n) => `tech:${n}` as const)],
         [
           'Leads to',
           listOf(TECHS)
-            .filter(([t]) => techDef(t).needs.includes(id))
+            .filter(([t]) => needsOf(t, tree).includes(id))
             .map(([t]) => `tech:${t}` as const),
         ],
       ]),
@@ -1163,7 +1303,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
-    const effect = buildingEffects(id);
+    const effect = buildingEffects(id, climate);
     add({
       id: `building:${id}`,
       name: d.name,
@@ -1173,10 +1313,29 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Gives', effect],
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
-        ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
+        [
+          'Where',
+          d.coastal
+            ? 'Cities beside water'
+            : d.seawall
+              ? 'Cities with low land beside the sea'
+              : d.river && 'Cities beside a river',
+        ],
+        [
+          'Carbon',
+          climate &&
+            d.power &&
+            d.fuel &&
+            `Up to ${Math.round(d.power * FUELS[d.fuel].carbon * 10) / 10} a turn`,
+        ],
         ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
+        [
+          'How it works',
+          d.power || d.uses ? ['guide:power'] : d.seawall || d.captures ? ['guide:climate'] : [],
+        ],
+        ['Uses', d.fuel ? [`resource:${d.fuel}` as const] : []],
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',
@@ -1344,7 +1503,28 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       links: some([
         ['Revealed by', tech(d.revealedBy)],
         ['Improved with', d.improvement ? [`improvement:${d.improvement}`] : []],
+        ['Company', GOOD_IDS.filter((g) => g === id).map((g) => `company:${g}` as const)],
       ]),
+    });
+  }
+
+  for (const id of GOOD_IDS) {
+    const d = companyDef(id);
+    const extra = `${yieldText(d.extra)} for each size`;
+    add({
+      id: `company:${id}`,
+      name: d.name,
+      brief: `Trades in ${resourceDef(id).name.toLowerCase()}: ${extra}`,
+      body: [d.story],
+      facts: [
+        ['Gives', `Gold for every source, and ${extra}`],
+        ['Takes', `${COMPANY_SOURCES} sources of ${resourceDef(id).name.toLowerCase()} in use on your land`],
+      ],
+      links: [
+        ['Needs', [...tech(COMPANY_TECHS[0]), `resource:${id}`]],
+        ['How it works', ['guide:companies']],
+      ],
+      sources: d.sources,
     });
   }
 
@@ -1685,19 +1865,20 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       brief: `Rulers: ${rulersOf(id)
         .map((r) => RULERS[r].name)
         .join(', ')}`,
-      body: story(ABILITIES[id]),
+      body: [...story(ABILITIES[id]), POWER[id].story],
       facts: [
         [ABILITIES[id].name, abilityText(id)],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
+        ['With realistic power', riseText(id)],
       ],
       links: [
         ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
-        ['How it works', ['guide:strengths']],
+        ['How it works', ['guide:strengths', 'guide:realistic-power']],
       ],
-      sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
+      sources: [...new Set([...d.sources, ...ABILITIES[id].sources, ...POWER[id].sources])],
     });
 
   for (const [id, d] of listOf(RULERS))
@@ -1753,7 +1934,14 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       sources: sources(d),
     });
   });
-  return new Map(entries.map((e) => [e.id, e]));
+  const shown = climate ? entries : entries.filter((e) => !CLIMATE_ONLY.has(e.id));
+  const ids = new Set(shown.map((e) => e.id));
+  // Nothing may lead to a page that this match does not have.
+  const linked = (e: Entry): Entry => ({
+    ...e,
+    links: some(e.links.map(([label, to]) => [label, to.filter((id) => ids.has(id))] as const)),
+  });
+  return new Map(shown.map((e) => [e.id, climate ? e : linked(e)]));
 }
 
 /** The page about whoever owns a unit, a city or land. */
@@ -1766,6 +1954,18 @@ export function ownerEntry(view: Pick<View, 'players' | 'towns'>, owner: number)
 export const sectionOf = (id: EntryId): Section => id.slice(0, id.indexOf(':')) as Section;
 
 /** Entries whose name matches come first, then ones that only mention the words. */
+/** "Regional power, great power from the Classical Era on, …" */
+function riseText(civ: CivId): string {
+  const { levels } = POWER[civ];
+  return levels
+    .flatMap((level, era) => {
+      if (era && levels[era - 1] === level) return [];
+      const name = POWER_NAMES[level];
+      return era ? [`${lowerFirst(name)} from the ${ERAS[era]!.name}`] : [name];
+    })
+    .join(', ');
+}
+
 export function search(book: Map<EntryId, Entry>, words: string): Entry[] {
   const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const want = plain(words.trim());

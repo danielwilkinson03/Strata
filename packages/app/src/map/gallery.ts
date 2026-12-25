@@ -57,11 +57,15 @@ if (params.has('sampler')) {
     { f: 'marsh' },
     { camp: 1 },
     { find: 1 },
+    { f: 'forest', pk: 1 },
+    { f: 'forest', pk: 1 },
+    { t: 'mountain', pk: 1 },
     { w: { do: 'farm', left: 2 } },
   ];
   [...built, ...wild].forEach((k, n) => {
     const t = land[n]?.t;
-    if (t) Object.assign(t, { i: undefined, f: undefined, h: undefined, w: undefined, v: 1 }, k);
+    if (t)
+      Object.assign(t, { i: undefined, f: undefined, h: undefined, w: undefined, pk: undefined, v: 1 }, k);
   });
 }
 // Every district of one age: `districts=0` for the first eras, 4 for the age of steam and 6 for modern times.

@@ -11,6 +11,7 @@ import {
   placeCitizens,
   routeYields,
 } from '../cities.ts';
+import { runsAt } from '../climate.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import { ILL_WORK, SHUT_WORK } from '../content/crises.ts';
@@ -26,12 +27,14 @@ import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { isIll } from '../crises.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
+import { lureOf, tiesIfFree } from '../drift.ts';
 import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
 import { isGeneral } from '../generals.ts';
 import { postIn } from '../governors.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
+import { parkGains, parkOf } from '../parks.ts';
 import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { fedByForts, type Goods, marketOf, roleGains, roleNow } from '../roles.ts';
@@ -79,6 +82,9 @@ const FREE_UNITS = 4;
 export const WEALTH_RATE = 0.25;
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
+/** What a building gives while it runs on less power than it needs. */
+const part = (y: Partial<Yields> | undefined, share: number): Partial<Yields> =>
+  Object.fromEntries(Object.entries(y ?? {}).map(([k, n]) => [k, round1(n * share)]));
 const worth = (y: Yields): number =>
   y.food * 2.1 + y.production * 2 + y.gold + y.science * 1.6 + y.culture * 1.3;
 
@@ -148,14 +154,19 @@ export function cityReport(
   const role = roleNow(city, state.turn);
   const job = role ? roleGains(state, city, role, techs, held) : noGains();
   addYields(total, job);
+  const park = parkGains(state, parkOf(state, city), techs, held);
+  addYields(total, park);
   const post = postIn(state, city);
   addYields(total, post.gains);
   addYields(total, empire.everywhere);
+  addYields(total, empire.companies.get(city.id));
   total.culture += HOST_CULTURE * sharedIn(city).length;
   const percent = addYields(addYields(noYields(), empire.everywherePercent), post.percent);
   for (const b of city.buildings) {
-    addYields(total, BUILDINGS[b].yields);
-    addYields(percent, BUILDINGS[b].percent);
+    const { yields, percent: more } = BUILDINGS[b];
+    const runs = runsAt(b, empire.grid.share);
+    addYields(total, runs < 1 ? part(yields, runs) : yields);
+    addYields(percent, runs < 1 ? part(more, runs) : more);
   }
   if (lawOn(state, 'heritage'))
     addYields(total, {
@@ -171,7 +182,8 @@ export function cityReport(
   addYields(percent, people.percent);
   addYields(total, displayYields(treasuresIn(state, city.id), empire.society.treasures));
   if (city.id === home) addYields(total, empire.society.capital);
-  const happiness = happinessOf(city, empire, districts.happiness + job.happiness, post.gains?.happiness);
+  const joys = districts.happiness + job.happiness + park.happiness;
+  const happiness = happinessOf(city, empire, joys, post.gains?.happiness, lureOf(tiesIfFree(state, city)));
   const mood = MOODS[happiness.mood];
   const sick = isIll(city);
   const work = mood.work - (sick ? ILL_WORK : 0) - (city.closed ? SHUT_WORK : 0);
@@ -464,10 +476,11 @@ export function goBroke(state: GameState, p: Player): void {
 function study(state: GameState, p: Player, science: number): void {
   const left = (t: TechId) => researchCost(t, state.speed) - (p.progress[t] ?? 0);
   const quickest = (): TechId | null =>
-    studyOptions(p).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
+    studyOptions(p, state.tree).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
   // Nobody loses science by forgetting to choose: the option closest to done is studied until they do.
-  const next = (): TechId | null => (p.goal ? (firstStep(p.goal, p.techs, state.speed) ?? null) : quickest());
-  if (!p.research || !canStudy(p, p.research)) p.research = next();
+  const next = (): TechId | null =>
+    p.goal ? (firstStep(p.goal, p.techs, state.speed, state.tree) ?? null) : quickest();
+  if (!p.research || !canStudy(p, p.research, state.tree)) p.research = next();
   const tech = p.research;
   if (!tech) return;
   const pool = p.spareScience + science;
@@ -493,7 +506,7 @@ function learn(state: GameState, p: Player, tech: TechId): void {
   p.techs.push(tech);
   delete p.progress[tech];
   if (p.goal === tech) p.goal = null;
-  useHeadStarts(p, state.speed);
+  useHeadStarts(p, state.speed, state.tree);
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }
