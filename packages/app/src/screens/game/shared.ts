@@ -35,7 +35,8 @@ export type Panel =
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country'; tab?: CountryTab }
   | { at: 'rivals'; tab?: RivalsTab }
-  | { at: 'talk'; seat: number }
+  /** `extra` is for one opened on top of news that has not been read yet, which closing it must leave. */
+  | { at: 'talk'; seat: number; extra?: boolean }
   | { at: 'standing'; seat: number }
   /** `to` is a seat. Left out, it opens on whatever is new. */
   | { at: 'chat'; to?: number }

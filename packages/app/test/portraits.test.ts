@@ -129,6 +129,12 @@ describe('audiences', () => {
     expect(told(view)).toEqual([]);
   });
 
+  it('leave out independent towns, which have wars but no ruler', () => {
+    expect(told(later([heard(101, 9, 'war'), heard(102, 9, 'peace'), heard(1, 9, 'met')]))).toEqual([
+      [1, 'met'],
+    ]);
+  });
+
   it('hold the first ruler of each country', () => {
     const [a] = audiences(later([heard(1, 9, 'met')]), 9);
     expect(foundersOf('japan')).toContain(a!.ruler);

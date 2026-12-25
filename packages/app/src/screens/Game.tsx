@@ -415,7 +415,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       case 'rivals':
         return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
       case 'talk':
-        return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+        return (
+          <Talk
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            seat={panel.seat}
+            onClose={panel.extra ? () => setPanels((p) => p.slice(0, i)) : close}
+          />
+        );
       case 'standing':
         return <Standing key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'chat':
@@ -504,7 +512,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
               setPanels((p) => [
                 ...p.slice(0, i),
                 ...(panel.all.length > 1 ? [{ at: 'audience' as const, all: panel.all.slice(1) }] : []),
-                ...(talk ? [{ at: 'talk' as const, seat: panel.all[0]!.seat }] : []),
+                ...(talk ? [{ at: 'talk' as const, seat: panel.all[0]!.seat, extra: true }] : []),
               ])
             }
           />

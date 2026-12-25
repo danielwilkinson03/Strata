@@ -147,7 +147,7 @@ function Countries({
                   <p className="note">
                     {`${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
                   </p>
-                  {!you && !view.ending && (
+                  {!you && p.met && !view.ending && (
                     <blockquote>“{lineOf(p.reign.ruler, momentOf(view, p.seat))}”</blockquote>
                   )}
                 </div>

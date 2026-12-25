@@ -60,8 +60,9 @@ export function audiences(view: View, since: number): Audience[] {
     if (e.turn < since || e.turn >= view.turn) continue;
     if (e.type !== 'met' && e.type !== 'war' && e.type !== 'ally-war' && e.type !== 'peace') continue;
     const what = e.type === 'ally-war' ? 'war' : e.type;
-    const p = view.players[e.seat]!;
-    if (!p.alive || !p.reign || (what === 'war') !== p.atWar) continue;
+    // Independent towns have wars and peace too, but no ruler.
+    const p = view.players[e.seat];
+    if (!p?.alive || !p.reign || (what === 'war') !== p.atWar) continue;
     // In whatever order they happened, a war or a peace says more than having met.
     if (what === 'met' && out.has(e.seat)) continue;
     const { ruler } = p.reign;
