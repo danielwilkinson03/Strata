@@ -28,6 +28,7 @@ import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplom
 import { aimTarget, featCounter } from './feats.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { lawOn } from './laws.ts';
+import { cleanText, LONGEST_NOTE, PIN_KINDS, type PinKind, setPin } from './pins.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
 import {
@@ -283,6 +284,15 @@ export function parseAction(a: unknown): Action | null {
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
+    case 'pin': {
+      if (!isCount(a.at)) return null;
+      if (a.pin === null) return { type: 'pin', at: a.at, pin: null };
+      if (!isRecord(a.pin)) return null;
+      const { kind, to } = a.pin;
+      const note = cleanText(a.pin.note, LONGEST_NOTE);
+      if (note === null || !PIN_KINDS.includes(kind as PinKind) || !isSet(to, SEATS, isCount)) return null;
+      return { type: 'pin', at: a.at, pin: { kind: kind as PinKind, note, to: [...to] } };
+    }
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -433,6 +443,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'coalition':
     case 'spy': {
       const error = planTalks(state, p, action);
+      return error ? no(error) : OK;
+    }
+    case 'pin': {
+      const error = setPin(state, seat, action.at, action.pin);
       return error ? no(error) : OK;
     }
     case 'name':

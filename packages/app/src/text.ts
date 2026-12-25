@@ -747,6 +747,7 @@ export const ERRORS: Record<ClientError, string> = {
   'no-routes': 'All your trade routes are in use.',
   'no-room': 'There is no room for that.',
   'all-explored': 'There is nowhere left to explore that it can safely reach.',
+  'too-many-pins': 'You have as many marks as fit. Take one away first.',
   'not-found': 'No match was found with that code.',
   'not-a-member': 'You are not in this match.',
   'not-the-host': 'Only the host can start the match.',

@@ -18,8 +18,11 @@ const GOOD_ENOUGH = 20;
 export const NEARBY = 14;
 
 /** Every known tile that could hold a city, with how good the land around it is. */
-export function findSites(m: Mind): Map<number, number> {
-  const { view } = m;
+export const findSites = (m: Mind): Map<number, number> => siteValues(m.view);
+/** The same for any player's view. The app colours its map of city places by it. */
+export function siteValues(
+  view: Pick<View, 'grid' | 'tiles' | 'cities' | 'seat' | 'you'>,
+): Map<number, number> {
   const { grid, tiles } = view;
   const out = new Map<number, number>();
   const tooClose = new Set(view.cities.flatMap((c) => disc(grid, c.at, CITY_SPACING - 1)));
