@@ -344,7 +344,7 @@ const trainingOf = (state: GameState, city: City, unit: UnitTypeId, extra: numbe
   UNITS[unit].kind === 'military' && !UNITS[unit].nuke
     ? city.buildings.reduce(
         (sum, b) => sum + (BUILDINGS[b].xp ?? 0),
-        extra + cityGains(state, city, state.players[city.owner]!.techs).xp,
+        extra + cityGains(state, city, state.players[city.owner]!.techs, heldByEnemy(state, city.owner)).xp,
       )
     : 0;
 

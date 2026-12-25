@@ -260,6 +260,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   useEffect(() => map.current?.setPins(pins), [pins, match.id, prefs.light]);
 
   const focus = useCallback((s: Selection, at: number) => {
+    setPlotting(null);
     setSelection(s);
     setSpot(null);
     setPrevious(null);
@@ -333,6 +334,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
 
   const end = async () => {
     close();
+    setPlotting(null);
     setBusy(true);
     await send({ type: 'confirm' });
     setBusy(false);

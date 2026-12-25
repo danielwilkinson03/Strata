@@ -1,6 +1,7 @@
 /** Choosing where a district goes, and what one on the map does. */
 import {
   canPlot,
+  DISTRICT_IDS,
   type DistrictId,
   districtDef,
   districtGains,
@@ -32,13 +33,13 @@ export interface Plotting {
 }
 
 const placeOf = (view: View, c: ViewCity, id: DistrictId): number | undefined =>
-  plotOf(view, { ...hostOf(c), plots: c.own!.plots }, id, view.you.techs);
+  plotOf(view, { ...hostOf(c), plots: c.own?.plots ?? {} }, id, view.you.techs);
 /** The place to begin with: what the player chose before, or else the best. */
 export const firstPlot = placeOf;
 
 export const canPlotAt = (view: View, p: Plotting, at: number): boolean => {
   const c = view.cities.find((o) => o.id === p.city);
-  return !!c && canPlot(view, c, p.district, at, view.you.techs);
+  return !!c && canPlot(view, hostOf(c), p.district, at, view.you.techs);
 };
 
 /** What a district would bring this city where it would go now. */
@@ -78,6 +79,7 @@ export function PlotCard({
   const tile = at === undefined ? null : view.tiles[at];
   const parts = at === undefined ? [] : placeParts(view, host, district, at, techs);
   const helpers = helpersOf(host, district);
+  const other = DISTRICT_IDS.find((d) => d !== district && at !== undefined && own.plots[d] === at);
   const lost = tile ? bonus(tileYields(tile, techs)).map((t) => t.slice(1)) : [];
   const confirm = async () => {
     if (at === undefined) return;
@@ -105,6 +107,11 @@ export function PlotCard({
                 : []),
             ].join(' · ') || 'Nothing around it helps here.'}
           </p>
+          {other && (
+            <p className="status">
+              You meant this place for the {districtDef(other).name}, which would go elsewhere.
+            </p>
+          )}
           {lost.length > 0 && (
             <p className="status">
               Takes the place of {tile.i ? `a ${workName(tile.i).toLowerCase()}` : 'land'} that can give{' '}

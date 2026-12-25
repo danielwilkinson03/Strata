@@ -162,6 +162,7 @@ export function cityDefence(
   let sum = residentDefence(city.people) + (player ? defenceOf(player, state.turn) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
+  // Its walls hold until it is wrecked, even while an enemy stands before them.
   for (const d of districtsOf(state, city))
     if (d.id === 'garrison' && d.runs)
       sum += districtGains(state, city, d.id, d.at, player?.techs ?? []).defence;

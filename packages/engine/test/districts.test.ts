@@ -149,6 +149,40 @@ describe('building a district', () => {
     expect(viewFor(s, 0).you.supply.uranium?.have).toBeGreaterThan(0);
   });
 
+  it('keeps the places of two districts apart, and the latest choice counts', () => {
+    const s = town(9);
+    const best = plotOf(s, s.cities.a!, 'market', s.players[0]!.techs)!;
+    plot(s, 'campus', best);
+    make(s, 'district:market');
+    expect(s.cities.a!.plots.campus).toBe(best);
+    expect(s.cities.a!.plots.market).not.toBe(best);
+    // The player gives the place away after all.
+    plot(s, 'market', best);
+    expect(s.cities.a!.plots).toEqual({ market: best });
+  });
+
+  it('a place chosen before a resource turned up there can still be chosen', () => {
+    const s = town();
+    const at = ring(s, 1)[0]!;
+    const p = s.players[0]!;
+    p.techs = p.techs.filter((t) => t !== 'iron-working' && t !== 'bronze-working');
+    s.tiles[at]!.r = 'iron';
+    expect(plot(s, 'campus', at)).toEqual({ ok: true });
+    p.techs.push('bronze-working', 'iron-working');
+    expect(plot(s, 'campus', at)).toEqual({ ok: true });
+    expect(plot(s, 'industry', at)).toEqual({ ok: false, error: 'not-allowed' });
+    const v = viewFor(s, 0);
+    expect(plotsFor(v, hostOf(v.cities[0]!), 'campus', p.techs).some((o) => o.at === at)).toBe(true);
+  });
+
+  it('never tears down a fort by itself, but lets the player do so', () => {
+    const s = town();
+    const spare = ring(s, 1)[0]!;
+    for (const i of disc(s.grid, AT, 3)) if (i !== AT && i !== spare) s.tiles[i]!.i = 'fort';
+    expect(plotOf(s, s.cities.a!, 'campus', s.players[0]!.techs)).toBe(spare);
+    expect(plot(s, 'campus', ring(s, 1)[1]!)).toEqual({ ok: true });
+  });
+
   it('has room for one, and one more for every four citizens, and never two of a kind', () => {
     expect([1, 3, 4, 8, 12].map(districtRoom)).toEqual([1, 1, 2, 3, 4]);
     const s = town(3);

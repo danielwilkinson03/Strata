@@ -8,7 +8,7 @@ import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
-import { DISTRICTS } from './content/districts.ts';
+import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
@@ -379,6 +379,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (city?.owner !== seat) return no('not-yours');
       const { district, at } = action;
       if (at !== null && !canPlot(state, city, district, at, p.techs)) return no('not-allowed');
+      // One place holds one district, so the latest choice counts.
+      for (const d of DISTRICT_IDS) if (city.plots[d] === at) delete city.plots[d];
       if (at === null) delete city.plots[district];
       else city.plots[district] = at;
       settlePlot(state, city);

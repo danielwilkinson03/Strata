@@ -26,13 +26,14 @@ export interface Land {
   tiles: readonly (AnyTile | null)[];
 }
 /** What has to be known of a city. */
-export type Host = Pick<City, 'id' | 'at' | 'buildings' | 'wonders'>;
+export type Host = Pick<City, 'id' | 'at' | 'buildings' | 'wonders'> & Partial<Pick<City, 'plots'>>;
 /** One of a player's own cities, as they are shown it. */
 export const hostOf = (c: ViewCity): Host => ({
   id: c.id,
   at: c.at,
   buildings: c.own?.buildings ?? [],
   wonders: c.wonders ?? [],
+  plots: c.own?.plots ?? {},
 });
 
 const isLand = (t: AnyTile): boolean => !terrainDef(t.t).water && !terrainDef(t.t).impassable;
@@ -72,10 +73,10 @@ const hasResource = (t: AnyTile, techs: readonly TechId[]): boolean => {
   return !!t.r && (!need || techs.includes(need));
 };
 
-/** Whether a city may choose this tile for a district. */
+/** Whether a city may choose this tile for a district. A choice made earlier stays good if a resource turns up there. */
 export const canPlot = (
   land: Land,
-  city: Pick<City, 'id' | 'at'>,
+  city: Pick<Host, 'id' | 'at' | 'plots'>,
   id: DistrictId,
   at: number,
   techs: readonly TechId[],
@@ -84,7 +85,7 @@ export const canPlot = (
   at !== city.at &&
   distance(land.grid, at, city.at) <= CITY_RADIUS &&
   fits(land, at, id) &&
-  !hasResource(land.tiles[at]!, techs);
+  (city.plots?.[id] === at || !hasResource(land.tiles[at]!, techs));
 
 export interface PlacePart {
   by: NearbyKind;
@@ -175,6 +176,8 @@ export function cityGains(
   return out;
 }
 
+/** Nobody tears down a fort without choosing to, as long as there is other land. */
+const FORT_WORTH = 100;
 export interface Plot {
   at: number;
   /** What the place itself adds to the district's main gain. */
@@ -193,12 +196,16 @@ export function plotsFor(land: Land, city: Host, id: DistrictId, techs: readonly
       // Points of defence are worth less than anything else, and count double or more in the rules.
       const gain = districtDef(id).main === 'defence' ? bonus * 0.4 : bonus;
       const lost = y.food + y.production * 1.2 + y.gold * 0.7 + y.science + y.culture;
-      return { at, bonus, value: gain - lost * 0.4 };
+      const fort = t.i === 'fort' || ('w' in t && t.w?.i === 'fort');
+      return { at, bonus, value: gain - lost * 0.4 - (fort ? FORT_WORTH : 0) };
     })
     .sort((a, b) => b.value - a.value);
 }
 
-/** The tile a city's next district of this kind goes on: the one its owner chose, or else the best. */
+/**
+ * The tile a city's next district of this kind goes on: the one its owner chose, or else the best that is not
+ * meant for another.
+ */
 export function plotOf(
   land: Land,
   city: Host & Pick<City, 'plots'>,
@@ -207,7 +214,9 @@ export function plotOf(
 ): number | undefined {
   const chosen = city.plots[id];
   if (chosen !== undefined && land.tiles[chosen]?.c === city.id && fits(land, chosen, id)) return chosen;
-  return plotsFor(land, city, id, techs)[0]?.at;
+  const taken = new Set(Object.values(city.plots));
+  const plots = plotsFor(land, city, id, techs);
+  return (plots.find((p) => !taken.has(p.at)) ?? plots[0])?.at;
 }
 
 /** Whether a city has the people and the land for another district of this kind. */

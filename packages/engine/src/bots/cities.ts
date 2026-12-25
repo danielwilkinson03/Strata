@@ -147,12 +147,19 @@ export function bestProject(
     if (!building && !district && !wonder) continue;
     if (building && !allow.upkeep && BUILDINGS[building].upkeep > 0 && !BUILDINGS[building].yields?.gold)
       continue;
+    if (
+      district &&
+      !allow.upkeep &&
+      districtDef(district).upkeep > 0 &&
+      districtDef(district).main !== 'gold'
+    )
+      continue;
     const turns = Math.ceil(Math.max(0, cost - (city.own!.stock[item] ?? 0)) / speed);
     if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
     // A feat pays once, however late in the match it is.
-    const feat = feats(building ? `building:${building}` : 'wonders');
+    const feat = building ? feats(`building:${building}`) : wonder ? feats('wonders') : 0;
     const gain =
       itemWorth(m, city, item) * use + feat + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));

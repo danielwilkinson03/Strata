@@ -287,7 +287,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'Where it stands matters. A campus does best beside mountains, a port beside fish, a market on a river. When you choose a district, the map shows what each place would add. Districts also help their neighbours, so think ahead about how they fit together.',
       'Each district has buildings that belong to it, and every one of those in the city makes the district better. A campus gains from a library, for instance. The buildings work without the district too.',
       'A district takes up its tile: a farm, mine or forest there is cleared away, and nobody works the land. It needs no citizens of its own.',
-      `Enemies, raiders and disasters can wreck a district. It then gives nothing until the city has repaired it, which takes ${plural(DISTRICT_REPAIR, 'turn')} at standard speed once no enemy stands there.`,
+      `Enemies, raiders and disasters can wreck a district. It then gives nothing until the city has repaired it, which takes ${plural(DISTRICT_REPAIR, 'turn')} at standard speed once no enemy stands there. An enemy who only stands in one also stops its work, but the walls of a Garrison protect the city until it is wrecked.`,
     ],
   ],
   [
