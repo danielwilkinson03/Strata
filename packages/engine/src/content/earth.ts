@@ -157,6 +157,12 @@ export interface EarthPoint {
   toRange: number;
 }
 
+/** Where a real place is on the map, as shares of its width and height from the top left. */
+export const shareAt = (lat: number, lon: number): { x: number; y: number } => ({
+  x: (lon + 180) / 360,
+  y: (NORTH - lat) / (NORTH - SOUTH),
+});
+
 /** The real place at a point on the map, given as shares of its width and height from the top left. */
 export function earthAt(x: number, y: number): EarthPoint {
   const lat = NORTH - y * (NORTH - SOUTH);

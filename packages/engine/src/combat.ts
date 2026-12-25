@@ -1,6 +1,7 @@
 import { cityDefence } from './cities.ts';
 import type { CivId } from './content/civs.ts';
 import { levelOf, MAX_XP } from './content/perks.ts';
+import type { Might } from './content/power.ts';
 import type { Prowess } from './content/strengths.ts';
 import { type Role, UNITS } from './content/units.ts';
 import { generalsBy, ledBy, lessonsOf } from './generals.ts';
@@ -20,11 +21,11 @@ export const damage = (attack: number, defence: number, rng: Rng): number => dam
 
 /** What the soldiers of whoever owns them are good at. Raiders and towns have no country. */
 export const prowessOf = (
-  owner: { civ: CivId; reign?: Reign | undefined } | undefined,
-): Prowess | undefined => owner && prowessUnder(owner.civ, owner.reign);
+  owner: { civ: CivId; reign?: Reign | undefined; power?: Might | null | undefined } | undefined,
+): Prowess | undefined => owner && prowessUnder(owner.civ, owner.reign, owner.power);
 const prowessIn = (state: GameState, owner: number): Prowess | undefined => {
   const p = state.players[owner];
-  return prowessOf(p && { civ: p.civ, reign: p.society.reigns.at(-1) });
+  return prowessOf(p && { civ: p.civ, reign: p.society.reigns.at(-1), power: p.society.power });
 };
 
 const eraOfOwner = (state: GameState, owner: number): number => eraOf(techsOf(state, owner));

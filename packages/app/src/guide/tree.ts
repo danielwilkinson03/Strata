@@ -1,4 +1,4 @@
-import { ERAS, TECH_IDS, type TechId, techDef } from '@strata/engine';
+import { ERAS, needsOf, TECH_IDS, type TechId, type Tree, techDef } from '@strata/engine';
 
 export interface Spot {
   tech: TechId;
@@ -15,9 +15,10 @@ export interface TreeLayout {
 
 /**
  * Places every technology in columns from left to right, so each one sits to the right of all it needs and
- * eras never overlap. Works from the technology list alone, so new technologies need no drawing.
+ * eras never overlap. Works from the technology list and this match's tree alone, so new technologies need no
+ * drawing.
  */
-export function layoutTree(ids: readonly TechId[] = TECH_IDS): TreeLayout {
+export function layoutTree(tree: Tree = null, ids: readonly TechId[] = TECH_IDS): TreeLayout {
   const col = new Map<TechId, number>();
   const eras: TreeLayout['eras'] = [];
   let start = 0;
@@ -27,7 +28,7 @@ export function layoutTree(ids: readonly TechId[] = TECH_IDS): TreeLayout {
     const place = (t: TechId): number => {
       const known = col.get(t);
       if (known !== undefined) return known;
-      const inside = techDef(t).needs.filter((n) => techDef(n).era === era);
+      const inside = needsOf(t, tree).filter((n) => techDef(n).era === era);
       const c = Math.max(start, ...inside.map((n) => place(n) + 1));
       col.set(t, c);
       return c;
@@ -43,7 +44,7 @@ export function layoutTree(ids: readonly TechId[] = TECH_IDS): TreeLayout {
   for (const [c, techs] of columns.entries()) {
     // Next to what they need, as far as there is room.
     const wish = (t: TechId): number => {
-      const from = techDef(t).needs.map((n) => spots.get(n)!.row);
+      const from = needsOf(t, tree).map((n) => spots.get(n)!.row);
       return from.length ? from.reduce((a, b) => a + b, 0) / from.length : (rows - 1) / 2;
     };
     const order = techs.map((tech) => ({ tech, wish: wish(tech) })).sort((a, b) => a.wish - b.wish);

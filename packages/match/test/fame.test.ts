@@ -67,6 +67,31 @@ describe('the hall of fame', () => {
     expect(JSON.stringify(hall)).not.toMatch(/uid|m1|m4/);
   });
 
+  it('lists a match with realistic power without counting it, and compares a later start by the turns played', () => {
+    const hall = hallFor(
+      'uid-ann',
+      [
+        { at: 1, result: result('m1', [ann, ben], { reason: 'science', turn: 80 }) },
+        // Won after 29 of 50 turns, so earlier than 80 of 100.
+        { at: 2, result: result('m2', [ben, ann], { reason: 'science', turn: 79, from: 51 }) },
+        { at: 3, result: result('m3', [{ ...ann, score: 9999 }, ben], { power: true }) },
+      ],
+      names,
+    );
+    expect(hall.friends.map((f) => [f.name, f.played, f.won])).toEqual([
+      ['Annie', 2, 1],
+      ['Ben', 2, 1],
+    ]);
+    expect(hall.matches.map((m) => m.counts)).toEqual([false, true, true]);
+    expect(hall.matches[0]).toMatchObject({ power: true });
+    expect(hall.records.find((r) => r.id === 'early')).toMatchObject({
+      value: 79,
+      from: 51,
+      holders: [{ name: 'Ben' }],
+    });
+    expect(hall.records.find((r) => r.id === 'score')!.value).toBeLessThan(9999);
+  });
+
   it('gives nothing to someone who left, and forgets who was taken off the list', () => {
     const left = { ...ann, left: true, medals: [{ id: 'peace' as const, value: 90 }], marks: { peace: 90 } };
     const results = [{ at: 1, result: result('m1', [left, { ...ben, marks: { peace: 60 } }]) }];

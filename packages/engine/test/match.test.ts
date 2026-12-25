@@ -148,7 +148,7 @@ describe('saved matches', () => {
   it('keeps research that was chosen before the technology tree changed', () => {
     const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
-    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research));
+    const moved = s.players.filter((p) => p.research && !canResearch(p.techs, p.research, null));
     expect(moved.length).toBeGreaterThan(0);
     const before = moved.map((p) => ({ p, tech: p.research!, done: p.progress[p.research!] ?? 0 }));
     endTurn(s);
@@ -160,12 +160,12 @@ describe('saved matches', () => {
     const file = new URL('./fixtures/match-v1.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     const p = s.players.find(
-      (x) => x.research && x.progress[x.research] && !canResearch(x.techs, x.research),
+      (x) => x.research && x.progress[x.research] && !canResearch(x.techs, x.research, null),
     )!;
     p.kind = 'human';
     p.confirmed = false;
     const begun = p.research!;
-    const other = researchable(p.techs)[0]!;
+    const other = researchable(p.techs, null)[0]!;
     expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: other }).ok).toBe(true);
     expect(viewFor(s, p.seat).you.choices.map((c) => c.tech)).toContain(begun);
     expect(applyAction(s, p.seat, s.turn, { type: 'research', tech: begun }).ok).toBe(true);
@@ -198,7 +198,8 @@ describe('content', () => {
   });
   it('lets a player learn the whole tree', () => {
     const known = [...STARTING_TECHS];
-    for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
+    for (let next = researchable(known, null); next.length; next = researchable(known, null))
+      known.push(...next);
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
   it('tells a sourced story for every technology, ruler, country and era', () => {

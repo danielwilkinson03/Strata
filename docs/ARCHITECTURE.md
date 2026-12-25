@@ -184,6 +184,7 @@ Each country's tune and chords are in `tools/audio/countries.ts`, with the instr
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
 - Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
+- Units of one country cannot trade places, so two that want each other's tile block one another every turn. `sneak` in `bots/mind.ts` sends them around. Settlers have no memory of where they were going, so `haste` in `bots/skill.ts` makes them prefer land close by: too little, and they turn around whenever they see something new.
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
 - `bots/generals.ts` comes after every soldier has orders, and puts each general where most of them will stand.
 - `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
@@ -210,8 +211,16 @@ Each country's tune and chords are in `tools/audio/countries.ts`, with the instr
 - A ruler steps forward (`Audience.tsx`) when a turn brought a first meeting, a war or a peace. At most three do so in one turn.
 - A new ruler needs a look and four lines, or the types and tests fail. To see all of them, run `npm run dev:app` and open `/portraits.html`.
 
+## Match rules
+- `content/matchrules.ts` holds what whoever makes a match can change: the era it starts in, nuclear weapons, more raiders, a shuffled tree, true starting places and realistic power. The server checks them with `parseRules`. They are saved with the match and never change in it. `DEFAULT_RULES` must keep giving the same matches as before there was a choice, down to the random numbers.
+- A match that starts in a later era begins on a later turn (`firstTurn`), so everything that follows the calendar needs no special case. Never write `turn === 1` or count from turn 1: use `turnsPlayed`. What everyone starts with is in `LATE_STARTS`.
+- What a technology needs comes from `needsOf(tech, state.tree)`, never from `techDef(tech).needs`. The tree is null unless it was shuffled.
+- `world/homes.ts` puts countries in their real places, from the coordinates in `content/homes.ts`.
+- `content/power.ts` says how strong each country is in each era and what that gives. `shiftPower` in `turn/rulers.ts` moves everyone to a new level when a new era begins. A new country needs an entry in both files. A town led by a player has no level.
+- `npm run rules-check` chooses all of them in the app and plays on.
+
 ## Balance
-`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. Match rules can be added at the end, such as `era=3,homes,power`. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
 
 - A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.

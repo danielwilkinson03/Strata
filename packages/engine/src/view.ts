@@ -407,6 +407,8 @@ export function viewFor(state: GameState, seat: number): View {
     year: yearOf(state.turn, state.turnLimit),
     speed: state.speed,
     world: { ...state.world },
+    rules: { ...state.rules },
+    tree: structuredClone(state.tree),
     bots: state.bots,
     grid: { ...state.grid },
     tiles,
@@ -444,6 +446,8 @@ export function viewFor(state: GameState, seat: number): View {
         name: o.name,
         civ: o.civ,
         ...(o.society.reigns.length ? { reign: { ...o.society.reigns.at(-1)! } } : {}),
+        // It follows from the country and the calendar alone, so everyone can know it.
+        ...(o.society.power ? { power: { ...o.society.power } } : {}),
         // Public to everyone: names, countries and who is still in the match.
         alive: o.alive,
         ...(o.leads ? { leads: o.leads.town } : {}),
@@ -484,7 +488,7 @@ export function viewFor(state: GameState, seat: number): View {
       research: p.research,
       goal: p.goal,
       progress: { ...p.progress },
-      choices: studyOptions(p).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
+      choices: studyOptions(p, state.tree).map((tech) => ({ tech, cost: researchCost(tech, state.speed) })),
       routes: {
         used: mine.filter((c) => c.trade !== null).length,
         limit: routeLimit(p.techs, mine, empire.society.routes),
