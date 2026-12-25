@@ -87,7 +87,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Edicts of Dhamma',
     story:
       'Ashoka had more than thirty inscriptions cut into pillars, boulders and cave walls. They speak of moral conduct, care for people and animals, and tolerance between religions.',
-    effects: { happiness: 1, capital: { culture: 2 } },
+    effects: { happiness: 1, capital: { culture: 1 } },
     sources: wiki('Edicts_of_Ashoka'),
   },
   greece: {
