@@ -3,6 +3,7 @@ import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
+import { resolveBargains } from '../world/bargains.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { resolveFinds } from '../world/finds.ts';
@@ -18,6 +19,7 @@ import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
+import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
@@ -54,6 +56,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
 
   deliverGifts(state);
   const peace = resolveDeals(state, rng);
+  resolveBargains(state, rng);
+  payHired(state);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
@@ -79,6 +83,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   // Before anything new is learned, so that pilgrims cost what their country was told.
   spreadBeliefs(state);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
+  resolveHired(state, rng);
   easeDroughts(state);
   resolveSociety(state, harvest, rng);
 

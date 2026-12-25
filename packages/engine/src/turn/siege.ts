@@ -7,17 +7,20 @@ import { type Rng, shuffle } from '../rng.ts';
 import { atWar, isAircraft, isMilitary } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { seesUnit, visibleTo } from '../vision.ts';
+import { inTruce } from '../world/truces.ts';
 
 const BESIEGERS = 3;
-const WALL_RANGE = 2;
+export const WALL_RANGE = 2;
 /** Barracks help a city hold out, but only real fortifications have guns or archers on them. */
-const hasWalls = (city: City): boolean => city.buildings.some((b) => (BUILDINGS[b].defence ?? 0) >= 12);
+export const hasWalls = (city: City): boolean =>
+  city.buildings.some((b) => (BUILDINGS[b].defence ?? 0) >= 12);
 
 /** Tiles an enemy soldier or ship stands on. Citizens cannot work them. A hidden submarine is not noticed. */
 export function heldByEnemy(state: GameState, seat: number): Set<number> {
   const out = new Set<number>();
   for (const u of Object.values(state.units))
-    if (atWar(state, seat, u.owner) && isMilitary(u) && !UNITS[u.type].hidden) out.add(u.at);
+    if (atWar(state, seat, u.owner) && isMilitary(u) && !UNITS[u.type].hidden && !inTruce(state, u, seat))
+      out.add(u.at);
   return out;
 }
 
@@ -37,6 +40,7 @@ export function resolveCityFire(state: GameState, rng: Rng): void {
         atWar(state, city.owner, u.owner) &&
         isMilitary(u) &&
         !isAircraft(u) &&
+        !inTruce(state, u, city.owner) &&
         distance(state.grid, u.at, city.at) <= WALL_RANGE,
     );
     if (!near.length) continue;

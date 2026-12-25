@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -195,6 +195,14 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   },
   // Marks on the map.
   16: (old) => ({ ...old, players: (old.players as object[]).map((p) => ({ ...p, pins: [] })) }),
+  // Bargains with raiders and soldiers for rent. Raiders already out join the nearest camp as the next turn ends.
+  17: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, camps: {}, hire: [], stay: {} },
+    })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

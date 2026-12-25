@@ -45,12 +45,15 @@ import {
 import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
 import { noHarvest } from './turn/society.ts';
 import type { GameState, Race, View, ViewCity, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { campsFor } from './world/bargains.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
+import { inTruce } from './world/truces.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
 export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
@@ -311,8 +314,11 @@ export function viewFor(state: GameState, seat: number): View {
               xp: u.xp,
               pick: u.pick,
               ...(u.auto ? { auto: true as const } : {}),
+              ...(u.until === undefined ? {} : { until: u.until }),
             }
-          : {}),
+          : inTruce(state, u, seat)
+            ? { truce: true as const }
+            : {}),
       })),
     cities,
     players: state.players.map((o) => {
@@ -334,6 +340,7 @@ export function viewFor(state: GameState, seat: number): View {
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    camps: campsFor(state, seat),
     pins: pinsFor(state, seat),
     disasters:
       state.disasters &&
@@ -361,6 +368,10 @@ export function viewFor(state: GameState, seat: number): View {
         limit: routeLimit(p.techs, mine, empire.society.routes),
       },
       plan: structuredClone(p.plan),
+      hire: {
+        options: hireOptions(state, seat).map((unit) => ({ unit, cost: hireCost(unit, state.speed) })),
+        used: hiredCount(state, p),
+      },
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
