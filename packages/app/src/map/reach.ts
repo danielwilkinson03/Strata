@@ -8,11 +8,15 @@ import {
   type Mover,
   movesOf,
   neighbours,
+  pathTo,
   rangeOf,
   rebaseRange,
   roadGoals,
   stepCost,
+  type TechId,
+  terrainDef,
   UNITS,
+  type UnitDef,
   type View,
   type ViewCity,
   type ViewUnit,
@@ -38,7 +42,7 @@ export const openTo = (view: View): Set<number> =>
   );
 
 /** Tiles with raiders who took this player's money. Neither may attack the other. */
-const paidCamps = (view: View): Set<number> =>
+export const paidCamps = (view: View): Set<number> =>
   new Set([
     ...view.camps.filter((c) => c.truce !== undefined || c.job).map((c) => c.at),
     ...view.units.filter((u) => u.truce).map((u) => u.at),
@@ -67,12 +71,55 @@ export function reachable(view: View, u: ViewUnit): number[] {
     ]
       .map((x) => x.at)
       .filter((at) => at !== u.at && distance(view.grid, u.at, at) <= rebaseRange(u));
-  const own = ownCityAt(view);
-  const paid = paidCamps(view);
-  const closed = closedTo(view, u);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
+  return spread(view, u, m, {
+    own: ownCityAt(view),
+    closed: closedTo(view, u),
+    held,
+    barred: paidCamps(view),
+  });
+}
+
+/**
+ * Tiles an enemy could walk or sail to, as far as this player can tell. Their technologies are secret, so they are
+ * taken to know as much as the player, and whatever this unit itself gives away. Whoever stands in the way may fall
+ * first, so nobody blocks them.
+ */
+export function threatened(view: View, u: ViewUnit): number[] {
+  const cities = new Set(view.cities.map((c) => c.at));
+  // An invader gets no help from its victim's roads.
+  const def: UnitDef = UNITS[u.type];
+  const here = view.tiles[u.at]?.t;
+  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, []) : [])];
+  if (here === 'ocean') techs.push('navigation');
+  if (here && terrainDef(here).water) techs.push('sailing');
+  const m: Mover = { def, techs, shut: (o) => o === view.seat };
+  return spread(view, u, m, {
+    own: (i) => cities.has(i),
+    closed: () => false,
+    held: new Set(),
+    barred: new Set(),
+  });
+}
+
+/** Every tile that the moves of one turn are enough for. */
+function spread(
+  view: View,
+  u: ViewUnit,
+  m: Mover,
+  way: {
+    /** Cities that ships can enter. */
+    own: (at: number) => boolean;
+    closed: (owner: number | undefined) => boolean;
+    /** Tiles that can be entered, but not passed. */
+    held: ReadonlySet<number>;
+    /** Tiles that cannot be entered at all. */
+    barred: ReadonlySet<number>;
+  },
+): number[] {
+  const { own, closed, held, barred } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
@@ -82,7 +129,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
     for (const n of neighbours(view.grid, at)) {
       const tile = view.tiles[n];
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
-      if (cost === null || paid.has(n)) continue;
+      if (cost === null || barred.has(n)) continue;
       const total = spent.get(at)! + cost;
       if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
       if (closed(tile?.o)) continue;

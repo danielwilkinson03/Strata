@@ -242,6 +242,12 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (const who of PLAYERS) seen.set(who, await look(who));
     };
 
+    const fallen = () =>
+      PLAYERS.every((who) => {
+        const { view } = seen.get(who)!;
+        return !view.players[view.seat]!.alive;
+      });
+
     await refresh();
     for (let turn = 1; !seen.get('ann')!.view.ending; turn++) {
       if (seen.get('ann')!.view.turn !== turn) throw problem(`expected turn ${turn}`);
@@ -314,12 +320,26 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (let i = 0; ; i++) {
         await refresh();
         const { view } = seen.get('ann')!;
-        if (view.turn === turn + 1 || view.ending) break;
-        if (view.turn !== turn || i > 200) throw problem('the turn did not end');
+        // With both of them conquered, nobody is waited for and the bots play on at once.
+        if (view.turn === turn + 1 || view.ending || fallen()) break;
+        if (view.turn !== turn || i > 200) {
+          const people = PLAYERS.map((who) => {
+            const { view: v, waitingFor } = seen.get(who)!;
+            return `${who} is ${v.players[v.seat]!.alive ? 'alive' : 'out'} on turn ${v.turn}, waiting for [${waitingFor}]`;
+          });
+          throw problem(`turn ${turn} did not end properly after ${i} looks: ${people.join('; ')}`);
+        }
         await pause(100);
       }
-      if (living.length === 0) break;
+      if (!fallen()) continue;
+      for (let i = 0; !seen.get('ann')!.view.ending; i++) {
+        if (i > 600) throw problem('the bots did not finish the match');
+        await pause(500);
+        await refresh();
+      }
     }
+    // The other one may have looked just before the end.
+    await refresh();
     await server.crash();
     await server.start();
     await compare('at the end of the match');

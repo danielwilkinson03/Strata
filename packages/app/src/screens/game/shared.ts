@@ -46,6 +46,10 @@ export type Panel =
   | { at: 'camp'; tile: number }
   /** Soldiers for rent, for one city. */
   | { at: 'hire'; city: string }
+  /** Map views and marks. */
+  | { at: 'map' }
+  /** The player's own mark on a tile. */
+  | { at: 'pin'; tile: number }
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }

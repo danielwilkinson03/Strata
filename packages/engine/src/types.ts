@@ -32,6 +32,7 @@ import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
+import type { Pin } from './pins.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Council } from './victory.ts';
@@ -503,6 +504,8 @@ export interface Player {
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
   feats: Feats;
+  /** Marks on the map. Nothing in the rules reads them. */
+  pins: Pin[];
   events: GameEvent[];
 }
 
@@ -627,6 +630,8 @@ export type Action =
   | { type: 'hire'; city: string; unit: UnitTypeId; on: boolean }
   /** Keep a hired soldier for longer. */
   | { type: 'keep-hired'; unit: string; on: boolean }
+  /** Put a mark on the map for oneself or allies, or take it away. */
+  | { type: 'pin'; at: number; pin: Omit<Pin, 'at'> | null }
   | { type: 'confirm' };
 
 export type ActionError =
@@ -643,6 +648,7 @@ export type ActionError =
   | 'no-routes'
   | 'no-room'
   | 'all-explored'
+  | 'too-many-pins'
   | 'at-peace'
   | 'paid-off'
   | 'embargo'
@@ -866,6 +872,11 @@ export interface ViewPlace {
   /** Names this player may still choose from. Only for whoever found it, until they have chosen. */
   options?: string[];
 }
+/** A mark on the map. `to` is only there on one's own. */
+export interface ViewPin extends Omit<Pin, 'to'> {
+  by: number;
+  to?: number[];
+}
 export interface View {
   seat: number;
   turn: number;
@@ -882,6 +893,7 @@ export interface View {
   towns: ViewTown[];
   places: ViewPlace[];
   camps: ViewCamp[];
+  pins: ViewPin[];
   /**
    * Disasters this player has been warned of, with only the tiles in sight right now. Null in a match
    * without them.

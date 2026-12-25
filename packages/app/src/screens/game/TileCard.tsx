@@ -13,18 +13,52 @@ import {
   terrainDef,
   tileYields,
   type View,
+  type ViewPin,
   VOLCANOES,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
+import { pinTitle } from './MapViews.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
 import { CampNote, CardHead } from './UnitCard.tsx';
 
+/** The marks on a tile, and a way to add one. */
+export function Pins({
+  view,
+  pins,
+  at,
+  locked,
+  open,
+}: Omit<Parameters<typeof TileCard>[0], 'explain' | 'onClose'>) {
+  const here = pins.filter((p) => p.at === at);
+  const mine = here.some((p) => p.by === view.seat);
+  return (
+    <>
+      {here.map((p) => (
+        <p key={p.by} className="pinned">
+          <strong>{pinTitle(view, p)}</strong>
+          {p.note && `: ${p.note}`}
+        </p>
+      ))}
+      {!locked && (
+        <div className="actions">
+          <button type="button" onClick={() => open({ at: 'pin', tile: at })}>
+            {mine ? 'Change your mark' : 'Put a mark here'}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Explains a piece of land when nothing else is standing there. */
 export function TileCard(props: {
   view: View;
+  /** Marks this player wants to see. */
+  pins: readonly ViewPin[];
+  locked: boolean;
   at: number;
   explain: (id: EntryId) => void;
   open: (panel: Panel) => void;
@@ -37,6 +71,7 @@ export function TileCard(props: {
       <section className="card">
         <CardHead {...props} title="Unexplored" about="guide:start" />
         <p>Nobody from your country has been here yet.</p>
+        <Pins {...props} />
       </section>
     );
   const wonder = tile.n && NATURAL_WONDERS[tile.n];
@@ -144,6 +179,7 @@ export function TileCard(props: {
             : `Belongs to ${ownerLook(view, tile.o).name}`}
         {!tile.v && '. Not in sight now, so this may have changed'}
       </p>
+      <Pins {...props} />
     </section>
   );
 }
