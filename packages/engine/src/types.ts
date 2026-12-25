@@ -9,6 +9,7 @@ import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
+import type { DilemmaId } from './content/dilemmas.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
 import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
@@ -36,6 +37,7 @@ import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
@@ -492,6 +494,12 @@ export type GameEvent = { turn: number } & (
   /** `ruler` now leads the country of `seat`. */
   | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
   | { type: 'aim-offer' }
+  /** History asks this country for a decision. */
+  | ({ type: 'dilemma'; dilemma: DilemmaId } & Occasion)
+  /** An answer took effect. `alone` is set if nobody chose in time. */
+  | ({ type: 'dilemma-settled'; dilemma: DilemmaId; answer: string; era: number; alone?: true } & Occasion)
+  /** What came of an earlier answer. `twice` is set if a feat doubled it. */
+  | ({ type: 'dilemma-back'; dilemma: DilemmaId; answer: string; era: number; twice?: true } & Occasion)
   | { type: 'aim-reached'; aim: AimId; stage: number }
   | { type: 'aim-missed'; aim: AimId }
   /** Great deeds, and the fame they brought. */
@@ -604,6 +612,8 @@ export interface Player {
   ship: { city: string; lands: number } | null;
   feats: Feats;
   ages: Ages;
+  /** Moments from history that asked it for a decision. */
+  fate: Fate;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
   /** The town this player took over once their country had fallen, and the country it stands by. */
@@ -754,6 +764,8 @@ export type Action =
   | { type: 'heir'; ruler: RulerId }
   /** Choose a strength for this age, or put it back. It is settled when the turn ends. */
   | { type: 'focus'; focus: FocusId; on: boolean }
+  /** Answer the dilemma that is open, or take the answer back. */
+  | { type: 'answer'; dilemma: DilemmaId; answer: string | null }
   /** Give a part of all production to the event that is open, until it ends or this is changed. */
   | { type: 'give'; share: FairShare }
   /** Name a place this country found first, or null to leave its name as it is. */
@@ -1177,6 +1189,7 @@ export interface View {
     /** Whether they lead a town and still hold it, so that it can stand by someone. */
     holdsTown: boolean;
     ages: ViewAges;
+    fate: ViewFate;
     events: GameEvent[];
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */
@@ -1198,4 +1211,6 @@ export interface View {
   history?: number[][];
   story?: ViewStory;
   medals?: Award[];
+  /** How each country answered history, by seat. */
+  pasts?: Answered[][];
 }

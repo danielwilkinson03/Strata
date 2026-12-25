@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Countdown } from './Countdown.tsx';
 import { fairLine } from './Fair.tsx';
-import type { Panel, Place } from './shared.ts';
+import { momentNeeds, type Panel, type Place } from './shared.ts';
 import { undecided } from './undecided.ts';
 
 export function More({
@@ -61,6 +61,14 @@ export function More({
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row('wonder', 'Fairs and Games', fairLine(view), to({ at: 'fair' }))}
+      {row(
+        'culture',
+        'Events from history',
+        momentNeeds(view)
+          ? 'One of them is waiting for your decision'
+          : 'What you decided, and what is still to come of it',
+        to({ at: 'moments' }),
+      )}
       {row(
         'land',
         'Discoveries',

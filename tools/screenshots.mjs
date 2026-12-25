@@ -176,6 +176,7 @@ try {
   let rulersMet = 0;
   let focuses = 0;
   const ages = new Set();
+  let events = 0;
   let fairs = 0;
   const close = () => button('Close').last().tap();
   /** Taps other places for a district, which must move it there. Returns what to check once work begins. */
@@ -210,10 +211,12 @@ try {
   };
   // A new era, a new age, a ruler's words and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
+  // A moment from history opens by itself too.
+  const later = button('Decide later');
   const celebrate = async () => {
     // Several can open at once, and the last one lies on top.
     const moment = page.locator('.moment').last();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       if (await moment.isVisible()) {
         const age = await moment.getAttribute('data-kind');
         if (age) {
@@ -228,6 +231,13 @@ try {
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
         await story.getByRole('button', { name: 'Close' }).tap();
+      } else if (await later.isVisible()) {
+        if (!events++) await shot('60-event');
+        await page.locator('.sheet button.answer:not(:disabled)').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.fate.open.answer);
+        if (events === 1) await shot('61-event-answered');
+        await button('Done').tap();
+        await page.locator('.sheet').waitFor({ state: 'detached' });
       }
       await page.waitForTimeout(60);
     }
@@ -616,6 +626,10 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
+  await page.keyboard.press('Escape');
+  if (!events) throw new Error('No event from history ever asked for a decision');
+  await page.getByRole('button', { name: /^Events from history/ }).tap();
+  await shot('62-events');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Settings/ }).tap();
   await button('Largest').tap();

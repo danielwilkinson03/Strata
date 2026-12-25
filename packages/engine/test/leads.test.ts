@@ -86,6 +86,23 @@ describe('after a defeat', () => {
     expect(p).toMatchObject({ alive: true, confirmed: false, leads: { town: 'samarkand', friend: null } });
   });
 
+  it('leaves behind what history asked of the old country, and what was still to come', () => {
+    const s = scene();
+    const p = s.players[0]!;
+    p.fate = {
+      part: 9,
+      open: { id: 'comet', era: 0, city: 'gone', until: s.turn, answer: 'wait', paid: 0 },
+      coming: [{ id: 'eclipse', answer: 'sign', era: 0, city: 'gone', due: s.turn }],
+      past: [{ id: 'far-west', answer: 'wait', city: 'gone', turn: 1 }],
+    };
+    p.society.boons = [{ id: 'comet', answer: 'calm', later: false, until: 999 }];
+    lead(s, 101);
+    endTurn(s);
+    expect(p.fate).toMatchObject({ open: null, coming: [], past: [{ id: 'far-west' }] });
+    expect(p.society.boons).toEqual([]);
+    expect(news(s, 0, 'dilemma-back')).toEqual([]);
+  });
+
   it('hands over the town with its land, soldiers and a little more', () => {
     const s = scene();
     const guard = Object.values(s.units).find((u) => u.owner === 101)!;

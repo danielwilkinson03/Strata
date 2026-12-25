@@ -44,6 +44,7 @@ import { armyOrder } from './game/General.tsx';
 import { HireSheet } from './game/Hire.tsx';
 import { LeadSheet } from './game/Lead.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
+import { MomentSheet, Moments } from './game/Moments.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
@@ -56,6 +57,7 @@ import {
   aimNeeds,
   fairNeeds,
   heirNeeds,
+  momentNeeds,
   needsOrders,
   type Panel,
   type Place,
@@ -330,6 +332,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         opening.push({ at: 'lead' });
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
+      if (view.you.events.some((e) => e.type === 'dilemma' && e.turn >= since) && momentNeeds(view))
+        opening.push({ at: 'moment' });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
       const rulers = audiences(view, since);
@@ -380,6 +384,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
   const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
+  const moment = momentNeeds(view) && !(looked.turn === view.turn && looked.at.includes('moment'));
   const offices = governorNeeds(view) && !(looked.turn === view.turn && looked.at.includes('governors'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
   /** A town is chosen, and that can still be changed. */
@@ -420,6 +425,14 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           only({ at: 'country', tab: 'age' });
         },
       };
+    if (moment)
+      return {
+        text: 'Answer an event',
+        go: () => {
+          seen('moment');
+          only({ at: 'moment' });
+        },
+      };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
     if (talks) return { text: talks.text, go: answer };
     if (aims)
@@ -453,15 +466,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const canEnd = (choosing ? !busy : !locked) && next.text !== 'End turn';
 
   const [tipsRead, setTipsRead] = useState(readTips);
-  const moment = { view, unit: mine, city, ready: next.text === 'End turn' };
-  const known = prefs.tips ? learned(moment, tipsRead) : [];
+  const now = { view, unit: mine, city, ready: next.text === 'End turn' };
+  const known = prefs.tips ? learned(now, tipsRead) : [];
   useEffect(() => {
     if (!known.length) return;
     const all = [...tipsRead, ...known];
     saveTips(all);
     setTipsRead(all);
   });
-  const tip = prefs.tips && !panels.length ? tipFor(moment, [...tipsRead, ...known]) : undefined;
+  const tip = prefs.tips && !panels.length ? tipFor(now, [...tipsRead, ...known]) : undefined;
   const gotIt = (id: string) => {
     saveTips([...tipsRead, id]);
     setTipsRead([...tipsRead, id]);
@@ -580,6 +593,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <PinSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'moment':
+        return (
+          <MomentSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            // The news of the turns the player missed may lie underneath.
+            onClose={() => setPanels((p) => p.slice(0, i))}
+          />
+        );
+      case 'moments':
+        return <Moments key={key} {...rest} view={view} />;
       case 'fair':
         return <FairSheet key={key} {...rest} {...{ view, locked, send }} />;
       case 'places':
@@ -843,7 +868,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         )}
         {tip && !plotting && (
           <aside className="tip" aria-live="polite">
-            <p>{typeof tip.text === 'string' ? tip.text : tip.text(moment)}</p>
+            <p>{typeof tip.text === 'string' ? tip.text : tip.text(now)}</p>
             <button type="button" onClick={() => gotIt(tip.id)}>
               Got it
             </button>
@@ -924,7 +949,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           )}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
-          {dock('more', 'More', { at: 'more' }, fairNeeds(view) && !locked)}
+          {dock('more', 'More', { at: 'more' }, (momentNeeds(view) || fairNeeds(view)) && !locked)}
           <button
             type="button"
             className={next.primary ? 'next primary' : 'next'}

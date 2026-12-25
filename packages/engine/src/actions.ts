@@ -10,6 +10,7 @@ import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { DILEMMAS, type DilemmaId } from './content/dilemmas.ts';
 import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
@@ -31,6 +32,7 @@ import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
 import { parseVow, type VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
+import { answerPrice } from './dilemmas.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
 import { canPlot, settlePlot } from './districts.ts';
 import { aimTarget, featCounter } from './feats.ts';
@@ -331,6 +333,11 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'answer':
+      if (!isKey(DILEMMAS, a.dilemma)) return null;
+      return a.answer === null || isKey(DILEMMAS[a.dilemma as DilemmaId].answers, a.answer)
+        ? { type: 'answer', dilemma: a.dilemma as DilemmaId, answer: a.answer }
+        : null;
     case 'heir':
       return isRuler(a.ruler) ? { type: 'heir', ruler: a.ruler } : null;
     case 'focus':
@@ -432,6 +439,17 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const open = picksOpen(society.age);
       if (open > 1 && others.length >= open) return no('no-room');
       ages.picks = open > 1 ? [...others, focus] : [focus];
+      return OK;
+    }
+    case 'answer': {
+      const { open } = p.fate;
+      if (open?.id !== action.dilemma) return no('not-allowed');
+      const cost = action.answer ? answerPrice(open.id, action.answer, open.era, state.speed) : 0;
+      // What is set aside for another answer comes back first.
+      if (cost > freeGold(p, ownUnits(state, seat), state.speed) + open.paid) return no('too-poor');
+      p.gold = Math.round((p.gold + open.paid - cost) * 10) / 10;
+      open.paid = cost;
+      open.answer = action.answer;
       return OK;
     }
     case 'give':

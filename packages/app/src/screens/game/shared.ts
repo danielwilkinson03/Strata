@@ -45,6 +45,9 @@ export type Panel =
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'places' }
+  /** The moment from history that waits for an answer, and the list of all the player had. */
+  | { at: 'moment' }
+  | { at: 'moments' }
   /** World's Fairs and Olympic Games. */
   | { at: 'fair' }
   /** One place, to read about it or name it. */
@@ -110,6 +113,11 @@ export const heirNeeds = (view: View): boolean =>
 export const ageNeeds = (view: View): boolean => {
   const { options, open, picks } = view.you.ages;
   return Math.min(open, options.length) > picks.length && view.players[view.seat]!.alive;
+};
+/** Whether a moment from history waits for a decision. */
+export const momentNeeds = (view: View): boolean => {
+  const { open } = view.you.fate;
+  return !!open && !open.answer && !view.ending && view.players[view.seat]!.alive;
 };
 /**
  * Whether this player gives nothing to an event that has just begun, or that ends this turn with a medal still

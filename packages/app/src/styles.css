@@ -1427,6 +1427,13 @@ dd {
   margin: 6px 0;
   line-height: 1.45;
 }
+.answer em {
+  margin-top: 6px;
+  color: var(--text);
+}
+.answer em[data-short] {
+  color: var(--bad);
+}
 details {
   margin-top: 14px;
 }

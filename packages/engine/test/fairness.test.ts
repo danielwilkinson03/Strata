@@ -88,6 +88,12 @@ describe('hidden information', () => {
         };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
+        p.fate = {
+          part: 3,
+          open: { id: 'eclipse', era: 1, city: mine.name, seat: 0, until: 99, answer: 'wait', paid: 0 },
+          coming: [{ id: 'comet', answer: 'watch', era: 1, city: mine.name, due: 70 }],
+          past: [{ id: 'comet', answer: 'watch', city: mine.name, turn: 50 }],
+        };
         Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
         p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
         p.giving = 50;
@@ -102,6 +108,7 @@ describe('hidden information', () => {
           goal: 'coinage',
           met: 9,
           heir: 'solon',
+          boons: [{ id: 'comet', answer: 'calm', later: false, until: 999 }],
         });
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];

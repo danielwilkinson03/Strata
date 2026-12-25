@@ -87,6 +87,12 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
           })}
         </>
       )}
+      {view.pasts?.some((p) => p.length) && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'moments' })}>
+          <strong>Events from history</strong>
+          <span>What every country decided</span>
+        </button>
+      )}
       {history.length > 1 && (
         <>
           <h4>Score over time</h4>

@@ -5,6 +5,8 @@ import {
   AIMS,
   BELIEFS,
   BUILDINGS,
+  DILEMMA_IDS,
+  DILEMMAS,
   DISTRICTS,
   deserialize,
   disc,
@@ -15,6 +17,7 @@ import {
   GOVERNORS,
   IMPROVEMENTS,
   LAW_IDS,
+  newFate,
   PERKS,
   POLICIES,
   parseAction,
@@ -65,6 +68,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
           ]),
         ],
   });
+  const dilemma = pick(DILEMMA_IDS)!;
   const item = pick([
     `unit:${key(UNITS)}`,
     `building:${key(BUILDINGS)}`,
@@ -85,6 +89,11 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'goal', tech: maybe(key(TECHS)) },
       { type: 'focus', focus: key(FOCUSES), on },
       { type: 'aim', aim: maybe(key(AIMS)) },
+      {
+        type: 'answer',
+        dilemma: p.fate.open?.id ?? dilemma,
+        answer: maybe(key(DILEMMAS[p.fate.open?.id ?? dilemma].answers)),
+      },
       { type: 'give', share: pick(FAIR_SHARES) },
       { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
       { type: 'automate', unit: unit?.id, on },
@@ -147,7 +156,7 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
     else u.hp = 1 + randomInt(rng, 99);
   }
   for (const p of s.players)
-    if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {} });
+    if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {}, fate: newFate() });
   for (const c of Object.values(s.cities))
     if (!known.has(c.id))
       Object.assign(c, {

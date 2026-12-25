@@ -1,6 +1,7 @@
 import {
   AIMS,
   ageDef,
+  answerDef,
   autoTask,
   BELIEFS,
   type Bond,
@@ -9,14 +10,17 @@ import {
   buildingFor,
   CIVS,
   type CivId,
+  DILEMMAS,
   DISASTERS,
   DISTRICTS,
+  type DilemmaId,
   type DisasterKind,
   type DistrictId,
   digsTrenches,
   ERAS,
   FAIRS,
   type Feat,
+  type Gain,
   type GameEvent,
   GENERALS,
   type GeneralId,
@@ -25,6 +29,7 @@ import {
   type GloryId,
   GOVERNMENTS,
   GUARD_NEAR,
+  gainOf,
   governorDef,
   guardTurns,
   IMPROVEMENTS,
@@ -41,6 +46,7 @@ import {
   type MissionId,
   NATURAL_WONDERS,
   type NamedKind,
+  type Occasion,
   type Order,
   ownerLook,
   PACTS,
@@ -70,6 +76,7 @@ import {
   TRENCH_TURNS,
   type TreasureId,
   taskOf,
+  twiceFor,
   UNITS,
   type UnitDef,
   type UnitTypeId,
@@ -383,16 +390,44 @@ export interface News {
 export const landOf = (civ: CivId): string =>
   /Empire|States/.test(CIVS[civ].name) ? `the ${CIVS[civ].name}` : CIVS[civ].name;
 
+/** A player's or country's name in a sentence. Bots go by their country, because their rulers change. */
+const nameIn = (view: View, seat: number): string => {
+  const p = view.players[seat];
+  return p?.kind === 'bot' ? landOf(p.civ) : ownerLook(view, seat).name;
+};
+/** Fills in where a moment from history happens, and with whom. */
+export const inPlace = (text: string, { city, seat }: Occasion, view: View): string =>
+  text
+    .replaceAll('{city}', () => city)
+    .replaceAll('{rival}', () => (seat === undefined ? 'another country' : nameIn(view, seat)))
+    .replace(/(^|[.!?] )the /g, (_, before: string) => `${before}The `);
+/** What an answer brings at once: "+120 science, 40 gold". Prices are left out. */
+export function lumpText(gain: Gain): string {
+  const { gold = 0, towns = 0 } = gain;
+  return [
+    ...(gold > 0 ? [`+${gold} gold`] : []),
+    ...(['science', 'culture', 'faith'] as const).flatMap((k) => (gain[k] ? [`+${gain[k]} ${k}`] : [])),
+    ...(towns ? [`+${towns} standing with every independent town you know`] : []),
+  ].join(', ');
+}
+/** The end of news about an answer: what came of it, in brackets. */
+const broughtText = (gain: Gain): string => {
+  const parts = [lumpText(gain), gain.turns ? `lasts ${plural(gain.turns, 'turn')}` : ''].filter(Boolean);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+};
+/** What doubles what is still to come: "Twice as much if you have 2 libraries by then". */
+export function twiceText(id: DilemmaId, answer: string, view: View): string | null {
+  const twice = twiceFor(answerDef(id, answer), view.speed);
+  return twice && lowerFirst(featText(twice.feat, twice.n, view.players[view.seat]!.civ));
+}
+
 export function newsFor(e: GameEvent, view: View): News | null {
   const news = newsOf(e, view);
   return news?.text.startsWith('the ') ? { ...news, text: capital(news.text) } : news;
 }
 function newsOf(e: GameEvent, view: View): News | null {
   // Bots go by their country, because their ruler may have changed since it happened.
-  const who = (owner: number) => {
-    const p = view.players[owner];
-    return p?.kind === 'bot' ? landOf(p.civ) : ownerLook(view, owner).name;
-  };
+  const who = (owner: number) => nameIn(view, owner);
   const youOr = (owner: number) => (owner === view.seat ? 'you' : who(owner));
   const whose = (owner: number) => (owner === RAIDERS ? "the raiders'" : `${who(owner)}'s`);
   switch (e.type) {
@@ -689,6 +724,28 @@ function newsOf(e: GameEvent, view: View): News | null {
         tone: 'good',
         at: e.at,
       };
+    case 'dilemma':
+      return {
+        text: `${DILEMMAS[e.dilemma].name}. Your people in ${e.city} are waiting for your decision.`,
+        tone: 'plain',
+      };
+    case 'dilemma-settled': {
+      const { name, text, now } = answerDef(e.dilemma, e.answer);
+      const late = e.alone ? 'You did not decide in time. ' : '';
+      return {
+        text: `${DILEMMAS[e.dilemma].name}: ${lowerFirst(name)}. ${late}${inPlace(text, e, view)}${broughtText(gainOf(now, e.era, view.speed))}`,
+        tone: 'plain',
+      };
+    }
+    case 'dilemma-back': {
+      const { later } = answerDef(e.dilemma, e.answer);
+      const gain = gainOf(later?.gives, e.era, view.speed, e.twice);
+      return {
+        text: `${inPlace(later?.text ?? '', e, view)}${e.twice ? ' It brings twice as much, because you were ready for it.' : ''}${broughtText(gain)}`,
+        // Speculation is the only thing that can come back to hurt.
+        tone: JSON.stringify(gain.effects ?? {}).includes('-') ? 'bad' : 'good',
+      };
+    }
     case 'town-fell':
       return { text: `The independent town of ${TOWNS[e.town].name} has fallen.`, tone: 'plain' };
     case 'town-ally':

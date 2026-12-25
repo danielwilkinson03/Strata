@@ -14,6 +14,7 @@ import type { TechId } from './content/techs.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
+import { fateFor } from './dilemmas.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { givenShare, helpFor, medalMarks, nextFair } from './fairs.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
@@ -527,6 +528,7 @@ export function viewFor(state: GameState, seat: number): View {
       lead: leadFor(state, seat),
       holdsTown: ledTown(state, state.players[seat]!) !== null,
       ages: agesFor(state, seat),
+      fate: fateFor(state, seat),
       supply,
       events: p.events.map((e) => ({ ...e })),
     },
@@ -550,7 +552,12 @@ export function viewFor(state: GameState, seat: number): View {
     fairs: fairsFor(state, seat, production),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
     ...(over
-      ? { history: state.history.map((h) => [...h]), story: storyOf(state), medals: medalsOf(state) }
+      ? {
+          history: state.history.map((h) => [...h]),
+          story: storyOf(state),
+          medals: medalsOf(state),
+          pasts: state.players.map((o) => structuredClone(o.fate.past)),
+        }
       : {}),
   };
 }

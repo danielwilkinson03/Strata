@@ -194,6 +194,9 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   // The fame of the country that fell brings no age to the town. It joins this era like a latecomer.
   p.society.age = { kind: 'steady', era, focus: [] };
   Object.assign(p.ages, { era: null, picks: [], glories: p.ages.glories.map((g) => ({ ...g, fame: 0 })) });
+  // What history asked of the old country, and what was still to come of its answers, went with it.
+  Object.assign(p.fate, { open: null, coming: [] });
+  p.society.boons = [];
   catchUpRuler(state, p);
   settleIn(state, p, city.id, era, rng);
   rejoinFair(state, seat, city);

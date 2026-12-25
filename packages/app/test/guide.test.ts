@@ -1,6 +1,7 @@
 import {
   ABILITIES,
   AIMS,
+  answersOf,
   applyAction,
   BELIEFS,
   BUILDINGS,
@@ -8,6 +9,8 @@ import {
   CIV_IDS,
   CIVS,
   createMatch,
+  DILEMMA_IDS,
+  DILEMMAS,
   DISASTER_KINDS,
   DISASTERS,
   DISTRICTS,
@@ -68,12 +71,13 @@ import {
   fairNeeds,
   heirNeeds,
   lawsOpen,
+  momentNeeds,
   rivalNeeds,
   timeLeft,
 } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, gloryRule, gloryText, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, inPlace, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -114,6 +118,7 @@ describe('the encyclopedia', () => {
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
+      moment: DILEMMAS,
       district: DISTRICTS,
       role: ROLES,
       governor: GOVERNORS,
@@ -328,6 +333,58 @@ describe('choosing the next ruler', () => {
     applyAction(s, 0, s.turn, { type: 'heir', ruler });
     expect(heirNeeds(viewFor(s, 0))).toBe(false);
     expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
+  });
+});
+
+describe('events from history', () => {
+  const during = (turn: number) => {
+    const s = newMatch();
+    s.turn = turn;
+    s.players[0]!.fate.open = { id: 'comet', era: 0, city: 'Rome', until: 40, answer: null, paid: 0 };
+    return s;
+  };
+  it('wait for an answer until there is one, and warn on the last turn', () => {
+    const s = during(39);
+    const warned = () => undecided(viewFor(s, 0)).filter((t) => t.includes('A comet in the sky'));
+    expect(momentNeeds(viewFor(s, 0))).toBe(true);
+    expect(warned()).toEqual([]);
+    s.turn = 40;
+    expect(warned()).toEqual([
+      'This is the last turn to decide: A comet in the sky. If you do not, this happens: let it pass.',
+    ]);
+    s.players[0]!.fate.open!.answer = 'wait';
+    expect(momentNeeds(viewFor(s, 0))).toBe(false);
+    expect(warned()).toEqual([]);
+  });
+  it('ask nothing more of a country that has fallen', () => {
+    const s = during(39);
+    s.players[0]!.alive = false;
+    expect(momentNeeds(viewFor(s, 0))).toBe(false);
+  });
+  it('spell every name as it is, whatever is in it', () => {
+    const s = newMatch();
+    s.players[1]!.kind = 'human';
+    for (const name of ['A$$AP', 'Ca$&', "$'x"]) {
+      s.players[1]!.name = name;
+      const where = { city: name, seat: 1 };
+      expect(inPlace('In {city}, near {rival}.', where, viewFor(s, 0))).toContain(`In ${name}, near ${name}`);
+    }
+  });
+  it('have news and a full page for every answer', () => {
+    const view = viewFor(newMatch(), 0);
+    const texts = DILEMMA_IDS.flatMap((dilemma) =>
+      answersOf(dilemma).flatMap((answer) => {
+        const e = { turn: 1, dilemma, answer, era: DILEMMAS[dilemma].eras[0], city: 'Rome', seat: 1 };
+        const later = DILEMMAS[dilemma].answers[answer]!.later;
+        return [
+          newsFor({ ...e, type: 'dilemma-settled' }, view),
+          ...(later ? [newsFor({ ...e, type: 'dilemma-back', twice: true }, view)] : []),
+        ].map((n) => n!.text);
+      }),
+    );
+    for (const id of DILEMMA_IDS)
+      for (const [name, value] of buildBook().get(`moment:${id}`)!.facts) texts.push(`${name}: ${value}`);
+    for (const t of texts) expect(t).not.toMatch(/undefined|NaN|[{}]|\.\.|\(\)|^[a-z]/);
   });
 });
 

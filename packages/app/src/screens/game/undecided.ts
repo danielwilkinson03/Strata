@@ -1,6 +1,24 @@
-import { heirsOf, isIdleCity, nextSuccession, RULERS, type View } from '@strata/engine';
-import { plural, proposalName } from '../../text.ts';
-import { ageNeeds, callsOpen, heirNeeds, isIdle, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
+import {
+  answerDef,
+  DILEMMAS,
+  defaultAnswer,
+  heirsOf,
+  isIdleCity,
+  nextSuccession,
+  RULERS,
+  type View,
+} from '@strata/engine';
+import { lowerFirst, plural, proposalName } from '../../text.ts';
+import {
+  ageNeeds,
+  callsOpen,
+  heirNeeds,
+  isIdle,
+  lawsOpen,
+  leaderOpen,
+  momentNeeds,
+  needsOrders,
+} from './shared.ts';
 
 /** What would go undecided if the turn ended now. */
 export function undecided(view: View): string[] {
@@ -28,6 +46,11 @@ export function undecided(view: View): string[] {
     const first = heirsOf(view.players[view.seat]!.civ, view.you.society.reigns)[0]!;
     out.push(`You have not chosen your next ruler, so ${RULERS[first].name} will follow.`);
   }
+  const { open } = view.you.fate;
+  if (open && momentNeeds(view) && open.until === view.turn)
+    out.push(
+      `This is the last turn to decide: ${DILEMMAS[open.id].name}. If you do not, this happens: ${lowerFirst(answerDef(open.id, defaultAnswer(open.id)).name)}.`,
+    );
   if (leaderOpen(view))
     out.push('The World Council elects a leader this turn, and you have not chosen anyone.');
   for (const law of lawsOpen(view))
