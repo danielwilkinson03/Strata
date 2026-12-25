@@ -349,7 +349,7 @@ describe('small things', () => {
     s.cities[id] = {
       ...{ id: id, name: 'Ostia', owner: 0, at: 500, size: 2, hp: 100, food: 0, culture: 0, claimed: 0 },
       ...{ making: null, queue: [], plots: {}, stock: {}, buildings: [], wonders: [], people: [] },
-      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null },
+      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null, drift: null },
     };
     s.players[0]!.known[500] = { city: { id: id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100 } };
     const asked = () => undecided(viewFor(s, 0)).join(' ').includes('Ostia');

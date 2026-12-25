@@ -110,9 +110,13 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'raid-deal':
       return 'peace';
     case 'hired':
+    case 'park':
       return 'built';
+    case 'drift':
+      return e.owner === seat && e.on ? 'warning' : null;
     case 'ally-war':
       return 'war';
+    case 'joined-city':
     case 'ceded':
       return e.to === seat ? 'triumph' : 'loss';
     case 'promise':

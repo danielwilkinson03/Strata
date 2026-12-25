@@ -24,6 +24,7 @@ import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { DistrictNote } from './Districts.tsx';
 import { pinTitle } from './MapViews.tsx';
+import { ParkNote } from './Parks.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
 import { CampNote, CardHead } from './UnitCard.tsx';
@@ -115,11 +116,13 @@ export function TileCard(props: {
                   ? `natural:${tile.n}`
                   : tile.vo
                     ? `volcano:${tile.vo}`
-                    : tile.r
-                      ? `resource:${tile.r}`
-                      : tile.f
-                        ? `land:${tile.f}`
-                        : `land:${tile.t}`
+                    : tile.pk
+                      ? 'guide:parks'
+                      : tile.r
+                        ? `resource:${tile.r}`
+                        : tile.f
+                          ? `land:${tile.f}`
+                          : `land:${tile.t}`
         }
       />
       {tile.q ? (
@@ -131,6 +134,7 @@ export function TileCard(props: {
           />
         </p>
       )}
+      {tile.pk && <ParkNote view={view} at={props.at} />}
       {coming.map((d) => (
         <p key={d.kind} data-tone="bad">
           {DISASTERS[d.kind].signs}. {DISASTERS[d.kind].name} expected when{' '}

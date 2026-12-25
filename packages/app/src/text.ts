@@ -185,6 +185,8 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
       return `Goal reached: ${AIMS[of as keyof typeof AIMS].name}`;
     case 'conquest':
       return `Captured ${of}`;
+    case 'welcome':
+      return `${of} chose to join`;
     case 'landmark':
       return `Found ${NATURAL_WONDERS[of as keyof typeof NATURAL_WONDERS].name}`;
     case 'person':
@@ -374,6 +376,16 @@ export interface News {
 /** A country's name in a sentence. */
 export const landOf = (civ: CivId): string =>
   /Empire|States/.test(CIVS[civ].name) ? `the ${CIVS[civ].name}` : CIVS[civ].name;
+
+/** A park goes by its natural wonder, or the mountains or woods people named, or else by its city. */
+export function parkName(view: View, tiles: readonly number[], city?: string): string {
+  const wonder = tiles.map((i) => view.tiles[i]?.n).find((n) => !!n);
+  const place = view.places.find(
+    (p) => p.name && p.kind !== 'wonder' && p.tiles.some((i) => tiles.includes(i)),
+  );
+  const name = wonder ? NATURAL_WONDERS[wonder].name.replace(/^The /, '') : (place?.name ?? city);
+  return name ? `${name} National Park` : 'a national park';
+}
 
 export function newsFor(e: GameEvent, view: View): News | null {
   const news = newsOf(e, view);
@@ -617,9 +629,52 @@ function newsOf(e: GameEvent, view: View): News | null {
         stay: `keep a hired ${who}`,
         raiders: 'pay raiders',
         city: `make ${e.city} a full city`,
+        park: `open a national park at ${e.city}`,
       }[e.what];
       return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
     }
+    case 'joined-city':
+      return e.to === view.seat
+        ? {
+            text: `${e.city} left ${who(e.from)} and joined you. Its people admire your culture.`,
+            tone: 'good',
+            at: e.at,
+          }
+        : {
+            text: `${e.city} left you and joined ${who(e.to)}. It was unhappy, and their culture was stronger there.`,
+            tone: 'bad',
+            at: e.at,
+          };
+    case 'drift': {
+      const mine = e.owner === view.seat;
+      if (!e.on)
+        return mine
+          ? { text: `${e.city} no longer wants to join ${who(e.to)}.`, tone: 'good', at: e.at }
+          : { text: `${e.city} no longer wants to leave ${who(e.owner)} for you.`, tone: 'plain', at: e.at };
+      return mine
+        ? {
+            text: `${e.city} is unhappy and wants to join ${who(e.to)}. It leaves in about ${plural(e.turns ?? 1, 'turn')} unless you make it content.`,
+            tone: 'bad',
+            at: e.at,
+          }
+        : {
+            text: `The people of ${e.city} are unhappy with ${who(e.owner)}, and want to join you.`,
+            tone: 'good',
+            at: e.at,
+          };
+    }
+    case 'park':
+      return {
+        text: `${e.city} opened a national park. ${plural(e.tiles, 'tile')} of wild land are now protected for good.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'park-failed':
+      return {
+        text: `The land near ${e.city} had changed too much for the national park you chose. You paid nothing.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'role':
       return {
         text: e.role

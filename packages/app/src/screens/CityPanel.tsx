@@ -47,6 +47,7 @@ import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
 import { districtHere } from './game/Districts.tsx';
+import { CityPark, DriftNote, parkOpen } from './game/Parks.tsx';
 import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
 import { CityGovernor, TownCard, whyNot } from './game/Towns.tsx';
 import { CardHead } from './game/UnitCard.tsx';
@@ -65,6 +66,8 @@ export function CityCard(props: {
   onRole: () => void;
   /** Lets the player point out where a district goes. */
   onPlot: (district: DistrictId) => void;
+  /** Lets the player point out where a national park goes. */
+  onPark: () => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -82,6 +85,11 @@ export function CityCard(props: {
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
         {city.followers && (
           <p className="status">{Math.round(shareIn(view, city))}% of its people share your beliefs.</p>
+        )}
+        {city.drawn !== undefined && (
+          <p className="status" data-tone="good">
+            Its people are unhappy and want to join you. They are {city.drawn}% of the way there.
+          </p>
         )}
         {city.spied && (
           <>
@@ -111,12 +119,21 @@ export function CityCard(props: {
       {MOODS[own.happiness.mood].name} {signed(own.happiness.total)}
     </button>
   );
+  const parkButton = parkOpen(view, city) && (
+    <button type="button" data-hint="park" disabled={locked} onClick={props.onPark}>
+      Open a national park
+    </button>
+  );
   if (own.small)
     return (
       <section className="card">
         <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:small-towns" />
         <TownCard {...{ view, locked, send }} city={{ ...city, own }} onJob={props.onRole} />
-        <div className="actions">{moodButton}</div>
+        <DriftNote view={view} city={{ ...city, own }} />
+        <div className="actions">
+          {parkButton}
+          {moodButton}
+        </div>
       </section>
     );
   const plan = view.you.plan.roles[city.id];
@@ -161,6 +178,7 @@ export function CityCard(props: {
       {own.queue.length > 0 && (
         <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
       )}
+      <DriftNote view={view} city={{ ...city, own }} />
       <div className="actions">
         <button type="button" className="gold" disabled={locked} onClick={() => onOpen('build')}>
           {own.making ? 'Change' : 'Choose production'}
@@ -199,6 +217,7 @@ export function CityCard(props: {
             {plan && plan.to !== 'city' ? `${roleDef(plan.to).name} next turn` : 'Keep it a small town'}
           </button>
         )}
+        {parkButton}
         {moodButton}
       </div>
     </section>
@@ -221,6 +240,7 @@ export function CitySheet({
   send,
   canFilm,
   onPlot,
+  onPark,
   ...place
 }: Place & {
   view: View;
@@ -231,6 +251,7 @@ export function CitySheet({
   canFilm: (wonder: WonderId) => boolean;
   /** Lets the player point out where a district goes, to start on it now or for later. */
   onPlot: (district: DistrictId, start: boolean) => void;
+  onPark: () => void;
 }) {
   const [picked, setTab] = useState(first);
   const { own } = city;
@@ -257,10 +278,11 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
-      {own.small && <Mood own={own} />}
+      {own.small && <Mood {...{ view, city }} />}
       {tab === 'about' && (
         <CityGovernor {...{ view, city }} onOpen={() => place.open({ at: 'governors', city: city.id })} />
       )}
+      {tab === 'about' && <CityPark {...{ view, city, locked, send, onPark }} />}
       {tab === 'about' && (
         <About
           view={view}
@@ -541,6 +563,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   society: 'Government, policies, beliefs, towns',
   laws: 'Rules of the World Council',
   governor: 'Its governor',
+  abroad: 'Drawn to a stronger culture abroad',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -549,7 +572,8 @@ const EFFECT: Record<Happiness['mood'], string> = {
   unrest: 'The city works 35% worse and does not grow.',
 };
 
-function Mood({ own }: { own: Own }) {
+function Mood({ view, city }: { view: View; city: ViewCity & { own: Own } }) {
+  const { own } = city;
   return (
     <>
       <h4>
@@ -570,6 +594,7 @@ function Mood({ own }: { own: Own }) {
           <dd>{signed(own.happiness.total)}</dd>
         </div>
       </dl>
+      <DriftNote {...{ view, city }} />
     </>
   );
 }
@@ -589,7 +614,7 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
   const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
   return (
     <>
-      <Mood own={own} />
+      <Mood view={view} city={{ ...city, own }} />
       <h4>Citizens: {city.size}</h4>
       <p className="note">
         {city.size - working - own.idle} on the land, {working} in jobs
