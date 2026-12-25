@@ -60,7 +60,7 @@ describe('the story of a match', () => {
           .sort((a, b) => a.at - b.at),
       );
     }
-    expect(isWhole(s.story)).toBe(true);
+    expect(isWhole(s.story, 1)).toBe(true);
   });
 
   it('keeps the first cities, wars, peace and captures', () => {
@@ -118,7 +118,7 @@ describe('the story of a match', () => {
     endTurn(s);
     expect(s.story.frames[0]!.t).toBe(turn);
     expect(s.story.frames[0]!.c!.length).toBe(Object.keys(s.cities).length * 3);
-    expect(isWhole(s.story)).toBe(false);
+    expect(isWhole(s.story, 1)).toBe(false);
     expect(longestPeace(s)).toBeNull();
     last(s);
     // What only a whole story can tell earns no medal.

@@ -120,7 +120,7 @@ export function threatened(view: View, u: ViewUnit): number[] {
   // An invader gets no help from its victim's roads.
   const def: UnitDef = UNITS[u.type];
   const here = view.tiles[u.at]?.t;
-  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, []) : [])];
+  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, [], view.tree) : [])];
   if (here === 'ocean') techs.push('navigation');
   if (here && terrainDef(here).water) techs.push('sailing');
   const m: Mover = { def, techs, shut: (o) => o === view.seat };

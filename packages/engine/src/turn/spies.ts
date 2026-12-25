@@ -125,7 +125,7 @@ function succeed(
   const victim = state.players[city.owner];
   switch (mission) {
     case 'plans': {
-      const known = researchable(p.techs).filter((t) => victim!.techs.includes(t));
+      const known = researchable(p.techs, state.tree).filter((t) => victim!.techs.includes(t));
       const tech = known[randomInt(rng, known.length)];
       if (!tech) return {};
       const cost = researchCost(tech, state.speed);

@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   type CivId,
   type Difficulty,
+  type MatchRules,
   NewerSave,
   type RulerId,
   type SpeedId,
@@ -207,9 +208,10 @@ export class MatchObject extends DurableObject<Env> {
     bots: Difficulty,
     wins: VictoryId[],
     disasters: boolean,
+    rules: MatchRules,
   ): Promise<Reply> {
     return this.run(uid, () =>
-      this.room.create(id, { uid, name, civ, ruler }, speed, world, bots, wins, disasters),
+      this.room.create(id, { uid, name, civ, ruler }, speed, world, bots, wins, disasters, rules),
     );
   }
   async join(uid: string, name: string, civ: CivId | null, ruler: RulerId | null): Promise<Reply> {

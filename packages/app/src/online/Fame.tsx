@@ -81,15 +81,19 @@ export function Fame({ client, onBack }: { client: OnlineClient; onBack: () => v
         </p>
       )}
       {hall?.matches.some((m) => !m.counts) && (
-        <p className="note">A match alone against bots is listed, but does not count for wins and records.</p>
+        <p className="note">
+          A match alone against bots or with realistic power is listed, but does not count for wins and
+          records.
+        </p>
       )}
     </main>
   );
 }
 
-function recordText({ id, value, speed, turnLimit }: HallRecord): string {
+function recordText({ id, value, speed, turnLimit, from }: HallRecord): string {
   if (id === 'score') return `${value} points`;
-  const match = `of a ${turnLimit}-turn ${SPEEDS[speed].name} match`;
+  const start = from ? ` that began on turn ${from}` : '';
+  const match = `of a ${turnLimit}-turn ${SPEEDS[speed].name} match${start}`;
   if (id === 'early') return `Turn ${value} ${match}`;
   return `${medalText(id, value)}${MEDALS[id].turns ? `, ${match}` : ''}`;
 }
@@ -124,6 +128,8 @@ function Result({ match: m }: { match: HallMatch }) {
         <span>
           {new Date(m.at).toLocaleDateString()}. {SPEEDS[m.speed].name}, {MAP_TYPES[m.world].name}, turn{' '}
           {m.turn} of {m.turnLimit}
+          {m.from && `, begun on turn ${m.from}`}
+          {m.power && ', realistic power'}
         </span>
       </summary>
       <ol className="ranks">

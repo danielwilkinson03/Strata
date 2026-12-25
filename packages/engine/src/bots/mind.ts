@@ -234,9 +234,15 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       return steps(u, path) === path.length;
     },
     sneak(u, to) {
-      if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);
-      const path = m.reach(u, to, m.perilous);
-      if (!path?.length) return false;
+      const careful = skill.teamwork && m.myCities.length > 0;
+      const direct = m.reach(u, to, careful ? m.perilous : undefined);
+      if (!direct?.length) return false;
+      // Two who want to trade places would block each other every turn, so they go around if it isn't far.
+      const friends = mine.filter((o) => o !== u && slotOf(o) === slotOf(u)).map((o) => o.at);
+      const jammed = direct.some((i) => friends.includes(i));
+      const around = jammed && m.reach(u, to, new Set([...(careful ? m.perilous : []), ...friends]));
+      const path = around && around.length && around.length <= direct.length + DETOUR ? around : direct;
+      if (!careful && path === direct) return m.go(u, to);
       // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
       const leg = path.slice(0, steps(u, path));
       return m.go(u, leg.findLast((i) => !taken(u, i)) ?? leg[0]!);
@@ -255,6 +261,9 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   };
   return m;
 }
+
+/** How many more steps a unit takes to go around friends in its way. */
+const DETOUR = 4;
 
 /** Turns for which a place where someone was attacked is avoided. */
 const GRUDGE = 10;

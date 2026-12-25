@@ -147,10 +147,10 @@ describe('a technology to work towards', () => {
     const s = town();
     const p = s.players[0]!;
     const goal = 'iron-working';
-    const needed = pathTo(goal, p.techs);
+    const needed = pathTo(goal, p.techs, null);
     expect(needed.length).toBeGreaterThan(1);
     expect(act(s, 0, { type: 'goal', tech: goal }).ok).toBe(true);
-    expect(p.research).toBe(firstStep(goal, p.techs, s.speed));
+    expect(p.research).toBe(firstStep(goal, p.techs, s.speed, null));
     const before = [...p.techs];
     for (let n = 0; n < 200 && p.goal; n++) {
       expect(needed).toContain(p.research);
@@ -183,7 +183,7 @@ describe('a technology to work towards', () => {
     next(s);
     expect(p.techs).toContain('pottery');
     expect(p.goal).toBe('iron-working');
-    expect(pathTo('iron-working', p.techs)).toContain(p.research);
+    expect(pathTo('iron-working', p.techs, null)).toContain(p.research);
     act(s, 0, { type: 'goal', tech: null });
     expect(p.goal).toBeNull();
     expect(p.research).not.toBeNull();

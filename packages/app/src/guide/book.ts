@@ -83,6 +83,7 @@ import {
   isUnitOf,
   itemCost,
   joinTurns,
+  LAST_START,
   LAWS,
   LEAD_REACH,
   LEADERSHIP,
@@ -106,6 +107,7 @@ import {
   NATURAL_WONDERS,
   type Need,
   neededCount,
+  needsOf,
   noticeTurns,
   OFFICE_ERAS,
   ON_DISPLAY,
@@ -118,12 +120,16 @@ import {
   PERSON_KINDS,
   PILGRIM_SHARE,
   POLICIES,
+  POWER,
+  POWER_NAMES,
+  type PowerLevel,
   PRAISE_TRUST,
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
   partyTurns,
   plainBuilding,
+  powerEffects,
   RANK_TURNS,
   REIGNS,
   RENOWN_BOOSTS,
@@ -166,6 +172,7 @@ import {
   TRAVEL_TURNS,
   TREASURES,
   TRENCH_TURNS,
+  type Tree,
   TURN_LIMIT_MS,
   taskOf,
   techDef,
@@ -210,6 +217,7 @@ import {
   ownUnit,
   placeText,
   postText,
+  powerText,
   projectText,
   reignText,
   roleExtra,
@@ -957,6 +965,33 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'rules',
+    'Match rules',
+    [
+      'Whoever makes a match can change some of its rules. They are the same for everyone, and you can read them before the match starts and later under Country, then Score.',
+      `A match can start in a later era, up to the ${ERAS[LAST_START]!.name}. It then begins on a later turn, so there are fewer left to play. Everyone starts with all earlier technologies, more Settlers, Workers and soldiers, gold, and enough culture and faith for a few policies and a belief. New cities are larger and have some buildings already. World wonders of the skipped eras cannot be built any more. On the first turn, a new government starts at once, with all its strengths.`,
+      'Without nuclear weapons, nobody can make them. Everything else that comes with those technologies is still there.',
+      'With more raiders there are more camps, they send people out more often, and they start sooner.',
+      'With a shuffled technology tree, technologies trade places within their era, so they need and lead to other things than usual. Everyone has the same tree and can see all of it from the start. What a technology unlocks and costs stays the same.',
+      'On the Earth map, countries can start in their true places, as close to their real capitals as the map allows. Where neighbours are too close together, they give way a little. It is less even than usual, because some parts of the world are crowded and others are not.',
+    ],
+  ],
+  [
+    'realistic-power',
+    'Realistic power',
+    [
+      'On the Earth map, a match can have realistic power: countries are as strong in each era as they were in real history. It is off unless whoever makes the match chooses it. It isn’t fair, so such a match does not count in the hall of fame.',
+      `There are five levels, from ${lowerFirst(POWER_NAMES[0])} to ${lowerFirst(POWER_NAMES[4])}. All countries move to a new one on the turn a new era begins on the calendar, whatever they have learned. Each country’s own page shows what lies ahead.`,
+      ...([1, 2, 3, 4] as PowerLevel[]).map(
+        (level) =>
+          `${POWER_NAMES[level]}. In the ${ERAS[0]!.name}: ${lowerFirst(powerText({ level, era: 0 }))}. The help for production, science and gold grows with every era, up to +${powerEffects({ level, era: ERAS.length - 1 }).everywherePercent!.production}% production in the last.`,
+      ),
+      'When a country rises, people move to all of its cities, and Settlers and soldiers gather at its capital. When it falls, people leave its cities. Moving between the two lowest levels brings and takes nobody.',
+      'The levels are our own reading of history, for the land a country stands for and not only for the state it is named after. Nobody can measure this exactly.',
+    ],
+    wiki('Great_power', 'Superpower'),
+  ],
+  [
     'story',
     'The story of a match',
     [
@@ -975,7 +1010,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
         .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
         .join(', ')}.`,
       'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
-      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match with realistic power, because it isn’t fair, or one you had left when it ended.',
     ],
   ],
   [
@@ -1075,7 +1110,11 @@ const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
   elect: ['guide:council'],
 };
 
-export function buildBook(speed: SpeedId = 'standard', climate = true): Map<EntryId, Entry> {
+export function buildBook(
+  speed: SpeedId = 'standard',
+  climate = true,
+  tree: Tree = null,
+): Map<EntryId, Entry> {
   const entries: Entry[] = [];
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
@@ -1102,11 +1141,11 @@ export function buildBook(speed: SpeedId = 'standard', climate = true): Map<Entr
           'Improves',
           builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
         ],
-        ['Needs', techDef(id).needs.map((n) => `tech:${n}` as const)],
+        ['Needs', needsOf(id, tree).map((n) => `tech:${n}` as const)],
         [
           'Leads to',
           listOf(TECHS)
-            .filter(([t]) => techDef(t).needs.includes(id))
+            .filter(([t]) => needsOf(t, tree).includes(id))
             .map(([t]) => `tech:${t}` as const),
         ],
       ]),
@@ -1699,23 +1738,25 @@ export function buildBook(speed: SpeedId = 'standard', climate = true): Map<Entr
       brief: `Rulers: ${rulersOf(id)
         .map((r) => RULERS[r].name)
         .join(', ')}`,
-      body: story(ABILITIES[id]),
+      body: [...story(ABILITIES[id]), POWER[id].story],
       facts: [
         [ABILITIES[id].name, abilityText(id)],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
+        ['With realistic power', riseText(id)],
         ['Music', OLD_TUNES[id]?.about ?? 'Written for Strata'],
       ],
       links: [
         ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
-        ['How it works', ['guide:strengths', 'guide:music']],
+        ['How it works', ['guide:strengths', 'guide:realistic-power', 'guide:music']],
       ],
       sources: [
         ...new Set([
           ...d.sources,
           ...ABILITIES[id].sources,
+          ...POWER[id].sources,
           ...(OLD_TUNES[id] ? [OLD_TUNES[id].source] : []),
         ]),
       ],
@@ -1794,6 +1835,18 @@ export function ownerEntry(view: Pick<View, 'players' | 'towns'>, owner: number)
 export const sectionOf = (id: EntryId): Section => id.slice(0, id.indexOf(':')) as Section;
 
 /** Entries whose name matches come first, then ones that only mention the words. */
+/** "Regional power, great power from the Classical Era on, …" */
+function riseText(civ: CivId): string {
+  const { levels } = POWER[civ];
+  return levels
+    .flatMap((level, era) => {
+      if (era && levels[era - 1] === level) return [];
+      const name = POWER_NAMES[level];
+      return era ? [`${lowerFirst(name)} from the ${ERAS[era]!.name}`] : [name];
+    })
+    .join(', ');
+}
+
 export function search(book: Map<EntryId, Entry>, words: string): Entry[] {
   const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const want = plain(words.trim());

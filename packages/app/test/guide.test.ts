@@ -9,6 +9,7 @@ import {
   CIV_IDS,
   CIVS,
   createMatch,
+  DEFAULT_RULES,
   DILEMMA_IDS,
   DILEMMAS,
   DISASTER_KINDS,
@@ -30,6 +31,7 @@ import {
   type LawId,
   MISSIONS,
   NATURAL_WONDERS,
+  needsOf,
   nextStep,
   noTerms,
   PACTS,
@@ -44,6 +46,7 @@ import {
   RULERS,
   runStep,
   seededRng,
+  shuffleTree,
   successionTurns,
   TASKS,
   TECH_IDS,
@@ -61,7 +64,7 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
-import { abilityText, ownBuilding, ownUnit, reignText, unitEdge } from '../src/guide/effects.ts';
+import { abilityText, ownBuilding, ownUnit, powerText, reignText, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
@@ -77,7 +80,7 @@ import {
 } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, gloryRule, gloryText, inPlace, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, inPlace, newsFor, rulesText } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -182,8 +185,11 @@ describe('the encyclopedia', () => {
   });
 });
 
-describe('the technology tree', () => {
-  const tree = layoutTree();
+describe.each([
+  ['the technology tree', null],
+  ['a shuffled technology tree', shuffleTree(seededRng(7))],
+])('%s', (_, order) => {
+  const tree = layoutTree(order);
   it('gives every technology its own place, after everything it needs', () => {
     expect(tree.spots.size).toBe(TECH_IDS.length);
     const places = new Set<string>();
@@ -191,7 +197,7 @@ describe('the technology tree', () => {
       expect(s.row).toBeGreaterThanOrEqual(0);
       expect(s.row).toBeLessThan(tree.rows);
       places.add(`${s.col},${s.row}`);
-      for (const n of techDef(s.tech).needs) expect(tree.spots.get(n)!.col).toBeLessThan(s.col);
+      for (const n of needsOf(s.tech, order)) expect(tree.spots.get(n)!.col).toBeLessThan(s.col);
     }
     expect(places.size).toBe(TECH_IDS.length);
   });
@@ -201,14 +207,23 @@ describe('the technology tree', () => {
       expect(s.col >= era.from && s.col < era.from + era.width).toBe(true);
     }
   });
+  it('is what the encyclopedia shows', () => {
+    const book = buildBook('quick', true, order);
+    for (const t of TECH_IDS) {
+      const links = new Map(book.get(`tech:${t}`)!.links);
+      expect(links.get('Needs') ?? []).toEqual(needsOf(t, order).map((n) => `tech:${n}`));
+      for (const n of needsOf(t, order))
+        expect(new Map(book.get(`tech:${n}`)!.links).get('Leads to')).toContain(`tech:${t}`);
+    }
+  });
   it('can always say what to study first for a far-off goal', () => {
     for (const goal of TECH_IDS) {
       const known = ['agriculture'] as const;
-      const path = pathTo(goal, known);
+      const path = pathTo(goal, known, order);
       if (goal === 'agriculture') expect(path).toEqual([]);
       else {
         expect(path.at(-1)).toBe(goal);
-        expect(path).toContain(firstStep(goal, known, 'standard'));
+        expect(path).toContain(firstStep(goal, known, 'standard', order));
       }
     }
   });
@@ -655,5 +670,41 @@ describe('bots in the news', () => {
     expect(newsFor({ turn: 1, type: 'peace', seat: 1 }, view)!.text).toBe(
       'You are at peace with the Ottoman Empire.',
     );
+  });
+});
+
+describe('the rules of a match', () => {
+  const odd = { era: 3, nukes: false, raiders: true, shuffled: true, homes: true, power: true };
+  it('are told in full, and only where they differ from usual', () => {
+    expect(rulesText(DEFAULT_RULES, 160)).toEqual([]);
+    const said = rulesText(odd, 160);
+    expect(said).toHaveLength(6);
+    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves 106 turns.*fair/);
+  });
+  it('say what each level of power gives', () => {
+    for (const level of [0, 1, 2, 3, 4] as const)
+      for (const era of ERAS.keys()) expect(powerText({ level, era })).not.toMatch(/undefined|NaN|\.$/);
+  });
+  it('tell of countries that rise and fall', () => {
+    const s = createMatch(
+      {
+        speed: 'blitz',
+        seats: [{ kind: 'human', name: 'Ann', civ: 'rome' }],
+        world: { type: 'earth', size: 'small' },
+        rules: { ...DEFAULT_RULES, power: true },
+      },
+      seededRng(2),
+    );
+    const view = viewFor(s, 0);
+    const other = view.players.find((p) => p.seat)!;
+    const news = (seat: number, from: 1 | 4, to: 1 | 4) =>
+      newsFor({ type: 'power', turn: 12, seat, from, to }, view)!;
+    expect(news(0, 1, 4)).toMatchObject({ tone: 'good', text: expect.stringMatching(/a superpower/) });
+    expect(news(0, 4, 1)).toMatchObject({
+      tone: 'bad',
+      text: expect.stringMatching(/a local power.*leaving/),
+    });
+    expect(news(other.seat, 1, 4).text).toMatch(/ is now a superpower\.$/);
+    expect(news(other.seat, 4, 1).text).toMatch(/ is no longer a superpower\.$/);
   });
 });

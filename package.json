@@ -29,6 +29,7 @@
     "map-check": "node tools/map-check.ts",
     "towns-check": "node tools/towns-check.ts",
     "lead-check": "node tools/lead-check.ts",
+    "rules-check": "node tools/rules-check.ts",
     "audio": "node tools/audio/build.ts",
     "simulate": "node tools/simulate.ts",
     "duel": "node tools/duel.ts",

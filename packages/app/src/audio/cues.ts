@@ -146,6 +146,8 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.seat === seat ? 'loss' : null;
     case 'favourite':
       return (e.by === seat) === e.on ? 'triumph' : 'warning';
+    case 'power':
+      return e.seat !== seat ? null : e.to > e.from ? 'triumph' : 'warning';
     case 'ruler':
       return e.seat === seat ? 'triumph' : null;
     case 'council':

@@ -3,6 +3,7 @@
  * is kept so that everyone can watch the whole match again once it is over. Until then it is secret, because it
  * covers the whole world.
  */
+import { firstTurn } from './content/matchrules.ts';
 import type { NaturalWonderId } from './content/natural.ts';
 import { TERRAIN_IDS } from './content/terrain.ts';
 import type { TownId } from './content/towns.ts';
@@ -54,10 +55,10 @@ export interface Story {
    */
   era: number | null;
 }
-export const newStory = (): Story => ({ frames: [], moments: [], era: 0 });
+export const newStory = (era: number): Story => ({ frames: [], moments: [], era });
 
 /** Whether a story covers its match from the first turn. One that began before stories were kept does not. */
-export const isWhole = (story: Story): boolean => story.frames[0]?.t === 1;
+export const isWhole = (story: Story, first: number): boolean => story.frames[0]?.t === first;
 
 /** The world as a story tells it, one turn after another. */
 export class StoryWorld {
@@ -207,10 +208,11 @@ function momentIn(e: GameEvent, seat: number): Told<Moment> | null {
 /** The longest time each country went without a war against another, in turns. Null without a whole story. */
 export function longestPeace(state: GameState): number[] | null {
   const { story, players, turn } = state;
-  if (!isWhole(story)) return null;
+  const first = firstTurn(state.rules, state.turnLimit);
+  if (!isWhole(story, first)) return null;
   return players.map(({ seat }) => {
     const wars = new Set<number>();
-    let since = 0;
+    let since = first - 1;
     let best = 0;
     let end = turn;
     for (const m of story.moments) {

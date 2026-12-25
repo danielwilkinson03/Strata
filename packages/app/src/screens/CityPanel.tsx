@@ -13,6 +13,7 @@ import {
   HOST_GOLD,
   hostOf,
   type Item,
+  isPast,
   isSeat,
   itemCost,
   type Jobs,
@@ -363,7 +364,7 @@ function Build(props: {
   );
   const built = new Map(view.wonders.map((w) => [w.id, w]));
   const offered = new Set(own.options.map((o) => o.item));
-  const elsewhere = WONDER_IDS.filter(
+  const elsewhere = WONDER_IDS.filter((id) => !isPast(id, view.rules)).filter(
     (id) => view.you.techs.includes(WONDERS[id].tech) && !offered.has(`wonder:${id}`),
   );
   return (

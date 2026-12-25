@@ -1,4 +1,13 @@
-import type { Action, CivId, Difficulty, RulerId, SpeedId, VictoryId, World } from '@strata/engine';
+import type {
+  Action,
+  CivId,
+  Difficulty,
+  MatchRules,
+  RulerId,
+  SpeedId,
+  VictoryId,
+  World,
+} from '@strata/engine';
 import type {
   ChatNews,
   ChatRequest,
@@ -30,6 +39,7 @@ export interface Client {
     wins: VictoryId[];
     /** Whether nature strikes. */
     disasters: boolean;
+    rules: MatchRules;
   }): Promise<Reply>;
   join(id: string, options: { name: string; civ: CivId | null; ruler: RulerId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
