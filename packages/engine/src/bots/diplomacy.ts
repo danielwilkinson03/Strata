@@ -1,4 +1,4 @@
-/** War, peace and friendship with towns. A bot never asks whether a rival is a person: it treats all alike. */
+/** War and peace. A bot never asks whether a rival is a person: it treats all alike. */
 import { UNITS } from '../content/units.ts';
 import { distance } from '../hex.ts';
 import { shuffle } from '../rng.ts';
@@ -111,16 +111,4 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
       break;
     }
   }
-}
-
-/** Spare gold goes to the town that is closest to becoming a friend or an ally. */
-export function courtTowns(m: Mind): void {
-  const purse = m.gold - 40;
-  const choice = m.view.towns
-    .filter((t) => !t.atWar && t.standing < t.allyAt + 15)
-    .sort((a, b) => a.allyAt - a.standing - (b.allyAt - b.standing))[0];
-  if (!choice || purse < 25 || m.rng() > 0.3 * m.manner.trade * m.skill.spending) return;
-  const gold = Math.min(100, Math.floor(purse / 2));
-  m.add({ type: 'gift', town: choice.owner, gold });
-  m.gold -= gold;
 }

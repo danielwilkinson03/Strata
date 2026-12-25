@@ -12,6 +12,7 @@ import {
   seededRng,
   serialize,
   type Tile,
+  type Town,
   type Unit,
   type UnitTypeId,
 } from '../src/index.ts';
@@ -45,6 +46,8 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   state.units = {};
   for (const p of state.players) {
     p.civ = PLAIN[p.seat]!;
+    // Nor does anyone rule them. Tests about rulers set that up themselves.
+    p.society.reigns = [];
     p.known = state.tiles.map(() => 0);
     p.met = [0, 1, 2, 3, 4].filter((s) => s !== p.seat);
     // Keeps everyone in the match without affecting the middle of the map.
@@ -131,4 +134,19 @@ export const city = (id: string, owner: number, at: number): City => ({
   trade: null,
   route: null,
   followers: {},
+});
+
+/** A town that has met nobody and asks for nothing. */
+export const town = (cityId: string, more: Partial<Town> = {}): Town => ({
+  id: 'samarkand',
+  owner: 101,
+  city: cityId,
+  met: [],
+  standing: [0, 0, 0, 0, 0],
+  ally: null,
+  ask: null,
+  asked: null,
+  asksFrom: 9999,
+  helped: [0, 0, 0, 0, 0],
+  ...more,
 });

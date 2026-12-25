@@ -495,7 +495,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   people: 'Crowding',
   empire: 'Running many cities',
   war: 'Tired of war',
-  society: 'Government, policies, beliefs',
+  society: 'Government, policies, beliefs, towns',
   laws: 'Rules of the World Council',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
@@ -622,7 +622,11 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
           >
             <strong>{to.name}</strong>
             <span>
-              {foreign ? CIVS[view.players[to.owner]!.civ].name : 'Your own city'}
+              {foreign
+                ? isSeat(to.owner)
+                  ? CIVS[view.players[to.owner]!.civ].name
+                  : 'Independent town'
+                : 'Your own city'}
               {road > 0 && `, by ${road === 2 ? 'railway' : 'road'}`}
             </span>
             <em>

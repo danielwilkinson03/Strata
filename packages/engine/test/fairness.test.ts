@@ -4,6 +4,7 @@ import {
   applyAction,
   coverSeat,
   deserialize,
+  inTrench,
   isAircraft,
   noTerms,
   parseAction,
@@ -89,7 +90,14 @@ describe('hidden information', () => {
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
       if (p.seat !== 0)
-        Object.assign(p.society, { culture: 9999, faith: 9999, next: 'republic', goal: 'coinage', met: 9 });
+        Object.assign(p.society, {
+          culture: 9999,
+          faith: 9999,
+          next: 'republic',
+          goal: 'coinage',
+          met: 9,
+          heir: 'solon',
+        });
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
     s.camps = s.camps.filter((c) => view.tiles[c.at]?.v);
@@ -109,13 +117,11 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0)
-        // Trenches are there for all to see.
-        expect(
-          Object.keys(u)
-            .filter((k) => k !== 'dug')
-            .sort(),
-        ).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+      if (u.owner !== 0) {
+        // A finished trench can be seen. That someone has only started to dig is their secret.
+        const trench = inTrench(u) ? ['dug'] : [];
+        expect(Object.keys(u).sort()).toEqual(['at', ...trench, 'hp', 'id', 'owner', 'perks', 'type']);
+      }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
       if (!p.met) {
@@ -157,6 +163,7 @@ describe('hidden information', () => {
               ![
                 'score',
                 'government',
+                'age',
                 'race',
                 'allies',
                 'wars',
@@ -168,7 +175,7 @@ describe('hidden information', () => {
               ].includes(k),
           )
           .sort(),
-      ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
+      ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'reign', 'seat']);
   });
 
   it('hides resources until the technology that reveals them is known', () => {

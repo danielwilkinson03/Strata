@@ -245,6 +245,23 @@ describe('trade routes', () => {
     expect(s.players[0]!.events.some((e) => e.type === 'trade-ended')).toBe(true);
   });
 
+  it('ends when a ruler who brought it is gone, and says why', () => {
+    const s = traders();
+    const [p] = s.players;
+    p!.society.reigns = [{ ruler: 'hatshepsut', stage: 0, from: 1 }];
+    s.cities.c = city('c', 0, 1005);
+    const limit = viewFor(s, 0).you.routes.limit;
+    expect(limit).toBe(2);
+    act(s, 0, { type: 'trade', city: 'a', to: 'b' });
+    act(s, 0, { type: 'trade', city: 'c', to: 'b' });
+    endTurn(s);
+    expect([s.cities.a!.route, s.cities.c!.route]).toEqual(['b', 'b']);
+    p!.society.reigns = [];
+    endTurn(s);
+    expect([s.cities.a!.route, s.cities.c!.route].filter(Boolean)).toHaveLength(1);
+    expect(p!.events.find((e) => e.type === 'trade-ended')).toMatchObject({ full: true });
+  });
+
   it('is limited in number and reach, and never hints at undiscovered cities', () => {
     const s = traders();
     s.cities.c = city('c', 0, 1003);

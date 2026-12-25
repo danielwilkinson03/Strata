@@ -272,7 +272,7 @@ describe('personal goals', () => {
     expect(news(s, 'aim-reached')).toHaveLength(1);
     expect(scoreParts(s, p).goals).toBe(AIM_SCORE);
     expect(viewFor(s, 0).you.income.culture).toBeGreaterThan(before);
-    expect(effectsOf(p, s.turn).capital.culture).toBe(aimReward('metropolis', 0).capital!.culture);
+    expect(effectsOf(p, s.turn, []).capital.culture).toBe(aimReward('metropolis', 0).capital!.culture);
     next(s);
     expect(p.society.honours).toHaveLength(1);
     expect(p.feats.aim).toBeNull();

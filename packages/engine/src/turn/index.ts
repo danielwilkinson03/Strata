@@ -1,6 +1,7 @@
 import { withdrawPins } from '../pins.ts';
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
+import { recordStory } from '../story.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { resolveBargains } from '../world/bargains.ts';
@@ -10,6 +11,7 @@ import { resolveFinds } from '../world/finds.ts';
 import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
+import { resolveAges } from './ages.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
@@ -25,6 +27,7 @@ import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
+import { resolveRulers } from './rulers.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
 import { spreadBeliefs } from './sharing.ts';
@@ -97,7 +100,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTrenches(state, moved);
   resolvePromotions(state);
 
-  resolveTowns(state, rng);
+  resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
   const elected = resolveCouncil(state);
@@ -114,10 +117,13 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     harvest.map((h) => h.culture),
   );
   resolveFeats(state, rng);
+  resolveAges(state);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
+  recordStory(state);
   checkEnding(state, elected, rng);
   if (state.ending) return;
 
+  resolveRulers(state);
   writeReports(state);
   brewDisasters(state, rng);
   state.turn += 1;
