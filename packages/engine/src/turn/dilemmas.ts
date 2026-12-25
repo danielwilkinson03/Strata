@@ -77,7 +77,7 @@ function comeBack(state: GameState, p: Player): void {
       era: e.era,
       ...occasion(e),
       ...(doubled ? { twice: true } : {}),
-    } as never);
+    });
   }
 }
 
@@ -105,7 +105,7 @@ function settle(state: GameState, p: Player): void {
     era: open.era,
     ...occasion(open),
     ...(open.answer ? {} : { alone: true }),
-  } as never);
+  });
 }
 
 /** Everyone meets as many as everyone else, at about the same time. Which one, and on which turn, is chance. */
@@ -134,5 +134,5 @@ function arrive(state: GameState, p: Player, rng: Rng): void {
     answer: null,
     paid: 0,
   };
-  tell(state, p.seat, { type: 'dilemma', dilemma: id, ...occasion(fate.open) } as never);
+  tell(state, p.seat, { type: 'dilemma', dilemma: id, ...occasion(fate.open) });
 }

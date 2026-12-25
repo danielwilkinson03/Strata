@@ -122,6 +122,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.arrived ? 'learned' : 'warning';
     case 'spied':
       return e.worked ? 'warning' : 'learned';
+    case 'dilemma':
+      return 'met';
+    case 'dilemma-back':
     case 'spy-new':
     case 'spy-done':
       return 'learned';
@@ -165,6 +168,7 @@ const plans = (view: View): string =>
     view.you.plan,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     view.you.society.heir,
+    view.you.fate.open?.answer,
     [view.you.society.guests, view.you.society.storage],
     view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
     view.cities.map((c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade]),

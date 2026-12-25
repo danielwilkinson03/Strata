@@ -7,6 +7,7 @@ import {
   type CivId,
   DISASTERS,
   type Effects,
+  type Gain,
   giftOf,
   type Item,
   type LandKind,
@@ -32,13 +33,15 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { capital, plural, strengthText } from '../text.ts';
+import { capital, lowerFirst, lumpText, plural, signed, strengthText } from '../text.ts';
 
+/** "15% faster", or "15% slower". */
+const pace = (n: number): string => `${Math.abs(n)}% ${n < 0 ? 'slower' : 'faster'}`;
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
     .filter(([, n]) => n)
-    .map(([k, n]) => `+${n}${mark} ${k}`);
-const plus = (n: number | undefined, what: string): string[] => (n ? [`+${n} ${what}`] : []);
+    .map(([k, n]) => `${signed(n)}${mark} ${k}`);
+const plus = (n: number | undefined, what: string): string[] => (n ? [`${signed(n)} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
 export function buildingEffects(id: BuildingId): string {
@@ -94,7 +97,7 @@ export function effectText(e: Effects): string {
     ...bonus(e.everywherePercent, '%'),
     ...plus(e.happiness, 'happiness'),
     ...plus(e.defence, 'defence'),
-    ...(e.growth ? [`${e.growth}% faster growth`] : []),
+    ...(e.growth ? [`${pace(e.growth)} growth`] : []),
   ];
   const capitalOnly = bonus(e.capital);
   const parts = [
@@ -104,10 +107,10 @@ export function effectText(e: Effects): string {
       ([k, y]) =>
         `Each ${SPECIALISTS[k as keyof typeof SPECIALISTS].name.toLowerCase()}: ${bonus(y).join(', ')}`,
     ),
-    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${n}% faster`),
+    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${pace(n)}`),
     ...routes(e.routes),
     ...(e.freeUnits ? [`${plural(e.freeUnits, 'more soldier')} without upkeep`] : []),
-    ...(e.people ? [`Great people come ${e.people}% faster`] : []),
+    ...(e.people ? [`Great people come ${pace(e.people)}`] : []),
     ...(e.treasures ? [`Each treasure on display: +${e.treasures} culture`] : []),
     ...(e.land ?? []).map(
       ({ on, yields }) => `Each citizen working ${LAND_NAMES[on]}: ${bonus(yields).join(', ')}`,
@@ -117,6 +120,13 @@ export function effectText(e: Effects): string {
     ...(e.borders ? [`Cities claim land for ${e.borders}% less culture`] : []),
   ];
   return parts.join('. ');
+}
+
+/** All an answer to a moment from history brings, apart from its price. */
+export function gainText(gain: Gain): string {
+  const { effects, turns } = gain;
+  const lasting = effects && turns ? `For ${plural(turns, 'turn')}, ${lowerFirst(effectText(effects))}` : '';
+  return [lumpText(gain), lasting].filter(Boolean).join('. ');
 }
 
 const prowessText = (prowess: Prowess | undefined) => [

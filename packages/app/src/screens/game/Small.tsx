@@ -60,6 +60,14 @@ export function More({
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row(
+        'culture',
+        'Events from history',
+        view.you.fate.open?.answer === null
+          ? 'One of them is waiting for your decision'
+          : 'What you decided, and what is still to come of it',
+        to({ at: 'moments' }),
+      )}
+      {row(
         'land',
         'Discoveries',
         'Rivers, mountains and wonders you have found, and their names',

@@ -122,6 +122,12 @@ export const TIPS: readonly Tip[] = [
     when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
   },
   {
+    id: 'moment',
+    text: 'Moments from real history now and then ask you to decide. Some answers bring something many turns later. Open More, then Events from history, to see what is still to come.',
+    hint: 'more',
+    when: (m) => m.view.you.fate.coming.length > 0,
+  },
+  {
     id: 'policy',
     text: 'Your people have enough culture for a policy. Policies help the whole country, and your government decides how many you can use at once.',
     hint: 'society',

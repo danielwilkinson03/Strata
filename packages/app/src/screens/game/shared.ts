@@ -41,6 +41,9 @@ export type Panel =
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'places' }
+  /** The moment from history that waits for an answer, and the list of all the player had. */
+  | { at: 'moment' }
+  | { at: 'moments' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */
@@ -92,6 +95,11 @@ export const aimNeeds = (view: View): boolean =>
 /** Whether it is time to choose the next ruler. */
 export const heirNeeds = (view: View): boolean =>
   heirNeeded(view) && !view.ending && view.players[view.seat]!.alive;
+/** Whether a moment from history waits for a decision. */
+export const momentNeeds = (view: View): boolean => {
+  const { open } = view.you.fate;
+  return !!open && !open.answer && !view.ending && view.players[view.seat]!.alive;
+};
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /** Rules it votes on as this turn ends. */

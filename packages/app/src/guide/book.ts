@@ -9,7 +9,9 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  type AnswerDef,
   ASK_THANKS,
+  answerTurns,
   BELIEFS,
   BUILDING_IDS,
   BUILDINGS,
@@ -26,10 +28,13 @@ import {
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
+  DILEMMAS,
+  DILEMMAS_EACH,
   DISASTERS,
   dealTurns,
   deedTurns,
   ERAS,
+  echoTurns,
   FEATURES,
   FIERY_WONDERS,
   FLANK,
@@ -71,6 +76,7 @@ import {
   merchantRate,
   missionTurns,
   NATURAL_WONDERS,
+  type Need,
   noticeTurns,
   ON_DISPLAY,
   PACT_IDS,
@@ -108,6 +114,7 @@ import {
   STAGES,
   START_TRUST,
   scaled,
+  scaledCount,
   TECHS,
   TERRAIN,
   TOWN_WAR_TURNS,
@@ -187,6 +194,7 @@ export const SECTIONS = [
   ['civ', 'Countries', 'country'],
   ['ruler', 'Rulers', 'people'],
   ['town', 'Independent towns', 'city'],
+  ['moment', 'Events from history', 'culture'],
   ['era', 'Eras', 'culture'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 export type Section = (typeof SECTIONS)[number][0];
@@ -218,6 +226,34 @@ const story = (def: object): readonly string[] =>
   'story' in def && typeof def.story === 'string' ? [def.story] : [];
 const sources = (def: object): readonly string[] =>
   'sources' in def && Array.isArray(def.sources) ? def.sources : [];
+
+const erasText = ([from, to]: readonly [from: number, to: number]): string =>
+  from === to ? ERAS[from]!.name : `${ERAS[from]!.name} to ${ERAS[to]!.name}`;
+const NEED_TEXT = {
+  war: 'be at war with a country you have met',
+  peace: 'be at peace with a country you have met',
+  unhappy: 'have an unhappy city',
+  'raising-wonder': 'have a city that is building a wonder',
+  river: 'have a city beside a river',
+  rich: 'have plenty of gold saved',
+  conquered: 'have taken a city lately',
+} as const satisfies Record<Extract<Need, string>, string>;
+const needsText = (needs: readonly Need[], speed: SpeedId): string =>
+  needs.length
+    ? capital(
+        needs
+          .map((n) =>
+            typeof n === 'string' ? NEED_TEXT[n] : lowerFirst(featText(n[0], scaledCount(n[1], speed))),
+          )
+          .join(', and '),
+      )
+    : 'Nothing special';
+const anywhere = (text: string): string =>
+  capital(text.replaceAll('{city}', 'the city').replaceAll('{rival}', 'the other country'));
+const answerText = ({ text, later }: AnswerDef, speed: SpeedId): string =>
+  `${anywhere(text)}${
+    later ? ` ${plural(echoTurns(later.after, speed), 'turn')} later: ${anywhere(later.text)}` : ''
+  }`;
 
 const ROLE_NAMES = {
   city: 'cities',
@@ -723,6 +759,16 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
       'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
       'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+    ],
+  ],
+  [
+    'moments',
+    'Events from history',
+    [
+      `About ${DILEMMAS_EACH} times in a match, something from real history happens in your country, and you decide what to do about it. Every country has equally many. Which one comes depends on what is going on: a war, an unhappy city, a wonder being built.`,
+      `You see exactly what each answer brings before you choose. Some bring something many turns later, and many of those bring twice as much if you have done something by then, such as building a few libraries.`,
+      `You have ${plural(answerTurns('standard'), 'turn')} at standard speed to decide. The last answer never costs anything. It is what happens if you do not choose.`,
+      'Open More, then Events from history, to see what is still to come and what you decided. Nobody else can see any of it until the match is over.',
     ],
   ],
   [
@@ -1359,6 +1405,21 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Country', [`civ:${d.civ}`]],
         ['How it works', ['guide:rulers']],
       ],
+      sources: d.sources,
+    });
+
+  for (const [id, d] of listOf(DILEMMAS))
+    add({
+      id: `moment:${id}`,
+      name: d.name,
+      brief: erasText(d.eras),
+      body: story(d),
+      facts: [
+        ['When it can come', erasText(d.eras)],
+        ['What it takes', needsText(d.needs, speed)],
+        ...Object.values(d.answers).map((a) => [a.name, answerText(a, speed)] as const),
+      ],
+      links: [['How it works', ['guide:moments']]],
       sources: d.sources,
     });
 

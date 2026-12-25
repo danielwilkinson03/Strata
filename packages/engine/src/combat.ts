@@ -69,7 +69,9 @@ export function targetAt(
 }
 
 /** Adds to a player's news. Raiders and towns read no news. */
-export function tell(state: GameState, seat: number, event: Omit<GameEvent, 'turn'>): void {
+/** News of any kind, before the turn is added to it. */
+export type Untold<E = GameEvent> = E extends unknown ? Omit<E, 'turn'> : never;
+export function tell(state: GameState, seat: number, event: Untold): void {
   if (isSeat(seat)) state.players[seat]!.events.push({ ...event, turn: state.turn } as GameEvent);
 }
 
@@ -111,5 +113,5 @@ export function reportFight(
       won: them.dead,
       lost: me.dead,
       ...(flank ? { flank } : {}),
-    } as Omit<GameEvent, 'turn'>);
+    } as Untold);
 }
