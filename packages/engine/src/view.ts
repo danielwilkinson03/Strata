@@ -14,6 +14,7 @@ import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
+import { medalsOf } from './medals.ts';
 import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
 import {
@@ -43,6 +44,7 @@ import {
   treasuresIn,
 } from './society.ts';
 import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
+import { storyOf } from './story.ts';
 import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
@@ -430,6 +432,8 @@ export function viewFor(state: GameState, seat: number): View {
     laws: structuredClone(state.laws),
     coalitions: coalitionsFor(state, seat),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
-    ...(over ? { history: state.history.map((h) => [...h]) } : {}),
+    ...(over
+      ? { history: state.history.map((h) => [...h]), story: storyOf(state), medals: medalsOf(state) }
+      : {}),
   };
 }

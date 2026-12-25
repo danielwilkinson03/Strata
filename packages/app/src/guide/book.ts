@@ -9,6 +9,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ASK_THANKS,
   BELIEFS,
   BUILDING_IDS,
   BUILDINGS,
@@ -58,6 +59,7 @@ import {
   LIST_LIMIT,
   lawTurns,
   MANNERS,
+  MEDALS,
   MISSIONS,
   MOST_BELIEFS,
   MOST_CEDED,
@@ -134,7 +136,16 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, percent, plural, strengthText, threatText } from '../text.ts';
+import {
+  capital,
+  featName,
+  featText,
+  lowerFirst,
+  percent,
+  plural,
+  strengthText,
+  threatText,
+} from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import {
   abilityText,
@@ -610,8 +621,10 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'towns',
     'Independent towns',
     [
-      `Towns rule themselves and never attack. Win them over with gifts of gold, or by clearing raider camps near them. With standing ${FRIEND} a town is your friend and sends something every turn.`,
-      `The best friend with at least ${ALLY} standing becomes its only ally, gains more, and sees what the town sees. Standing fades with time, so friends need looking after.`,
+      `Towns rule themselves and never attack. Win them over by doing what they ask, by clearing raider camps near them, or with gifts of gold. With standing ${FRIEND} a town is your friend and sends something every turn.`,
+      `Now and then a town asks for help: a trade route, a luxury on loan, a building, a great person, a soldier to keep watch, or the end of a raider camp. Every country it knows gets the same request. Doing it in time is worth ${ASK_THANKS} standing, even if others do it too, and for a while your standing there fades half as fast. Nothing happens if you leave it.`,
+      `The best friend with at least ${ALLY} standing becomes its only ally. The ally gains more, sees what the town sees, and gets something no other town gives. Standing fades with time, so friends need looking after.`,
+      'Gifts buy less goodwill as the eras pass, so doing what towns ask matters more and more. Your cities can also send trade routes to towns, which pay like any foreign route.',
       `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
     ],
   ],
@@ -718,6 +731,28 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     [
       'Speed is chosen when a match is made. A faster match has fewer turns, and everything costs less to match, so every speed runs from the ancient world to the future.',
       ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
+    ],
+  ],
+  [
+    'story',
+    'The story of a match',
+    [
+      'When a match is over, everyone can watch it again from the first turn to the last in about a minute: how every country grew, and its great moments. Nobody can see it earlier, because it shows the whole world.',
+      'Open it with Watch the story on the final scores. Drag the bar to any turn, or use the arrows to go from one moment to the next.',
+      'Save as pictures keeps the moment you are looking at, or the whole story in a few pictures. You see them first, and choose whether to save or share them.',
+      'A match that began before stories were kept starts its story at a later turn.',
+    ],
+  ],
+  [
+    'medals',
+    'Medals and the hall of fame',
+    [
+      'Medals are given when a match is over, for unusual feats. They are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
+      `All the medals there are: ${Object.values(MEDALS)
+        .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
+        .join(', ')}.`,
+      'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
     ],
   ],
   [
@@ -1090,7 +1125,10 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       name: d.name,
       brief: `Friends gain ${d.gives}`,
       body: story(d),
-      facts: [['Gives friends', d.gives]],
+      facts: [
+        ['Gives friends', d.gives],
+        [`Only for its ally: ${d.ally.name}`, effectText(d.ally.effects)],
+      ],
       links: [['How it works', ['guide:towns']]],
       sources: [d.source],
     });

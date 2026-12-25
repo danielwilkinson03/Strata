@@ -4,13 +4,13 @@ import {
   applyAction,
   coverSeat,
   deserialize,
+  inTrench,
   isAircraft,
   noTerms,
   parseAction,
   seededRng,
   serialize,
   slotOf,
-  TRENCH_TURNS,
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
@@ -115,10 +115,9 @@ describe('hidden information', () => {
     const v = viewFor(s, 0);
     for (const u of v.units)
       if (u.owner !== 0) {
-        // Finished trenches are there for all to see.
-        const { dug = TRENCH_TURNS, ...rest } = u;
-        expect(dug).toBe(TRENCH_TURNS);
-        expect(Object.keys(rest).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+        // A finished trench can be seen. That someone has only started to dig is their secret.
+        const trench = inTrench(u) ? ['dug'] : [];
+        expect(Object.keys(u).sort()).toEqual(['at', ...trench, 'hp', 'id', 'owner', 'perks', 'type']);
       }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)

@@ -1,6 +1,7 @@
 import { withdrawPins } from '../pins.ts';
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
+import { recordStory } from '../story.ts';
 import type { GameState } from '../types.ts';
 import { syncVision } from '../vision.ts';
 import { resolveBargains } from '../world/bargains.ts';
@@ -96,7 +97,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTrenches(state, moved);
   resolvePromotions(state);
 
-  resolveTowns(state, rng);
+  resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
   const elected = resolveCouncil(state);
@@ -114,6 +115,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   );
   resolveFeats(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
+  recordStory(state);
   checkEnding(state, elected, rng);
   if (state.ending) return;
 

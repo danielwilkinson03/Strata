@@ -82,7 +82,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return 'battle-steel';
     case 'peace-offer':
     case 'town-met':
+    case 'town-asks':
       return 'met';
+    case 'town-thanks':
+      return 'peace';
     case 'town-ally':
       return e.on ? 'peace' : 'warning';
     case 'wonder':

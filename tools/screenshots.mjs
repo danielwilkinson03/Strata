@@ -554,7 +554,8 @@ try {
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
     me.events = [
-      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era'),
+      // The map would play back last turn's battles first, which can take a minute without a graphics chip.
+      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era' && e.turn < state.turn - 1),
       {
         turn: state.turn - 1,
         type: 'wonder-built',
@@ -608,6 +609,29 @@ try {
   if (await button('End turn anyway').isVisible()) await button('End turn anyway').tap();
   await page.getByText('Final scores').first().waitFor();
   await shot('27-ending');
+  await page.getByRole('button', { name: /^Watch the story/ }).tap();
+  await page.locator('.story-film .caption', { hasText: /\w/ }).waitFor();
+  await page.waitForTimeout(1000);
+  const reached = () => page.getByLabel('Place in the story').inputValue().then(Number);
+  const start = await reached();
+  await page.waitForTimeout(500);
+  if ((await reached()) <= start) throw new Error('The story does not play');
+  await button('Pause').tap();
+  await shot('53-story');
+  for (let n = 0; n < 6; n++) await button('Next moment').tap();
+  await shot('54-story-moment');
+  await button('Save as pictures').tap();
+  await page.locator('.pictures img').waitFor();
+  await shot('55-story-picture');
+  await button('The whole story').tap();
+  await page.locator('.pictures[data-many] img').nth(1).waitFor();
+  await shot('56-story-pictures');
+  const saved = page.waitForEvent('download');
+  await button('Save').tap();
+  if (!/^strata-.*\.jpg$/.test((await saved).suggestedFilename())) throw new Error('No picture was saved');
+  await page.getByText('Saved to your downloads.').waitFor();
+  await button('Close').last().tap();
+  await button('Close').tap();
   await button('Look at the map').tap();
   await button('Final scores').tap();
   await button('Leave match').tap();

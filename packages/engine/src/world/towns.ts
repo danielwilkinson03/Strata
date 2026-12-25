@@ -1,6 +1,7 @@
 /**
- * Independent towns. They never expand or attack. Countries win them over with gifts, or by clearing raider
- * camps nearby, and gain from their friendship. Everything players do here is settled when the turn ends.
+ * Independent towns. They never expand or attack. Countries win them over by doing what they ask for (see
+ * `asks.ts`), with gifts, or by clearing raider camps nearby, and gain from their friendship. Everything players
+ * do here is settled when the turn ends.
  */
 import { tell } from '../combat.ts';
 import { MAP_SIZES } from '../content/maps.ts';
@@ -13,20 +14,27 @@ import { lawOn } from '../laws.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
 import { townFade, trustOf } from '../standing.ts';
+import type { Agreed } from '../turn/deals.ts';
 import { freeGold } from '../turn/service.ts';
 import type { Action, ActionError, City, GameState, Town, ViewTown } from '../types.ts';
+import { askFor, CAMP_NEAR, campCleared, gratefulUntil, nextAsk, raise, resolveAsk } from './asks.ts';
 import { calendarEra, FIRST_TOWN, techsOf, townOf } from './owners.ts';
 import { addUnit, landSoldiers } from './raiders.ts';
 
 /** Standing at which a town starts to help, and at which it may choose an ally. */
 export const FRIEND = 25;
 export const ALLY = 60;
-/** Gold for one point of standing, at standard speed. */
+/** Gold for one point of standing in the first era, at standard speed. */
 const GOLD_PER_POINT = 2;
 /** Turns a town stays angry before it accepts peace. */
 export const TOWN_WAR_TURNS = 5;
 const CAMP_THANKS = 20;
-const CAMP_NEAR = 9;
+
+/** How much dearer goodwill is than in the first era. Without this, a rich country could buy every town. */
+export const giftScale = (turn: number, turnLimit: number): number => 1 + calendarEra(turn, turnLimit) / 2;
+/** Standing that a gift is worth now. */
+export const giftWorth = (s: Pick<GameState, 'turn' | 'turnLimit' | 'speed'>, gold: number): number =>
+  gold / (GOLD_PER_POINT * giftScale(s.turn, s.turnLimit) * SPEEDS[s.speed].cost);
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 const free = (state: GameState, t: Town): boolean => state.cities[t.city]?.owner === t.owner;
@@ -76,7 +84,18 @@ export function placeTowns(state: GameState, rng: Rng): void {
     state.cities[city.id] = city;
     for (const i of disc(grid, at, 1)) Object.assign(tiles[i]!, { o: owner, c: city.id });
     delete tiles[at]!.f;
-    state.towns.push({ id, owner, city: city.id, met: [], standing: state.players.map(() => 0), ally: null });
+    state.towns.push({
+      id,
+      owner,
+      city: city.id,
+      met: [],
+      standing: state.players.map(() => 0),
+      ally: null,
+      ask: null,
+      asked: null,
+      asksFrom: nextAsk(state, rng),
+      helped: state.players.map(() => 0),
+    });
     keepGuard(state, city, rng);
   }
 }
@@ -123,7 +142,10 @@ export function planTown(
   if (action.type === 'declare-war' && lawOn(state, 'free-towns')) return 'law';
   if (action.type === 'offer-peace' && state.turn < peaceFrom(state, seat, owner)) return 'not-allowed';
   if (!list.includes(owner)) list.push(owner);
-  if (action.type === 'declare-war') delete p.plan.gifts[owner];
+  if (action.type === 'declare-war') {
+    delete p.plan.gifts[owner];
+    p.plan.aid = p.plan.aid.filter((o) => o !== owner);
+  }
   return null;
 }
 
@@ -140,11 +162,12 @@ export function deliverGifts(state: GameState): void {
       const gift = p.plan.gifts[t.owner];
       if (!gift || !p.alive || p.gold < gift || atWar(state, p.seat, t.owner)) continue;
       p.gold = round1(p.gold - gift);
-      raise(t, p.seat, gift / (GOLD_PER_POINT * SPEEDS[state.speed].cost));
+      raise(t, p.seat, giftWorth(state, gift));
     }
 }
 
-export function resolveTowns(state: GameState, rng: Rng): void {
+/** `peace` holds the deals that wait for the fighting to be over: what they promise cannot be lent to a town. */
+export function resolveTowns(state: GameState, rng: Rng, peace: readonly Agreed[]): void {
   const pace = SPEEDS[state.speed].cost;
   // The fall of a town is public: everyone who knew it hears the news, though not who did it.
   state.towns = state.towns.filter((t) => {
@@ -157,7 +180,11 @@ export function resolveTowns(state: GameState, rng: Rng): void {
   for (const t of state.towns) {
     const city = state.cities[t.city]!;
     // It fades faster the more there is, so nobody can buy a lead that lasts for the rest of the match.
-    t.standing = t.standing.map((s, seat) => Math.max(0, round1(s - ((1 + s * 0.02) * fade[seat]!) / pace)));
+    // A country that helped not long ago is forgotten half as fast.
+    t.standing = t.standing.map((s, seat) => {
+      const slow = gratefulUntil(state, t, seat) ? 0.5 : 1;
+      return Math.max(0, round1(s - ((1 + s * 0.02) * fade[seat]! * slow) / pace));
+    });
     for (const p of state.players) {
       if (!p.alive) {
         t.standing[p.seat] = 0;
@@ -167,21 +194,20 @@ export function resolveTowns(state: GameState, rng: Rng): void {
       if (p.plan.declare.includes(t.owner) && state.wars[key] === undefined) {
         state.wars[key] = state.turn;
         t.standing[p.seat] = 0;
+        t.helped[p.seat] = 0;
+        state.flows = state.flows.filter((f) => f.from !== p.seat || f.to !== t.owner);
         tell(state, p.seat, { type: 'war', seat: t.owner, byMe: true } as never);
       } else if (p.plan.peace.includes(t.owner) && state.wars[key] !== undefined) {
         delete state.wars[key];
         tell(state, p.seat, { type: 'peace', seat: t.owner } as never);
       }
     }
+    resolveAsk(state, t, rng, peace);
     chooseAlly(state, t);
     city.size = Math.max(city.size, 3 + calendarEra(state.turn, state.turnLimit));
     const guarded = unitsAt(state, city.at).some((u) => u.owner === t.owner && isMilitary(u));
     if (guarded || randomInt(rng, scaled(8, state.speed)) === 0) keepGuard(state, city, rng);
   }
-}
-
-function raise(t: Town, seat: number, by: number): void {
-  t.standing[seat] = round1(t.standing[seat]! + by);
 }
 
 /** The best friend becomes the ally. A tie changes nothing, so no seat is ever favoured. */
@@ -205,6 +231,7 @@ export function befriendNear(state: GameState, seat: number, at: number): void {
     if (!city || !free(state, t) || !t.met.includes(seat) || atWar(state, seat, t.owner)) continue;
     if (distance(state.grid, city.at, at) <= CAMP_NEAR) raise(t, seat, CAMP_THANKS);
   }
+  campCleared(state, seat, at);
 }
 
 /** What a country gains each turn from its friends and allies. It arrives in the capital. */
@@ -235,6 +262,7 @@ export function townsFor(state: GameState, seat: number): ViewTown[] {
         standing: t.standing[seat]!,
         allyAt: Math.max(ALLY, Math.floor(best) + 1),
         ...(t.ally !== null && (t.ally === seat || p.met.includes(t.ally)) ? { ally: t.ally } : {}),
+        ...askFor(state, t, seat),
         atWar: war,
         ...(war ? { peaceFrom: peaceFrom(state, seat, t.owner) } : {}),
       },

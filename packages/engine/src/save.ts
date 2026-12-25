@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 22;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -206,8 +206,22 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
   18: (old) => old,
+  // The story of the match. It starts when the next turn ends, with the world as it is by then.
+  19: (old) => ({ ...old, story: { frames: [], moments: [], era: null } }),
+  // Independent towns ask for things. The first requests come a few turns apart.
+  20: (old) => ({
+    ...old,
+    towns: (old.towns as object[]).map((t, n) => ({
+      ...t,
+      ask: null,
+      asked: null,
+      asksFrom: (old.turn as number) + 1 + n,
+      helped: [0, 0, 0, 0, 0],
+    })),
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, aid: [] } })),
+  }),
   // Rulers. Everyone goes on under the leader their country has had all along, until the next succession.
-  19: (old) => {
+  21: (old) => {
     const first: Record<string, string> = {
       egypt: 'hatshepsut',
       rome: 'augustus',

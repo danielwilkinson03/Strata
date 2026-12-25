@@ -115,6 +115,16 @@ class Sound {
     this.timer = setTimeout(() => this.start(firstTrack(this.playlist!)), FADE * 1000);
   }
 
+  /** Plays other music for a while. Calling the returned function brings back what would have played by then. */
+  interlude(playlist: Playlist): () => void {
+    const before = this.playlist;
+    this.setMusic(playlist);
+    return () => {
+      // Whoever asked for other music in the meantime keeps it.
+      if (before && this.playlist === playlist) this.setMusic(before);
+    };
+  }
+
   /** Plays one effect at once, on top of anything else. For answering a touch. */
   tap(cue: Cue): void {
     if (!this.canPlay()) return;
