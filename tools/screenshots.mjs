@@ -525,7 +525,8 @@ try {
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
     me.events = [
-      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era'),
+      // The map would play back last turn's battles first, which can take a minute without a graphics chip.
+      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era' && e.turn < state.turn - 1),
       {
         turn: state.turn - 1,
         type: 'wonder-built',
