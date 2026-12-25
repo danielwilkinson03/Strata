@@ -5,10 +5,11 @@
  * into the new one, and add a saved match from the previous version to test/fixtures. Never edit an old
  * step or an old fixture, because real matches depend on them.
  */
+import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 21;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -178,9 +179,38 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Natural disasters. A match begun without them stays without.
   14: (old) => ({ ...old, disasters: null }),
+  // Beliefs that travel, and spies who know which treasures a city shows. Nobody follows foreign beliefs yet.
+  15: (old) => {
+    type OldPlayer = { plan: object; spies: { report: object | null }[] };
+    return {
+      ...old,
+      cities: Object.fromEntries(
+        Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, followers: {} }]),
+      ),
+      players: (old.players as OldPlayer[]).map((p) => ({
+        ...p,
+        plan: { ...p.plan, pilgrims: null },
+        spies: p.spies.map((s) => ({ ...s, report: s.report && { ...s.report, treasures: [] } })),
+      })),
+    };
+  },
+  // Marks on the map.
+  16: (old) => ({ ...old, players: (old.players as object[]).map((p) => ({ ...p, pins: [] })) }),
+  // Bargains with raiders and soldiers for rent. Raiders already out join the nearest camp as the next turn ends.
+  17: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      plan: { ...p.plan, camps: {}, hire: [], stay: {} },
+    })),
+  }),
+  // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
+  18: (old) => old,
+  // The story of the match. It starts when the next turn ends, with the world as it is by then.
+  19: (old) => ({ ...old, story: { frames: [], moments: [], era: null } }),
   // Golden and dark ages. When the next turn ends, what countries have done so far is noted without fame, and
   // from then on they earn it.
-  15: (old) => ({
+  20: (old) => ({
     ...old,
     players: (old.players as { society: object }[]).map((p) => ({
       ...p,
@@ -210,11 +240,18 @@ export function deserialize(json: string): GameState {
     saved = { ...step(saved), version: saved.version + 1 };
   }
   const state = saved as unknown as GameState;
+  adoptOwn(state);
   if (upgraded) dropImpossible(state);
   return state;
 }
 
-/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. */
+/** Rules change between versions. A city whose work is no longer allowed is cleared, so the player is asked again. Gold paid for it comes back. */
 function dropImpossible(state: GameState): void {
-  for (const c of Object.values(state.cities)) if (c.making && !canMake(state, c, c.making)) c.making = null;
+  for (const c of Object.values(state.cities)) {
+    if (!c.making || canMake(state, c, c.making)) continue;
+    c.making = null;
+    const p = state.players[c.owner];
+    if (p && c.paid) p.gold += c.paid;
+    delete c.paid;
+  }
 }

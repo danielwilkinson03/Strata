@@ -77,6 +77,39 @@ const DEFS = {
       'Britain paid other European states to field armies in the Napoleonic Wars. People called the coins the Golden Cavalry of St George, after the horseman stamped on them.',
     sources: wiki('Golden_Cavalry_of_St_George'),
   },
+  rumour: {
+    name: 'Plant false reports',
+    blurb:
+      'Everyone who knows the country hears that it cheats its partners, and trusts it less for a while.',
+    where: 'rival',
+    turns: 8,
+    odds: 65,
+    story:
+      'In October 1924, four days before a British election, the Daily Mail printed a letter with orders from Moscow to British communists. Historians now agree that it was forged.',
+    sources: wiki('Zinoviev_letter'),
+  },
+  heist: {
+    name: 'Steal a treasure',
+    blurb: 'Brings home one of the treasures on display in the city.',
+    where: 'rival',
+    turns: 14,
+    odds: 45,
+    story:
+      "In August 1911 Vincenzo Peruggia, dressed in a museum worker's white smock, carried the Mona Lisa out of the Louvre. He kept it hidden for about two years, and was caught when he offered it to an art dealer in Florence.",
+    sources: wiki('Vincenzo_Peruggia'),
+  },
+  rescue: {
+    name: 'Free a captured spy',
+    blurb: 'Brings home a spy of yours who is held in the city, with all they have learned.',
+    where: 'rival',
+    turns: 5,
+    odds: 60,
+    story:
+      'In October 1966 the spy George Blake climbed the wall of Wormwood Scrubs prison in London on a ladder made with knitting needles. Friends hid him and drove him to East Germany, and he went on to Moscow.',
+    sources: [
+      'https://history.blog.gov.uk/2016/10/21/whats-the-context-22-october-1966-spy-george-blake-escapes-from-wormwood-scrubs/',
+    ],
+  },
 } as const satisfies Record<string, MissionDef>;
 
 export type MissionId = keyof typeof DEFS;

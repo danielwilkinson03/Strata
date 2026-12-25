@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  ABILITIES,
   applyAction,
   CIVS,
   canResearch,
@@ -126,6 +127,7 @@ describe('saved matches', () => {
     const json = gunzipSync(readFileSync(new URL(`./fixtures/${file}`, import.meta.url))).toString();
     const s = deserialize(json);
     expect(s.version).toBe(SAVE_VERSION);
+    for (const p of s.players) expect(p.plan).toMatchObject({ camps: {}, hire: [], stay: {} });
     const from = s.turn;
     expect(viewFor(s, 0).units.length).toBeGreaterThan(0);
     for (let i = 0; i < 3; i++) endTurn(s);
@@ -198,7 +200,7 @@ describe('content', () => {
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
   it('tells a sourced story for every technology, country and era', () => {
-    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...ERAS];
+    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...Object.values(ABILITIES), ...ERAS];
     for (const { name, story, sources } of all) {
       expect(story.length, name).toBeGreaterThan(60);
       // Longer than this does not fit a phone card.

@@ -630,6 +630,7 @@ export function standInFor(id: string): string[] {
     'exosuit-infantry',
   ]);
 }
-export const figure = (id: string): Draw => FIGURES[id] ?? FIGURES[standInFor(id)[0]!]!;
+export const figure = (id: string): Draw =>
+  FIGURES[id] ?? FIGURES[UNITS[id as keyof typeof UNITS]?.replaces ?? ''] ?? FIGURES[standInFor(id)[0]!]!;
 
 export const isCivilian = (id: string): boolean => UNITS[id as keyof typeof UNITS]?.kind === 'civilian';

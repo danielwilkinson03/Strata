@@ -23,7 +23,7 @@ const NEEDS: Partial<Record<GloryId, VictoryId>> = {
 };
 const possible = (view: View, id: GloryId): boolean => !NEEDS[id] || view.wins.includes(NEEDS[id]);
 
-/** The age the country is in, its strengths, and the fame that decides the next one. */
+/** The age the country is in, its focus, and the fame that decides the next one. */
 export function Ages({ view, locked, send }: { view: View; locked: boolean; send: Send }) {
   const { ages, society } = view.you;
   const { kind, focus, era } = society.age;
@@ -47,8 +47,8 @@ export function Ages({ view, locked, send }: { view: View; locked: boolean; send
       {ages.options.length > 0 && !view.ending && (
         <>
           <p className="note">
-            Choose {ages.open > 1 ? `${ages.open} strengths` : 'a strength'} for this age. It is settled when
-            this turn ends, and lasts as long as the age does.
+            Choose {ages.open > 1 ? `${ages.open} focuses` : 'a focus'} for this age. It is settled when this
+            turn ends, and lasts as long as the age does.
           </p>
           {ages.options.map((id) => {
             const on = ages.picks.includes(id);

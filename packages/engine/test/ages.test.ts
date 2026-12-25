@@ -204,9 +204,9 @@ describe('ages', () => {
     expect(income('dark').gold).toBeLessThan(plain.gold);
     expect(income('golden', ['learning']).science).toBeGreaterThan(plain.science);
     income('golden', ['might']);
-    const { society } = s.players[0]!;
-    expect(defenceOf(society, 1)).toBe(effectsOf(society, 1).defence);
-    expect(defenceOf(society, 1)).toBeGreaterThan(0);
+    const me = s.players[0]!;
+    expect(defenceOf(me, 1)).toBe(effectsOf(me, 1).defence);
+    expect(defenceOf(me, 1)).toBeGreaterThan(0);
   });
 
   it('do not follow the last era', () => {
@@ -221,7 +221,7 @@ describe('ages', () => {
   });
 });
 
-describe('strengths of an age', () => {
+describe('focuses of an age', () => {
   it('are one for a golden age, two for an age of renewal and one of its own kind for a dark age', () => {
     const s = town();
     endEra(s, 0, 99);

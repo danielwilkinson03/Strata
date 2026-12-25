@@ -102,12 +102,17 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       {
         type: 'spy',
         spy: pick(p.spies)?.id,
-        to: { city: anyCity, mission: pick(['watch', 'gold', 'plans']) },
+        to: { city: anyCity, mission: pick(['watch', 'gold', 'plans', 'rumour', 'heist', 'rescue']) },
       },
       { type: 'government', government: key(GOVERNMENTS) },
       { type: 'learn-policy', policy: key(POLICIES) },
       { type: 'belief', belief: key(BELIEFS) },
+      { type: 'pilgrims', city: maybe(anyCity) },
       { type: 'person', person: pick(p.society.guests)?.id, use: { do: 'settle', city } },
+      { type: 'pay-raiders', camp: pick(s.camps)?.at, against: maybe(rival), on },
+      { type: 'pay-raiders', camp: near, against: null, on },
+      { type: 'hire', city: anyCity, unit: key(UNITS), on },
+      { type: 'keep-hired', unit: unit?.id, on },
       { type: 'display', treasure: key(s.treasures), city: maybe(city) },
     ]),
   );
@@ -126,7 +131,8 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
   for (const p of s.players)
     if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {} });
   for (const c of Object.values(s.cities))
-    if (!known.has(c.id)) Object.assign(c, { making: null, queue: [], stock: {} });
+    if (!known.has(c.id))
+      Object.assign(c, { making: null, queue: [], stock: {}, followers: { 1: 55, 3: 20 } });
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
     if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';

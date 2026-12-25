@@ -7,7 +7,7 @@ import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
-import type { UnitTypeId } from './content/units.ts';
+import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
 import { newFeats } from './feats.ts';
 import { neighbours } from './hex.ts';
@@ -17,6 +17,7 @@ import { type Rng, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { newSociety } from './society.ts';
+import { newStory } from './story.ts';
 import { newPlan } from './turn/diplomacy.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
@@ -98,6 +99,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         ship: null,
         feats: newFeats(),
         ages: newAges(),
+        pins: [],
         events: [],
       };
     }),
@@ -122,6 +124,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     laws: noLaws(),
     coalitions: [],
     history: [],
+    story: newStory(),
     ending: null,
   };
   starts.forEach((start, seat) => {
@@ -130,7 +133,12 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
       return !t.water && !t.impassable;
     });
     START_UNITS.forEach((type, n) => {
-      const u = makeUnit(rng, type, seat, n === 0 ? start : (near[n - 1] ?? start));
+      const u = makeUnit(
+        rng,
+        unitFor(state.players[seat]!.civ, type),
+        seat,
+        n === 0 ? start : (near[n - 1] ?? start),
+      );
       state.units[u.id] = u;
     });
   });

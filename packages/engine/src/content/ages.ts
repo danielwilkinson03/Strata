@@ -14,7 +14,7 @@ export interface AgeDef {
   name: string;
   blurb: string;
   effects: Effects;
-  /** How many strengths a country chooses for it. */
+  /** How many focuses a country chooses for it. */
   picks: number;
 }
 export const AGE_KINDS = {
@@ -32,7 +32,7 @@ export const AGE_KINDS = {
   },
   renewal: {
     name: 'Age of renewal',
-    blurb: 'From a dark age straight into the light. It is a golden age with two strengths instead of one.',
+    blurb: 'From a dark age straight into the light. It is a golden age with two focuses instead of one.',
     effects: { happiness: 1 },
     picks: 2,
   },
@@ -48,7 +48,7 @@ export const ageDef = (kind: AgeKind): AgeDef => AGE_KINDS[kind];
 /** Every great deed brings this much more fame during a dark age. */
 export const DARK_FAME = 1;
 
-// ---- Strengths to choose from ----
+// ---- Focuses to choose from ----
 
 export interface FocusDef {
   name: string;

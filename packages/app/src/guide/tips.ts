@@ -3,8 +3,15 @@ import {
   bestRoad,
   CIVS,
   DISASTERS,
+  digsTrenches,
+  heldTiles,
+  hostile,
   knowsPact,
   missingLinks,
+  pilgrimGoals,
+  RAIDERS,
+  rescueInTime,
+  terrainDef,
   tradePartners,
   UNITS,
   type View,
@@ -33,6 +40,12 @@ const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
 const cities = (m: Moment) => m.view.cities.filter((c) => c.own);
 const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
 const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
+
+/** Where trenches can be dug: on land, outside cities and forts. */
+const openGround = (view: View, at: number) => {
+  const tile = view.tiles[at];
+  return !!tile && tile.i !== 'fort' && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at);
+};
 
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
 export const TIPS: readonly Tip[] = [
@@ -90,6 +103,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => cities(m).some((c) => c.own!.making),
   },
   {
+    id: 'strengths',
+    text: ({ view }) =>
+      `${CIVS[view.players[view.seat]!.civ].name} has an ability, a unit and a building that no other country has. Open Country, then Strengths, to plan around them.`,
+    hint: 'country',
+    when: (m) => m.view.turn >= 3 && cities(m).length > 0,
+  },
+  {
     id: 'losing-gold',
     text: 'You are spending more gold than you earn. If it runs out, soldiers start to leave. Markets and fewer units both help.',
     hint: 'country',
@@ -114,6 +134,31 @@ export const TIPS: readonly Tip[] = [
     hint: 'more',
     when: (m) => m.view.turn > 2 && m.view.places.some((p) => p.options && p.options.length > 1),
     done: (m) => Object.keys(m.view.you.plan.names).length > 0,
+  },
+  {
+    id: 'pirates',
+    text: 'Pirates are at sea near you. They rob trade and wreck farms by the water. A warship can sink them, or you can pay the camp they come from under Rivals, Others.',
+    hint: 'rivals',
+    when: ({ view }) =>
+      view.units.some((u) => u.owner === RAIDERS && !u.truce && UNITS[u.type].domain === 'sea'),
+  },
+  {
+    id: 'pay-raiders',
+    text: 'Raiders are hurting you. Clear their camp with a soldier, or pay them to leave you alone. Open Rivals, then Others.',
+    hint: 'rivals',
+    when: ({ view }) =>
+      view.camps.length > 0 && view.you.events.some((e) => e.type === 'pillaged' || e.type === 'sacked'),
+    done: (m) => Object.keys(m.view.you.plan.camps).length > 0,
+  },
+  {
+    id: 'hire',
+    text: 'You can hire soldiers for a while. Select one of your cities and tap Hire soldiers. They come as soon as this turn ends.',
+    hint: 'hire',
+    when: (m) =>
+      rivals(m).some((p) => p.atWar) &&
+      m.view.you.hire.options.some((o) => o.cost <= m.view.you.gold) &&
+      m.view.you.hire.used === 0,
+    done: (m) => m.view.you.hire.used > 0,
   },
   {
     id: 'person',
@@ -141,6 +186,44 @@ export const TIPS: readonly Tip[] = [
     id: 'war',
     text: 'You are at war. Red tiles are ones you can attack. Units on hills, in forests or fortified are harder to beat.',
     when: (m) => rivals(m).some((p) => p.atWar),
+  },
+  {
+    id: 'line',
+    text: 'An enemy soldier is close. Nobody can walk past a soldier: whoever comes next to one stops there. Attack with a friend on another side of it, and you hit harder.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      UNITS[unit.type].kind === 'military' &&
+      UNITS[unit.type].domain === 'land' &&
+      heldTiles(
+        view.grid,
+        (i) => view.tiles[i],
+        view.units.filter((u) => hostile(view, u.owner) && !u.truce),
+      ).has(unit.at),
+    done: (m) => m.view.you.events.some((e) => e.type === 'fight' && e.flank),
+  },
+  {
+    id: 'trenches',
+    text: 'Expecting a fight? Tap Fortify and stay put. After two turns this unit has trenches, which help much more. They are gone once it moves.',
+    hint: 'fortify',
+    when: (m) =>
+      rivals(m).some((p) => p.atWar) &&
+      !!m.unit &&
+      !m.unit.order &&
+      digsTrenches(m.unit.type) &&
+      openGround(m.view, m.unit.at),
+    done: (m) => mine(m).some((u) => !!u.dug),
+  },
+  {
+    id: 'fort',
+    text: 'Your Workers can build forts. Put one in a pass or on a border and keep a soldier in it, and it is very hard to get past.',
+    hint: 'fort',
+    when: (m) =>
+      can(m, 'improve') &&
+      !m.unit!.order &&
+      m.view.you.techs.includes('masonry') &&
+      rivals(m).some((p) => p.met) &&
+      m.view.turn > 25,
+    done: (m) => m.view.tiles.some((t) => t?.i === 'fort' && t.o === m.view.seat),
   },
   {
     id: 'met',
@@ -190,6 +273,23 @@ export const TIPS: readonly Tip[] = [
     hint: 'rivals',
     when: (m) => m.view.you.spies.length > 0,
     done: (m) => m.view.you.spies.some((s) => s.next || s.city),
+  },
+  {
+    id: 'pilgrims',
+    text: 'You have enough faith to send pilgrims. Open Culture, then Beliefs, to win over a city abroad. It brings you gold and culture once enough people there share your beliefs.',
+    hint: 'society',
+    when: (m) =>
+      m.view.you.society.faith >= m.view.you.society.pilgrimCost && pilgrimGoals(m.view).length > 0,
+    done: (m) => m.view.you.plan.pilgrims !== null,
+  },
+  {
+    id: 'held-spy',
+    text: 'One of your spies was caught and is held abroad. Another spy can free them: open Rivals, then Spies.',
+    hint: 'rivals',
+    when: (m) =>
+      m.view.you.spies.some((s) => rescueInTime(s, m.view.turn, m.view.speed)) &&
+      m.view.you.spies.some((s) => !s.held),
+    done: (m) => m.view.you.spies.some((s) => s.next && s.next !== 'home' && s.next.mission === 'rescue'),
   },
   {
     id: 'coalition',
@@ -263,8 +363,8 @@ export const TIPS: readonly Tip[] = [
     when: (m) => m.view.you.ages.glories.length > 0,
   },
   {
-    id: 'age-strength',
-    text: 'This age has a strength for you to choose. Open Country, then Age.',
+    id: 'age-focus',
+    text: 'This age has a focus for you to choose. Open Country, then Age.',
     hint: 'country',
     when: (m) => m.view.you.ages.options.length > 0 && !m.view.you.ages.picks.length,
     done: (m) => m.view.you.society.age.focus.length > 0,
@@ -275,6 +375,13 @@ export const TIPS: readonly Tip[] = [
     hint: 'research',
     when: (m) => m.view.turn > 6,
     done: (m) => m.view.you.feats.starts.length > 3,
+  },
+  {
+    id: 'map-views',
+    text: 'The map can show more. Tap here to colour it by resources, good places for cities, danger or trade, or to put a mark on it for later.',
+    hint: 'map',
+    when: (m) => m.view.turn > 6 && cities(m).length > 0,
+    done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
   },
   {
     id: 'hurt',

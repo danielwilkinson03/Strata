@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
 import { itemName, plural, signed, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
+import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
 import { Goals } from './Goals.tsx';
 import { ageNeeds, aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
@@ -75,6 +76,7 @@ export function Country({
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
               ['age', ageNeeds(view) ? 'Age !' : 'Age'],
+              ['strengths', 'Strengths'],
               ['score', 'Score'],
             ]}
           />
@@ -113,6 +115,9 @@ export function Country({
         ) : (
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
+      {tab === 'strengths' && (
+        <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+      )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
       {tab === 'age' && <Ages {...{ view, locked, send }} />}
       {tab === 'score' && (

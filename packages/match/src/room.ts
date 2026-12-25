@@ -31,6 +31,7 @@ import {
   viewFor,
   type World,
 } from '@strata/engine';
+import { type MatchResult, resultOf } from './fame.ts';
 import {
   type Holiday,
   MISSED_BEFORE_END,
@@ -49,7 +50,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 7;
+const META_VERSION = 8;
 
 interface Seat {
   uid: string;
@@ -82,25 +83,32 @@ interface Meta {
   idleTurns: number;
   /** The match night that is going on or proposed. */
   night: Night | null;
+  /**
+   * How things stood when the match ended: when that was, if it is known, and which seats had been left. People
+   * can still leave and come back afterwards, which must not change the result.
+   */
+  end: { at: number | null; left: number[] } | null;
 }
 
 /** Reads what was saved about a match, whichever version of the game saved it. */
 function readMeta(json: string): Meta {
   const saved = JSON.parse(json) as Omit<
     Meta,
-    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'night'
+    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'night' | 'end'
   > & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
     disasters?: boolean;
     night?: Night | null;
+    end?: Meta['end'];
     seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
   };
   if (saved.version > META_VERSION) throw new NewerSave(saved.version);
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
   // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
-  // neither match nights nor days away, and before version 7 no natural disasters.
+  // neither match nights nor days away, before version 7 no natural disasters, and before version 8 nothing
+  // was noted about the end, which `noteEnd` makes up for.
   return {
     ...saved,
     version: META_VERSION,
@@ -109,6 +117,7 @@ function readMeta(json: string): Meta {
     wins: saved.wins ?? VICTORY_IDS,
     disasters: saved.disasters ?? false,
     night: saved.night ?? null,
+    end: saved.end ?? null,
     seats: saved.seats.map((s) => ({ ...s, away: s.away ?? false, holiday: s.holiday ?? null })),
   };
 }
@@ -224,6 +233,7 @@ export class Room {
     const state = this.store.read('state');
     this.meta = meta ? readMeta(meta) : null;
     this.game = state ? deserialize(state) : null;
+    this.noteEnd(null);
     if (this.meta?.status === 'playing' && !this.game) throw new Error('This match has lost its state');
   }
 
@@ -261,6 +271,28 @@ export class Room {
     return this.game?.players[seat]?.events ?? [];
   }
 
+  /** What became of this match, for the hall of fame. Null until it is over. */
+  result(): MatchResult | null {
+    const { game, meta } = this;
+    if (!game || !meta?.end) return null;
+    const { left } = meta.end;
+    return resultOf(
+      meta.id,
+      game,
+      meta.seats.map(({ uid }, seat) => ({ uid, away: left.includes(seat) })),
+    );
+  }
+  /** When this match ended, or null if it is not over or that was never written down. */
+  get endedAt(): number | null {
+    return this.meta?.end?.at ?? null;
+  }
+  /** Notes who was still playing when the match ended. Only the first time counts. */
+  private noteEnd(at: number | null): void {
+    const { game, meta } = this;
+    if (!meta || !game?.ending || meta.end) return;
+    meta.end = { at, left: meta.seats.flatMap((s, seat) => (s.away ? [seat] : [])) };
+  }
+
   /** The match as last saved, for a backup. Null if there is no match here. */
   backup(): SavedMatch | null {
     const meta = this.store.read('meta');
@@ -288,6 +320,7 @@ export class Room {
       if (this.meta.deadline !== null && this.limitMs !== null)
         this.meta.deadline = this.now() + this.limitMs;
       this.meta.night = null;
+      this.noteEnd(null);
       for (const s of this.meta.seats) s.holiday = null;
       // The match may have been waiting for someone whose days are no longer known.
       this.arrange();
@@ -324,6 +357,7 @@ export class Room {
         active: false,
         idleTurns: 0,
         night: null,
+        end: null,
       };
     });
     return OK;
@@ -685,6 +719,7 @@ export class Room {
         if (step.do !== 'resolve') return;
         meta.idleTurns = meta.active ? 0 : meta.idleTurns + 1;
         this.startClock();
+        this.noteEnd(this.now());
         this.store.addSnapshot(game.turn, serialize(game));
       });
     }

@@ -123,6 +123,8 @@ export interface Spy {
   next: { city: string; mission: MissionId } | 'home' | null;
   /** What the spy saw of a rival city as the last turn ended. What its owner chose since then stays secret. */
   report: SpyReport | null;
+  /** Caught, and held in this city by this seat. Someone takes their place at the end of turn `until`. */
+  held?: { city: string; by: number; until: number };
 }
 /** What a spy reports about a city. */
 export interface SpyReport {
@@ -131,6 +133,8 @@ export interface SpyReport {
   cost: number;
   buildings: BuildingId[];
   yields: Yields;
+  /** Treasures on display, which another mission could take. */
+  treasures: TreasureId[];
 }
 export const MOST_SKILL = 2;
 export const spiesAllowed = (techs: readonly TechId[]): number =>
@@ -139,8 +143,11 @@ export const missionTurns = (id: MissionId, speed: SpeedId): number | null => {
   const { turns } = MISSIONS[id];
   return turns === null ? null : scaled(turns, speed);
 };
-/** Turns before someone replaces a spy who was caught. */
+/** Turns before someone replaces a spy who was caught. Until then, another spy can free them. */
 export const recruitTurns = (speed: SpeedId): number => scaled(12, speed);
+/** Whether a rescue that begins now would be done before someone takes the place of a spy who is held. */
+export const rescueInTime = (spy: Pick<Spy, 'held'>, turn: number, speed: SpeedId): boolean =>
+  !!spy.held && turn + missionTurns('rescue', speed)! <= spy.held.until;
 /** What a good spy adds to the chance of success, and what a guard takes away. */
 export const SKILL_ODDS = 10;
 export const GUARD_ODDS = 35;

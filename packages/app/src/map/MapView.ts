@@ -1,5 +1,6 @@
 import {
   hostile,
+  inTrench,
   isVolcano,
   techDef,
   terrainDef,
@@ -7,6 +8,7 @@ import {
   type UnitTypeId,
   type View,
   type ViewCity,
+  type ViewPin,
   type ViewUnit,
   WONDERS,
   type WonderId,
@@ -25,6 +27,7 @@ import {
   SphereGeometry,
   WebGLRenderer,
 } from 'three';
+import { type IconName, outlineOf } from '../ui/Icon.tsx';
 import { Icons, type Picture } from './art/index.ts';
 import { Camera, MARGIN, type Orbit, POINTS } from './camera.ts';
 import { Effects } from './effects.ts';
@@ -44,9 +47,11 @@ import {
 import { isAfloat, METRE, ranks, unitModel } from './formation.ts';
 import { HEX_W, type Point, ROW_H, tilePoint, wrap } from './geometry.ts';
 import { Land } from './land.ts';
+import type { Lens } from './lenses.ts';
 import { type Copy, copyOf, hasModel, Library } from './models.ts';
 import { type Crater, cratersOf, stir, WOE_MS } from './nature.ts';
 import { coloursOf } from './owners.ts';
+import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
 import {
   type Scene as Act,
@@ -72,8 +77,6 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
-/** The longest a film waits for the wonder, and for everything round it. */
-const FILM_MS = 7000;
 const SCAFFOLD = 'film/scaffold';
 /** Until this era people build scaffolds from wood, and later from steel. */
 const TIMBER_ERA = 4;
@@ -326,6 +329,18 @@ export class MapView {
     this.wake();
   }
 
+  private lens: Lens | null = null;
+  private pins: readonly ViewPin[] = [];
+  /** Colours the map to show one thing, or stops doing so. */
+  setLens(lens: Lens | null): void {
+    this.lens = lens;
+    this.redraw();
+  }
+  setPins(pins: readonly ViewPin[]): void {
+    this.pins = pins;
+    this.wake();
+  }
+
   /** Tells the map how much of its top and bottom the panels cover, in screen points. */
   setInset(top: number, bottom: number): void {
     this.camera.setInset(top, bottom);
@@ -400,6 +415,8 @@ export class MapView {
   // ---- The film of a finished wonder ----
 
   private film: Film | null = null;
+  /** The longest a film waits for the map, and then for the wonder. After that the player sees only its page. */
+  filmWait = 7000;
   /** How black the picture is, from 0 to 1. */
   private veil = 0;
 
@@ -419,7 +436,7 @@ export class MapView {
     this.film = film;
     this.wake();
     // A map that cannot draw must not keep the player waiting.
-    const late = setTimeout(() => !this.ready && film === this.film && tell('failed'), FILM_MS);
+    const late = setTimeout(() => !this.ready && film === this.film && tell('failed'), this.filmWait);
     return {
       skip: () => {
         if (this.film !== film) return;
@@ -479,7 +496,7 @@ export class MapView {
       }
       const all = scaffold && this.library.ready;
       if (star && film.stage && (all || held > MOMENT_MS)) film.frames++;
-      if (held > FILM_MS && !film.stage) {
+      if (held > this.filmWait && !film.stage) {
         film.tell('failed');
         return;
       }
@@ -1050,7 +1067,7 @@ export class MapView {
     this.routes = [];
     // During a playback the marks would point at things that have not happened yet.
     if (this.playing || this.filming) {
-      this.land.mark({ reach: [], danger: [], chosen: [], threat: [] });
+      this.land.mark({ reach: [], danger: [], chosen: [], threat: [], lens: null });
       return;
     }
     const unit = view.units.find((u) => u.id === this.selection.unit);
@@ -1060,7 +1077,7 @@ export class MapView {
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
       const foes = new Set(
         [...view.units, ...view.cities]
-          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
           .map((x) => x.at),
       );
       for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);
@@ -1070,7 +1087,13 @@ export class MapView {
       }
     }
     const threat = (view.disasters ?? []).flatMap((d) => d.tiles);
-    this.land.mark({ reach, danger, chosen: at === undefined ? [] : [at], threat });
+    this.land.mark({
+      reach,
+      danger,
+      chosen: at === undefined ? [] : [at],
+      threat,
+      lens: this.lens?.tiles ?? null,
+    });
     for (const u of view.units) {
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
@@ -1352,6 +1375,7 @@ export class MapView {
     const cities = new Map(
       [...(this.stage ? this.stage.cities.values() : view.cities)].map((c) => [c.at, c]),
     );
+    const trenches = new Set(view.units.filter((u) => inTrench(u)).map((u) => u.at));
     const lists = new Map<string, Copy[]>();
     const { width, height } = view.grid;
     const half = Math.ceil(((w.right - w.left) / 2 + MARGIN + HEX_W) / HEX_W);
@@ -1366,7 +1390,10 @@ export class MapView {
         let items = this.items.get(i);
         if (!items) {
           const c = cities.get(i);
-          items = [...itemsOnTile(view, i, !!c), ...(c ? itemsInCity(view, c, this.film?.wonder) : [])];
+          items = [
+            ...itemsOnTile(view, i, !!c, trenches.has(i)),
+            ...(c ? itemsInCity(view, c, this.film?.wonder) : []),
+          ];
           this.items.set(i, items);
         }
         items.forEach(({ model, copy }, n) => {
@@ -1513,6 +1540,12 @@ export class MapView {
       }
       pen.globalAlpha = 1;
       this.paintPlaceNames(cities, near);
+      for (const l of this.lens?.lines ?? [])
+        this.paintRoute({
+          points: [tilePoint(view.grid, l.from), tilePoint(view.grid, l.to)],
+          chosen: l.running,
+          attack: false,
+        });
       for (const r of this.routes) this.paintRoute(r);
       this.paintWarnings(near, spot, onScreen);
     }
@@ -1578,6 +1611,19 @@ export class MapView {
       const s = spot(p.x, p.y - 2, 11);
       if (onScreen(s)) this.paintCityName(c, s.x, s.y, Math.max(0.78, Math.min(1.08, near)));
     }
+    if (!this.playing) {
+      for (const l of this.lens?.labels ?? []) {
+        const p = tilePoint(view.grid, l.at);
+        // Clear of the name of a city, and of the resource and the mark on either side.
+        const s = spot(p.x, p.y + (cityTiles.has(l.at) ? 12 : 1), 1);
+        if (onScreen(s)) this.paintLabel(l.text, s.x, s.y, near);
+      }
+      for (const m of this.pins) {
+        const p = tilePoint(view.grid, m.at);
+        const s = spot(p.x + 4.8, p.y + 4.4, 1);
+        if (onScreen(s)) this.paintPin(m, s.x, s.y, near);
+      }
+    }
     for (const k of this.sparks) {
       const s = spot(k.x, k.y, k.rise);
       if (!k.text || k.alpha <= 0) continue;
@@ -1600,6 +1646,71 @@ export class MapView {
     if (!this.veil) return;
     this.pen.fillStyle = `rgba(8,13,18,${ease(this.veil)})`;
     this.pen.fillRect(0, 0, this.camera.width, this.camera.height);
+  }
+
+  /** A short sign of the map view that is on. */
+  private paintLabel(text: string, x: number, y: number, k: number): void {
+    const { pen } = this;
+    pen.save();
+    pen.font = `800 ${Math.round(14 * k)}px system-ui, sans-serif`;
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    const high = 21 * k;
+    const wide = Math.max(high, pen.measureText(text).width + 11 * k);
+    pen.beginPath();
+    pen.roundRect(x - wide / 2, y - high / 2, wide, high, high / 2);
+    pen.fillStyle = INK;
+    pen.fill();
+    pen.fillStyle = GOLD;
+    pen.fillText(text, x, y + 0.8);
+    pen.restore();
+  }
+
+  /** A mark someone put on the map. Its point stands on the ground, and an ally's has a rim in their colour. */
+  private paintPin(m: ViewPin, x: number, y: number, k: number): void {
+    const { pen } = this;
+    const view = this.view!;
+    const mine = m.by === view.seat;
+    const { icon, colour } = PIN_LOOKS[m.kind];
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(k, k);
+    pen.lineJoin = pen.lineCap = 'round';
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    pen.lineTo(-9, -13);
+    pen.arc(0, -22, 13, Math.PI * 0.78, Math.PI * 0.22);
+    pen.closePath();
+    pen.lineWidth = 7;
+    pen.strokeStyle = INK;
+    pen.stroke();
+    pen.lineWidth = 4;
+    pen.strokeStyle = mine ? '#f3ead7' : coloursOf(view, m.by)[0];
+    pen.stroke();
+    pen.fillStyle = colour;
+    pen.fill();
+    pen.save();
+    pen.translate(-8.5, -30.5);
+    pen.scale(17 / 24, 17 / 24);
+    pen.lineWidth = 2.6;
+    pen.strokeStyle = INK;
+    pen.stroke(shapeOf(icon));
+    pen.restore();
+    // From far away only the marks themselves show, or the notes would cover the map.
+    if (m.note && this.camera.zoom >= FLAG_ZOOM) {
+      const note = shorten(m.note);
+      pen.font = '600 12.5px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      const wide = pen.measureText(note).width + 14;
+      pen.beginPath();
+      pen.roundRect(-wide / 2, 3, wide, 20, 6);
+      pen.fillStyle = 'rgba(16,26,35,0.88)';
+      pen.fill();
+      pen.fillStyle = '#f3ead7';
+      pen.fillText(note, 0, 13.6);
+    }
+    pen.restore();
   }
 
   /** Signs over land where a disaster is expected, with the turns left if there is more than this one. */
@@ -1752,6 +1863,17 @@ export class MapView {
   }
 }
 
+/** As much of a note as fits on the map. Its card shows the rest. */
+const shorten = (note: string): string => {
+  const letters = [...note];
+  return letters.length > 18 ? `${letters.slice(0, 17).join('').trimEnd()}…` : note;
+};
+const shapes = new Map<IconName, Path2D>();
+function shapeOf(icon: IconName): Path2D {
+  const made = shapes.get(icon) ?? new Path2D(outlineOf(icon));
+  shapes.set(icon, made);
+  return made;
+}
 /** The part of a film that needs sharp shadows. */
 const closeTo = ({ x, y }: Camera) => ({ left: x - 34, right: x + 34, top: y - 34, bottom: y + 34 });
 

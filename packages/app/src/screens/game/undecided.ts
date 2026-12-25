@@ -1,6 +1,6 @@
 import type { View } from '@strata/engine';
 import { plural, proposalName } from '../../text.ts';
-import { ageNeeds, callsOpen, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
+import { ageNeeds, callsOpen, isIdle, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
 
 /** What would go undecided if the turn ended now. */
 export function undecided(view: View): string[] {
@@ -26,8 +26,8 @@ export function undecided(view: View): string[] {
   for (const c of callsOpen(view))
     if (c.until === view.turn)
       out.push(`This is the last turn to join forces against ${view.players[c.against]!.name}.`);
-  if (ageNeeds(view)) out.push('Your country can still choose a strength for this age.');
-  const spies = view.you.spies.filter((s) => !s.city && !s.next).length;
+  if (ageNeeds(view)) out.push('Your country can still choose a focus for this age.');
+  const spies = view.you.spies.filter(isIdle).length;
   if (spies) out.push(`${plural(spies, 'spy has', 'spies have')} nothing to do.`);
   return out;
 }

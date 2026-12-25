@@ -1,5 +1,5 @@
 /** What a city makes after its current item, chosen beforehand by its owner. */
-import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { BUILDING_IDS, BUILDINGS, hasBuilding } from './content/buildings.ts';
 import { UNITS, upgradesOf } from './content/units.ts';
 import { canMake, parseItem, replacementFor } from './rules.ts';
 import type { City, GameState, Item } from './types.ts';
@@ -21,8 +21,11 @@ export function canList(state: GameState, city: City, item: Item, before: readon
 
 /** Things that can join the list now, although the city could not start them today. */
 export function listOnly(state: GameState, city: City): Item[] {
-  const ahead = new Set([city.making, ...city.queue]);
-  const next = BUILDING_IDS.filter((b) => ahead.has(`building:${BUILDINGS[b].needs as typeof b}`));
+  const ahead = [city.making ?? [], city.queue].flat().flatMap((i) => parseItem(i).building ?? []);
+  const next = BUILDING_IDS.filter((b) => {
+    const { needs } = BUILDINGS[b];
+    return needs && hasBuilding(ahead, needs);
+  });
   const items: Item[] = ['unit:settler', ...next.map((b) => `building:${b}` as const)];
   return items.filter((i) => !canMake(state, city, i) && canList(state, city, i, city.queue));
 }
@@ -42,9 +45,11 @@ function hasFuture(state: GameState, city: City, item: Item): boolean {
   const { techs, projects } = state.players[city.owner]!;
   if (unit) {
     const { obsolete } = UNITS[unit];
-    return !(obsolete && techs.includes(obsolete)) || upgradesOf(unit).length > 0;
+    return (
+      !(obsolete && techs.includes(obsolete)) || upgradesOf(unit, state.players[city.owner]!.civ).length > 0
+    );
   }
-  if (building) return !city.buildings.includes(building);
+  if (building) return !hasBuilding(city.buildings, building);
   if (wonder) return !state.wonders[wonder];
   return !!project && !projects.includes(project);
 }

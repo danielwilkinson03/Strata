@@ -2,6 +2,7 @@ import {
   BUILDINGS,
   CIVS,
   type Happiness,
+  HOST_CULTURE,
   HOST_GOLD,
   type Item,
   isSeat,
@@ -14,8 +15,10 @@ import {
   paceOf,
   parseItem,
   SETTINGS,
+  SHARED_FROM,
   SPECIALIST_IDS,
   SPECIALISTS,
+  shareIn,
   specialistYields,
   TREASURES,
   tradePartners,
@@ -47,6 +50,7 @@ export function CityCard(props: {
   locked: boolean;
   send: Send;
   onOpen: (tab: CityTab) => void;
+  onHire: () => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -61,6 +65,9 @@ export function CityCard(props: {
           {city.hp}/{city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
+        {city.followers && (
+          <p className="status">{Math.round(shareIn(view, city))}% of its people share your beliefs.</p>
+        )}
         {city.spied && (
           <>
             <p className="status">
@@ -69,6 +76,8 @@ export function CityCard(props: {
                 ? `making ${itemName(city.spied.making)}, ${Math.floor((city.spied.done / city.spied.cost) * 100)}% done`
                 : 'making nothing'}
               . {plural(city.spied.buildings.length, 'building')}.
+              {city.spied.treasures.length > 0 &&
+                ` On display: ${city.spied.treasures.map((id) => TREASURES[id].name).join(', ')}.`}
             </p>
             <p className="numbers">
               <Yields of={city.spied.yields} />
@@ -139,6 +148,11 @@ export function CityCard(props: {
             </button>
           )
         )}
+        {view.you.hire.options.length > 0 && (
+          <button type="button" data-hint="hire" onClick={props.onHire}>
+            Hire soldiers
+          </button>
+        )}
         <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
           {MOODS[mood].name} {signed(total)}
         </button>
@@ -196,6 +210,7 @@ export function CitySheet({
       {tab === 'trade' && <Trade {...shared} />}
       {tab === 'about' && (
         <About
+          view={view}
           city={city}
           own={own}
           canFilm={canFilm}
@@ -368,7 +383,8 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
   /** The newer unit that takes the place of an outdated one. */
   const newer = (item: Item): Item | undefined => {
     const { unit } = parseItem(item);
-    const next = unit && upgradesOf(unit).findLast((u) => ready.has(`unit:${u}`));
+    const next =
+      unit && upgradesOf(unit, view.players[view.seat]!.civ).findLast((u) => ready.has(`unit:${u}`));
     return next ? `unit:${next}` : undefined;
   };
   return (
@@ -569,11 +585,13 @@ function Trade(props: { view: View; city: ViewCity; own: Own; locked: boolean; s
 }
 
 function About({
+  view,
   city,
   own,
   canFilm,
   film,
 }: {
+  view: View;
   city: ViewCity;
   own: Own;
   canFilm: (id: WonderId) => boolean;
@@ -608,6 +626,14 @@ function About({
       {own.treasures.length > 0 && (
         <p className="note">On display: {own.treasures.map((id) => TREASURES[id].name).join(', ')}.</p>
       )}
+      {city.followers?.map((f, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: several countries not met yet look the same
+        <p key={n} className="note">
+          {Math.round(f.share)}% of the people follow beliefs from{' '}
+          {f.seat === null ? 'a country you have not met' : ownerLook(view, f.seat).name}.
+          {f.share >= SHARED_FROM && ` That brings the city ${HOST_CULTURE} culture.`}
+        </p>
+      ))}
       <h4>Buildings: {own.buildings.length}</h4>
       {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}
       {own.buildings.map((b) => (
