@@ -21,6 +21,7 @@ const ICONS: Record<Moment['what'], IconName> = {
   took: 'strength',
   given: 'city',
   fallen: 'remove',
+  return: 'city',
   war: 'strength',
   peace: 'done',
   era: 'up',
@@ -50,6 +51,8 @@ export function momentText(m: Moment, cast: Cast): string {
       return `${m.city} passes from ${nameIn(cast, m.from)} to ${who}`;
     case 'fallen':
       return `${CIVS[cast.players[m.seat]!.civ].name} falls, and ${who} is out of the match`;
+    case 'return':
+      return `${who} comes back as the leader of ${TOWNS[m.town].name}`;
     case 'war':
       return m.both
         ? `War breaks out between ${who} and ${nameIn(cast, m.on)}`

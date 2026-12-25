@@ -81,7 +81,8 @@ import { seesUnit, visibleTo } from './vision.ts';
 import { planAid } from './world/asks.ts';
 import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { allyEffects, isTown, townOf } from './world/owners.ts';
+import { planFriend, planLead } from './world/leads.ts';
+import { allyEffects, inRace, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 import { inTruce, isPaidCamp } from './world/truces.ts';
@@ -215,6 +216,12 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'lead': {
+      const { town } = a;
+      return town === null || town === 'any' || isCount(town) ? { type: 'lead', town } : null;
+    }
+    case 'befriend':
+      return a.seat === null || isCount(a.seat) ? { type: 'befriend', seat: a.seat } : null;
     case 'aid':
       return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
@@ -325,8 +332,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
   const p = state.players[seat];
   if (!p) return no('bad-request');
   if (state.ending) return no('match-over');
-  if (!p.alive) return no('eliminated');
   if (turn !== state.turn) return no('wrong-turn');
+  if (!p.alive) return applyFallen(state, p, action);
   if (p.confirmed) return no('already-confirmed');
 
   switch (action.type) {
@@ -479,6 +486,12 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = setPin(state, seat, action.at, action.pin);
       return error ? no(error) : OK;
     }
+    case 'lead':
+      return no('not-allowed');
+    case 'befriend': {
+      const error = planFriend(state, p, action);
+      return error ? no(error) : OK;
+    }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
     case 'aid': {
@@ -505,6 +518,23 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       return OK;
     }
   }
+}
+
+/**
+ * Without a country, a player can only choose a town to lead. The match waits for that once, right after the
+ * fall. Later they may still choose, until everyone else has ended the turn.
+ */
+function applyFallen(state: GameState, p: Player, action: Action): ActionResult {
+  if (action.type === 'confirm') {
+    if (!p.choosing) return no('eliminated');
+    if (p.confirmed) return no('already-confirmed');
+    p.confirmed = true;
+    return OK;
+  }
+  if (action.type !== 'lead') return no('eliminated');
+  if (p.choosing && p.confirmed) return no('already-confirmed');
+  const error = planLead(state, p, action.town);
+  return error ? no(error) : OK;
 }
 
 type TalkAction = Extract<
@@ -582,7 +612,7 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
       const { seat } = action;
       if (seat !== null) {
         const known = seat === p.seat || p.met.includes(seat);
-        if (nextCouncil(state) !== state.turn || !known || !state.players[seat]!.alive) return 'not-allowed';
+        if (nextCouncil(state) !== state.turn || !known || !inRace(state, seat)) return 'not-allowed';
       }
       plan.vote = seat;
       return null;

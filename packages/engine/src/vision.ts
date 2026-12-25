@@ -41,7 +41,8 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
       for (const n of disc(state.grid, city.at, 3)) seen[n] = 1;
   }
   // Only the country a spy works for sees what the spy sees. Allies are not told.
-  for (const spy of state.players[seat]?.spies ?? []) {
+  const own = state.players[seat];
+  for (const spy of own?.alive ? own.spies : []) {
     const city = spy.city ? state.cities[spy.city] : undefined;
     if (city) for (const n of disc(state.grid, city.at, 2)) seen[n] = 1;
   }

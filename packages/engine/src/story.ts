@@ -5,6 +5,7 @@
  */
 import type { NaturalWonderId } from './content/natural.ts';
 import { TERRAIN_IDS } from './content/terrain.ts';
+import type { TownId } from './content/towns.ts';
 import type { ProjectId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
 import { eraOf, warKey } from './rules.ts';
@@ -28,6 +29,8 @@ export type Moment = { turn: number; seat: number; at?: number } & (
   | { what: 'took'; city: string; from: number }
   | { what: 'given'; city: string; from: number }
   | { what: 'fallen' }
+  /** A player whose country had fallen took over an independent town. */
+  | { what: 'return'; town: TownId; at: number }
   /** `both` is set when neither side can be said to have started it. */
   | { what: 'war'; on: number; both?: true }
   | { what: 'peace'; with: number }
@@ -170,6 +173,8 @@ function momentIn(e: GameEvent, seat: number): Told<Moment> | null {
       return e.to === seat ? { what: 'given', city: e.city, from: e.from, at: e.at } : null;
     case 'eliminated':
       return e.seat === seat ? { what: 'fallen' } : null;
+    case 'town-lead':
+      return e.seat === seat ? { what: 'return', town: e.town, at: e.at! } : null;
     case 'era':
       return { what: 'era', era: e.era };
     case 'wonder-built':
@@ -204,9 +209,18 @@ export function longestPeace(state: GameState): number[] | null {
           ? [m.seat, m.what === 'war' ? m.on : m.with].filter((s) => s !== seat)
           : [];
       if (m.what === 'fallen') {
-        if (m.seat === seat) end = m.turn;
+        if (m.seat === seat) {
+          if (!wars.size) best = Math.max(best, m.turn - since);
+          end = m.turn;
+        }
         // Its wars end with it.
         else if (wars.delete(m.seat) && !wars.size) since = m.turn;
+      }
+      if (m.what === 'return' && m.seat === seat) {
+        // Time without a country is no peace.
+        wars.clear();
+        since = m.turn;
+        end = turn;
       }
       if (other.length !== 1) continue;
       if (m.what === 'war') {

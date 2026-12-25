@@ -7,7 +7,8 @@ import { CIVS } from '../content/civs.ts';
 import type { Effects } from '../content/effects.ts';
 import { ERAS } from '../content/eras.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
-import { TOWNS } from '../content/towns.ts';
+import { TOWNS, type TownId } from '../content/towns.ts';
+import { atWar } from '../rules.ts';
 import type { GameState, Town, View } from '../types.ts';
 
 /** All raiders fight as one. They are at war with every country, always, and leave towns alone. */
@@ -21,11 +22,33 @@ export const isTown = (owner: number): boolean => owner >= FIRST_TOWN;
 export const townOf = (state: Pick<GameState, 'towns'>, owner: number): Town | undefined =>
   state.towns.find((t) => t.owner === owner);
 
-/** What a country gets from the towns allied to it, as long as they still rule themselves. */
-export const allyEffects = (state: Pick<GameState, 'towns' | 'cities'>, seat: number): Effects[] =>
-  state.towns
-    .filter((t) => t.ally === seat && state.cities[t.city]?.owner === t.owner)
-    .map((t) => TOWNS[t.id].ally.effects);
+/** Towns led by a player that stand by this country. */
+export const ledFriends = (state: Pick<GameState, 'players' | 'wars'>, seat: number): TownId[] =>
+  state.players.flatMap((p) =>
+    p.alive && p.leads?.friend === seat && !atWar(state, p.seat, seat) ? [p.leads.town] : [],
+  );
+
+/** What a country gets from the towns allied to it, whether they rule themselves or a player leads them. */
+export const allyEffects = (
+  state: Pick<GameState, 'towns' | 'cities' | 'players' | 'wars'>,
+  seat: number,
+): Effects[] =>
+  [
+    ...state.towns.filter((t) => t.ally === seat && state.cities[t.city]?.owner === t.owner).map((t) => t.id),
+    ...ledFriends(state, seat),
+  ].map((id) => TOWNS[id].ally.effects);
+
+/** Cities with which someone who leads a town is a country again. */
+export const COUNTRY_AGAIN = 3;
+/**
+ * Whether a seat can win the match. Someone who took over a town cannot, until it has grown into a country, or
+ * the same few towns would stand between the others and every victory.
+ */
+export const inRace = (state: Pick<GameState, 'players' | 'cities'>, seat: number): boolean => {
+  const p = state.players[seat]!;
+  if (!p.alive || !p.leads) return p.alive;
+  return Object.values(state.cities).filter((c) => c.owner === seat).length >= COUNTRY_AGAIN;
+};
 
 /**
  * The era an average country is in by now. Raiders and towns keep up with the calendar instead of with real
@@ -53,7 +76,10 @@ export interface OwnerLook {
 export function ownerLook(view: Pick<View, 'players' | 'towns'>, owner: number): OwnerLook {
   if (isSeat(owner)) {
     const p = view.players[owner]!;
-    return { name: `${p.name} (${CIVS[p.civ].name})`, colours: CIVS[p.civ].colours };
+    return {
+      name: `${p.name} (${p.leads ? TOWNS[p.leads].name : CIVS[p.civ].name})`,
+      colours: CIVS[p.civ].colours,
+    };
   }
   if (!isTown(owner)) return { name: 'Raiders', colours: ['#2b2b30', '#e0533d'] };
   const town = view.towns.find((t) => t.owner === owner);

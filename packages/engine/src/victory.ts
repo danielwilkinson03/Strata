@@ -8,6 +8,7 @@ import { bordersOpen } from './diplomacy.ts';
 import { atWar, scaled } from './rules.ts';
 import { isCollected, treasuresIn } from './society.ts';
 import type { GameState } from './types.ts';
+import { inRace } from './world/owners.ts';
 
 // ---- Science: the way to Mars ----
 
@@ -15,13 +16,16 @@ import type { GameState } from './types.ts';
 export const nextProject = (done: readonly ProjectId[]): ProjectId | null =>
   PROJECT_IDS.find((id) => !done.includes(id)) ?? null;
 export const canStartProject = (
-  state: Pick<GameState, 'wins' | 'players'>,
+  state: Pick<GameState, 'wins' | 'players' | 'cities'>,
   seat: number,
   id: ProjectId,
 ): boolean => {
   const p = state.players[seat]!;
   return (
-    state.wins.includes('science') && nextProject(p.projects) === id && p.techs.includes(PROJECTS[id].tech)
+    state.wins.includes('science') &&
+    nextProject(p.projects) === id &&
+    p.techs.includes(PROJECTS[id].tech) &&
+    inRace(state, seat)
   );
 };
 export const flightTurns = (speed: GameState['speed']): number => scaled(12, speed);
@@ -108,7 +112,7 @@ export interface Council {
 
 /** Countries that have won as this turn ends, and how. `elected` was chosen by the council twice running. */
 export function winners(state: GameState, elected: number | null): { seat: number; how: VictoryId }[] {
-  const alive = state.players.filter((p) => p.alive);
+  const alive = state.players.filter((p) => inRace(state, p.seat));
   const out: { seat: number; how: VictoryId }[] = [];
   for (const p of alive) {
     if (state.wins.includes('science') && p.ship && p.ship.lands <= state.turn)

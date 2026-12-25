@@ -29,7 +29,7 @@ import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { canStartProject } from './victory.ts';
-import { isTown, RAIDERS } from './world/owners.ts';
+import { inRace, isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
@@ -137,6 +137,8 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     const def = UNITS[unit];
     if (!isUnitOf(civ, unit)) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
+    // A town keeps to itself. Only a country founds new cities.
+    if (def.can?.includes('found') && !inRace(state, city.owner)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
     if (def.domain === 'sea' && !coastal()) return false;
@@ -391,7 +393,7 @@ export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number 
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'towns'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'towns' | 'wars'>,
   city: City,
 ): number => 100 + 3 * cityDefence(state, city);
 

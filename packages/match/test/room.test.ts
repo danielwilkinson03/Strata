@@ -337,3 +337,64 @@ describe('turns', () => {
     expect([...store.snapshots.keys()].sort()).toEqual([5, 6, 7, 8, 9]);
   });
 });
+
+describe('a player whose country has fallen', () => {
+  /** Ann's country falls as the first turn ends. */
+  function fall(players: string[]) {
+    const all = setup(players);
+    const state = JSON.parse(all.store.read('state')!);
+    for (const [id, u] of Object.entries<{ owner: number }>(state.units))
+      if (u.owner === 0) delete state.units[id];
+    all.store.write('state', JSON.stringify(state));
+    const room = all.open();
+    for (const p of players) confirm(room, p);
+    room.advance();
+    return { ...all, room };
+  }
+
+  it('is waited for once, with the usual time limit, and can then lead a town', () => {
+    const { room, clock } = fall(['ann', 'ben']);
+    const update = () => room.updateFor('ann') as MatchUpdate;
+    expect(update()).toMatchObject({ waitingFor: [0, 1], here: [0, 1], deadline: T0 + TURN_LIMIT_MS });
+    expect(room.summaryFor('ann')!.yourMove).toBe(true);
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ann').turn).toBe(2);
+    clock.now += TURN_LIMIT_MS;
+    room.advance();
+    // Time ran out without a choice, so from now on nobody waits.
+    expect(view(room, 'ann').turn).toBe(3);
+    expect(update()).toMatchObject({ waitingFor: [1], here: [1] });
+    expect(room.summaryFor('ann')!.yourMove).toBe(false);
+
+    const { towns, any } = view(room, 'ann').you.lead!;
+    expect(send(room, 'ann', { type: 'lead', town: any ? 'any' : towns[0] })).toEqual({ ok: true });
+    expect(send(room, 'ann', { type: 'lead', town: null }, 2)).toEqual({ ok: false, error: 'wrong-turn' });
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ann').players[0]!.alive).toBe(true);
+    expect(update().waitingFor).toEqual([0, 1]);
+  });
+
+  it('keeps a match alone against bots waiting for the choice, instead of playing it to its end', () => {
+    const { room } = fall(['ann']);
+    expect(view(room, 'ann')).toMatchObject({ turn: 2, ending: null });
+    const { towns, any } = view(room, 'ann').you.lead!;
+    send(room, 'ann', { type: 'lead', town: any ? 'any' : towns[0] });
+    confirm(room, 'ann');
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 3, ending: null });
+    expect(view(room, 'ann').cities.filter((c) => c.own)).toHaveLength(1);
+  });
+
+  it('does not hold up friends while away, and can still choose after coming back', () => {
+    const { room } = fall(['ann', 'ben']);
+    room.leave('ann');
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ben').turn).toBe(3);
+    expect(send(room, 'ann', { type: 'lead', town: 'any' })).toEqual({ ok: false, error: 'away' });
+    room.join({ uid: 'ann', name: 'Ann', civ: null });
+    expect(view(room, 'ann').you.lead!.open).toBe(true);
+  });
+});

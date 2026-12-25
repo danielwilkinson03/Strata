@@ -343,6 +343,12 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
+  /** A player whose country had fallen leads this town now. `at` is left out for whoever does not know it. */
+  | { type: 'town-lead'; seat: number; town: TownId; at?: number }
+  /** The town chosen fell, or someone else got there first. */
+  | { type: 'lead-failed' }
+  /** The town led by `seat` stands by this country now, or no longer does. */
+  | { type: 'town-friend'; seat: number; town: TownId; on: boolean }
   | { type: 'town-asks'; town: TownId; wish: Wish; at: number }
   | { type: 'town-thanks'; town: TownId; amount: number; at: number }
   /** The luxury meant for a town went elsewhere, or was lost. */
@@ -487,6 +493,10 @@ export interface Plan {
   stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Without a country: the town to take over, or any at all for someone who knows none. */
+  lead: number | 'any' | null;
+  /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
+  friend?: number | null;
 }
 
 export interface Player {
@@ -527,6 +537,10 @@ export interface Player {
   feats: Feats;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
+  /** The town this player took over once their country had fallen, and the country it stands by. */
+  leads: { town: TownId; friend: number | null } | null;
+  /** Their country has just fallen, and the match waits while they choose a town. */
+  choosing: boolean;
   events: GameEvent[];
 }
 
@@ -624,6 +638,10 @@ export type Action =
   | { type: 'gift'; town: number; gold: number }
   /** Lend a town the luxury it asks for. */
   | { type: 'aid'; town: number; on: boolean }
+  /** Without a country: take over a town as the turn ends, by its owner number, or null to think again. */
+  | { type: 'lead'; town: number | 'any' | null }
+  /** Leading a town: the country to stand by, or null for none. */
+  | { type: 'befriend'; seat: number | null }
   /** Offer a deal, or take back one that was chosen this turn. */
   | { type: 'propose'; seat: number; deal: Deal | null }
   | { type: 'accept'; seat: number; on: boolean }
@@ -780,6 +798,12 @@ export interface ViewPlayer {
   name: string;
   civ: CivId;
   alive: boolean;
+  /** The town they lead since their country fell. Everyone hears of it. */
+  leads?: TownId;
+  /** The country that town stands by, if that is this player or one they have met. */
+  friend?: number;
+  /** Set for those this player has met who lead a town and cannot win. */
+  outOfRace?: true;
   met: boolean;
   atWar: boolean;
   /** Has offered you peace and is waiting for an answer. */
@@ -859,6 +883,15 @@ export interface ViewFeats {
   ends: number;
   /** The turn on which goals are offered next, if there is one to come. */
   next: number | null;
+}
+/** What a player without a country can choose from. */
+export interface ViewLead {
+  /** Owner numbers of the towns they know that still rule themselves. */
+  towns: number[];
+  /** They know none, so they can only ask for any town at all. */
+  any: boolean;
+  /** False once they have ended the turn in which the match waited for their choice. */
+  open: boolean;
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -985,6 +1018,8 @@ export interface View {
       storage: TreasureId[];
     };
     feats: ViewFeats;
+    /** Null while they have a country or a town, and when there is no town left. */
+    lead: ViewLead | null;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];

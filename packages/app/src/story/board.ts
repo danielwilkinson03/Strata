@@ -43,6 +43,7 @@ const WEIGHT: Record<Moment['what'], number> = {
   fallen: 10,
   nuke: 9,
   coalition: 8,
+  return: 7,
   took: 6,
   leader: 5,
   war: 5,

@@ -155,7 +155,7 @@ export function happinessOf(city: City, empire: Empire): Happiness {
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
 export function cityDefence(
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'towns'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'towns' | 'wars'>,
   city: City,
 ): number {
   const player = state.players[city.owner];

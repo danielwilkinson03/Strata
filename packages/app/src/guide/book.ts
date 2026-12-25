@@ -22,6 +22,7 @@ import {
   CIVS,
   type CivId,
   COLLECTION,
+  COUNTRY_AGAIN,
   coalitionTurns,
   DEEDS,
   DIFFICULTIES,
@@ -621,6 +622,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `The best friend with at least ${ALLY} standing becomes its only ally. The ally gains more, sees what the town sees, and gets something no other town gives. Standing fades with time, so friends need looking after.`,
       'Gifts buy less goodwill as the eras pass, so doing what towns ask matters more and more. Your cities can also send trade routes to towns, which pay like any foreign route.',
       `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
+    ],
+  ],
+  [
+    'fallen',
+    'After a defeat',
+    [
+      'A country without a city or a settler has fallen, but its player can stay in the match by taking over an independent town. Everyone else waits for that choice once, for one turn. Whoever only watches can still choose a town later, as long as one is left.',
+      'You take over with the town’s land and soldiers, a Worker and some gold. You keep what your people know, and learn what the town knows. Your old wars and treaties are over, but countries remember what you did. If the town was at war with a country, that war is now yours.',
+      'A town led by a player follows the same rules as a country, with two exceptions. It cannot make Settlers, and it cannot win.',
+      `With ${COUNTRY_AGAIN} cities, taken in war or won in a peace deal, a town counts as a country again and both limits are gone.`,
+      'A town can stand by one country, which gets everything the town’s ally used to get. Open Rivals, then Your town, to choose, and change your mind on any turn. Between countries at war it stops.',
+      'Bots that have fallen do not come back. If two players want the same town, chance decides.',
     ],
   ],
   [

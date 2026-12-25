@@ -8,6 +8,7 @@ import { resolveBargains } from '../world/bargains.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { resolveFinds } from '../world/finds.ts';
+import { resolveLeads, takesTurn } from '../world/leads.ts';
 import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
@@ -101,6 +102,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   finishPeace(state, peace);
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);
+  resolveLeads(state, rng);
   resolveDiplomacy(state);
   withdrawPins(state);
   endClosedRoutes(state);
@@ -122,7 +124,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   brewDisasters(state, rng);
   state.turn += 1;
   for (const p of state.players) {
-    p.confirmed = !p.alive;
+    p.confirmed = !takesTurn(p);
     p.events = p.events.filter((e) => e.turn >= state.turn - NEWS_TURNS);
   }
   resolveAuto(state);

@@ -541,6 +541,26 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'town-lead': {
+      const { name } = TOWNS[e.town];
+      const back = e.seat === view.seat;
+      return {
+        text: back
+          ? `You now lead ${name}.`
+          : `${view.players[e.seat]!.name} is back, and now leads the town of ${name}.`,
+        tone: back ? 'good' : 'plain',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'lead-failed':
+      return { text: 'You could not take over that town. You can choose another one.', tone: 'bad' };
+    case 'town-friend': {
+      const { name } = TOWNS[e.town];
+      const { name: leader } = view.players[e.seat]!;
+      return e.on
+        ? { text: `${name}, led by ${leader}, stands by you now.`, tone: 'good' }
+        : { text: `${name}, led by ${leader}, no longer stands by you.`, tone: 'bad' };
+    }
     case 'town-asks':
       return {
         text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed, view.players[view.seat]!.civ)}`,
@@ -859,7 +879,7 @@ export const ERRORS: Record<ClientError, string> = {
   'wrong-turn': 'The turn had already ended, so that was not used.',
   'already-confirmed': 'You have already ended this turn.',
   'match-over': 'This match is over.',
-  eliminated: 'Your country is out of this match.',
+  eliminated: 'Your country has fallen. You can only choose a town to lead.',
   'not-yours': 'That is no longer yours.',
   'not-allowed': 'You cannot do that there.',
   'cannot-reach': 'There is no way to get there.',

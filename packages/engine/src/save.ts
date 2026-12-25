@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -219,6 +219,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       helped: [0, 0, 0, 0, 0],
     })),
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, aid: [] } })),
+  }),
+  // Players whose country has fallen can lead a town. Whoever fell before is not waited for, but may choose one.
+  21: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      leads: null,
+      choosing: false,
+      plan: { ...p.plan, lead: null },
+    })),
   }),
 };
 

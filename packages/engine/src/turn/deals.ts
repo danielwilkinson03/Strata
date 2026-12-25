@@ -23,7 +23,7 @@ import { tradeOpen, vowBetween } from '../standing.ts';
 import { goodsOf, loansLast, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
-import { isSeat, townOf } from '../world/owners.ts';
+import { inRace, isSeat, townOf } from '../world/owners.ts';
 import { cedeCity } from './capture.ts';
 import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
@@ -129,7 +129,7 @@ export function checkProposal(state: GameState, seat: number, to: number, deal: 
     if (vowBetween(state, to, seat, v) || voteTurn(state, v) === null) return 'not-allowed';
     if (on === undefined) continue;
     if (kind === 'elect') {
-      if ((on !== seat && !p.met.includes(on)) || !state.players[on]!.alive) return 'not-allowed';
+      if ((on !== seat && !p.met.includes(on)) || !inRace(state, on)) return 'not-allowed';
       continue;
     }
     if (on === seat || on === to || !p.met.includes(on) || !state.players[on]!.alive) return 'not-allowed';

@@ -7,7 +7,7 @@ import { atWar, scoreOf, warKey } from '../rules.ts';
 import { type Vow, vowBetween, warDeed } from '../standing.ts';
 import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
-import { isSeat } from '../world/owners.ts';
+import { inRace, isSeat } from '../world/owners.ts';
 import { resolveCoalitions } from './coalitions.ts';
 import { sendProposals } from './deals.ts';
 import { announce, breakVow, recordDeed, resolveStanding, spendReasons } from './standing.ts';
@@ -31,6 +31,7 @@ export const newPlan = (): Plan => ({
   camps: {},
   hire: [],
   stay: {},
+  lead: null,
 });
 
 /** Starts a treaty, or keeps one that was about to end. */
@@ -186,7 +187,10 @@ function endPacts(state: GameState): void {
 export const isBond = (id: PactId): id is Exclude<PactId, 'peace'> => id !== 'peace';
 
 export function checkEnding(state: GameState, elected: number | null, rng: Rng): void {
-  const alive = state.players.filter((p) => p.alive);
+  // Someone who leads a town cannot win, unless there is no country left at all.
+  const standing = state.players.filter((p) => p.alive);
+  const countries = standing.filter((p) => inRace(state, p.seat));
+  const alive = countries.length ? countries : standing.length ? standing : state.players;
   const scores = state.players.map((p) => scoreOf(state, p));
   // A tied score goes to the more advanced country, and after that to chance, never to a seat.
   const best = (among: typeof alive) =>
@@ -194,7 +198,7 @@ export function checkEnding(state: GameState, elected: number | null, rng: Rng):
       (scores[b.seat]! - scores[a.seat]! || b.techs.length - a.techs.length) > 0 ? b : a,
     ).seat;
   const early = winners(state, elected);
-  if (alive.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
+  if (countries.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
   else if (early.length) {
     const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
     state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };

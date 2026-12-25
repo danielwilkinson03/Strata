@@ -1,6 +1,7 @@
-import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { CIVS, GOVERNMENTS, LEADERS, MANNERS, TOWNS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
+import { effectText } from '../../guide/effects.ts';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -114,7 +115,7 @@ function Countries({
               <div>
                 <strong>{p.name}</strong>
                 <span>
-                  {civ.name}
+                  {p.leads ? `${TOWNS[p.leads].name}, once ${civ.name}` : civ.name}
                   {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
                 </span>
               </div>
@@ -138,6 +139,21 @@ function Countries({
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.leads && p.alive && !you && (
+              <p className="note" data-tone={p.friend === view.seat ? 'good' : undefined}>
+                {p.friend === view.seat
+                  ? `${TOWNS[p.leads].name} stands by you. You get ${TOWNS[p.leads].gives} each turn, and ${TOWNS[p.leads].ally.name}: ${effectText(TOWNS[p.leads].ally.effects)}.`
+                  : `Took over an independent town after ${civ.name} fell.${p.friend === undefined ? '' : ` It stands by ${view.players[p.friend]!.name}.`}`}
+                {p.outOfRace && ' It cannot win the match.'}
+              </p>
+            )}
+            {you && p.leads && p.alive && (
+              <div className="actions">
+                <button type="button" onClick={() => open({ at: 'lead' })}>
+                  Your town
+                </button>
+              </div>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}
