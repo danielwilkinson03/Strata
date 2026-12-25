@@ -9,6 +9,7 @@ import {
   type GameEvent,
   type GameState,
   inRace,
+  longestPeace,
   makeable,
   nextStep,
   parseAction,
@@ -130,8 +131,60 @@ describe('after a defeat', () => {
     expect(Object.keys(s.wars)).toEqual(['0-2']);
     expect(s.players[0]!.met).toContain(2);
     expect(s.players[2]!.met).toContain(0);
+    // Both hear of the war, and that they have met.
+    for (const [me, them] of [
+      [0, 2],
+      [2, 0],
+    ] as const) {
+      expect(news(s, me, 'war')).toMatchObject([{ seat: them, town: 'samarkand' }]);
+      expect(news(s, me, 'met')).toMatchObject([{ seat: them }]);
+    }
     // The town's ally goes on getting what it gave.
     expect(s.players[0]!.leads!.friend).toBe(1);
+  });
+
+  it('makes the leader and the ally of the town known to each other', () => {
+    const s = scene();
+    s.players[0]!.met = [];
+    s.players[1]!.met = [];
+    Object.assign(s.towns[0]!, { ally: 1, standing: [0, 100, 0, 0, 0] });
+    lead(s, 101);
+    endTurn(s);
+    for (const seat of [0, 1]) expect(viewFor(s, seat).players[0]!.friend).toBe(1);
+  });
+
+  it('is remembered for what it did before', () => {
+    const { state } = arena([]);
+    land(state, 'town', 101, 1000);
+    state.towns = [town('town', { met: [0] })];
+    state.deeds = [{ by: 0, to: 1, what: 'surprise-war', turn: state.turn }];
+    delete state.units.home0;
+    endTurn(state);
+    lead(state, 101);
+    endTurn(state);
+    expect(state.players[0]!.alive).toBe(true);
+    expect(state.deeds).toHaveLength(1);
+  });
+
+  it('tells the story of the old war, the return and the new war in order', () => {
+    const s = scene();
+    const start = s.turn;
+    s.story.moments = [
+      { turn: 1, what: 'war', seat: 1, on: 0 },
+      { turn: 1, what: 'fallen', seat: 0 },
+    ];
+    s.wars['0-1'] = 1;
+    s.wars['2-101'] = 1;
+    lead(s, 101);
+    endTurn(s);
+    expect(s.story.moments.slice(2)).toMatchObject([
+      { turn: start, what: 'return', seat: 0 },
+      { turn: start, what: 'war', seat: 0, on: 2, both: true },
+    ]);
+    for (let i = 0; i < 4; i++) endTurn(s);
+    s.story.frames[0]!.t = 1;
+    // Only the turn before the old war was peaceful: the town came with a war that never ended.
+    expect(longestPeace(s)![0]).toBe(1);
   });
 
   it('lets chance decide between two who want the same town', () => {
@@ -232,6 +285,33 @@ describe('a town led by a player', () => {
     expect(s.players[0]!.leads!.friend).toBeNull();
   });
 
+  it('gives its friend the votes and the sight an ally had', () => {
+    const s = scene();
+    delete s.units.eye;
+    Object.assign(s.towns[0]!, { ally: 1, standing: [0, 100, 0, 0, 0] });
+    const [votes, seen] = [votesOf(s, 1), [...visibleTo(s, 1)]];
+    lead(s, 101);
+    endTurn(s);
+    expect(votesOf(s, 1)).toBe(votes);
+    const now = visibleTo(s, 1);
+    expect(seen.every((v, i) => !v || now[i])).toBe(true);
+  });
+
+  it('gives nothing any more once its leader has lost it', () => {
+    const s = leading();
+    act(s, 0, { type: 'befriend', seat: 1 });
+    endTurn(s);
+    expect(viewFor(s, 0).you.holdsTown).toBe(true);
+    land(s, 'more', 0, 1500);
+    s.cities.town!.owner = 2;
+    expect(allyEffects(s, 1)).toEqual([]);
+    expect(votesOf(s, 1)).toBe(2);
+    expect(viewFor(s, 0).you.holdsTown).toBe(false);
+    expect(act(s, 0, { type: 'befriend', seat: 2 })).toEqual(no('not-allowed'));
+    endTurn(s);
+    expect(s.players[0]).toMatchObject({ alive: true, leads: { friend: null } });
+  });
+
   it('only stands by a living country it has met and is at peace with', () => {
     const s = leading();
     war(s, 0, 2);
@@ -307,6 +387,16 @@ describe('fairness for and against the defeated', () => {
     expect(v.units).toEqual([]);
     expect(JSON.stringify(v)).not.toContain('ragusa');
     expect(JSON.stringify(v)).not.toContain('other');
+  });
+
+  it('gives away nothing about land that somebody only knows from an old chart', () => {
+    const s = scene();
+    s.players[3]!.known[1000] = { t: 'grassland' } as never;
+    const before = JSON.stringify(s.players[3]!.known[1000]);
+    lead(s, 101);
+    endTurn(s);
+    expect(JSON.stringify(s.players[3]!.known[1000])).toBe(before);
+    expect(viewFor(s, 3).tiles[1000]).not.toHaveProperty('o');
   });
 
   it('hides whom others want to lead until the turn ends', () => {

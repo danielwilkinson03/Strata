@@ -51,9 +51,8 @@ export function makePeace(state: GameState, a: number, b: number): void {
   tell(state, b, { type: 'peace', seat: a } as never);
 }
 
-/** War ends every treaty, promise, trade and offer between two countries. */
-export function goToWar(state: GameState, a: number, b: number): void {
-  // An alliance can bring in a country nobody had met, and only those who have met can make peace.
+/** Makes two countries known to each other, and tells whoever did not know the other yet. */
+export function meet(state: GameState, a: number, b: number): void {
   for (const [me, them] of [
     [a, b],
     [b, a],
@@ -62,6 +61,12 @@ export function goToWar(state: GameState, a: number, b: number): void {
     state.players[me]!.met.push(them);
     tell(state, me, { type: 'met', seat: them } as never);
   }
+}
+
+/** War ends every treaty, promise, trade and offer between two countries. */
+export function goToWar(state: GameState, a: number, b: number): void {
+  // An alliance can bring in a country nobody had met, and only those who have met can make peace.
+  meet(state, a, b);
   state.wars[warKey(a, b)] = state.turn;
   state.pacts = state.pacts.filter((p) => !(p.pair.includes(a) && p.pair.includes(b)));
   const between = (x: { from: number; to: number }) => [x.from, x.to].every((s) => s === a || s === b);

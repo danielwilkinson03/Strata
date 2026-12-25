@@ -383,7 +383,7 @@ export const TIPS: readonly Tip[] = [
     hint: 'rivals',
     when: (m) => {
       const me = m.view.players[m.view.seat]!;
-      return !!me.leads && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
+      return m.view.you.holdsTown && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
     },
     done: (m) => m.view.players[m.view.seat]!.friend !== undefined || m.view.you.plan.friend != null,
   },

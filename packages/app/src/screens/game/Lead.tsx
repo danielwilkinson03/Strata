@@ -125,7 +125,7 @@ const Pick = (props: { on: boolean; disabled: boolean; name: string; set: (on: b
 
 function Friend({ view, busy, send, onEnd: _, onLeave: __, ...place }: Props) {
   const me = view.players[view.seat]!;
-  const { plan, confirmed } = view.you;
+  const { plan, confirmed, holdsTown } = view.you;
   if (!me.leads) return null;
   const now = plan.friend === undefined ? (me.friend ?? null) : plan.friend;
   const others = view.players.filter((p) => p.seat !== view.seat && p.met && p.alive);
@@ -137,31 +137,40 @@ function Friend({ view, busy, send, onEnd: _, onLeave: __, ...place }: Props) {
           ? `Your town cannot win the match, but it can decide who does. With ${COUNTRY_AGAIN} cities you are a country again, and can win too.`
           : 'You are a country again, so you can win the match.'}
       </p>
-      <h4>Whom your town stands by</h4>
-      <p className="note">
-        That country gets {giftText(me.leads)}. It costs you nothing. If the two of you go to war, it stops.
-      </p>
-      {[null, ...others].map((p) => {
-        const seat = p?.seat ?? null;
-        const enemy = !!p && (p.atWar || plan.declare.includes(p.seat));
-        return (
-          <button
-            key={seat ?? 'none'}
-            type="button"
-            className="row"
-            aria-pressed={now === seat}
-            disabled={shut || enemy}
-            onClick={() => send({ type: 'befriend', seat })}
-          >
-            <strong>{p?.name ?? 'Nobody'}</strong>
-            {p && <span>{p.leads ? TOWNS[p.leads].name : CIVS[p.civ].name}</span>}
-            {enemy && <em>{p.atWar ? 'At war with you' : 'You are about to declare war'}</em>}
-          </button>
-        );
-      })}
-      {plan.friend !== undefined && <p className="note">This changes when the turn ends.</p>}
-      {!others.length && (
-        <p className="note">You have not met any other country yet. A Scout can go and look for them.</p>
+      {!holdsTown ? (
+        <p className="note">
+          You have lost {TOWNS[me.leads].name}, so it cannot stand by anyone. Take it back to choose again.
+        </p>
+      ) : (
+        <>
+          <h4>Whom your town stands by</h4>
+          <p className="note">
+            That country gets {giftText(me.leads)}. It costs you nothing. If the two of you go to war, it
+            stops.
+          </p>
+          {[null, ...others].map((p) => {
+            const seat = p?.seat ?? null;
+            const enemy = !!p && (p.atWar || plan.declare.includes(p.seat));
+            return (
+              <button
+                key={seat ?? 'none'}
+                type="button"
+                className="row"
+                aria-pressed={now === seat}
+                disabled={shut || enemy}
+                onClick={() => send({ type: 'befriend', seat })}
+              >
+                <strong>{p?.name ?? 'Nobody'}</strong>
+                {p && <span>{p.leads ? TOWNS[p.leads].name : CIVS[p.civ].name}</span>}
+                {enemy && <em>{p.atWar ? 'At war with you' : 'You are about to declare war'}</em>}
+              </button>
+            );
+          })}
+          {plan.friend !== undefined && <p className="note">This changes when the turn ends.</p>}
+          {!others.length && (
+            <p className="note">You have not met any other country yet. A Scout can go and look for them.</p>
+          )}
+        </>
       )}
     </Sheet>
   );

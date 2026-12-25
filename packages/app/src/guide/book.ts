@@ -632,7 +632,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'You take over with the town’s land and soldiers, a Worker and some gold. You keep what your people know, and learn what the town knows. Your old wars and treaties are over, but countries remember what you did. If the town was at war with a country, that war is now yours.',
       'A town led by a player follows the same rules as a country, with two exceptions. It cannot make Settlers, and it cannot win.',
       `With ${COUNTRY_AGAIN} cities, taken in war or won in a peace deal, a town counts as a country again and both limits are gone.`,
-      'A town can stand by one country, which gets everything the town’s ally used to get. Open Rivals, then Your town, to choose, and change your mind on any turn. Between countries at war it stops.',
+      'A town can stand by one country, which gets everything the town’s ally used to get, for as long as you hold the town. Open Rivals, then Your town, to choose, and change your mind on any turn. Between countries at war it stops.',
       'Bots that have fallen do not come back. If two players want the same town, chance decides.',
     ],
   ],

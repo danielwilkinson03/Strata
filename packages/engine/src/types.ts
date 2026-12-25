@@ -287,7 +287,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'captured'; unit: UnitTypeId; at: number }
   | { type: 'lost-unit'; unit: UnitTypeId; at: number }
   | { type: 'found-failed'; at: number }
-  | { type: 'war'; seat: number; byMe: boolean }
+  /** `town` is set when the war came along with a town that one of the two has just taken over. */
+  | { type: 'war'; seat: number; byMe: boolean; town?: TownId }
   | { type: 'peace'; seat: number }
   | { type: 'peace-offer'; seat: number }
   | { type: 'covered' }
@@ -538,7 +539,7 @@ export interface Player {
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
   /** The town this player took over once their country had fallen, and the country it stands by. */
-  leads: { town: TownId; friend: number | null } | null;
+  leads: { town: TownId; city: string; friend: number | null } | null;
   /** Their country has just fallen, and the match waits while they choose a town. */
   choosing: boolean;
   events: GameEvent[];
@@ -1020,6 +1021,8 @@ export interface View {
     feats: ViewFeats;
     /** Null while they have a country or a town, and when there is no town left. */
     lead: ViewLead | null;
+    /** Whether they lead a town and still hold it, so that it can stand by someone. */
+    holdsTown: boolean;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];

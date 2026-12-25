@@ -8,7 +8,7 @@ import { bordersOpen } from './diplomacy.ts';
 import { atWar, scaled } from './rules.ts';
 import { isCollected, treasuresIn } from './society.ts';
 import type { GameState } from './types.ts';
-import { inRace } from './world/owners.ts';
+import { inRace, ledFriends } from './world/owners.ts';
 
 // ---- Science: the way to Mars ----
 
@@ -94,13 +94,15 @@ export const nextCouncil = (state: Pick<GameState, 'wins' | 'turn' | 'turnLimit'
 
 const COUNTRY_VOTES = 2;
 const TOWN_VOTES = 2;
-/** Every country has two votes, and two more for each town it is allied with. */
-export const votesOf = (state: Pick<GameState, 'players' | 'towns'>, seat: number): number =>
+type Votes = Pick<GameState, 'players' | 'towns' | 'cities' | 'wars'>;
+/** Every country has two votes, and two more for each town that is allied to it or stands by it. */
+export const votesOf = (state: Votes, seat: number): number =>
   state.players[seat]!.alive
-    ? COUNTRY_VOTES + TOWN_VOTES * state.towns.filter((t) => t.ally === seat).length
+    ? COUNTRY_VOTES +
+      TOWN_VOTES * (state.towns.filter((t) => t.ally === seat).length + ledFriends(state, seat).length)
     : 0;
 /** Votes it takes to be elected: more than 60 in 100 of all there are, used or not. */
-export const votesNeeded = (state: Pick<GameState, 'players' | 'towns'>): number =>
+export const votesNeeded = (state: Votes): number =>
   Math.floor(state.players.reduce((sum, p) => sum + votesOf(state, p.seat), 0) * 0.6) + 1;
 
 export interface Council {

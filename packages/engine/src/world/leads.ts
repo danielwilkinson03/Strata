@@ -11,9 +11,10 @@ import { techDef } from '../content/techs.ts';
 import { UNITS } from '../content/units.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, canMake, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
+import { goToWar, meet } from '../turn/diplomacy.ts';
 import { roomFor } from '../turn/hire.ts';
 import type { Action, ActionError, GameState, Player, Town, ViewLead } from '../types.ts';
-import { calendarEra, techsOf } from './owners.ts';
+import { calendarEra, ledTown, techsOf } from './owners.ts';
 import { addUnit, landSoldiers } from './raiders.ts';
 
 /** Gold in a town's treasury in the first era, at standard speed. It grows with the eras. */
@@ -49,7 +50,7 @@ export function planFriend(
   p: Player,
   { seat }: Extract<Action, { type: 'befriend' }>,
 ): ActionError | null {
-  if (!p.leads) return 'not-allowed';
+  if (!p.leads || !ledTown(state, p)) return 'not-allowed';
   if (seat !== null) {
     if (seat === p.seat || !p.met.includes(seat) || !state.players[seat]?.alive) return 'not-allowed';
     if (atWar(state, p.seat, seat) || p.plan.declare.includes(seat)) return 'not-allowed';
@@ -96,7 +97,8 @@ export function resolveLeads(state: GameState, rng: Rng): void {
 function settleFriend(state: GameState, p: Player, leads: NonNullable<Player['leads']>): void {
   const before = leads.friend;
   const next = p.plan.friend === undefined ? before : p.plan.friend;
-  const fits = next !== null && state.players[next]!.alive && !atWar(state, p.seat, next);
+  const fits =
+    next !== null && !!ledTown(state, p) && state.players[next]!.alive && !atWar(state, p.seat, next);
   leads.friend = fits ? next : null;
   if (leads.friend === before) return;
   const news = (seat: number, on: boolean) =>
@@ -124,18 +126,19 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
     if (state.wars[key] === undefined) continue;
     delete state.wars[key];
     if (!o.alive) continue;
-    state.wars[warKey(o.seat, seat)] = state.turn;
-    // Only those who have met can make peace.
-    if (!p.met.includes(o.seat)) p.met.push(o.seat);
-    if (!o.met.includes(seat)) o.met.push(seat);
+    goToWar(state, o.seat, seat);
+    tell(state, seat, { type: 'war', seat: o.seat, byMe: true, town: town.id } as never);
+    tell(state, o.seat, { type: 'war', seat, byMe: false, town: town.id } as never);
   }
 
   const learned = new Set([...p.techs, ...techsOf(state, town.owner)]);
   const ally = town.ally !== null && town.ally !== seat && state.players[town.ally]!.alive ? town.ally : null;
+  // Whoever is helped always knows by whom.
+  if (ally !== null) meet(state, seat, ally);
   Object.assign(p, {
     alive: true,
     choosing: false,
-    leads: { town: town.id, friend: ally },
+    leads: { town: town.id, city: city.id, friend: ally },
     techs: [...learned],
     research: null,
     goal: null,
@@ -152,9 +155,10 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
     // Everyone who knows the town also knows who leads it now.
     for (const { known } of state.players) {
       const memory = known[i];
+      // A tile known only from an old chart says nothing about its owner, and must stay that way.
       if (!memory) continue;
-      memory.o = seat;
-      if (memory.city) memory.city.owner = seat;
+      if (memory.o === town.owner) memory.o = seat;
+      if (memory.city?.owner === town.owner) memory.city.owner = seat;
     }
   });
   Object.assign(city, { owner: seat, capital: true });

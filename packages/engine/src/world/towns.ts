@@ -242,7 +242,7 @@ export function townGifts(state: GameState, seat: number): Yields {
     if (!free(state, t) || t.standing[seat]! < FRIEND) continue;
     addYields(out, { [TOWNS[t.id].gives]: (t.ally === seat ? 5 : 2) * growth });
   }
-  for (const id of ledFriends(state, seat)) addYields(out, { [TOWNS[id].gives]: 5 * growth });
+  for (const { town } of ledFriends(state, seat)) addYields(out, { [TOWNS[town].gives]: 5 * growth });
   for (const k of YIELD_KEYS) out[k] = round1(out[k]);
   return out;
 }

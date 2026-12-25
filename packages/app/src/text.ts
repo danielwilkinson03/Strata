@@ -332,6 +332,15 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'found-failed':
       return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
     case 'war':
+      if (e.town) {
+        const { name } = TOWNS[e.town];
+        return {
+          text: e.byMe
+            ? `${name} was at war with ${who(e.seat)}, so now you are.`
+            : `${who(e.seat)} took over ${name}, so your war with the town is now with them.`,
+          tone: 'bad',
+        };
+      }
       return e.byMe
         ? { text: `You are now at war with ${who(e.seat)}.`, tone: 'plain' }
         : { text: `${who(e.seat)} declared war on you. They can attack when this turn ends.`, tone: 'bad' };

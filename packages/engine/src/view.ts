@@ -55,7 +55,7 @@ import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } 
 import { seesUnit, visibleTo } from './vision.ts';
 import { campsFor } from './world/bargains.ts';
 import { leadFor } from './world/leads.ts';
-import { inRace } from './world/owners.ts';
+import { inRace, ledTown } from './world/owners.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
 import { inTruce } from './world/truces.ts';
@@ -423,6 +423,7 @@ export function viewFor(state: GameState, seat: number): View {
       },
       feats: featsFor(state, seat),
       lead: leadFor(state, seat),
+      holdsTown: ledTown(state, state.players[seat]!) !== null,
       making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),

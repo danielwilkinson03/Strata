@@ -9,7 +9,7 @@ import { ERAS } from '../content/eras.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
 import { TOWNS, type TownId } from '../content/towns.ts';
 import { atWar } from '../rules.ts';
-import type { GameState, Town, View } from '../types.ts';
+import type { GameState, Player, Town, View } from '../types.ts';
 
 /** All raiders fight as one. They are at war with every country, always, and leave towns alone. */
 export const RAIDERS = 100;
@@ -22,11 +22,20 @@ export const isTown = (owner: number): boolean => owner >= FIRST_TOWN;
 export const townOf = (state: Pick<GameState, 'towns'>, owner: number): Town | undefined =>
   state.towns.find((t) => t.owner === owner);
 
+/** The town a player leads, for as long as they hold it. They may have lost it and live on in other cities. */
+export const ledTown = (state: Pick<GameState, 'cities'>, p: Pick<Player, 'seat' | 'leads'>): Led | null =>
+  p.leads && state.cities[p.leads.city]?.owner === p.seat ? p.leads : null;
+type Led = NonNullable<Player['leads']>;
+
 /** Towns led by a player that stand by this country. */
-export const ledFriends = (state: Pick<GameState, 'players' | 'wars'>, seat: number): TownId[] =>
-  state.players.flatMap((p) =>
-    p.alive && p.leads?.friend === seat && !atWar(state, p.seat, seat) ? [p.leads.town] : [],
-  );
+export const ledFriends = (
+  state: Pick<GameState, 'players' | 'cities' | 'wars'>,
+  seat: number,
+): { town: TownId; city: string }[] =>
+  state.players.flatMap((p) => {
+    const led = p.alive ? ledTown(state, p) : null;
+    return led?.friend === seat && !atWar(state, p.seat, seat) ? [led] : [];
+  });
 
 /** What a country gets from the towns allied to it, whether they rule themselves or a player leads them. */
 export const allyEffects = (
@@ -35,7 +44,7 @@ export const allyEffects = (
 ): Effects[] =>
   [
     ...state.towns.filter((t) => t.ally === seat && state.cities[t.city]?.owner === t.owner).map((t) => t.id),
-    ...ledFriends(state, seat),
+    ...ledFriends(state, seat).map((f) => f.town),
   ].map((id) => TOWNS[id].ally.effects);
 
 /** Cities with which someone who leads a town is a country again. */

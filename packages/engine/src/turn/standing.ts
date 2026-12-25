@@ -174,5 +174,9 @@ export function resolveStanding(state: GameState): void {
   state.vows = state.vows.filter((v) => v.until > turn);
   state.embargoes = state.embargoes.filter((e) => alive(e.by) && alive(e.on));
   state.statements = state.statements.filter((w) => w.until > turn && alive(w.by) && alive(w.on));
-  state.deeds = state.deeds.filter((d) => alive(d.by) && turn + 1 - d.turn < deedTurns(d.what, state.speed));
+  // A real player may come back after a defeat, and is then still known for what they did.
+  const remembered = (seat: number) => alive(seat) || players[seat]!.kind === 'human';
+  state.deeds = state.deeds.filter(
+    (d) => remembered(d.by) && turn + 1 - d.turn < deedTurns(d.what, state.speed),
+  );
 }
