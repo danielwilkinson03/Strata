@@ -323,8 +323,7 @@ describe('spies', () => {
       } else if (mine.type === 'spy-failed' && mine.caught) {
         seen.add('caught');
         expect(theirs!.seat).toBe(0);
-        expect(s.players[0]!.spies).toEqual([]);
-        expect(s.players[0]!.recruits).toHaveLength(1);
+        expect(s.players[0]!.spies).toMatchObject([{ city: null, held: { city: 'b', by: 1 } }]);
       } else {
         seen.add('failed');
         expect(theirs).toBeUndefined();
