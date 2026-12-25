@@ -8,6 +8,7 @@ import { resolveBargains } from '../world/bargains.ts';
 import { buryLate, resolveDigs } from '../world/digs.ts';
 import { findWonders } from '../world/discovery.ts';
 import { resolveFinds } from '../world/finds.ts';
+import { resolveLeads, takesTurn } from '../world/leads.ts';
 import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
@@ -20,7 +21,9 @@ import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
+import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
+import { disbandLost } from './generals.ts';
 import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
@@ -102,12 +105,14 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolveTrenches(state, moved);
   resolvePromotions(state);
+  disbandLost(state);
 
   resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);
+  resolveLeads(state, rng);
   resolveDiplomacy(state);
   withdrawPins(state);
   endClosedRoutes(state);
@@ -118,6 +123,11 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveRenown(
     state,
     harvest.map((h) => h.culture),
+  );
+  resolveFairs(
+    state,
+    harvest.map((h) => h.given),
+    rng,
   );
   resolveFeats(state, rng);
   resolveAges(state);
@@ -131,7 +141,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   brewDisasters(state, rng);
   state.turn += 1;
   for (const p of state.players) {
-    p.confirmed = !p.alive;
+    p.confirmed = !takesTurn(p);
     p.events = p.events.filter((e) => e.turn >= state.turn - NEWS_TURNS);
   }
   resolveAuto(state);

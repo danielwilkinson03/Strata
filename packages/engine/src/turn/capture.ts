@@ -7,7 +7,8 @@ import type { Rng } from '../rng.ts';
 import { roleTurns } from '../roles.ts';
 import { cityMaxHp, enterCost, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
-import { isSeat } from '../world/owners.ts';
+import { forgetLand, mayChoose } from '../world/leads.ts';
+import { inRace, isSeat } from '../world/owners.ts';
 import { hasAirRoom } from './air.ts';
 import { callFor } from './coalitions.ts';
 import { arrangeTreasures, seizeTreasures } from './society.ts';
@@ -21,7 +22,8 @@ function settleIn(state: GameState, city: City): void {
 /** Hands a fallen city to the unit that is moving in. */
 export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): void {
   const from = city.owner;
-  const wasCapital = !!city.capital;
+  // The seat of someone who only leads a town is no capital to go to war over.
+  const wasCapital = !!city.capital && isSeat(from) && inRace(state, from);
   for (const u of unitsAt(state, city.at)) if (u.owner === from && isMilitary(u)) bury(state, u);
   city.owner = by.owner;
   settleIn(state, city);
@@ -134,6 +136,12 @@ export function checkEliminated(state: GameState): void {
     if (units.some((u) => u.type === 'settler')) continue;
     p.alive = false;
     p.confirmed = true;
+    p.leads = null;
+    // Its spies must not go on telling what they see.
+    p.spies = [];
+    p.recruits = [];
+    p.choosing = mayChoose(state, p);
+    forgetLand(state, p);
     for (const u of units) bury(state, u);
     for (const t of state.tiles) if (t.o === p.seat) delete t.o;
     for (const other of state.players) tell(state, other.seat, { type: 'eliminated', seat: p.seat } as never);

@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 28;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -271,8 +271,30 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, plots: {} }]),
     ),
   }),
-  // Small towns and governors. Every settlement so far is a full city, and nobody has a governor yet.
+  // World's Fairs and Olympic Games. Those already over are not made up for.
   24: (old) => ({
+    ...old,
+    fairs: { open: null, held: [] },
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, medals: [] },
+      giving: 0,
+    })),
+  }),
+  // Generals and armies. Nobody has any yet: cities can train a general from now on.
+  25: (old) => old,
+  // Players whose country has fallen can lead a town. Whoever fell before is not waited for, but may choose one.
+  26: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      leads: null,
+      choosing: false,
+      plan: { ...p.plan, lead: null },
+    })),
+  }),
+  // Small towns and governors. Every settlement so far is a full city, and nobody has a governor yet.
+  27: (old) => ({
     ...old,
     cities: Object.fromEntries(
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, small: null }]),

@@ -5,6 +5,7 @@ import {
   flankBonus,
   hireCost,
   hireTurns,
+  isGeneral,
   isWreckable,
   LEVELS,
   levelOf,
@@ -19,7 +20,7 @@ import {
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
-import { percent, plural, range } from '../../text.ts';
+import { percent, plural, range, unitName } from '../../text.ts';
 import { spareGold } from './Camps.tsx';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
@@ -44,11 +45,13 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
   const p = previewFight(view, unit, order.to);
   if (!p) return null;
   const { target } = p;
-  const name = target.unit ? UNITS[target.unit.type].name : target.city!.name;
+  const name = target.unit ? unitName(target.unit) : target.city!.name;
   if (p.captures)
     return (
       <p className="preview" data-tone="good">
-        Captures the {name}, unharmed.
+        {target.unit && isGeneral(target.unit)
+          ? `Drives off ${name}, who flees to a city badly wounded.`
+          : `Captures the ${name}, unharmed.`}
       </p>
     );
   const hp = target.unit?.hp ?? target.city!.hp;
@@ -66,6 +69,8 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
       {p.wins && (target.city ? ' That breaks its defences.' : ' That destroys it.')}
       {p.risky && ' Your unit may be lost.'}
       {p.flank > 0 && ` Flanking: ${percent(flankBonus(p.flank))} strength.`}
+      {p.led.mine && ' A general of yours is near and helps.'}
+      {p.led.theirs && ' Their general is near and helps them.'}
       {p.shelter && ` It is in ${p.shelter === 'fort' ? 'a fort' : 'trenches'}, which helps it hold.`}
     </p>
   );
@@ -100,7 +105,7 @@ function Contract({ view, unit, until, locked, send }: Props & { until: number }
 export function UnitService({ view, unit, locked, send }: Props) {
   const [choosing, setChoosing] = useState(false);
   const def = UNITS[unit.type];
-  if (def.kind !== 'military') return null;
+  if (def.kind !== 'military' && !isGeneral(unit)) return null;
   const skills = perksOf(unit);
   const xp = unit.xp ?? 0;
   const next = LEVELS[levelOf(xp)];
@@ -164,6 +169,12 @@ export function ServiceOrders({
   order,
 }: Omit<Props, 'send'> & { order: (o: Order) => Promise<boolean> }) {
   const def = UNITS[unit.type];
+  if (isGeneral(unit))
+    return (
+      <button type="button" data-hint="fortify" disabled={locked} onClick={() => order({ do: 'fortify' })}>
+        Hold here
+      </button>
+    );
   if (def.kind !== 'military') return null;
   const tile = view.tiles[unit.at]!;
   const offer = upgradeOffer(view, unit);

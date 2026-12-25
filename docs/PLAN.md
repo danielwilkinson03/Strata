@@ -141,6 +141,10 @@ A city can build up to eight districts on tiles around it, each better in the ri
 
 A settlement can be a small town with one job: farming, mining, trade, a fort, a college or a holy place. It needs no care, counts as half a city for unhappiness, and can become a full city for gold. A country can also appoint up to five of seven governors, more with later eras. Each has one speciality, improves with time in office, and can be sent to another city. Bots use both. See "Small towns and governors" in `docs/ARCHITECTURE.md`, and look at it with `npm run towns-check`.
 
+## Done: piece 43, generals
+
+Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -167,6 +171,9 @@ Daniel can change any of these.
 | When do rulers change? | Three times: after each quarter of the match, on the same turn for everyone, so luck gives nobody an edge. Successors are real people. |
 | Who comes next? | You choose between two, up to the turn it happens. Whoever you pass over is offered again. Nobody sees your choice, and without one the first of the two follows. |
 | What do rulers bring? | Each country has five, all good at something else, such as science, trade or defence. It helps the whole country while they lead it, and is worth more later in a match. |
+| How are rulers drawn? | The app paints them itself from shapes, so they are sharp at any size and need no download. They loosely follow well-known statues, coins and paintings, and are imagined where there are none. |
+| When does a ruler speak? | When you meet, when a war or peace between you begins, and on the Rivals and trade screens. In writing only, because free voices do not sound good enough. |
+| What does a face give away? | Nothing new. Moods follow what you can already see, such as a war, a treaty or an embargo. |
 | Which rulers are there? | Only people who ruled before 1914, as with the first leaders. Their order in a match is not their real one. |
 | What about matches that already began? | They go on under the leader they had, and join in at the next change. |
 | How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. A proposal lapses after an hour. The night also ends when someone misses 3 turns in a row or comes back without having agreed, or when fewer than two players are left. |
@@ -190,6 +197,12 @@ Daniel can change any of these.
 | Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science and a ban on nuclear weapons. Numbers are in `content/laws.ts`. |
 | How do you bargain for votes? | A vote on a rule, or for a leader, can be promised in a deal. The promise votes for whoever does not vote. Voting the other way breaks it. |
 | When can others join forces? | When someone takes a capital or uses a nuclear weapon. Everyone who has met those involved has 4 turns to sign up at standard speed. With two or more members, all go to war together at no cost in trust. |
+| How much does a general help? | Soldiers of the same country within 2 tiles are 10% stronger in attack and defence. Two generals do not add up. It is a bonus worth having, but numbers, ground and flanking still matter more. |
+| How many generals can a country have? | One at a time, two from the Medieval Era and three from the Industrial Era. |
+| What is an army? | Up to 4 land soldiers who march at the speed of the slowest. The general's order becomes an ordinary order for each of them, which can still be changed one by one, so an army can do nothing that ten taps could not. |
+| Can a general die? | Only in a nuclear blast, or if the country has no city left. Caught alone, a general flees wounded and loses the army, so nobody loses one with many skills to a single mistake. |
+| Who sees a general? | Everyone who can see the tile, with the name and skills. Which soldiers belong to an army stays secret. |
+| How does a general look? | As its time would, by the calendar: on horseback, later as an officer, then in a car. It never shows how far a country has come. |
 | What does a coalition have to do? | Free the capital, or take any one city after a nuclear attack, within 30 turns at standard speed. Each member then gets gold and 15 trust. A freed capital goes back to its country. |
 | Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
 | Who hears of what a country did? | Everyone who has met both sides, once the turn has ended. This includes spies who were caught and deals that were not kept. |
@@ -224,14 +237,22 @@ Daniel can change any of these.
 | What is the way back? | In a dark age every great deed brings 1 fame more, and less is expected of you. Going straight to a golden age makes it an age of renewal, with two focuses. |
 | Is it easier for whoever leads? | Large countries need more fame, and after a great era people expect more. It is settled as an era begins, so you can plan for it. |
 | Who sees which age you are in? | Everyone who has met you. How much fame you have stays yours. |
+| When are the World’s Fairs and Olympic Games? | Five times, at 13, 45, 56, 67 and 77% of the match, for about 6% of it each. The dates are the same for everyone and known from the start. |
+| What do they cost? | 10, 25 or 50% of all production, or nothing. It can be changed on any turn. |
+| How are medals won at them? | Silver and bronze go by the size of the country, so everyone can win one. Gold goes to whoever gave the most. Things such as luxuries or treaties make work count for up to half as much again. |
+| What are those medals worth? | 14, 8 or 4 points for good. For a tenth of the match, Games bring happiness and growth, and fairs bring science and culture. Gold also gives a vote in the World Council. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
 | What does the film of a match show? | A flat map of the whole world from the first turn to the last, with stops at about 20 great moments, some of every country, and the scores. It takes up to a minute. Nobody can see it before the match is over. |
-| What are medals for? | Fun. There are 18, for unusual feats, and they add nothing to a score. If more than two countries did equally well, nobody gets that medal. |
+| What are the medals at the end of a match for? | Fun. There are 18, for unusual feats, and they add nothing to a score. If more than two countries did equally well, nobody gets that medal. |
 | Which matches count in the hall of fame? | Those with at least two real players. A match alone against bots is listed only. Someone who had left when a match ended gets no win, medal or record from it. |
 | Who sees the hall of fame? | Everyone on the friends list. It shows names, countries, scores and medals of all finished online matches. |
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
 | When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
 | What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
+| What can a player do whose country has fallen? | Take over an independent town they know, and play on by the usual rules. Everyone waits for that choice once, for one turn. Whoever only watches can still choose later. Bots that have fallen stay out, so that towns are left for real players. |
+| What does a town start with? | Its land and soldiers, one more soldier, a Worker, buildings of past eras and a little gold. Its leader keeps what they know and also learns what the town knows. Old wars and treaties end, but reputation stays. |
+| Can a town win? | No, and it cannot make Settlers. With 3 cities, by war or in a peace deal, it counts as a country again and both limits are gone. So a defeat is never quite the end, but nobody gains by losing. |
+| How does a town help someone? | It stands by one country, which gets all that the town’s ally got before. It can also trade, fight, spy and vote like any country. |
 | Which districts are there? | Eight: Campus, Port, Sacred Precinct, Garrison, Market Quarter, Industrial Quarter, Arts Quarter and Gardens. A city has one of each at most. |
 | How many districts does a city get? | One, and another for every four citizens. A city that shrinks keeps what it has. |
 | What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
@@ -279,15 +300,15 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
-| 38 | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | new `portraits`, `Talk`, `Rivals` | 20, 27 |
+| 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
 | 41 ✓ | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
-| 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
+| 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
-| 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |
+| 46 ✓ | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/leads.ts`, `Lead` | 21, 32 |
 | 47 ✓ | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
 
 ### Wave 7
@@ -295,7 +316,7 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 48 | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | new `turn/crises.ts` | 34, 39, 40 |
-| 49 | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
+| 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
 | 50 | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | `cities.ts`, `content/renown.ts`, `turn/society.ts` | 39, 41 |
 | 51 | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
 

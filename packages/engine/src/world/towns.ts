@@ -18,7 +18,7 @@ import type { Agreed } from '../turn/deals.ts';
 import { freeGold } from '../turn/service.ts';
 import type { Action, ActionError, City, GameState, Town, ViewTown } from '../types.ts';
 import { askFor, CAMP_NEAR, campCleared, gratefulUntil, nextAsk, raise, resolveAsk } from './asks.ts';
-import { calendarEra, FIRST_TOWN, techsOf, townOf } from './owners.ts';
+import { calendarEra, FIRST_TOWN, ledFriends, techsOf, townOf } from './owners.ts';
 import { addUnit, landSoldiers } from './raiders.ts';
 
 /** Standing at which a town starts to help, and at which it may choose an ally. */
@@ -244,6 +244,7 @@ export function townGifts(state: GameState, seat: number): Yields {
     if (!free(state, t) || t.standing[seat]! < FRIEND) continue;
     addYields(out, { [TOWNS[t.id].gives]: (t.ally === seat ? 5 : 2) * growth });
   }
+  for (const { town } of ledFriends(state, seat)) addYields(out, { [TOWNS[town].gives]: 5 * growth });
   for (const k of YIELD_KEYS) out[k] = round1(out[k]);
   return out;
 }

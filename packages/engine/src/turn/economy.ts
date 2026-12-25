@@ -24,7 +24,9 @@ import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
+import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
+import { isGeneral } from '../generals.ts';
 import { postIn } from '../governors.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
@@ -65,6 +67,7 @@ import { allyEffects, isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
+import { nameGeneral } from './generals.ts';
 import { heldByEnemy } from './siege.ts';
 import { type Harvest, noHarvest } from './society.ts';
 import { resolveProjects } from './victory.ts';
@@ -83,6 +86,8 @@ export interface CityReport {
   percent: Yields;
   /** Food gained or lost each turn, after everyone has eaten. */
   surplus: number;
+  /** Production that goes to a World's Fair or Olympic Games. It is already taken off `yields`. */
+  given: number;
   jobs: Jobs;
   idle: number;
   happiness: Happiness;
@@ -193,6 +198,8 @@ export function cityReport(
       }
     : null;
   if (sends) for (const k of ['food', 'production'] as const) total[k] = round1(total[k] - sends[k]);
+  const given = round1((total.production * givenShare(state, city.owner)) / 100);
+  total.production = round1(total.production - given);
   const spare = total.food - city.size * 2;
   const surplus = round1(
     spare > 0 ? spare * mood.growth * (1 + (empire.growth + (post.growth ?? 0)) / 100) : spare,
@@ -201,6 +208,7 @@ export function cityReport(
     yields: total,
     percent,
     surplus,
+    given,
     jobs,
     idle,
     happiness,
@@ -279,19 +287,20 @@ export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<
   // Independent towns look after themselves: see world/towns.ts.
   const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
   const all = countries.map((city) => {
-    const { yields: y, surplus, jobs, faith } = cityReport(state, city, empires[city.owner]);
-    return { city, y, surplus, jobs, faith };
+    const { yields: y, surplus, given, jobs, faith } = cityReport(state, city, empires[city.owner]);
+    return { city, y, surplus, given, jobs, faith };
   });
   const wonders: { city: City; wonder: WonderId }[] = [];
   const projects: { city: City; project: ProjectId }[] = [];
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   const harvest = state.players.map(noHarvest);
-  for (const { city, y, surplus, jobs, faith } of all) {
+  for (const { city, y, surplus, given, jobs, faith } of all) {
     const t = totals[city.owner]!;
     const h = harvest[city.owner]!;
     const { society } = empires[city.owner]!;
     h.culture += y.culture;
     h.faith += faith;
+    h.given += given;
     const points = pointsFrom(city, jobs, society.people);
     for (const k of PERSON_KIND_IDS) h.points[k] += points[k];
     t.gold += y.gold;
@@ -387,6 +396,7 @@ function build(
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
     const made = makeUnit(rng, unit, city.owner, at, trainingOf(state, city, unit, society.training));
+    if (isGeneral(made)) made.who = nameGeneral(state, city.owner, rng);
     state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else if (district) {

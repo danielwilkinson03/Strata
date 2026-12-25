@@ -1,12 +1,17 @@
 import {
+  armyOf,
   autoTask,
   bestRoad,
   CIVS,
+  canServe,
   DISASTERS,
   digsTrenches,
+  distance,
+  GATHER_REACH,
   heirNeeded,
   heldTiles,
   hostile,
+  isGeneral,
   isIdleCity,
   isWalled,
   knowsPact,
@@ -222,6 +227,30 @@ export const TIPS: readonly Tip[] = [
     done: (m) => mine(m).some((u) => !!u.dug),
   },
   {
+    id: 'general',
+    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one tap on the map moves everyone together.',
+    hint: 'army',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !armyOf(view.units, unit).length &&
+      view.units.some(
+        (u) => u.owner === view.seat && canServe(u) && distance(view.grid, u.at, unit.at) <= GATHER_REACH,
+      ),
+    done: (m) => mine(m).some((u) => !!u.army),
+  },
+  {
+    id: 'guard-general',
+    text: 'Your general stands alone. Keep a soldier on the same tile, because anyone who catches a general without a guard drives them off.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !unit.order &&
+      view.players.some((p) => p.atWar) &&
+      !view.cities.some((c) => c.at === unit.at) &&
+      !view.units.some((u) => u.owner === view.seat && u.at === unit.at && canServe(u)),
+  },
+  {
     id: 'fort',
     text: 'Your Workers can build forts. Put one in a pass or on a border and keep a soldier in it, and it is very hard to get past.',
     hint: 'fort',
@@ -419,6 +448,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.society.age.focus.length > 0,
   },
   {
+    id: 'fair',
+    text: 'Every country can take part in this event. Open More, then Fairs and Games, and choose how much of your production to give. Even a small country can win a medal.',
+    hint: 'more',
+    when: (m) => !!m.view.fairs.now && cities(m).length > 0,
+    done: (m) => !!m.view.fairs.now?.share,
+  },
+  {
     id: 'head-start',
     text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
     hint: 'research',
@@ -433,6 +469,16 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
   },
   {
+    id: 'town-friend',
+    text: 'Your town can stand by one country, which then gets what its allies used to get. Open Rivals, then Your town, to choose.',
+    hint: 'rivals',
+    when: (m) => {
+      const me = m.view.players[m.view.seat]!;
+      return m.view.you.holdsTown && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
+    },
+    done: (m) => m.view.players[m.view.seat]!.friend !== undefined || m.view.you.plan.friend != null,
+  },
+  {
     id: 'hurt',
     text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
     when: (m) => !!m.unit && m.unit.hp < 60,
@@ -440,7 +486,11 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'expand',
     text: 'One city is a start. Make a Settler to found another, before someone else takes the land.',
-    when: (m) => cities(m).length === 1 && cities(m)[0]!.size > 1 && m.view.turn > 8,
+    when: (m) =>
+      cities(m).length === 1 &&
+      cities(m)[0]!.size > 1 &&
+      m.view.turn > 8 &&
+      !m.view.players[m.view.seat]!.leads,
     done: (m) => cities(m).length > 1,
   },
   {
@@ -461,4 +511,6 @@ export const saveTips = (read: readonly string[]): void => remember('tips', read
 export const learned = (m: Moment, read: readonly string[]): string[] =>
   TIPS.filter((t) => !read.includes(t.id) && t.done?.(m)).map((t) => t.id);
 export const tipFor = (m: Moment, read: readonly string[]): Tip | undefined =>
-  m.view.you.confirmed || m.view.ending ? undefined : TIPS.find((t) => !read.includes(t.id) && t.when(m));
+  m.view.you.confirmed || m.view.ending || !m.view.players[m.view.seat]!.alive
+    ? undefined
+    : TIPS.find((t) => !read.includes(t.id) && t.when(m));

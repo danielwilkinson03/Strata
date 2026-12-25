@@ -8,6 +8,7 @@ import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
+import { FAIR_PRIZES, FAIRS } from './content/fairs.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
@@ -17,6 +18,7 @@ import { ABILITIES } from './content/strengths.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
+import type { FairWin } from './fairs.ts';
 import { nextSuccession, type Reign, reignEffects } from './rulers.ts';
 import type { City, GameState, View } from './types.ts';
 
@@ -60,6 +62,8 @@ export interface Society {
   heir: RulerId | null;
   /** The age the country is in. */
   age: CountryAge;
+  /** Medals won at World's Fairs and Olympic Games, oldest first. */
+  medals: FairWin[];
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -90,6 +94,7 @@ export const newSociety = (): Society => ({
   reigns: [],
   heir: null,
   age: newAge(),
+  medals: [],
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -124,7 +129,10 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 /** What decides how a country is run. */
 export interface Run {
   civ: CivId;
-  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'age'>;
+  society: Pick<
+    Society,
+    'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'medals' | 'reigns' | 'age'
+  >;
 }
 
 /** Everything at work in a country on this turn. */
@@ -142,6 +150,7 @@ export function effectsOf(
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
     ...s.reigns.slice(-1).map(reignEffects),
     ...ageEffects(s.age),
+    ...s.medals.filter((x) => turn <= x.until).map((x) => FAIR_PRIZES[FAIRS[x.fair].kind][x.medal]),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);

@@ -13,6 +13,7 @@ import {
   serialize,
   type Tile,
   type Town,
+  takesTurn,
   type Unit,
   type UnitTypeId,
 } from '../src/index.ts';
@@ -97,7 +98,8 @@ export function runAll(state: GameState, rng = seededRng(5)): void {
 /** Confirms every human and lets the turn finish. */
 export function endTurn(state: GameState, rng = seededRng(5)): void {
   const turn = state.turn;
-  for (const p of state.players) if (p.kind === 'human' && p.alive) act(state, p.seat, { type: 'confirm' });
+  for (const p of state.players)
+    if (p.kind === 'human' && takesTurn(p)) act(state, p.seat, { type: 'confirm' });
   for (let step = nextStep(state); step && state.turn === turn; step = nextStep(state))
     runStep(state, step, rng);
 }

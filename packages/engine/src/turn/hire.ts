@@ -122,7 +122,8 @@ export function resolveHired(state: GameState, rng: Rng): void {
     }
 }
 
-function roomFor(state: GameState, seat: number, city: number, type: UnitTypeId): number | undefined {
+/** A place in or beside a city where a new unit of this kind can stand. */
+export function roomFor(state: GameState, seat: number, city: number, type: UnitTypeId): number | undefined {
   return [city, ...neighbours(state.grid, city)].find((i) => {
     const t = state.tiles[i]!;
     const { water, impassable } = terrainDef(t.t);

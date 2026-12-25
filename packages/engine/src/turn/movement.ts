@@ -25,6 +25,7 @@ import { bestRoad, MOVE_PARTS } from '../content/roads.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { bordersOpen } from '../diplomacy.ts';
+import { isGeneral, marchSpeeds } from '../generals.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { canPave } from '../roads.ts';
 import {
@@ -48,8 +49,13 @@ import { sackCity, spared } from '../world/raiders.ts';
 import { crossing } from '../world/rivers.ts';
 import { inTruce, isPaidCamp, mayFight } from '../world/truces.ts';
 import { captureCity } from './capture.ts';
+import { rout } from './generals.ts';
+
+/** How often a soldier of an army lets others pass in one turn. */
+const MOST_WAITS = 6;
 
 interface Mover {
+  waits?: number;
   unit: Unit;
   /** Who gave the order. A unit captured on the way stops at once. */
   owner: number;
@@ -159,7 +165,7 @@ export function planPath(
 }
 
 /** Whether a unit may stand on land that belongs to `owner`. */
-function borderOpen(state: GameState, u: Unit, owner: number): boolean {
+export function borderOpen(state: GameState, u: Unit, owner: number): boolean {
   if (owner === u.owner || atWar(state, owner, u.owner) || UNITS[u.type].crossesBorders) return true;
   if (bordersOpen(state, owner, u.owner)) return true;
   return state.tiles[u.at]!.o === owner;
@@ -170,6 +176,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
   const sight = new Map<number, Uint8Array>();
   let movers: Mover[] = [];
   const started = new Map<Unit, number>();
+  const marching = marchSpeeds(state);
 
   /** Sets when the next step finishes, or drops the mover if it cannot take one this turn. */
   const schedule = (m: Mover, first = false): boolean => {
@@ -194,7 +201,7 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) return false;
     // Nobody walks past enemy soldiers, but anyone may stop to attack them.
     if (!first && isHeld(state, m.unit) && !targetAt(state, owner, next)) return false;
-    const moves = movesOf(m.unit) * MOVE_PARTS;
+    const moves = marching.get(m.unit.id) ?? movesOf(m.unit) * MOVE_PARTS;
     if (!first && m.spent + cost > moves) return false;
     m.spent += cost;
     m.due = Math.min(1000, Math.round((m.spent / moves) * 1000));
@@ -236,20 +243,49 @@ export function resolveMovement(state: GameState, rng: Rng): void {
     const due = Math.min(...movers.map((m) => m.due));
     const batch = movers.filter((m) => m.due === due);
     const moved = settle(state, batch, rng, cities);
-    movers = movers.filter((m) => isActive(state, m) && (m.due !== due || (moved.has(m) && schedule(m))));
+    const next = Math.min(...movers.filter((m) => m.due > due).map((m) => m.due));
+    movers = movers.filter((m) => {
+      if (!isActive(state, m)) return false;
+      if (m.due !== due) return true;
+      if (moved.has(m)) {
+        const goes = schedule(m);
+        m.due = Math.max(m.due, due + 1);
+        return goes;
+      }
+      // Soldiers of one army let each other pass, instead of ending their march in the first crowd.
+      // Only a few times each, because two who wait for each other would do so forever.
+      if (!marching.has(m.unit.id) || !m.unit.order || next === Infinity || !crowded(state, m)) return false;
+      m.waits = (m.waits ?? 0) + 1;
+      if (m.waits > MOST_WAITS) return false;
+      m.due = next + 1;
+      return true;
+    });
   }
 
   // A unit that got nowhere asks for new orders, instead of waiting behind the same obstacle forever.
   for (const [u, at] of started)
     if (state.units[u.id] && (u.order?.do === 'move' || u.order?.do === 'road') && u.at === at) {
+      // A soldier who found no room follows the rest of the army next turn.
+      const g = u.order.do === 'move' && u.order.march && u.army && state.units[u.army];
+      if (g && started.has(g) && started.get(g) !== g.at) continue;
       u.order = null;
       // One that works alone finds another way by itself.
-      if (!u.auto) tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
+      if (!u.auto && !marching.has(u.id))
+        tell(state, u.owner, { type: 'blocked', unit: u.type, at } as never);
     }
 }
 
 const isActive = (state: GameState, m: Mover): boolean =>
-  !!state.units[m.unit.id] && m.unit.owner === m.owner;
+  !!state.units[m.unit.id] &&
+  m.unit.owner === m.owner &&
+  // One who was driven off on the way is no longer where the path goes on.
+  !(isGeneral(m.unit) && !m.unit.order);
+
+/** Whether only friends stand in the way. */
+const crowded = (state: GameState, m: Mover): boolean => {
+  const there = unitsAt(state, m.path[0]!);
+  return there.every((o) => o.owner === m.unit.owner) && there.some((o) => slotOf(o) === slotOf(m.unit));
+};
 
 /** Settles all steps that finish at the same moment. Returns the movers that took their step. */
 function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, City>): Set<Mover> {
@@ -269,7 +305,8 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     waiting.delete(m);
     moved.add(m);
     for (const other of unitsAt(state, u.at))
-      if (other.owner !== u.owner && !isMilitary(other)) {
+      if (other.owner !== u.owner && isGeneral(other)) rout(state, other, u.owner);
+      else if (other.owner !== u.owner && !isMilitary(other)) {
         const from = other.owner;
         other.owner = u.owner;
         other.order = null;
@@ -330,7 +367,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
         if (!live(m)) waiting.delete(m);
         else if (m.unit.owner !== winner) stop(m, false);
       }
-      for (const slot of ['land', 'sea', 'civilian'] as const) {
+      for (const slot of ['land', 'sea', 'general', 'civilian'] as const) {
         const mine = open
           .filter((m) => m.unit.owner === winner && live(m) && slotOf(m.unit) === slot)
           .sort((a, b) => b.unit.hp - a.unit.hp);

@@ -9,6 +9,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ARMY_ROOM,
   ASK_THANKS,
   BELIEFS,
   BUILDING_IDS,
@@ -23,6 +24,7 @@ import {
   CIVS,
   type CivId,
   COLLECTION,
+  COUNTRY_AGAIN,
   coalitionTurns,
   DARK_FAME,
   DEEDS,
@@ -36,20 +38,31 @@ import {
   deedTurns,
   districtDef,
   ERAS,
+  FAIR_IDS,
+  FAIR_MEDALS,
+  FAIR_PRIZES,
+  FAIR_SCORE,
+  FAIRS,
   FEATURES,
   FIERY_WONDERS,
+  FIT_TO_LEAD,
   FLANK,
   FOCUSES,
   FORTIFIED,
   FRIEND,
+  fairTurns,
   featureDef,
   flightTurns,
   foundersOf,
+  GATHER_REACH,
+  GENERAL_IDS,
+  GENERALS,
   GOVERNMENTS,
   GOVERNOR_IDS,
   GUARD_ODDS,
   governorDef,
   HEAD_START,
+  HELP_STEP,
   HILL_YIELDS,
   HOST_CULTURE,
   HOST_GOLD,
@@ -58,12 +71,15 @@ import {
   IN_FORT,
   IN_TRENCH,
   isBuildingOf,
+  isGeneral,
   isSeat,
   isTown,
   isUnitOf,
   itemCost,
   joinTurns,
   LAWS,
+  LEAD_REACH,
+  LEADERSHIP,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
@@ -74,6 +90,7 @@ import {
   MOST_CEDED,
   MOST_FLANKS,
   MOST_GOOD,
+  MOST_HELP,
   MOST_HIRED,
   MOST_LAND,
   MOST_PINS,
@@ -88,6 +105,8 @@ import {
   PACTS,
   type PactDef,
   PEOPLE,
+  PERK_IDS,
+  PERKS,
   PERSON_KINDS,
   PILGRIM_SHARE,
   POLICIES,
@@ -95,6 +114,7 @@ import {
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
+  partyTurns,
   plainBuilding,
   RANK_TURNS,
   REIGNS,
@@ -190,6 +210,7 @@ export const SECTIONS = [
   ['guide', 'How to play', 'book'],
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
+  ['general', 'Famous generals', 'shield'],
   ['building', 'Buildings', 'city'],
   ['district', 'Districts', 'land'],
   ['role', 'Small towns', 'city'],
@@ -211,6 +232,7 @@ export const SECTIONS = [
   ['promise', 'Promises', 'done'],
   ['law', 'Council rules', 'book'],
   ['call', 'Joining forces', 'shield'],
+  ['fair', 'Fairs and Games', 'wonder'],
   ['mission', 'Spy missions', 'sight'],
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
@@ -252,6 +274,7 @@ const sources = (def: object): readonly string[] =>
 const ROLE_NAMES = {
   city: 'cities',
   civilian: 'civilians',
+  general: 'generals',
   recon: 'scouts',
   melee: 'foot soldiers',
   spear: 'spears and pikes',
@@ -461,6 +484,22 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'generals',
+    'Generals and armies',
+    [
+      `With ${techDef('bronze-working').name}, your cities can train a General. Each one is a real person from your country's history. You can have one at a time, two from the ${ERAS[2]!.name} and three from the ${ERAS[4]!.name}.`,
+      `Help in battle: your soldiers on land within ${LEAD_REACH} tiles of a general fight ${LEADERSHIP}% stronger, in attack and defence. Two generals do not add up: the better one counts. The attack preview says when a general helps, on either side.`,
+      `An army: select a general and tap Form an army to gather up to ${ARMY_ROOM} soldiers from ${GATHER_REACH} tiles around. From then on one tap sends everyone. They march at the speed of the slowest and keep around their general, with shooters behind. Tap an enemy to attack together: archers and guns shoot, and the others strike. You can still give any soldier an order of its own.`,
+      `Skills: a general learns from the fights of soldiers nearby, and chooses a skill at each new level. ${PERK_IDS.filter(
+        (p) => (PERKS[p].roles as readonly string[]).includes('general'),
+      )
+        .map((p) => PERKS[p].name)
+        .join(', ')} are all there is to learn.`,
+      `Danger: a general has no weapons. If an enemy walks in or shoots while no soldier stands guard on the same tile, the general flees to your nearest city, badly wounded, and the army has no leader. Below ${FIT_TO_LEAD} health a general helps nobody, so rest first. With no city left to flee to, the general is lost.`,
+      "Everyone who sees a general can see who it is and what they have learned. Which soldiers belong to an army is their player's secret.",
+    ],
+  ],
+  [
     'alone',
     'Units that work alone',
     [
@@ -515,6 +554,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `A dark age is also a chance. You choose how your people get through it, every great deed brings ${DARK_FAME} more fame, and it takes less to rise again. If you go straight from a dark age to a golden one, it is an age of renewal, with two focuses instead of one.`,
       'How much fame it takes is settled as an era begins. A large country needs more than a small one, and after a great era your people expect more. The focus of your last golden age cannot be chosen again for the next.',
       'Everyone who has met a country knows whether it is in a golden or a dark age. How much fame it has stays its own secret.',
+    ],
+  ],
+  [
+    'fairs',
+    'World’s Fairs and Olympic Games',
+    [
+      `${FAIR_IDS.length} times in a match, all countries prepare a great event together. Open More, then Fairs and Games, and choose how much of your production to give. You can change it on any turn.`,
+      'The dates are the same for everyone and known from the start, and the menu always shows what comes next.',
+      `You win bronze or silver by giving enough for the size of your country, so a small one can do as well as a large one. A quarter of your production from beginning to end is usually enough for silver. Gold goes to whoever gave the most work, among those with enough for silver.`,
+      `Each event has something that makes your work count for more, by up to ${MOST_HELP}%: friends abroad, luxuries, treaties or places for sport.`,
+      `Games make your people happier and your cities grow faster. Fairs bring science and culture. This lasts for ${partyTurns('standard')} turns at standard speed. Medals also add points for good: ${FAIR_MEDALS.map((m) => `${FAIR_SCORE[m]} for ${m}`).join(', ')}. Each gold medal gives you one more vote in the World Council.`,
+      'After every turn you see how much work the countries you have met have given. What anyone gives this turn stays secret until it ends.',
     ],
   ],
   [
@@ -703,6 +754,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'fallen',
+    'After a defeat',
+    [
+      'A country without a city or a settler has fallen, but its player can stay in the match by taking over an independent town. Everyone else waits for that choice once, for one turn. Whoever only watches can still choose a town later, as long as one is left.',
+      'You take over with the town’s land and soldiers, a Worker and some gold. You keep what your people know, and learn what the town knows. Your old wars and treaties are over, but countries remember what you did. If the town was at war with a country, that war is now yours.',
+      'A town led by a player follows the same rules as a country, with two exceptions. It cannot make Settlers, and it cannot win.',
+      `With ${COUNTRY_AGAIN} cities, taken in war or won in a peace deal, a town counts as a country again and both limits are gone.`,
+      'A town can stand by one country, which gets everything the town’s ally used to get, for as long as you hold the town. Open Rivals, then Your town, to choose, and change your mind on any turn. Between countries at war it stops.',
+      'Bots that have fallen do not come back. If two players want the same town, chance decides.',
+    ],
+  ],
+  [
     'rivers',
     'Rivers and natural wonders',
     [
@@ -728,7 +791,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
-      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land and personal goals. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals, and medals from fairs and Games. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -753,7 +816,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'council',
     'Winning by diplomacy',
     [
-      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, and two more for each independent town it is allied with.',
+      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal from a World’s Fair or Olympic Games.',
       'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
       'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
       'You can also promise your vote in a deal, or ask for someone else’s.',
@@ -764,7 +827,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'Rules of the World Council',
     [
       `From the middle of the match, the World Council votes ${COUNT[lawTurns(100).length]} times on rules that count for every country. Each time there are ${COUNT[PROPOSALS]} proposals, picked by chance. You hear what they are well ahead. A rule that is in force can come up again, and then the vote is about ending it.`,
-      'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, and two more for each independent town it is allied with.',
+      'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal.',
       'You can bargain for votes. Under Treaties and trade, offer gold or anything else for a promise to vote yes or no, or sell your own vote. A promise votes for you if you do not vote yourself. Voting the other way breaks it, and costs you trust.',
       'Votes are secret until the turn ends. Afterwards everyone can see them. This happens in every match, also if nobody can win by diplomacy.',
     ],
@@ -797,6 +860,8 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
       'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
       'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+      'A ruler’s face shows how things stand between your two countries: war, a treaty, an offer, an embargo or a broken promise. It only shows what you already know, and never what a bot or a friend is planning.',
+      'The portraits were drawn for this game. They loosely follow statues, coins and paintings where those are well known, and are imagined otherwise. What rulers say was written for this game too, and nobody really said it.',
     ],
   ],
   [
@@ -821,7 +886,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'medals',
     'Medals and the hall of fame',
     [
-      'Medals are given when a match is over, for unusual feats. They are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
+      'These medals are given when a match is over, for unusual feats. Unlike those of the Olympic Games and World’s Fairs, they are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
       `All the medals there are: ${Object.values(MEDALS)
         .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
         .join(', ')}.`,
@@ -964,7 +1029,9 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ? 'Founds new cities'
         : d.can?.includes('improve')
           ? 'Improves the land'
-          : capital(strengthText(id)),
+          : isGeneral({ type: id })
+            ? 'Leads an army and helps it fight'
+            : capital(strengthText(id)),
       body: story(d),
       facts: known([
         ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
@@ -1001,8 +1068,23 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .map(([o]) => `unit:${o}` as const),
         ],
         ['Outdated by', tech(d.obsolete)],
+        ['How it works', isGeneral({ type: id }) ? ['guide:generals'] : []],
+        ['Who they were', isGeneral({ type: id }) ? GENERAL_IDS.map((g) => `general:${g}` as const) : []],
       ]),
       sources: sources(d),
+    });
+
+  for (const [id, d] of listOf(GENERALS))
+    add({
+      id: `general:${id}`,
+      name: d.name,
+      brief: `Led armies of ${CIVS[d.civ].name}`,
+      body: [d.story],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:generals']],
+      ],
+      sources: d.sources,
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
@@ -1414,6 +1496,25 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       links: [['How it works', ['guide:laws']]],
       sources: d.sources,
     });
+  for (const [id, d] of listOf(FAIRS)) {
+    const { since, until } = fairTurns(id, SPEEDS[speed].turns);
+    add({
+      id: `fair:${id}`,
+      name: d.name,
+      brief: d.kind === 'games' ? 'Happier people and faster growth' : 'More science and culture',
+      body: story(d),
+      facts: [
+        ['Held', `Turns ${since} to ${until}`],
+        ['What helps', `${d.help}: +${HELP_STEP}% work, up to ${MOST_HELP}%`],
+        ...FAIR_MEDALS.map(
+          (m) => [capital(m), `${effectText(FAIR_PRIZES[d.kind][m])}, and ${FAIR_SCORE[m]} points`] as const,
+        ),
+        ['Lasts', `${partyTurns(speed)} turns, and the points for good`],
+      ],
+      links: [['How it works', ['guide:fairs']]],
+      sources: d.sources,
+    });
+  }
   for (const [id, d] of listOf(CALLS))
     add({
       id: `call:${id}`,
