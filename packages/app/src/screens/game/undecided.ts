@@ -1,4 +1,4 @@
-import { heirsOf, nextSuccession, RULERS, type View } from '@strata/engine';
+import { heirsOf, isIdleCity, nextSuccession, RULERS, type View } from '@strata/engine';
 import { plural, proposalName } from '../../text.ts';
 import { ageNeeds, callsOpen, heirNeeds, isIdle, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
 
@@ -12,7 +12,7 @@ export function undecided(view: View): string[] {
         : 'You have not chosen a town to lead. The bots will play the match to its end at once.',
     ];
   const units = needsOrders(view).length;
-  const idle = view.cities.filter((c) => c.own && !c.own.making);
+  const idle = view.cities.filter((c) => isIdleCity(view, c));
   const out: string[] = [];
   if (!view.you.research && view.you.choices.length)
     out.push('No research is chosen. Your people will study the cheapest technology.');

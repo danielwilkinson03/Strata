@@ -25,6 +25,7 @@ import {
   type GloryId,
   GOVERNMENTS,
   GUARD_NEAR,
+  governorDef,
   guardTurns,
   IMPROVEMENTS,
   type ImprovementId,
@@ -59,6 +60,7 @@ import {
   type RoadId,
   RULERS,
   resourceDef,
+  roleDef,
   type SpeedId,
   stepAt,
   TECHS,
@@ -643,8 +645,33 @@ function newsOf(e: GameEvent, view: View): News | null {
       };
     case 'unpaid': {
       const who = e.unit ? UNITS[e.unit].name : '';
-      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      const what = {
+        hire: `hire a ${who}`,
+        stay: `keep a hired ${who}`,
+        raiders: 'pay raiders',
+        city: `make ${e.city} a full city`,
+      }[e.what];
       return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
+    }
+    case 'role':
+      return {
+        text: e.role
+          ? `${e.city} is now a small town. Job: ${roleDef(e.role).name.toLowerCase()}.`
+          : e.free
+            ? `${e.city} became a full city at no cost, because your country had no other.`
+            : `${e.city} has grown into a full city, and can make things again.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'governor': {
+      const { name } = governorDef(e.governor);
+      return e.news === 'rank'
+        ? {
+            text: `Your ${name} in ${e.city} has learned a lot, and now does more for the city.`,
+            tone: 'good',
+            at: e.at,
+          }
+        : { text: `Your ${name} has no city any more. Send them to another one.`, tone: 'bad' };
     }
     case 'hire-over':
       return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };

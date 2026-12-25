@@ -27,7 +27,7 @@ import { inRace, isSeat, townOf } from '../world/owners.ts';
 import { cedeCity } from './capture.ts';
 import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
-import { cityReport, goBroke, upkeep, WEALTH_RATE } from './economy.ts';
+import { cityReport, goBroke, sold, upkeep } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
 import { canPromise, makeVow, recordDeed, settleScores, voteTurn } from './standing.ts';
@@ -105,7 +105,7 @@ function earnings(state: GameState, seat: number): number {
   for (const c of Object.values(state.cities)) {
     if (c.owner !== seat) continue;
     const { yields } = cityReport(state, c);
-    sum += yields.gold + (c.making ? 0 : yields.production * WEALTH_RATE);
+    sum += yields.gold + sold(c, yields.production);
   }
   return sum;
 }

@@ -137,6 +137,10 @@ Attacking an enemy with friends on its other sides makes the blow stronger. Sold
 
 A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 41, small towns and governors
+
+A settlement can be a small town with one job: farming, mining, trade, a fort, a college or a holy place. It needs no care, counts as half a city for unhappiness, and can become a full city for gold. A country can also appoint up to five of seven governors, more with later eras. Each has one speciality, improves with time in office, and can be sent to another city. Bots use both. See "Small towns and governors" in `docs/ARCHITECTURE.md`, and look at it with `npm run towns-check`.
+
 ## Done: piece 43, generals
 
 Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
@@ -256,6 +260,11 @@ Daniel can change any of these.
 | What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
 | Do buildings need a district? | No. Buildings stay in the city, and strengthen the district they belong to. So matches that already began lose nothing. |
 | Can a district be lost? | It can be wrecked, and repairs itself in 5 turns at standard speed once no enemy stands on it. A captured city keeps its districts. |
+| Which cities can be small towns? | Any except the capital and cities with a wonder, a district, more than 6 citizens or more than 3 buildings. A new settlement starts as a full city, and its card offers to keep it small. |
+| What does a small town cost? | Nothing, but its new job takes 3 turns to learn at standard speed. Turning it into a full city costs gold, more in later eras, so nobody switches back and forth. |
+| Where does a small town's food go? | Half of what a farming town can spare goes to the nearest full city. A mining town sends all its production. Other towns sell their production for gold. |
+| How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
+| Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -296,7 +305,7 @@ Daniel can change any of these.
 | 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
-| 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
+| 41 ✓ | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |

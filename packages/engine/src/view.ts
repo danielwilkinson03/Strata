@@ -3,12 +3,13 @@
  * empty object: anything not added here on purpose stays secret.
  */
 import { eraEnds, fameIn, focusOptions, lastAge, picksOpen } from './ages.ts';
-import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
+import { buyPrice, chosenJobs, empireOf, makingIn, routeLimit, slotsOf } from './cities.ts';
 import { coalitionsFor } from './coalitions.ts';
 import { AIMS } from './content/aims.ts';
 import { yearOf } from './content/eras.ts';
 import { TASKS } from './content/feats.ts';
 import { PERSON_KIND_IDS } from './content/people.ts';
+import { roleDef } from './content/roles.ts';
 import type { TechId } from './content/techs.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
@@ -16,9 +17,11 @@ import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { givenShare, helpFor, medalMarks, nextFair } from './fairs.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
+import { officesIn } from './governors.ts';
 import { medalsOf } from './medals.ts';
 import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
+import { cityObstacles } from './roles.ts';
 import {
   atWar,
   canMake,
@@ -48,7 +51,7 @@ import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './stan
 import { storyOf } from './story.ts';
 import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
-import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { cityReport, marketFor, pointsFrom, sold, upkeep } from './turn/economy.ts';
 import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
 import { noHarvest } from './turn/society.ts';
 import type {
@@ -324,9 +327,11 @@ export function viewFor(state: GameState, seat: number): View {
       idle,
       happiness,
       faith: prayers,
+      sends,
+      received,
     } = cityReport(state, own, empire);
     const cost = own.making && itemCost(own.making, state.speed);
-    gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
+    gold += yields.gold + sold(own, yields.production);
     science += yields.science;
     production += yields.production + given;
     culture += yields.culture;
@@ -350,6 +355,14 @@ export function viewFor(state: GameState, seat: number): View {
         plots: { ...own.plots },
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         stock: { ...own.stock },
+        small: own.small && {
+          ...own.small,
+          sends,
+          to: (roleDef(own.small.role).sends && marketFor(state, own)?.id) ?? null,
+        },
+        received,
+        obstacles: own.small ? [] : cityObstacles(state, own),
+        helps: makingIn(state, own, empire.society.making),
         buildings: [...own.buildings],
         options: makeable(state, own, supply).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         happiness,
@@ -490,6 +503,8 @@ export function viewFor(state: GameState, seat: number): View {
         };
       }),
       spiesAllowed: spiesAllowed(p.techs),
+      governors: p.governors.map((g) => ({ ...g })),
+      offices: officesIn(eraOf(p.techs)),
       renown: renownOf(state, seat),
       society: {
         ...structuredClone(p.society),
@@ -512,7 +527,6 @@ export function viewFor(state: GameState, seat: number): View {
       lead: leadFor(state, seat),
       holdsTown: ledTown(state, state.players[seat]!) !== null,
       ages: agesFor(state, seat),
-      making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),
     },

@@ -3,6 +3,7 @@ import {
   type DistrictId,
   FAIRS,
   type GameEvent,
+  isIdleCity,
   researchCost,
   TECHS,
   UNITS,
@@ -64,6 +65,7 @@ import {
 } from './game/shared.ts';
 import { Talk } from './game/Talk.tsx';
 import { Pins, TileCard } from './game/TileCard.tsx';
+import { GovernorsSheet, governorNeeds, RoleSheet } from './game/Towns.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
 import { WonderFilm } from './game/WonderFilm.tsx';
@@ -353,7 +355,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const showNews = news.length > 0 && read !== view.turn && !panels.length && !plotting && !view.ending;
 
   const idle = needsOrders(view);
-  const idleCity = view.cities.find((c) => c.own && !c.own.making);
+  const idleCity = view.cities.find((c) => isIdleCity(view, c));
   const others = idle.filter((u) => u.id !== mine?.id);
   /** Offers, votes and idle spies the player has been shown this turn. */
   const [looked, setLooked] = useState<{ turn: number; at: string[] }>({ turn: 0, at: [] });
@@ -378,6 +380,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
   const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
+  const offices = governorNeeds(view) && !(looked.turn === view.turn && looked.at.includes('governors'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
   /** A town is chosen, and that can still be changed. */
   const rethink = !alive && !!you.lead?.open && you.plan.lead !== null;
@@ -427,6 +430,14 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           only({ at: 'country', tab: 'goals' });
         },
       };
+    if (offices)
+      return {
+        text: 'Send a governor',
+        go: () => {
+          seen('governors');
+          only({ at: 'governors' });
+        },
+      };
     if (fair)
       return {
         text: FAIRS[view.fairs.now!.fair].kind === 'games' ? 'Join the Games' : 'Join the fair',
@@ -442,7 +453,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const canEnd = (choosing ? !busy : !locked) && next.text !== 'End turn';
 
   const [tipsRead, setTipsRead] = useState(readTips);
-  const moment = { view, unit: mine, ready: next.text === 'End turn' };
+  const moment = { view, unit: mine, city, ready: next.text === 'End turn' };
   const known = prefs.tips ? learned(moment, tipsRead) : [];
   useEffect(() => {
     if (!known.length) return;
@@ -592,6 +603,21 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         const c = view.cities.find((o) => o.id === panel.city);
         return c?.own ? <HireSheet key={key} {...rest} {...{ view, locked, send }} city={c} /> : null;
       }
+      case 'role': {
+        const c = view.cities.find((o) => o.id === panel.city);
+        return c?.own ? (
+          <RoleSheet key={key} {...rest} {...{ view, locked, send }} city={{ ...c, own: c.own }} />
+        ) : null;
+      }
+      case 'governors':
+        return (
+          <GovernorsSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            city={view.cities.find((c) => c.own && c.id === panel.city)}
+          />
+        );
       case 'news':
         return (
           <NewsSheet
@@ -843,6 +869,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             {...{ view, city, locked, send, explain }}
             onOpen={(tab) => only({ at: 'production', city: city.id, tab })}
             onHire={() => only({ at: 'hire', city: city.id })}
+            onRole={() => only({ at: 'role', city: city.id })}
             onPlot={(district) => plot(city, district, false)}
             onClose={deselect}
           />

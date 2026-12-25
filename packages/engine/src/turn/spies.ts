@@ -14,6 +14,7 @@ import {
   SWAY,
   spiesAllowed,
 } from '../diplomacy.ts';
+import { postIn } from '../governors.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, eraOf, itemCost, researchable, researchCost, scaled } from '../rules.ts';
 import { treasuresIn } from '../society.ts';
@@ -88,7 +89,7 @@ function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
   const { mission } = spy;
   const guarded = !!state.players[city.owner]?.spies.some((o) => o.city === city.id && o.mission === 'guard');
   const place = { mission, city: city.name, at: city.at };
-  if (randomInt(rng, 100) < missionOdds(mission, spy.skill, guarded)) {
+  if (randomInt(rng, 100) < missionOdds(mission, spy.skill, guarded, postIn(state, city).vigilance)) {
     const loot = succeed(state, p, city, mission, rng);
     spy.skill = Math.min(MOST_SKILL, spy.skill + 1);
     tell(state, p.seat, { type: 'spy-done', ...place, ...loot } as never);

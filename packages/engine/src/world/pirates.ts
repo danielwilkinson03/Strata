@@ -91,7 +91,7 @@ export function planPirate(
 ): void {
   const { grid } = state;
   // Walls of every country fire at pirates, also those this ship was not sent against.
-  const guns = Object.values(state.cities).filter((c) => !inTruce(state, u, c.owner) && hasWalls(c));
+  const guns = Object.values(state.cities).filter((c) => !inTruce(state, u, c.owner) && hasWalls(state, c));
   const safe = (i: number) => !guns.some((c) => distance(grid, c.at, i) <= WALL_RANGE);
   const go = (to: number) => {
     if (to === u.at || !planPath(state, u, to, seen)?.length) return false;

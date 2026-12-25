@@ -58,7 +58,9 @@ import {
   GENERAL_IDS,
   GENERALS,
   GOVERNMENTS,
+  GOVERNOR_IDS,
   GUARD_ODDS,
+  governorDef,
   HEAD_START,
   HELP_STEP,
   HILL_YIELDS,
@@ -90,12 +92,14 @@ import {
   MOST_GOOD,
   MOST_HELP,
   MOST_HIRED,
+  MOST_LAND,
   MOST_PINS,
   MOVE_PARTS,
   merchantRate,
   missionTurns,
   NATURAL_WONDERS,
   noticeTurns,
+  OFFICE_ERAS,
   ON_DISPLAY,
   PACT_IDS,
   PACTS,
@@ -112,6 +116,7 @@ import {
   PROPOSALS,
   partyTurns,
   plainBuilding,
+  RANK_TURNS,
   REIGNS,
   RENOWN_BOOSTS,
   RENOWN_TECH,
@@ -120,15 +125,22 @@ import {
   RESOURCES,
   RICHEST_SOIL,
   ROADS,
+  ROLE_IDS,
+  ROLE_LAND,
+  ROLE_TURNS,
   RULERS,
+  rankAt,
   reasonTurns,
   researchCost,
   resourceDef,
+  roleDef,
   rulersOf,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
   SKILL_ODDS,
+  SMALL_BUILDINGS,
+  SMALL_SIZE,
   SPEEDS,
   SPY_TECHS,
   type SpeedId,
@@ -137,9 +149,11 @@ import {
   scaled,
   TECHS,
   TERRAIN,
+  TOWN_RATE,
   TOWN_WAR_TURNS,
   TOWNS,
   TRADE_REACH,
+  TRAVEL_TURNS,
   TREASURES,
   TRENCH_TURNS,
   TURN_LIMIT_MS,
@@ -184,8 +198,10 @@ import {
   ownBuilding,
   ownUnit,
   placeText,
+  postText,
   projectText,
   reignText,
+  roleExtra,
   settleText,
   unitEdge,
   wonderEffects,
@@ -198,6 +214,8 @@ export const SECTIONS = [
   ['general', 'Famous generals', 'shield'],
   ['building', 'Buildings', 'city'],
   ['district', 'Districts', 'land'],
+  ['role', 'Small towns', 'city'],
+  ['governor', 'Governors', 'people'],
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
@@ -331,6 +349,28 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'Each district has buildings that belong to it, and every one of those in the city makes the district better. A campus gains from a library, for instance. The buildings work without the district too.',
       'A district takes up its tile: a farm, mine or forest there is cleared away, and nobody works the land. It needs no citizens of its own.',
       `Enemies, raiders and disasters can wreck a district. It then gives nothing until the city has repaired it, which takes ${plural(DISTRICT_REPAIR, 'turn')} at standard speed once no enemy stands there. An enemy who only stands in one also stops its work, but the walls of a Garrison protect the city until it is wrecked.`,
+    ],
+  ],
+  [
+    'small-towns',
+    'Small towns',
+    [
+      'Not every settlement has to become a great city. A small town lives from one job, such as farming, mining or trade. It needs no care, so a large country stays quick to play.',
+      `Select a settlement and choose a job for it. Your capital cannot become a small town, nor can a city with a world wonder, a district, more than ${SMALL_SIZE} citizens or more than ${SMALL_BUILDINGS} buildings. The change happens when the turn ends, and the job brings something ${plural(ROLE_TURNS, 'turn')} later at standard speed.`,
+      'What a job brings depends on the land that belongs to the town, and grows with each era. Its people also work the land as usual. Farming and mining towns send goods to your nearest full city.',
+      `A small town makes nothing itself. It has no districts, specialists or trade route of its own, and keeps the buildings it has. Production it does not send away is sold for ${TOWN_RATE} gold a point. It gets half as crowded as a city, and counts for half when you rule many cities.`,
+      'You can change its job for free, or make it a full city for gold. That costs more in later eras. If you have no full city left, your capital or your largest small town becomes one at no cost.',
+      'Everyone who can see a small town can tell what it lives from. A captured one keeps its job, once its people have settled in under their new country.',
+    ],
+  ],
+  [
+    'governors',
+    'Governors',
+    [
+      `From the Classical era on you can put governors in charge of your most important cities. You can have one at first, and up to ${OFFICE_ERAS.length} in later eras.`,
+      `Each has one speciality. Send them from Country, under Cities. A governor takes office ${plural(TRAVEL_TURNS, 'turn')} after being sent, at standard speed. A city has one governor at a time, and a small town has none.`,
+      `Every turn in office teaches them something. After ${RANK_TURNS[1]} turns at standard speed they do more for their city, and after ${RANK_TURNS[2]} more still. They keep what they have learned when you send them elsewhere.`,
+      'If a city falls, its governor gets away and waits at home for another post. Nobody else can see where your governors are.',
     ],
   ],
   [
@@ -1118,6 +1158,43 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Buildings that belong to it', d.buildings.map((b) => `building:${b}` as const)],
         ['How it works', ['guide:districts']],
       ]),
+      sources: d.sources,
+    });
+  }
+
+  for (const id of ROLE_IDS) {
+    const d = roleDef(id);
+    add({
+      id: `role:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.story],
+      facts: known([
+        ['Gives', gainsText(d.gains)],
+        ['More in each new era', gainsText(d.perEra)],
+        ...d.land.map(
+          ({ by, gains }) =>
+            [`For each ${ROLE_LAND[by].one}`, `${gainsText(gains)}, up to ${MOST_LAND} times`] as const,
+        ),
+        ['Also', capital(roleExtra(id).join(', '))],
+      ]),
+      links: [['How it works', ['guide:small-towns']]],
+      sources: d.sources,
+    });
+  }
+
+  for (const id of GOVERNOR_IDS) {
+    const d = governorDef(id);
+    add({
+      id: `governor:${id}`,
+      name: d.name,
+      brief: d.blurb,
+      body: [d.story],
+      facts: d.ranks.map((post, rank) => [
+        rank ? `After ${plural(rankAt(rank, speed), 'turn')} in office` : 'At first',
+        postText(post),
+      ]),
+      links: [['How it works', ['guide:governors']]],
       sources: d.sources,
     });
   }

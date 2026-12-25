@@ -14,6 +14,7 @@ import type { DistrictId } from './content/districts.ts';
 import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
 import type { GeneralId } from './content/generals.ts';
 import type { GovernmentId } from './content/governments.ts';
+import type { GovernorId } from './content/governors.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
 import type { MissionId } from './content/missions.ts';
@@ -24,6 +25,7 @@ import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
 import type { RoadGrade, RoadId } from './content/roads.ts';
+import type { RoleId } from './content/roles.ts';
 import type { RulerId } from './content/rulers.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
@@ -37,10 +39,12 @@ import type { WonderId } from './content/wonders.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
+import type { Governor } from './governors.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
 import type { Award } from './medals.ts';
 import type { Pin } from './pins.ts';
+import type { Goods, Obstacle, Small } from './roles.ts';
 import type { Reign } from './rulers.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
@@ -126,6 +130,8 @@ export interface CityGlimpse {
   capital?: true;
   /** Landmarks anyone who sees the city can see. Left out when there are none. */
   wonders?: WonderId[];
+  /** The job of a small town. Left out for a full city. */
+  small?: RoleId;
 }
 
 export type Order =
@@ -214,6 +220,8 @@ export interface City {
   followers: Partial<Record<number, number>>;
   /** Gold already paid to finish the current item when this turn ends. */
   paid?: number;
+  /** Set for a small town, which does one job and makes nothing itself. Null for a full city. */
+  small: Small | null;
   capital?: true;
 }
 
@@ -367,7 +375,18 @@ export type GameEvent = { turn: number } & (
   /** There was no room for them or the city was lost, so the gold came back. */
   | { type: 'hire-failed'; unit: UnitTypeId; city: string; gold: number }
   /** There was too little gold left when the turn ended, so nothing was paid. */
-  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
+  | {
+      type: 'unpaid';
+      what: 'hire' | 'stay' | 'raiders' | 'city';
+      unit?: UnitTypeId;
+      city?: string;
+      gold: number;
+    }
+  /** A settlement took up a job as a small town, or became a full city. `free` if that was not its owner's choice. */
+  | { type: 'role'; city: string; role: RoleId | null; free?: true; at: number }
+  /** A governor has no city any more. */
+  | { type: 'governor'; governor: GovernorId; news: 'home' }
+  | { type: 'governor'; governor: GovernorId; news: 'rank'; rank: number; city: string; at: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId | DistrictId; at: number; sea?: true }
@@ -537,6 +556,10 @@ export interface Plan {
   stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Settlements that become small towns, change their job or become full cities, and what each costs. */
+  roles: Record<string, { to: RoleId | 'city'; gold: number }>;
+  /** Governors to send, and the city each goes to. */
+  governors: Partial<Record<GovernorId, string>>;
   /** Without a country: the town to take over, or any at all for someone who knows none. */
   lead: number | 'any' | null;
   /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
@@ -572,6 +595,7 @@ export interface Player {
   /** Deals other seats offered last turn. They stand until this turn ends. */
   proposals: Record<number, Deal>;
   spies: Spy[];
+  governors: Governor[];
   /** Turns on which someone replaces a spy who was caught. */
   recruits: number[];
   /** Space projects finished, in order. */
@@ -690,6 +714,10 @@ export type Action =
   | { type: 'buy'; city: string; on: boolean }
   | { type: 'specialists'; city: string; jobs: Jobs }
   | { type: 'trade'; city: string; to: string | null }
+  /** Make a small town of a settlement, change its job or make it a full city. Null takes back this turn's choice. */
+  | { type: 'role'; city: string; to: RoleId | 'city' | null }
+  /** Send a governor to a city, or take back this turn's choice. */
+  | { type: 'appoint'; governor: GovernorId; city: string | null }
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'gift'; town: number; gold: number }
@@ -842,6 +870,14 @@ export interface ViewCity extends CityGlimpse {
     /** What the city cannot start yet, but could make once the rest of its list is done. */
     later: { item: Item; cost: number }[];
     stock: Partial<Record<Item, number>>;
+    /** The job of a small town, and what it sends to which city this turn. Null for a full city. */
+    small: (Small & { sends: Goods | null; to: string | null }) | null;
+    /** What comes in from small towns. Already part of its yields. */
+    received: Goods;
+    /** What keeps it from becoming a small town. */
+    obstacles: Obstacle[];
+    /** Percentage added to production of each kind of thing, by its country and its governor. */
+    helps: Record<'unit' | 'building' | 'wonder', number>;
     buildings: BuildingId[];
     options: { item: Item; cost: number }[];
     happiness: Happiness;
@@ -1110,6 +1146,9 @@ export interface View {
     goods: Partial<Record<ResourceId, number>>;
     spies: ViewSpy[];
     spiesAllowed: number;
+    governors: Governor[];
+    /** How many governors this country may have. */
+    offices: number;
     /** Renown made each turn, before ties with each country. */
     renown: number;
     /** Strategic resources: units they can support, and units that use them. */
@@ -1138,8 +1177,6 @@ export interface View {
     /** Whether they lead a town and still hold it, so that it can stand by someone. */
     holdsTown: boolean;
     ages: ViewAges;
-    /** Percentage added to production of each kind of thing. */
-    making: Record<'unit' | 'building' | 'wonder', number>;
     events: GameEvent[];
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */

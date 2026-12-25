@@ -83,6 +83,7 @@ export const freeGold = (
   Object.values(p.plan.camps).reduce((sum, c) => sum + c.gold, 0) -
   p.plan.hire.reduce((sum, h) => sum + h.gold, 0) -
   Object.values(p.plan.stay).reduce((sum, g) => sum + g, 0) -
+  Object.values(p.plan.roles).reduce((sum, r) => sum + r.gold, 0) -
   upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */
