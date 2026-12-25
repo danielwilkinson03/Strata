@@ -262,7 +262,8 @@ describe('bots in the field', () => {
 describe('bots running their country', () => {
   /** Seat 0 well into a match, knowing everything, with a country that likes what `civ` likes. */
   const realm = (civ: 'mali' | 'china') => {
-    const s = newMatch(0);
+    // In this match seat 0 has six cities. With only a few, a government that helps the capital is a fair choice.
+    const s = newMatch(0, 2);
     playTo(s, 120);
     Object.assign(s, { bots: 'hard' });
     const p = s.players[0]!;
