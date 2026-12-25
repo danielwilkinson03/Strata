@@ -546,5 +546,6 @@ it('goes on in a city that chose another country', () => {
   resolveCrises(state, seededRng(1));
   expect(c.ill!.left).toBe(0);
   expect(now.tally[0]!.all).toBe(0);
-  expect(now.tally[1]).toMatchObject({ all: 1, good: 1 });
+  // Two turns without Healers cost it a citizen, so it did not end well.
+  expect(now.tally[1]).toMatchObject({ all: 1, good: 0 });
 });
