@@ -1,9 +1,8 @@
 /**
- * What each leader is like when a bot plays them. The choice follows the story told in content/civs.ts. A
- * manner only changes what a bot prefers. It gives no bonus, and nothing changes for a person who picks the
- * same country.
+ * What rulers are like when a bot plays them. Which of these each one has is in content/rulers.ts and follows
+ * the story told there. A manner only changes what a bot prefers. It gives no bonus, and nothing changes for a
+ * person with the same ruler.
  */
-import type { CivId } from '../content/civs.ts';
 import type { Yields } from '../content/terrain.ts';
 
 export interface Manner {
@@ -28,7 +27,7 @@ export const MANNERS = {
     name: 'Conqueror',
     blurb: 'Keeps a large army and looks for a weak neighbour.',
     tastes: { production: 1.1, food: 1.1, science: 1.15 },
-    war: 1.3,
+    war: 1.2,
     army: 1.1,
     settling: 1.1,
   },
@@ -36,7 +35,7 @@ export const MANNERS = {
     ...EVEN,
     name: 'Guardian',
     blurb: 'Seldom attacks, and is hard to attack.',
-    tastes: { production: 1.05 },
+    tastes: { production: 1.05, science: 1.05 },
     war: 0.5,
     army: 1.15,
     defence: 2.2,
@@ -53,7 +52,7 @@ export const MANNERS = {
     ...EVEN,
     name: 'Scholar',
     blurb: 'Puts schools and discoveries first.',
-    tastes: { science: 1.1 },
+    tastes: { science: 1.05 },
     war: 0.6,
     army: 0.95,
   },
@@ -61,7 +60,7 @@ export const MANNERS = {
     ...EVEN,
     name: 'Builder',
     blurb: 'Loves wonders and happy, cultured cities.',
-    tastes: { culture: 1.25, production: 1.1 },
+    tastes: { culture: 1.2, production: 1.1, science: 1.05 },
     war: 0.6,
     wonders: 1.45,
   },
@@ -77,27 +76,5 @@ export const MANNERS = {
 
 export type MannerId = keyof typeof MANNERS;
 
-export const LEADERS: Record<CivId, MannerId> = {
-  egypt: 'trader',
-  rome: 'settler',
-  mali: 'trader',
-  japan: 'guardian',
-  inca: 'conqueror',
-  england: 'guardian',
-  persia: 'conqueror',
-  maurya: 'builder',
-  greece: 'builder',
-  china: 'scholar',
-  ethiopia: 'guardian',
-  ottomans: 'conqueror',
-  france: 'scholar',
-  khmer: 'builder',
-  maya: 'builder',
-  aztec: 'conqueror',
-  korea: 'scholar',
-  russia: 'settler',
-  brazil: 'scholar',
-  america: 'settler',
-};
 /** For a bot standing in for a person, whose own taste nobody knows. */
 export const NEUTRAL: Manner = { ...EVEN, name: '', blurb: '' };

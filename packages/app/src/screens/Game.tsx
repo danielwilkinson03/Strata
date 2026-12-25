@@ -1,16 +1,28 @@
-import { type Action, FAIRS, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
+import {
+  type Action,
+  type DistrictId,
+  FAIRS,
+  type GameEvent,
+  researchCost,
+  TECHS,
+  UNITS,
+  type ViewCity,
+} from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatchSound } from '../audio/useSound.ts';
 import { ChatButton, ChatSheet, Cheers, friendsIn } from '../chat/Chat.tsx';
 import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
-import { newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
+import { newAge, newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
+import { type LensId, lensOf, plotLens } from '../map/lenses.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
+import { finished } from '../story/board.ts';
+import { StoryFilm } from '../story/Story.tsx';
 import { signed, yearText } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
@@ -18,10 +30,15 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { AgeMoment } from './game/Ages.tsx';
+import { CampSheet } from './game/Camps.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
+import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { FairSheet } from './game/Fair.tsx';
+import { HireSheet } from './game/Hire.tsx';
+import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
@@ -30,8 +47,10 @@ import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
 import { Standing } from './game/Standing.tsx';
 import {
+  ageNeeds,
   aimNeeds,
   fairNeeds,
+  heirNeeds,
   needsOrders,
   type Panel,
   type Place,
@@ -40,7 +59,7 @@ import {
   studyTime,
 } from './game/shared.ts';
 import { Talk } from './game/Talk.tsx';
-import { TileCard } from './game/TileCard.tsx';
+import { Pins, TileCard } from './game/TileCard.tsx';
 import { RivalUnitCard, UnitCard } from './game/UnitCard.tsx';
 import { undecided } from './game/undecided.ts';
 import { WonderFilm } from './game/WonderFilm.tsx';
@@ -75,6 +94,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   /** An empty tile the player tapped to read about. */
   const [spot, setSpot] = useState<number | null>(null);
   const [panels, setPanels] = useState<Panel[]>([]);
+  const [lens, setLens] = useState<LensId | null>(null);
+  /** The next tap on the map says where a new mark goes. */
+  const [placing, setPlacing] = useState(false);
+  /** The district the player is choosing a place for. */
+  const [plotting, setPlotting] = useState<Plotting | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
   const book = useMemo(() => buildBook(view.speed), [view.speed]);
@@ -90,6 +114,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const unit = view.units.find((u) => u.id === selection.unit);
   const city = view.cities.find((c) => c.id === selection.city);
   const mine = unit?.owner === view.seat ? unit : undefined;
+  /** Where a selected unit or city stands. The card of an empty tile shows its marks itself. */
+  const pinned = (unit ?? city)?.at;
 
   /** The unit that was selected before tapping a friendly tile, so it can still be sent there. */
   const [previous, setPrevious] = useState<string | null>(null);
@@ -99,11 +125,31 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     setPrevious(null);
   }, []);
   // Back first puts away what is selected, then leaves the match.
-  useBack(() => (unit || city || spot !== null ? deselect() : onLeave()));
+  useBack(() =>
+    plotting
+      ? setPlotting(null)
+      : placing
+        ? setPlacing(false)
+        : unit || city || spot !== null
+          ? deselect()
+          : onLeave(),
+  );
 
   // The map keeps one tap handler for its whole life, so it reads the latest state through this.
   const tap = useRef<(tile: number) => void>(() => {});
   tap.current = (tile) => {
+    if (plotting) {
+      if (canPlotAt(view, plotting, tile)) {
+        feel('pick');
+        setPlotting({ ...plotting, at: tile });
+      }
+      return;
+    }
+    if (placing) {
+      setPlacing(false);
+      if (!locked) only({ at: 'pin', tile });
+      return;
+    }
     if (mine && !locked && tile !== mine.at) {
       const own =
         view.units.some((u) => u.owner === view.seat && u.at === tile) ||
@@ -156,6 +202,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       return;
     }
     m.motion = !settings().calm && !frozen;
+    // Automatic checks run on computers without a graphics chip, which need far longer than a phone.
+    if (testing) m.filmWait = 60_000;
     m.onBeat = feel;
     m.setSky(settings().weather, settings().night);
     m.onSpeed = (text) => {
@@ -202,7 +250,25 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     [view, selection, spot, prefs.light],
   );
 
+  // A muted player's words stay hidden, wherever they write them.
+  const pins = useMemo(
+    () => view.pins.filter((p) => !props.chat?.muted.includes(p.by)),
+    [view.pins, props.chat?.muted],
+  );
+  const freshPins = useNewPins(match.id, view.seat, pins, panels.at(-1)?.at === 'map');
+  const drawn = useMemo(() => (lens ? lensOf(view, lens) : null), [view, lens]);
+  const plots = useMemo(() => {
+    const c = plotting && view.cities.find((o) => o.id === plotting.city);
+    return c?.own ? plotLens(view, c, plotting!.district, plotting!.at) : null;
+  }, [view, plotting]);
+  const shown = plots ?? drawn;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be told again
+  useEffect(() => map.current?.setLens(shown), [shown, match.id, prefs.light]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be told again
+  useEffect(() => map.current?.setPins(pins), [pins, match.id, prefs.light]);
+
   const focus = useCallback((s: Selection, at: number) => {
+    setPlotting(null);
     setSelection(s);
     setSpot(null);
     setPrevious(null);
@@ -216,11 +282,21 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     [close, focus],
   );
 
+  const plot = useCallback(
+    (c: ViewCity, district: DistrictId, start: boolean) => {
+      close();
+      focus({ city: c.id }, c.at);
+      setPlotting({ city: c.id, district, start, at: firstPlot(view, c, district) });
+    },
+    [close, focus, view],
+  );
+
   // A new turn opens on whatever needs attention, with the news of what happened.
   useEffect(() => {
     if (seenTurn.current === view.turn) return;
     const first = seenTurn.current === 0;
     seenTurn.current = view.turn;
+    setPlotting(null);
     const next = needsOrders(view)[0];
     const home = view.cities.find((c) => c.own) ?? view.units.find((u) => u.owner === view.seat);
     if (next) focus({ unit: next.id }, next.at);
@@ -238,6 +314,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
+      if (newAge(view, since)) opening.push({ at: 'age' });
       // Last, because the era screen covers everything else until it is closed.
       if (era !== null) opening.push({ at: 'era', era });
     }
@@ -255,7 +332,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
 
   const news = useMemo(() => newsSince(view, view.turn - 1).flatMap((t) => t.items), [view]);
   const [read, setRead] = useState(0);
-  const showNews = news.length > 0 && read !== view.turn && !panels.length && !view.ending;
+  const showNews = news.length > 0 && read !== view.turn && !panels.length && !plotting && !view.ending;
 
   const idle = needsOrders(view);
   const idleCity = view.cities.find((c) => c.own && !c.own.making);
@@ -266,6 +343,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
 
   const end = async () => {
     close();
+    setPlotting(null);
     setBusy(true);
     await send({ type: 'confirm' });
     setBusy(false);
@@ -280,6 +358,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     only(talks.panel);
   };
   const aims = aimNeeds(view) && !(looked.turn === view.turn && looked.at.includes('aims'));
+  const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
+  const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
@@ -293,6 +373,23 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           focus({ city: idleCity.id }, idleCity.at);
           only({ at: 'production', city: idleCity.id });
+        },
+      };
+    // Before anything that may be left waiting, because this has a last turn.
+    if (heirs)
+      return {
+        text: 'Choose a successor',
+        go: () => {
+          seen('heir');
+          only({ at: 'country', tab: 'strengths' });
+        },
+      };
+    if (age)
+      return {
+        text: 'Choose a focus',
+        go: () => {
+          seen('age');
+          only({ at: 'country', tab: 'age' });
         },
       };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
@@ -340,6 +437,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const film =
     newest?.at === 'wonder' && newest !== unfilmed && map.current?.canFilm(newest.ids) ? newest : null;
 
+  const ended = useMemo(() => finished(view), [view]);
+  const telling = newest?.at === 'story' && !!ended;
+
   const show = (panel: Panel, i: number): ReactNode => {
     const place: Place & { key: number } = {
       key: i,
@@ -362,6 +462,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             city={{ ...c, own: c.own }}
             first={panel.tab ?? 'build'}
             canFilm={(id) => map.current?.canFilm([id]) ?? false}
+            onPlot={(district, start) => plot(c, district, start)}
           />
         ) : null;
       }
@@ -381,7 +482,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           <Country key={key} {...rest} {...{ view, locked, send }} go={goTo} first={panel.tab ?? 'cities'} />
         );
       case 'rivals':
-        return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
+        return (
+          <Rivals
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            first={panel.tab ?? 'countries'}
+            go={(at) => {
+              close();
+              map.current?.centreOn(at);
+            }}
+          />
+        );
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'standing':
@@ -399,6 +511,29 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
         return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
+      case 'map':
+        return (
+          <MapViews
+            key={key}
+            {...rest}
+            {...{ view, pins, lens, locked }}
+            onLens={(id) => {
+              setLens(id);
+              close();
+            }}
+            onPlace={() => {
+              close();
+              deselect();
+              setPlacing(true);
+            }}
+            go={(at) => {
+              goTo({}, at);
+              setSpot(at);
+            }}
+          />
+        );
+      case 'pin':
+        return <PinSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
       case 'fair':
@@ -418,6 +553,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             }}
           />
         );
+      case 'camp':
+        return <CampSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
+      case 'hire': {
+        const c = view.cities.find((o) => o.id === panel.city);
+        return c?.own ? <HireSheet key={key} {...rest} {...{ view, locked, send }} city={c} /> : null;
+      }
       case 'news':
         return (
           <NewsSheet
@@ -433,6 +574,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       case 'era':
         return (
           <EraMoment key={key} era={panel.era} book={book} onClose={() => setPanels((p) => p.slice(0, i))} />
+        );
+      case 'age':
+        return (
+          <AgeMoment
+            key={key}
+            view={view}
+            onClose={() => setPanels((p) => p.slice(0, i))}
+            onChoose={() => setPanels((p) => [...p.slice(0, i), { at: 'country', tab: 'age' }])}
+          />
         );
       case 'book':
         return <BookIndex key={key} {...rest} book={book} open={explain} />;
@@ -450,6 +600,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <EndCheck key={key} {...rest} view={view} onEnd={end} />;
       case 'ending':
         return view.ending ? <EndingSheet key={key} {...rest} view={view} onLeave={onLeave} /> : null;
+      case 'story':
+        // Drawn below, over everything else.
+        return null;
       case 'fallen':
         return <Fallen key={key} {...rest} onLeave={onLeave} />;
     }
@@ -531,8 +684,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
               <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
             )}
           </button>
+          <MapButton on={!!lens} fresh={freshPins} onOpen={() => only({ at: 'map' })} />
           {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
         </div>
+        {drawn && !plots && <Legend lens={drawn} onOff={() => setLens(null)} />}
 
         {nights && match.night?.asked.includes(view.seat) && (
           <section className="news offer" role="status">
@@ -600,7 +755,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       </div>
 
       <footer className="bottom" ref={bottom}>
-        {tip && (
+        {plotting && (
+          <PlotCard {...{ view, plotting, locked, send, explain }} onClose={() => setPlotting(null)} />
+        )}
+        {placing && (
+          <section className="card placing" role="status">
+            <p>Tap the place on the map for your mark.</p>
+            <button type="button" onClick={() => setPlacing(false)}>
+              Cancel
+            </button>
+          </section>
+        )}
+        {tip && !plotting && (
           <aside className="tip" aria-live="polite">
             <p>{typeof tip.text === 'string' ? tip.text : tip.text(moment)}</p>
             <button type="button" onClick={() => gotIt(tip.id)}>
@@ -608,19 +774,26 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             </button>
           </aside>
         )}
+        {pinned !== undefined && pins.some((p) => p.at === pinned) && (
+          <section className="card">
+            <Pins {...{ view, pins, locked }} at={pinned} open={only} />
+          </section>
+        )}
         {mine && !view.ending && (
           <UnitCard key={mine.id} {...{ view, locked, send, explain }} unit={mine} onClose={deselect} />
         )}
-        {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} onClose={deselect} />}
-        {city && (
+        {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} open={only} onClose={deselect} />}
+        {city && !plotting && (
           <CityCard
             {...{ view, city, locked, send, explain }}
             onOpen={(tab) => only({ at: 'production', city: city.id, tab })}
+            onHire={() => only({ at: 'hire', city: city.id })}
+            onPlot={(district) => plot(city, district, false)}
             onClose={deselect}
           />
         )}
         {spot !== null && !unit && !city && (
-          <TileCard {...{ view, explain }} at={spot} open={only} onClose={deselect} />
+          <TileCard {...{ view, pins, locked, explain }} at={spot} open={only} onClose={deselect} />
         )}
         {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd) && (
           <div className="end">
@@ -648,7 +821,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           </div>
         )}
         <nav className="dock" aria-label="Match">
-          {dock('country', 'Country', { at: 'country' }, aimNeeds(view) && !locked)}
+          {dock(
+            'country',
+            'Country',
+            { at: 'country' },
+            (aimNeeds(view) || heirNeeds(view) || ageNeeds(view)) && !locked,
+          )}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
           {dock('more', 'More', { at: 'more' }, fairNeeds(view) && !locked)}
@@ -665,7 +843,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       </footer>
 
       {/* Sheets under a film stay as they are, to come back to. */}
-      <div hidden={!!film}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      <div hidden={!!film || telling}>{panels.map((p, i) => (p === film ? null : show(p, i)))}</div>
+      {telling && ended && <StoryFilm film={ended} onDone={() => setPanels((p) => p.slice(0, -1))} />}
       {film && map.current && (
         <WonderFilm
           key={film.ids.join()}

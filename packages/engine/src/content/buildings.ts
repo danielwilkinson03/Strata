@@ -1,4 +1,6 @@
+import type { CivId } from './civs.ts';
 import type { DisasterKind } from './disasters.ts';
+import { wiki } from './effects.ts';
 import type { SpecialistId } from './specialists.ts';
 import type { TechId } from './techs.ts';
 import type { YieldKey, Yields } from './terrain.ts';
@@ -24,8 +26,15 @@ export interface BuildingDef {
   displays?: number;
   /** Experience of new units trained here. */
   xp?: number;
+  /** Another building the city must have. A country's own version of it counts too. */
   needs?: string;
   coastal?: true;
+  /** Built by this country alone, instead of the building it replaces. */
+  civ?: CivId;
+  replaces?: string;
+  /** The history behind it. States only what `sources` say. */
+  story?: string;
+  sources?: readonly string[];
   /** Only for a city beside a river. */
   river?: true;
   /** Disasters that spare the city and its land. */
@@ -618,8 +627,307 @@ const DEFS = {
     upkeep: 4,
     yields: { production: 15, gold: 25 },
   },
+
+  // One for each country. Everyone else has the building it replaces.
+  nilometer: {
+    name: 'Nilometer',
+    cost: 55,
+    tech: 'pottery',
+    upkeep: 1,
+    yields: { food: 3, gold: 1 },
+    civ: 'egypt',
+    replaces: 'granary',
+    story:
+      'A nilometer measured the level of the Nile during its yearly flood. How good the flood had been decided how much tax people paid. Nilometers were used from the time of the pharaohs until the 1960s.',
+    sources: wiki('Nilometer'),
+  },
+  forum: {
+    name: 'Forum',
+    cost: 100,
+    tech: 'currency',
+    upkeep: 0,
+    yields: { gold: 3, culture: 1 },
+    percent: { gold: 20 },
+    slots: { merchant: 1 },
+    happiness: 1,
+    civ: 'rome',
+    replaces: 'market',
+    story:
+      'Every Roman town had a forum, a public square kept mainly for selling goods. People also met there to talk, and candidates gave election speeches from the steps of its temples.',
+    sources: wiki('Forum_(Roman)'),
+  },
+  madrasa: {
+    name: 'Madrasa',
+    cost: 200,
+    tech: 'universities',
+    upkeep: 2,
+    yields: { gold: 2, science: 4, culture: 2 },
+    percent: { science: 20 },
+    needs: 'library',
+    slots: { scholar: 1 },
+    civ: 'mali',
+    replaces: 'university',
+    story:
+      'Sankoré in Timbuktu is one of three medieval mosques and centres of learning in the city. Some of its scholars gathered private libraries of more than 1,600 manuscripts.',
+    sources: wiki('Sankor%C3%A9_Madrasah'),
+  },
+  terakoya: {
+    name: 'Terakoya',
+    cost: 360,
+    tech: 'economics',
+    upkeep: 3,
+    yields: { science: 8, culture: 3 },
+    percent: { science: 25 },
+    needs: 'university',
+    civ: 'japan',
+    replaces: 'public-school',
+    story:
+      'Terakoya were private schools that taught reading and writing to the children of commoners. The first appeared in the early 17th century. In Edo, 70% of children came to attend.',
+    sources: wiki('Terakoya'),
+  },
+  qullqa: {
+    name: 'Qullqa',
+    cost: 55,
+    tech: 'pottery',
+    upkeep: 1,
+    yields: { food: 3, production: 1 },
+    civ: 'inca',
+    replaces: 'granary',
+    story:
+      'Qullqas were storehouses along the roads and near the cities of the Inca Empire. They held food, cloth, tools and weapons, and fed people when a harvest failed.',
+    sources: wiki('Qullqa'),
+  },
+  'royal-exchange': {
+    name: 'Royal Exchange',
+    cost: 260,
+    tech: 'banking',
+    upkeep: 0,
+    yields: { gold: 7 },
+    percent: { gold: 25 },
+    needs: 'market',
+    slots: { merchant: 1 },
+    routes: 1,
+    civ: 'england',
+    replaces: 'bank',
+    story:
+      'The merchant Thomas Gresham founded the Royal Exchange in London. Elizabeth I opened it on 23 January 1571 and gave it its royal title.',
+    sources: wiki('Royal_Exchange,_London'),
+  },
+  qanat: {
+    name: 'Qanat',
+    cost: 120,
+    tech: 'engineering',
+    upkeep: 0,
+    yields: { food: 5, gold: 1 },
+    guards: 'drought',
+    civ: 'persia',
+    replaces: 'aqueduct',
+    story:
+      'A qanat brings water from deep under the ground to the surface without any pumps. Iranians developed it in the early 1st millennium BC, and it spread from Persia to east and west.',
+    sources: wiki('Qanat'),
+  },
+  stupa: {
+    name: 'Stupa',
+    cost: 110,
+    tech: 'philosophy',
+    upkeep: 1,
+    yields: { culture: 4 },
+    happiness: 1,
+    faith: 5,
+    needs: 'shrine',
+    civ: 'maurya',
+    replaces: 'temple',
+    story:
+      'A stupa is a dome that holds sacred relics, and a place of pilgrimage and meditation. Ashoka is said to have had 84,000 built, to share the relics of the Buddha across India.',
+    sources: wiki('Stupa'),
+  },
+  gymnasium: {
+    name: 'Gymnasium',
+    cost: 115,
+    tech: 'medicine',
+    upkeep: 1,
+    yields: { food: 2, science: 2, culture: 2 },
+    happiness: 1,
+    xp: 5,
+    civ: 'greece',
+    replaces: 'baths',
+    story:
+      'In a Greek gymnasium young men trained their bodies and bathed together. It was a place to meet as well, and philosophers came to hold talks and lectures.',
+    sources: wiki('Gymnasium_(ancient_Greece)'),
+  },
+  'porcelain-kiln': {
+    name: 'Porcelain Kiln',
+    cost: 160,
+    tech: 'guilds',
+    upkeep: 1,
+    yields: { production: 3, gold: 2 },
+    percent: { production: 10 },
+    slots: { engineer: 1 },
+    civ: 'china',
+    replaces: 'workshop',
+    story:
+      'By the 14th century Jingdezhen was the largest centre of porcelain making in China. Much of what it made was sold abroad. The imperial kilns stood in the middle of the city.',
+    sources: wiki('Jingdezhen_porcelain'),
+  },
+  'rock-hewn-church': {
+    name: 'Rock-Hewn Church',
+    cost: 110,
+    tech: 'philosophy',
+    upkeep: 1,
+    yields: { culture: 3 },
+    happiness: 1,
+    faith: 4,
+    needs: 'shrine',
+    defence: 5,
+    civ: 'ethiopia',
+    replaces: 'temple',
+    story:
+      'The eleven churches of Lalibela were carved out of solid rock, with trenches dug from the top down. Tradition links them to King Lalibela, who reigned around 1200. Pilgrims still come.',
+    sources: wiki('Rock-Hewn_Churches,_Lalibela'),
+  },
+  imaret: {
+    name: 'Imaret',
+    cost: 140,
+    tech: 'crop-rotation',
+    upkeep: 1,
+    yields: { food: 4, culture: 2 },
+    needs: 'granary',
+    happiness: 1,
+    civ: 'ottomans',
+    replaces: 'tithe-barn',
+    story:
+      'Imarets were public soup kitchens that gave out food for free. The first opened in the 1330s, and there were 83 by the 1530s. Those of Istanbul came to feed up to 30,000 people a day.',
+    sources: wiki('Imaret'),
+  },
+  salon: {
+    name: 'Salon',
+    cost: 240,
+    tech: 'printing-press',
+    upkeep: 2,
+    yields: { science: 5, culture: 5 },
+    slots: { artist: 1 },
+    civ: 'france',
+    replaces: 'printing-house',
+    story:
+      'Salons were gatherings for talk about ideas and the arts, held in France from the 16th to the 18th century. The women who hosted them brought thinkers and people of influence together.',
+    sources: wiki('Salon_(France)'),
+  },
+  'khmer-hospital': {
+    name: 'Khmer Hospital',
+    cost: 115,
+    tech: 'medicine',
+    upkeep: 1,
+    yields: { food: 4 },
+    happiness: 2,
+    civ: 'khmer',
+    replaces: 'baths',
+    story:
+      'Jayavarman VII built 102 hospitals, and 121 rest houses along raised highways. His Buddhist faith moved him to care for the bodies and souls of his people.',
+    sources: wiki('Jayavarman_VII'),
+  },
+  'e-group': {
+    name: 'E-Group',
+    cost: 45,
+    tech: 'calendar',
+    upkeep: 0,
+    yields: { science: 1, culture: 1 },
+    faith: 2,
+    civ: 'maya',
+    replaces: 'shrine',
+    story:
+      'E-Groups are sets of buildings found in many Maya towns and named after one at Uaxactun. From its viewing point, one temple there lines up with the sunrise at the June solstice.',
+    sources: wiki('E-Group'),
+  },
+  telpochcalli: {
+    name: 'Telpochcalli',
+    cost: 70,
+    tech: 'bronze-working',
+    upkeep: 1,
+    xp: 10,
+    defence: 4,
+    yields: { science: 2 },
+    civ: 'aztec',
+    replaces: 'barracks',
+    story:
+      'The telpochcalli was a school where Aztec youths, mostly commoners, were taught from the age of 15. They learned songs for the gods and the use of weapons, and worked in shared fields.',
+    sources: wiki('T%C4%93lpochcalli'),
+  },
+  'water-clock': {
+    name: 'Water Clock',
+    cost: 160,
+    tech: 'mechanical-clocks',
+    upkeep: 1,
+    yields: { production: 1, science: 4, culture: 1 },
+    happiness: 1,
+    civ: 'korea',
+    replaces: 'clock-tower',
+    story:
+      'In the reign of Sejong, Jang Yeong-sil made a water clock that struck the hours by itself. A floating rod set balls rolling, and they sounded a bell, a gong and a drum.',
+    sources: wiki('Jagyeongnu'),
+  },
+  ostrog: {
+    name: 'Ostrog',
+    cost: 180,
+    tech: 'castles',
+    upkeep: 0,
+    yields: { production: 1, gold: 3, culture: 1 },
+    defence: 18,
+    needs: 'walls',
+    civ: 'russia',
+    replaces: 'castle',
+    story:
+      'An ostrog was a small wooden fort inside a wall of sharpened logs 4 to 6 metres high. Russians built them in remote places and along lines of defence.',
+    sources: wiki('Ostrog_(fortress)'),
+  },
+  'samba-school': {
+    name: 'Samba School',
+    cost: 480,
+    tech: 'radio',
+    upkeep: 2,
+    yields: { gold: 3, culture: 11 },
+    happiness: 3,
+    civ: 'brazil',
+    replaces: 'broadcaster',
+    story:
+      'A samba school is a club for dancing, marching and drumming, rooted in one neighbourhood and run mostly by volunteers. The first contests were in 1928. All year leads up to carnival.',
+    sources: wiki('Samba_school'),
+  },
+  'land-grant-college': {
+    name: 'Land-Grant College',
+    cost: 300,
+    tech: 'calculus',
+    upkeep: 2,
+    yields: { production: 3, science: 4 },
+    slots: { engineer: 1 },
+    civ: 'america',
+    replaces: 'engineering-school',
+    story:
+      'The Morrill Act, signed by Lincoln in 1862, gave states land to pay for colleges. They were to teach practical farming, science and engineering, and not only the classics.',
+    sources: wiki('Land-grant_university'),
+  },
 } as const satisfies Record<string, BuildingDef>;
 
 export type BuildingId = keyof typeof DEFS;
-export const BUILDINGS: Record<BuildingId, BuildingDef> = DEFS;
+export const BUILDINGS: Record<
+  BuildingId,
+  Omit<BuildingDef, 'needs' | 'replaces'> & { needs?: BuildingId; replaces?: BuildingId }
+> = DEFS;
 export const BUILDING_IDS = Object.keys(DEFS) as BuildingId[];
+
+/** The building each country has in place of another, as `civ:building`. */
+const OWN = new Map<string, BuildingId>(
+  BUILDING_IDS.flatMap((id) =>
+    BUILDINGS[id].civ ? [[`${BUILDINGS[id].civ}:${BUILDINGS[id].replaces}`, id] as const] : [],
+  ),
+);
+/** What this country builds when others build `id`. */
+export const buildingFor = (civ: CivId | undefined, id: BuildingId): BuildingId =>
+  OWN.get(`${civ}:${id}`) ?? id;
+/** Whether this country could ever build it. */
+export const isBuildingOf = (civ: CivId | undefined, id: BuildingId): boolean =>
+  (!BUILDINGS[id].civ || BUILDINGS[id].civ === civ) && buildingFor(civ, id) === id;
+/** The ordinary building that a country's own version stands for. */
+export const plainBuilding = (id: BuildingId): BuildingId => BUILDINGS[id].replaces ?? id;
+/** Whether a city has this building or any country's version of it. */
+export const hasBuilding = (built: readonly BuildingId[], id: BuildingId): boolean =>
+  built.some((b) => plainBuilding(b) === plainBuilding(id));

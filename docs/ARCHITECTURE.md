@@ -19,6 +19,7 @@ One language and one set of rules everywhere means the server, the bots and the 
    How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
    How a country is run (government, policies, beliefs, great people, treasures) is in `engine/src/society.ts` in the same way, and `engine/src/turn/society.ts` changes it as the turn ends.
    Trust, reasons for war, promises, embargoes and public statements are in `engine/src/standing.ts`, and `turn/standing.ts` changes them as the turn ends.
+   How beliefs win followers abroad is in `engine/src/sharing.ts`, and `turn/sharing.ts` changes it as the turn ends.
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
@@ -37,6 +38,14 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
 - Bots use none of this: they choose again every turn.
 
+## City districts
+- `content/districts.ts` lists the districts. For each it says what it needs, what it gives, what each building in the city adds, and which neighbours make a place better. `districts.ts` works all of that out for one tile. The rules, the bots and the app ask the same functions, so the number on the map is the number the city gets.
+- A finished district is `Tile.q`, and `Tile.qw` counts the turns until its ruins are repaired. `City.plots` holds the places a player has chosen but not built on yet. That is a plan, so only the owner's view contains it.
+- `settlePlot` decides where a district goes when it is finished. It uses the chosen place if that is still allowed, and otherwise the best one left. If no tile is left, work waits.
+- A city has room for one district, and one more for every four citizens. A city that shrinks keeps what it has.
+- A district takes the tile's improvement and its farmland, and nobody works the tile. Enemies, raiders, pirates, disasters and nuclear weapons can wreck it. It then gives nothing until `turn/districts.ts` has repaired it. A captured city keeps its districts.
+- To add a district: add it to `content/districts.ts`, make its three models in `art/blender/sets/districts.py`, and choose what gives it in `bots/cities.ts` a value.
+
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
 - `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.
@@ -44,11 +53,27 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `turn/feats.ts` settles all of it as the turn ends, after everything a feat could come from.
 - To add a feat: name it in `content/feats.ts` and count it in `featCounter`. If only news tells of it, count it in `featIn` in `turn/feats.ts`.
 
+## Golden and dark ages
+- `Player.ages` is a country's record of great deeds and the fame they brought. The code calls them glories, to keep them apart from feats and from what countries remember of each other. `content/ages.ts` lists what counts, the focuses to choose from and how much fame an age takes.
+- `turn/ages.ts` notes glories as the turn ends, from the news of the turn and from what the country has. Each one is kept with the thing it was about (`of`), so the same one never counts twice in a match. When the calendar reaches an era, the fame of the last one decides the new age.
+- The age itself is `society.age`, and `effectsOf` reads its focuses like those of a policy. It is public to those who have met the country. Fame, great deeds and focuses are not.
+- What an age takes is settled as the era begins, only from the country's own size, last age and last era's fame. Never compare it with rivals: the player could tell how a hidden country is doing.
+- To add a great deed: name it in `content/ages.ts`, recognise it in `gloryIn`, or give it `steps` of a feat, and say it in `gloryText` in the app. Then check that golden ages still come in about a third of all cases and dark ages in about one in six, which `npm run balance` shows.
+
+## The story, medals and hall of fame
+- `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
+- A match from before save version 20 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
+- The story covers the whole world, so `viewFor` sends it, the land and the medals only once the match is over.
+- The film is planned in `story/board.ts` from the story alone: up to a minute, with about 20 stops. `story/draw.ts` can draw any moment by itself, on screen or as a picture. It uses a flat canvas and not the 3D map, so it works on every phone.
+- `content/medals.ts` names the medals and what is too little for one, and `medals.ts` measures them. They only read a finished match.
+- `FameObject` on the server keeps one result for each finished match. A match reports its own, and opening the hall asks the player's matches for any that are missing. So it needs no backup and also covers matches from before it existed. Who had left is noted when a match ends (`end` in the match's own notes), so leaving or coming back later changes no result. `hallFor` in `packages/match/src/fame.ts` turns the results into what a friend sees, without accounts or match codes.
+- Pictures are saved in `story/save.ts`: on Android into the folder Pictures/Strata, which needs no permission on Android 11 and newer, on an iPhone through the share menu, and in a browser as downloads.
+
 ## World's Fairs and Olympic Games
 - `content/fairs.ts` holds the five events, their dates as shares of the match, prizes and numbers. `fairs.ts` answers what they take and when, and `turn/fairs.ts` adds up work, hands out medals and begins the next one.
 - `Player.giving` is the part of production a country gives. `cityReport` takes it off, so cities, the app and bots all count with what is left. It goes back to nothing when an event ends.
 - What silver and bronze take depends on what a country's own cities could make when the event began, as if nobody had been taken off the land, so size decides only the gold.
-- Medals are kept in `society.medals`. `effectsOf` reads them until their celebrations end, and the score and `votesOf` for good.
+- Medals are kept in `society.medals`. They are not the medals of a finished match in `medals.ts`. `effectsOf` reads them until their celebrations end, and the score and `votesOf` for good.
 
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
@@ -56,10 +81,12 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
 - `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
+- Who else sees trenches: only once they are finished. While soldiers dig, rivals learn nothing (`dug` in `viewFor`).
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
+- Which age a country is in is known to those who have met it, and its fame to nobody else.
 - Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.
@@ -67,6 +94,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Offers, votes, spy orders and notices to end a treaty are plans, so the other side learns of them only when the turn ends. A deal is carried out whole or not at all, before anything else that turn can spend the gold.
 - A deal that ends a war waits until that turn's fighting is over. Its gold is held back from the start of the turn and returned if the deal falls through.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
+- Whose beliefs people follow (`City.followers`) is told in full only to the city’s ruler. Another country learns only how many follow its own, because its believers write home. A ruler who has not met the country sees no name.
+- False reports are recorded in `deeds` against the country they are about, under a name that says it is only a rumour. The game itself never states a lie: its owner is told that someone planted it.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
 - World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
@@ -79,11 +108,17 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `engine/src/mapgen.ts` builds the map; `engine/src/world` holds rivers, resources, raiders and towns.
 - **Not every owner is a player.** Seats are 0 to 4, raiders are 100 and independent towns count up from 101. Check `isSeat(owner)` before using `state.players[owner]`, use `techsOf` for technologies, and `ownerLook` for names and colours on screen.
 - `world/places.ts` works out which rivers, ranges and deserts have names, and who found them first. Real places on the Earth map keep their own. A name tells who gave it, so a player who has not met the finder gets the place without its name. A new name is a plan until the turn ends.
+- Raiders belong to a camp. `world/bargains.ts` lets a country pay a camp to spare it or to bother a rival. `atWar` only knows owners, and all raiders share one, so anything that lets units fight must also ask `world/truces.ts`. A refusal never says why, because that would give away someone else's bargain.
+- `world/pirates.ts` moves the ships of camps by the sea. `turn/hire.ts` handles soldiers for rent, which are ordinary units with an `until` turn. All of it is a plan until the turn ends.
 - `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
+- `world/asks.ts` holds what towns ask for. A town picks from the land around it and the calendar, never from what a country owns, and each player is told only whether they did it themselves. Luxuries on loan are `flows` whose receiver is a town, so check `isSeat(flow.to)` before treating one as a deal between countries. To add a kind of request, add it to `Wish`, `wishes` and `fulfilled`, to `wishText` in the app, and to `bots/towns.ts`.
+- What an allied town gives (`TOWNS[id].ally`) goes through `effectsOf` like a policy. Pass `allyEffects` wherever a country's effects are added up.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - `turn/disasters.ts` lets nature strike. `brewDisasters` picks the next disaster at the very end of a turn, so everyone gets the warning with the new turn, and `strikeDisasters` carries it out after all movement. Never let the choice of kind or place depend on who owns the land. Kinds, harm and pace are in `content/disasters.ts`, and `world/volcanoes.ts` turns a few mountains into volcanoes. `state.disasters` is null in a match without them.
 - A player hears only of disasters on tiles they can see, only about those tiles, and only of their own losses.
 - Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
+- `engine/src/tactics.ts` holds flanking and holding the line. The rules use every soldier, while the app and bots only use those they can see, so a hidden enemy can stop a march that looked free. The person learns that as the turn ends, never before.
+- `turn/trenches.ts` counts how long soldiers have dug in, after all movement of the turn. A fort is an improvement like a farm, but it may also stand on nobody's land.
 - Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
@@ -102,17 +137,39 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 ## Vibration
 `packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 
+### Map views and marks
+- `lenses.ts` works out what each map view colours, from the player's own view alone. The shader `LENS` in `glsl.ts` greys out the rest and tints the ground and what stands on it. To add a view, add it there and to `VIEWS` in `screens/game/MapViews.tsx`. Every colour needs a name in its key.
+- "City places" asks the same question as the bots' settlers (`siteValues`). "Danger" takes enemies to know what the player knows, because their technologies are secret.
+- Marks are in `engine/src/pins.ts`, and saved with the match. No rule and no bot may read them. A mark is a message and not a move, so the allies it is meant for see it at once, like chat. It holds only what its author typed, may lie on land they have never seen, and says nothing about that land.
+- An ally stops seeing a mark when the alliance ends, and nobody is told whom else it was shown to. The app hides the marks of a player who is muted in the chat.
+
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
 - Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
+- `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
-## Balance
-`npm run balance` plays many bot matches side by side and lists who won, by seat, country, leader's manner and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+## Country strengths
+- Each country has an ability, a unit and a building of its own. Abilities are in `content/strengths.ts`: mostly the same `Effects` that governments and policies use, so `effectsOf` adds them up and nothing else has to know about countries.
+- An own unit or building is an ordinary entry in `content/units.ts` or `content/buildings.ts` with `civ` and `replaces`. It must keep the cost, technology, role, upgrade and needs of what it replaces, which a test checks, because work already done on one counts for the other.
+- `unitFor` and `buildingFor` give what a country makes. `hasBuilding` also counts a country's own version, so use it instead of looking for an id in a city's list.
+- A captured city's own building becomes the ordinary one (`plainBuilding`). Units keep what they are.
+- Nothing about strengths is saved. Matches that began without them get them, and work under way changes over when the match is loaded (`adoptOwn`).
+- An own unit looks like the one it replaces until it has a model called `units/<its id>`.
 
-- Countries differ only in name, colours and story. A country that wins too often is really a leader's manner that plays too well: see `bots/leaders.ts`.
+## Rulers
+- `content/rulers.ts` holds five real rulers for each country. The first two can begin a match, and the others follow. Each has one of the `GIFTS`, which works like any other `Effects` and grows with the quarter of the match, and a manner for when a bot plays them. The rulers of one country all have different gifts, which a test checks.
+- `rulers.ts` says when successions happen and who is next in line. They come after each quarter of the match, for everyone at once. `turn/rulers.ts` carries them out as the last step of a turn, so a new gift counts from the next turn on.
+- `society.reigns` keeps everyone who has led the country, and `society.heir` the player's choice. Only the present reign is public. The choice never leaves the server until the turn ends.
+- A bot goes by the name of its ruler, so its name changes with it. Use the seat, never the name, to tell countries apart.
+- To add a ruler, add an entry with sources. To have more or fewer in a match, change `REIGNS`, the lists in `GIFTS`, and check that every country has one ruler more than that.
+
+## Balance
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+
+- A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
 - Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.
@@ -188,9 +245,9 @@ Google's settings file and the address Google hands the player back to are added
 Practice runs `packages/match` on the phone, so the game can be tried without a server. This is the one exception to "the server decides every result". It is safe because nobody else is in the match. Never use it for a match between people.
 
 ## Saved matches
-The whole match is one JSON text of about 170 KB, and at most about 550 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
+The whole match is one JSON text of about 170 KB, and at most about 600 KB, with a `version`. See the note at the top of `engine/src/save.ts` before changing any saved field. The server also keeps the last five turns and every action, for repairs.
 
-The save also keeps every country's score for each turn, for the graph at the end. `viewFor` sends it only once the match is over, because it covers countries a player may never have met.
+The save also keeps every country's score for each turn, for the graph at the end, and the story of the match. `viewFor` sends them only once the match is over, because they cover countries a player may never have met.
 
 ## Backups
 `BackupObject` keeps an encrypted copy of every match, and of the friends list, in a Firestore database in the Firebase account. That is a different company from the live server, so losing the Cloudflare account does not lose a match.
@@ -212,6 +269,6 @@ Text size, tips already read and the turn last seen are kept by `packages/app/sr
 
 ## Limits of the free plan
 - The day's allowance is shared by all matches, so a player can have at most 1,000 actions accepted in a turn, and a refused one saves nothing. Nobody plays anywhere near that. It keeps a broken app from using up everyone's share.
-- Late in the largest match, the saved match is about 550 KB (the database allows 2 MB) and its backup about 70 KB (Firestore allows 1 MB).
+- Late in the largest match, the saved match is about 600 KB (the database allows 2 MB) and its backup about 70 KB (Firestore allows 1 MB).
 - Measured on Cloudflare on 2026-12-24 with a full Quick match of five Hard bots, after the balancing: every turn finished and nothing was cut off. Ending a turn took up to 0.85 seconds of computing time, and Cloudflare allows a match 30 seconds. The player waited 0.24 seconds for a typical new turn and 1.9 at worst. Run the "Measure turn time on Cloudflare" workflow again after a change that makes turns heavier. It fails if the match gets stuck.
 - The free plan allows 100,000 requests and 100,000 saved rows a day, far above what one group of friends needs.

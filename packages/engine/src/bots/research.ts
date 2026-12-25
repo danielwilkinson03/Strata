@@ -1,5 +1,6 @@
 /** What to study next: what a discovery opens up for this country, and where it leads. */
-import { BUILDING_IDS, BUILDINGS } from '../content/buildings.ts';
+import { BUILDING_IDS, BUILDINGS, isBuildingOf } from '../content/buildings.ts';
+import { DISTRICT_IDS, districtDef } from '../content/districts.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS } from '../content/governments.ts';
 import { POLICIES, POLICY_IDS } from '../content/policies.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
@@ -10,7 +11,7 @@ import {
   YIELD_KEYS,
   type Yields,
 } from '../content/terrain.ts';
-import { UNIT_IDS, UNITS } from '../content/units.ts';
+import { isUnitOf, UNIT_IDS, UNITS } from '../content/units.ts';
 import { WONDER_IDS, WONDERS } from '../content/wonders.ts';
 import { DIG_TECH } from '../society.ts';
 import { RENOWN_TECH, RENOWN_WIN_TECH } from '../victory.ts';
@@ -28,6 +29,7 @@ const punch = (id: (typeof UNIT_IDS)[number]): number =>
 /** Rough value of knowing this, in points of yield a turn across the country. */
 export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countryValues>): number {
   const { view, manner } = m;
+  const { civ } = view.players[view.seat]!;
   const era = techDef(tech).era;
   const cities = Math.max(1, m.myCities.length);
   // Everything costs more in later eras and gives more, so values are compared within the bot's own era.
@@ -35,7 +37,7 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
   let v = 0;
   for (const id of BUILDING_IDS) {
     const b = BUILDINGS[id];
-    if (b.tech !== tech) continue;
+    if (b.tech !== tech || !isBuildingOf(civ, id)) continue;
     const percent: Partial<Yields> = {};
     for (const k of YIELD_KEYS)
       if (b.percent?.[k]) percent[k] = (b.percent[k]! / 100) * (5 + view.you.era * 6);
@@ -50,10 +52,22 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
       share *
       cities;
   }
+  for (const id of DISTRICT_IDS) {
+    const d = districtDef(id);
+    if (d.tech !== tech) continue;
+    const g = d.gains;
+    // A usual place adds a point or two, and buildings add more later on.
+    const place = d.main === 'faith' || d.main === 'defence' ? 1 : worth(m, { [d.main]: 1.5 });
+    v +=
+      (worth(m, g) + place + (g.happiness ?? 0) * 5 + (g.faith ?? 0) - d.upkeep) *
+      (d.water ? 0.5 : 1) *
+      cities *
+      0.7;
+  }
   for (const id of WONDER_IDS) if (WONDERS[id].tech === tech) v += 7 * manner.wonders * scale;
-  const best = Math.max(0, ...SOLDIERS.filter((u) => known(m, UNITS[u].tech)).map(punch));
+  const best = Math.max(0, ...SOLDIERS.filter((u) => isUnitOf(civ, u) && known(m, UNITS[u].tech)).map(punch));
   for (const id of SOLDIERS) {
-    if (UNITS[id].tech !== tech) continue;
+    if (UNITS[id].tech !== tech || !isUnitOf(civ, id)) continue;
     const gain = punch(id) / Math.max(10, best) - 1;
     const { resource, domain } = UNITS[id];
     const usable = resource && !view.you.supply[resource]?.have ? 0.3 : 1;
@@ -68,7 +82,8 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
           t?.o === view.seat &&
           (tests === 'built' ? t.i === what : !t.i && !!t.r && resourceDef(t.r).improvement === what),
       ).length;
-    if (def.tech === tech) v += 2 + spots('waiting') * 6;
+    // A fort is no reason to study anything.
+    if (def.tech === tech && what !== 'fort') v += 2 + spots('waiting') * 6;
     if (def.later?.tech === tech) v += spots('built') * worth(m, def.later.yields) * 0.6;
   }
   // Culture learns only some policies, and only a few are in force at once.

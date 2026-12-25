@@ -1,22 +1,25 @@
 import { applyAction } from './actions.ts';
+import { newAges } from './ages.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
 import { DEFAULT_DIFFICULTY, type Difficulty } from './bots/skill.ts';
-import { CIV_IDS, CIVS, type CivId } from './content/civs.ts';
+import { CIV_IDS, type CivId } from './content/civs.ts';
 import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
+import { foundersOf, RULERS, type RulerId } from './content/rulers.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
-import type { UnitTypeId } from './content/units.ts';
+import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
 import { noFairs } from './fairs.ts';
 import { newFeats } from './feats.ts';
 import { neighbours } from './hex.ts';
 import { noLaws } from './laws.ts';
 import { generateMap } from './mapgen.ts';
-import { type Rng, shuffle } from './rng.ts';
+import { type Rng, randomInt, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { newSociety } from './society.ts';
+import { newStory } from './story.ts';
 import { newPlan } from './turn/diplomacy.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
@@ -33,6 +36,8 @@ export interface SeatSetup {
   kind: 'human' | 'bot';
   name: string;
   civ?: CivId;
+  /** Who leads the country first: one of its two founders. */
+  ruler?: RulerId | undefined;
 }
 export interface MatchSetup {
   speed: SpeedId;
@@ -72,10 +77,13 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     players: Array.from({ length: SEATS }, (_, seat) => {
       const s = setup.seats[seat] ?? { kind: 'bot' as const, name: '' };
       const civ = s.civ ?? free.pop()!;
+      const founders = foundersOf(civ);
+      const chosen = s.ruler && founders.includes(s.ruler) ? s.ruler : undefined;
+      const ruler = chosen ?? (s.civ ? founders[0]! : founders[randomInt(rng, founders.length)]!);
       return {
         seat,
         kind: s.kind,
-        name: s.name || CIVS[civ].leader,
+        name: s.name || RULERS[ruler].name,
         civ,
         alive: true,
         confirmed: false,
@@ -89,7 +97,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         known: tiles.map(() => 0 as const),
         plan: newPlan(),
         wonders: [],
-        society: newSociety(),
+        society: { ...newSociety(), reigns: [{ ruler, stage: 0, from: 1 }] },
         offers: {},
         proposals: {},
         spies: [],
@@ -97,6 +105,8 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         projects: [],
         ship: null,
         feats: newFeats(),
+        ages: newAges(),
+        pins: [],
         giving: 0,
         events: [],
       };
@@ -123,6 +133,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     coalitions: [],
     fairs: noFairs(),
     history: [],
+    story: newStory(),
     ending: null,
   };
   starts.forEach((start, seat) => {
@@ -131,7 +142,12 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
       return !t.water && !t.impassable;
     });
     START_UNITS.forEach((type, n) => {
-      const u = makeUnit(rng, type, seat, n === 0 ? start : (near[n - 1] ?? start));
+      const u = makeUnit(
+        rng,
+        unitFor(state.players[seat]!.civ, type),
+        seat,
+        n === 0 ? start : (near[n - 1] ?? start),
+      );
       state.units[u.id] = u;
     });
   });

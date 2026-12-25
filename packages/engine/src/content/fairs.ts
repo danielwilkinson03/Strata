@@ -90,11 +90,11 @@ export const FAIRS: Record<FairId, FairDef> = DEFS;
 export const FAIR_IDS = Object.keys(DEFS) as FairId[];
 
 /** Best first. */
-export const MEDAL_IDS = ['gold', 'silver', 'bronze'] as const;
-export type MedalId = (typeof MEDAL_IDS)[number];
+export const FAIR_MEDALS = ['gold', 'silver', 'bronze'] as const;
+export type FairMedal = (typeof FAIR_MEDALS)[number];
 
 /** What a medal does while the celebrations last. */
-export const FAIR_PRIZES: Record<FairDef['kind'], Record<MedalId, Effects>> = {
+export const FAIR_PRIZES: Record<FairDef['kind'], Record<FairMedal, Effects>> = {
   games: {
     gold: { happiness: 3, growth: 30 },
     silver: { happiness: 2, growth: 20 },
@@ -107,16 +107,16 @@ export const FAIR_PRIZES: Record<FairDef['kind'], Record<MedalId, Effects>> = {
   },
 };
 /** What a medal adds to the score, for good. */
-export const MEDAL_SCORE: Record<MedalId, number> = { gold: 14, silver: 8, bronze: 4 };
+export const FAIR_SCORE: Record<FairMedal, number> = { gold: 14, silver: 8, bronze: 4 };
 /** Votes in the World Council for each gold medal, for good. */
-export const MEDAL_VOTES = 1;
+export const FAIR_VOTES = 1;
 
 /**
  * The work a medal takes, as a share of everything a country's cities would make over the whole event, judged
  * by what they could make when it began. So a small country can win one as well as a large one. Gold goes to whoever
  * gave the most work, among those who gave enough for silver.
  */
-export const MEDAL_MARKS = { silver: 0.3, bronze: 0.12 } as const;
+export const FAIR_MARKS = { silver: 0.3, bronze: 0.12 } as const;
 
 /** Shares of its production a country can give, in percent. */
 export const FAIR_SHARES = [0, 10, 25, 50] as const;

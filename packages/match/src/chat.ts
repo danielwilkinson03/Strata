@@ -2,7 +2,7 @@
  * What players write to each other during a match. It is kept apart from the match itself: nothing here can change
  * a match, bots never see it, and a message holds only what its author typed. The server and the app share this file.
  */
-import type { GameEvent } from '@strata/engine';
+import { cleanText, type GameEvent } from '@strata/engine';
 
 export const MARKS = ['👍', '❤️', '😂', '😮', '😢', '😡'] as const;
 export type Mark = (typeof MARKS)[number];
@@ -56,18 +56,10 @@ export type ChatRequest =
   /** The page of messages before this one, in the same conversation. */
   | { do: 'earlier'; message: string };
 
-/**
- * One line, without characters that are invisible or turn text around. The joiners inside some emoji stay. Null if
- * nothing readable is left, or if it is too long.
- */
+/** What is sent of a message. Null if nothing readable is left, or if it is too long. */
 export function cleanMessage(text: unknown): string | null {
-  if (typeof text !== 'string' || text.length > LONGEST_MESSAGE * 2) return null;
-  const clean = text
-    .normalize('NFC')
-    .replace(/[\p{Zl}\p{Zp}\s]+/gu, ' ')
-    .replace(/[\p{Cc}\p{Co}\p{Cs}\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu, '')
-    .trim();
-  return clean.length <= LONGEST_MESSAGE && /[^\s\p{C}\p{M}]/u.test(clean) ? clean : null;
+  const clean = cleanText(text, LONGEST_MESSAGE);
+  return clean !== null && /[^\s\p{C}\p{M}]/u.test(clean) ? clean : null;
 }
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{8,70}$/.test(v);
@@ -147,6 +139,9 @@ export function topicOf(e: GameEvent, seat: number): string | null {
       return `${e.turn}.coalition.${e.against}`;
     case 'nuke':
       return `${e.turn}.nuke.${e.by}`;
+    case 'age':
+      // A steady one is only told to the country itself.
+      return e.kind === 'steady' ? null : `${e.turn}.age.${e.seat}`;
     case 'eliminated':
       return `${e.turn}.eliminated.${e.seat}`;
     case 'took-city':

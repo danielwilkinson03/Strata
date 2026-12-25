@@ -1,6 +1,6 @@
-import type { View } from '@strata/engine';
+import { heirsOf, nextSuccession, RULERS, type View } from '@strata/engine';
 import { plural, proposalName } from '../../text.ts';
-import { callsOpen, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
+import { ageNeeds, callsOpen, heirNeeds, isIdle, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
 
 /** What would go undecided if the turn ended now. */
 export function undecided(view: View): string[] {
@@ -17,6 +17,10 @@ export function undecided(view: View): string[] {
   for (const p of view.players)
     if (p.proposal && p.alive && view.you.plan.accept[p.seat] === undefined)
       out.push(`The deal ${p.name} offers you runs out when this turn ends.`);
+  if (heirNeeds(view) && nextSuccession(view.turn, view.turnLimit) === view.turn) {
+    const first = heirsOf(view.players[view.seat]!.civ, view.you.society.reigns)[0]!;
+    out.push(`You have not chosen your next ruler, so ${RULERS[first].name} will follow.`);
+  }
   if (leaderOpen(view))
     out.push('The World Council elects a leader this turn, and you have not chosen anyone.');
   for (const law of lawsOpen(view))
@@ -26,7 +30,8 @@ export function undecided(view: View): string[] {
   for (const c of callsOpen(view))
     if (c.until === view.turn)
       out.push(`This is the last turn to join forces against ${view.players[c.against]!.name}.`);
-  const spies = view.you.spies.filter((s) => !s.city && !s.next).length;
+  if (ageNeeds(view)) out.push('Your country can still choose a focus for this age.');
+  const spies = view.you.spies.filter(isIdle).length;
   if (spies) out.push(`${plural(spies, 'spy has', 'spies have')} nothing to do.`);
   return out;
 }

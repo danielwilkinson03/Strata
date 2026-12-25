@@ -20,6 +20,9 @@ const DEFS = {
   'broke-promise': { name: 'Broke a promise', trust: -25, turns: 60, reason: true },
   'broke-deal': { name: 'Did not keep up a deal', trust: -12, turns: 40, reason: true },
   'spy-caught': { name: 'Was caught spying', trust: -6, turns: 40, reason: true },
+  'sent-raiders': { name: 'Paid raiders to attack them', trust: -15, turns: 40, reason: true },
+  // Not true, but nobody else can know that. It is recorded against the country it is about.
+  rumour: { name: 'Is said to cheat its partners', trust: -10, turns: 30 },
   'took-city': { name: 'Took a city', trust: 0, turns: 40, reason: true, quiet: true },
   nuke: { name: 'Used a nuclear weapon', trust: -35, turns: 80, reason: true },
   'kept-promise': { name: 'Kept a promise', trust: 12, turns: 60 },

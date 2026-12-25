@@ -1,6 +1,6 @@
 /** World's Fairs and Olympic Games: work given as the turn ends, medals, and the start of the next event. */
 import { tell } from '../combat.ts';
-import type { MedalId } from '../content/fairs.ts';
+import type { FairMedal } from '../content/fairs.ts';
 import { type FairPlace, helpFor, medalMarks, nextFair, type OpenFair, partyTurns } from '../fairs.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import type { City, GameState } from '../types.ts';
@@ -33,7 +33,7 @@ function close(state: GameState, open: OpenFair, rng: Rng): void {
   const places = entries.map(({ seat }): FairPlace => {
     const work = open.work[seat]!;
     const marks = medalMarks(open, seat);
-    let medal: MedalId | null = work >= marks.silver ? 'silver' : work >= marks.bronze ? 'bronze' : null;
+    let medal: FairMedal | null = work >= marks.silver ? 'silver' : work >= marks.bronze ? 'bronze' : null;
     // Gold goes to the first one with enough work of their own for silver.
     if (medal === 'silver' && gold) {
       medal = 'gold';

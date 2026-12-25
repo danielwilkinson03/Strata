@@ -3,8 +3,11 @@ import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
 import { itemName, plural, signed, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
+import { Strengths } from '../Strengths.tsx';
+import { Ages } from './Ages.tsx';
 import { Goals } from './Goals.tsx';
-import { aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
+import { Rulers } from './Rulers.tsx';
+import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -15,7 +18,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   culture: 'Culture',
   land: 'Land',
   goals: 'Goals reached',
-  medals: 'Medals',
+  medals: 'Fairs and Games',
 };
 
 export const ScoreTable = ({ parts }: { parts: ScoreParts }) => (
@@ -74,7 +77,9 @@ export function Country({
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
-              ['score', `Score ${view.players[view.seat]!.score ?? 0}`],
+              ['age', ageNeeds(view) ? 'Age !' : 'Age'],
+              ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
+              ['score', 'Score'],
             ]}
           />
         </>
@@ -112,7 +117,15 @@ export function Country({
         ) : (
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
+      {tab === 'strengths' && (
+        <>
+          <Rulers {...{ view, locked, send }} open={place.open} />
+          <h4>Your country</h4>
+          <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        </>
+      )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
+      {tab === 'age' && <Ages {...{ view, locked, send }} />}
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />

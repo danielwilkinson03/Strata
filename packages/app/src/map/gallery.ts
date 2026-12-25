@@ -5,6 +5,7 @@
 import {
   createMatch,
   DISASTERS,
+  DISTRICT_IDS,
   type DisasterKind,
   disc,
   distance,
@@ -61,6 +62,21 @@ if (params.has('sampler')) {
   [...built, ...wild].forEach((k, n) => {
     const t = land[n]?.t;
     if (t) Object.assign(t, { i: undefined, f: undefined, h: undefined, w: undefined, v: 1 }, k);
+  });
+}
+// Every district of one age: `districts=0` for the first eras, 4 for the age of steam and 6 for modern times.
+if (params.has('districts')) {
+  view.you.era = num('districts', 0) as typeof view.you.era;
+  const sea = view.tiles.findIndex(
+    (t, i) =>
+      t?.t === 'coast' &&
+      distance(view.grid, i, at) < 8 &&
+      neighbours(view.grid, i).some((n) => view.tiles[n]?.o === seat),
+  );
+  DISTRICT_IDS.forEach((q, n) => {
+    const t = q === 'port' ? view.tiles[sea] : land[n]!.t;
+    if (t) Object.assign(t, { q, i: undefined, f: undefined, h: undefined, w: undefined, o: seat, v: 1 });
+    if (t && params.has('ruins') && n % 2) t.qw = 3;
   });
 }
 params

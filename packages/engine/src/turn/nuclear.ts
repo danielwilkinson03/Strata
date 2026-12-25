@@ -5,10 +5,12 @@
  */
 import { bury, tell } from '../combat.ts';
 import { UNITS } from '../content/units.ts';
+import { wreckDistrict } from '../districts.ts';
 import { disc, distance } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, unitsAt } from '../rules.ts';
 import type { GameState, Unit } from '../types.ts';
+import { inTruce } from '../world/truces.ts';
 import { callFor } from './coalitions.ts';
 import { recordDeed } from './standing.ts';
 
@@ -69,7 +71,7 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     const city = Object.values(state.cities).find((c) => c.at === at);
     if (!fair(state.tiles[at]!.o) || (city && !fair(city.owner))) continue;
     for (const u of unitsAt(state, at)) {
-      if (!state.units[u.id] || !fair(u.owner)) continue;
+      if (!state.units[u.id] || !fair(u.owner) || inTruce(state, u, by.owner)) continue;
       u.hp -= isMilitary(u) ? Math.round(45 + 60 * near + rng() * 15) : 100;
       if (u.hp > 0) loss(u.owner).hurt += 1;
       else {
@@ -89,6 +91,7 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     if (tile.o !== undefined && !city) loss(tile.o).land += 1;
     delete tile.w;
     delete tile.i;
+    if (tile.q) wreckDistrict(state, tile, 3);
     if (!city) delete tile.rd;
     delete tile.f;
     if (!city && !tile.n && tile.t !== 'ocean' && tile.t !== 'coast' && tile.t !== 'mountain')

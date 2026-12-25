@@ -170,7 +170,10 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
         })
         .sort((a, b) => b.v - a.v)[0]?.item;
     const ship = best((id) => UNITS[id].domain === 'sea' && !UNITS[id].carries);
-    if (ship && count.navy < 1 + myCities.length * (atWar.size ? 0.45 : 0.25) && rng() < 0.4) return ship;
+    // Pirates about are a reason for a warship or two, even in peacetime.
+    const pirates = foes.some((f) => !view.players[f.owner] && UNITS[f.type].domain === 'sea') ? 1 : 0;
+    const fleet = 1 + pirates + myCities.length * (atWar.size ? 0.45 : 0.25);
+    if (ship && count.navy < fleet && rng() < 0.4) return ship;
     // A carrier needs aircraft to carry, warships beside it and an enemy that bases at home cannot reach.
     const carrier = best((id) => !!UNITS[id].carries);
     if (carrier && count.wings >= 2 && count.navy >= 1 && count.carriers < Math.floor(count.wings / 2)) {

@@ -1,14 +1,16 @@
-import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
+import { reignText } from '../../guide/effects.ts';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
+import { Camps } from './Camps.tsx';
 import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
-import { type Place, type RivalsTab, type Send, toDecide } from './shared.ts';
+import { isIdle, type Place, type RivalsTab, type Send, toDecide } from './shared.ts';
 import { Winning } from './Winning.tsx';
 
 export function Rivals({
@@ -16,11 +18,13 @@ export function Rivals({
   locked,
   send,
   first,
+  go,
   ...place
-}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
+}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab; go: (at: number) => void }) {
   const [tab, setTab] = useState(first);
   const about = (id: EntryId) => place.open({ at: 'entry', id });
-  const idle = view.you.spies.filter((s) => !s.city && !s.next).length;
+  const idle = view.you.spies.filter(isIdle).length;
+  const asked = view.ending ? 0 : view.towns.filter((t) => t.ask && !t.ask.done).length;
   return (
     <Sheet
       {...place}
@@ -33,7 +37,7 @@ export function Rivals({
           onPick={setTab}
           tabs={[
             ['countries', 'Countries'],
-            ['towns', 'Towns'],
+            ['towns', asked ? `Others ${asked}` : 'Others'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
             ['council', toDecide(view) ? `Council ${toDecide(view)}` : 'Council'],
             ['winning', 'Winning'],
@@ -42,12 +46,16 @@ export function Rivals({
       }
     >
       {tab === 'countries' && <Countries {...{ view, locked, send }} open={place.open} />}
-      {tab === 'towns' &&
-        (view.towns.length ? (
-          <Towns view={view} locked={locked} send={send} explain={about} />
-        ) : (
-          <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
-        ))}
+      {tab === 'towns' && (
+        <>
+          {view.towns.length ? (
+            <Towns view={view} locked={locked} send={send} explain={about} go={go} />
+          ) : (
+            <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
+          )}
+          <Camps {...{ view, locked, send }} />
+        </>
+      )}
       {tab === 'spies' && <Spies {...{ view, locked, send, about }} />}
       {tab === 'council' && <Council {...{ view, locked, send, about }} />}
       {tab === 'winning' && <Winning {...{ view, about }} toCouncil={() => setTab('council')} />}
@@ -108,7 +116,7 @@ function Countries({
                 <strong>{p.name}</strong>
                 <span>
                   {civ.name}
-                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[RULERS[p.reign!.ruler].manner].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>
@@ -130,7 +138,17 @@ function Countries({
             {p.trust !== undefined && p.alive && (
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
+            {p.reign && p.alive && (
+              <p className="note">
+                {`${RULERS[p.reign.ruler].name} rules. ${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
+              </p>
+            )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

@@ -1,9 +1,11 @@
 import {
+  ABILITIES,
   AIMS,
   applyAction,
   BELIEFS,
   BUILDINGS,
   CALLS,
+  CIV_IDS,
   CIVS,
   createMatch,
   DISASTER_KINDS,
@@ -11,8 +13,13 @@ import {
   ERAS,
   FAIRS,
   firstStep,
+  foundersOf,
   type GameEvent,
+  GLORY_IDS,
+  type GloryId,
   GOVERNMENTS,
+  heirNotice,
+  heirsOf,
   IMPROVEMENTS,
   LAWS,
   type LawId,
@@ -25,9 +32,13 @@ import {
   POLICIES,
   PROJECTS,
   pathTo,
+  REIGNS,
   RESOURCES,
+  RULER_IDS,
+  RULERS,
   runStep,
   seededRng,
+  successionTurns,
   TASKS,
   TECH_IDS,
   TECHS,
@@ -44,13 +55,22 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
+import { abilityText, ownBuilding, ownUnit, reignText, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { aimNeeds, fairNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import {
+  ageNeeds,
+  aimNeeds,
+  fairNeeds,
+  heirNeeds,
+  lawsOpen,
+  rivalNeeds,
+  timeLeft,
+} from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, newsFor } from '../src/text.ts';
+import { featText, gloryRule, gloryText, newsFor } from '../src/text.ts';
 
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
@@ -101,6 +121,33 @@ describe('the encyclopedia', () => {
       expect(e.name && e.brief, e.id).toBeTruthy();
       for (const [label, to] of e.links)
         for (const id of to) expect(book.has(id), `${e.id} ${label} ${id}`).toBe(true);
+    }
+  });
+  it('says what is special about every country, and where that is known from', () => {
+    for (const id of CIV_IDS) {
+      const e = book.get(`civ:${id}`)!;
+      const ability = ABILITIES[id];
+      const said = abilityText(id);
+      expect(said, id).toBeTruthy();
+      expect(said, id).not.toMatch(/undefined|NaN/);
+      expect(e.facts.some(([name, text]) => name === ability.name && text === said)).toBe(true);
+      for (const source of ability.sources) expect(e.sources).toContain(source);
+      const links = e.links.flatMap(([, to]) => to);
+      expect(links).toContain(`unit:${ownUnit(id)}`);
+      expect(links).toContain(`building:${ownBuilding(id)}`);
+      expect(unitEdge(ownUnit(id)), id).toBeTruthy();
+    }
+  });
+  it('says what every ruler brings in each quarter of the match', () => {
+    for (const id of RULER_IDS) {
+      const e = book.get(`ruler:${id}`)!;
+      for (let n = 0; n < REIGNS; n++) {
+        const said = reignText(id, n);
+        expect(said, id).toMatch(/^[A-Z+].*\d/);
+        expect(said, id).not.toMatch(/undefined|NaN|\.$/);
+      }
+      expect(e.facts.length, id).toBe(foundersOf(RULERS[id].civ).includes(id) ? 6 : 5);
+      expect(book.get(`civ:${RULERS[id].civ}`)!.links.flatMap(([, to]) => to)).toContain(`ruler:${id}`);
     }
   });
   it('finds entries by name first, ignoring capitals and accents', () => {
@@ -217,6 +264,36 @@ describe('feats and goals', () => {
     expect(featText('unit:spearman', 1)).toBe('Have a Spearman or better');
     expect(featText('land:farm', 4)).toBe('Have 4 farms');
   });
+  it('names every great deed, before and after it is done', () => {
+    const view = viewFor(newMatch(), 0);
+    const of: Partial<Record<GloryId, string>> = {
+      wonder: 'stonehenge',
+      project: 'mars',
+      goal: 'realm',
+      landmark: Object.keys(NATURAL_WONDERS)[0]!,
+      person: Object.keys(PEOPLE)[0]!,
+      ally: Object.keys(TOWNS)[0]!,
+      treasure: Object.keys(TREASURES)[0]!,
+      pact: 'alliance:2',
+      mission: Object.keys(MISSIONS)[0]!,
+      conquest: 'Rome',
+    };
+    for (const id of GLORY_IDS) {
+      expect(gloryRule(id, 'blitz'), id).toMatch(/^[A-Z][^#]+$/);
+      const text = gloryText({ id, of: of[id] ?? '1' }, view);
+      expect(text, id).toMatch(/^[A-Z][^#]+$/);
+      expect(text, id).not.toMatch(/undefined|NaN/);
+    }
+  });
+  it('asks for a strength until there are enough', () => {
+    const s = newMatch();
+    expect(ageNeeds(viewFor(s, 0))).toBe(false);
+    s.players[0]!.society.age = { kind: 'renewal', era: 1, focus: [] };
+    applyAction(s, 0, 1, { type: 'focus', focus: 'arts', on: true });
+    expect(ageNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 1, { type: 'focus', focus: 'trade', on: true });
+    expect(ageNeeds(viewFor(s, 0))).toBe(false);
+  });
   it('points at goals on offer until one is chosen', () => {
     const s = newMatch();
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
@@ -224,6 +301,27 @@ describe('feats and goals', () => {
     expect(aimNeeds(viewFor(s, 0))).toBe(true);
     applyAction(s, 0, 1, { type: 'aim', aim: 'laws' });
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
+describe('choosing the next ruler', () => {
+  it('asks only when the succession is near, until someone is chosen', () => {
+    const s = newMatch();
+    const [last] = successionTurns(s.turnLimit);
+    const needs = (turn: number) => {
+      s.turn = turn;
+      return heirNeeds(viewFor(s, 0));
+    };
+    expect(needs(1)).toBe(false);
+    expect(needs(last! - heirNotice(s.speed))).toBe(false);
+    expect(needs(last! - heirNotice(s.speed) + 1)).toBe(true);
+    expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
+    expect(needs(last!)).toBe(true);
+    expect(undecided(viewFor(s, 0)).join()).toContain('next ruler');
+    const ruler = heirsOf(s.players[0]!.civ, s.players[0]!.society.reigns)[1]!;
+    applyAction(s, 0, s.turn, { type: 'heir', ruler });
+    expect(heirNeeds(viewFor(s, 0))).toBe(false);
+    expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
   });
 });
 
@@ -369,9 +467,39 @@ describe('small things', () => {
       { type: 'favourite', by: 0, of: 1, on: true },
       { type: 'council', leader: null, again: false },
       { type: 'council', leader: 1, again: true },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9 },
+      { type: 'raid-deal', at: 5, gold: 20, until: 9, seat },
+      { type: 'raid-refused', at: 5, gone: true },
+      { type: 'raid-refused', at: 5, gone: false },
+      { type: 'raid-over', at: 5, why: 'time' },
+      { type: 'raid-over', at: 5, why: 'gone' },
+      { type: 'raid-over', at: 5, why: 'time', seat },
+      { type: 'raid-over', at: 5, why: 'early', seat },
+      { type: 'raid-over', at: 5, why: 'gone', seat },
+      { type: 'camp-cleared', gold: 9, at: 5, by: seat },
+      { type: 'plundered', to: 'Ostia', gold: 9, ...place },
+      { type: 'pillaged', what: 'farm', at: 5, sea: true },
+      { type: 'hired', unit: 'archer', until: 9, ...place },
+      { type: 'hire-failed', unit: 'archer', city: 'Rome', gold: 9 },
+      { type: 'hire-over', unit: 'archer', at: 5 },
+      { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
+      { type: 'unpaid', what: 'raiders', gold: 9 },
       { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },
+      { type: 'heirs', on: 75 },
+      { type: 'ruler', seat: 0, ruler: 'trajan', was: 'augustus' },
+      { type: 'ruler', seat, ruler: 'solon' },
+      {
+        type: 'glory' as const,
+        glories: [
+          { id: 'camp', of: '7', fame: 1 },
+          { id: 'realm', of: '0', fame: 2 },
+        ] as { id: GloryId; of: string; fame: number }[],
+      },
+      { type: 'age', seat: 1, kind: 'dark', era: 3 },
+      { type: 'age', seat: 1, kind: 'steady', era: 3 },
+      { type: 'age', seat: 0, kind: 'renewal', era: 3 },
       { type: 'aim-offer' },
       { type: 'aim-missed', aim: 'shores' },
       { type: 'fair-open', fair: 'olympia', until: 57 },
@@ -399,5 +527,29 @@ describe('small things', () => {
       expect(text, e.type).toMatch(/^[A-Z].*\.$/);
       expect(text, e.type).not.toMatch(/undefined|null|NaN/);
     }
+  });
+});
+
+describe('bots in the news', () => {
+  it('go by their country, because a new ruler gives them another name', () => {
+    const s = createMatch(
+      {
+        speed: 'standard',
+        seats: [
+          { kind: 'human', name: 'Ann', civ: 'egypt' },
+          { kind: 'bot', name: '', civ: 'ottomans' },
+          { kind: 'human', name: 'Ben', civ: 'rome' },
+        ],
+      },
+      seededRng(4),
+    );
+    for (const p of s.players) p.met = [0, 1, 2, 3, 4].filter((o) => o !== p.seat);
+    const view = viewFor(s, 0);
+    const war = (seat: number) => newsFor({ turn: 1, type: 'war', seat, byMe: false }, view)!.text;
+    expect(war(1)).toMatch(/^The Ottoman Empire declared war/);
+    expect(war(2)).toMatch(/^Ben \(Rome\) declared war/);
+    expect(newsFor({ turn: 1, type: 'peace', seat: 1 }, view)!.text).toBe(
+      'You are at peace with the Ottoman Empire.',
+    );
   });
 });

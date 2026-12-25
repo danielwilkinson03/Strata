@@ -55,6 +55,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'spy-failed':
     case 'sacked':
     case 'pillaged':
+    case 'plundered':
+    case 'raid-refused':
+    case 'hire-failed':
+    case 'unpaid':
     case 'disaster-coming':
       return 'warning';
     case 'disaster':
@@ -78,7 +82,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return 'battle-steel';
     case 'peace-offer':
     case 'town-met':
+    case 'town-asks':
       return 'met';
+    case 'town-thanks':
+      return 'peace';
     case 'town-ally':
       return e.on ? 'peace' : 'warning';
     case 'wonder':
@@ -86,6 +93,7 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'find':
     case 'policy':
     case 'belief':
+    case 'spy-free':
     case 'government':
     case 'head-start':
       return 'learned';
@@ -93,10 +101,16 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'treasure':
     case 'aim-reached':
       return 'triumph';
+    case 'age':
+      if (e.seat !== seat || e.kind === 'steady') return null;
+      return e.kind === 'dark' ? 'loss' : 'triumph';
     case 'deal-offer':
       return 'met';
     case 'deal':
+    case 'raid-deal':
       return 'peace';
+    case 'hired':
+      return 'built';
     case 'ally-war':
       return 'war';
     case 'ceded':
@@ -105,6 +119,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.kept ? null : 'warning';
     case 'pact-ending':
       return e.byMe ? null : 'warning';
+    case 'sharing':
+      return e.by !== seat ? null : e.on ? 'learned' : 'warning';
+    case 'pilgrims':
+      return e.arrived ? 'learned' : 'warning';
     case 'spied':
       return e.worked ? 'warning' : 'learned';
     case 'spy-new':
@@ -116,6 +134,8 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.seat === seat ? 'loss' : null;
     case 'favourite':
       return (e.by === seat) === e.on ? 'triumph' : 'warning';
+    case 'ruler':
+      return e.seat === seat ? 'triumph' : null;
     case 'council':
       return e.leader === seat ? 'triumph' : e.leader === null ? null : 'warning';
     case 'fair-open':
@@ -149,9 +169,11 @@ const plans = (view: View): string =>
     view.you.research,
     view.you.goal,
     view.you.feats.aim?.aim,
+    view.you.ages.picks,
     view.you.plan,
     view.fairs.now?.share,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
+    view.you.society.heir,
     [view.you.society.guests, view.you.society.storage],
     view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
     view.cities.map((c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade]),

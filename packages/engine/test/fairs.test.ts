@@ -7,12 +7,12 @@ import {
   deserialize,
   effectsOf,
   FAIR_IDS,
+  FAIR_SCORE,
   FAIR_SHARES,
   type FairShare,
   fairTurns,
   type GameState,
   helpFor,
-  MEDAL_SCORE,
   medalMarks,
   nextFair,
   parseAction,
@@ -193,12 +193,12 @@ describe('medals', () => {
   it('help for a while, and count for good', () => {
     const s = finish(20, 30, 0, 0, 0);
     const [me, best] = [s.players[0]!, s.players[1]!];
-    expect(effectsOf(best.society, s.turn)).toMatchObject({ happiness: 3, growth: 30 });
-    expect(effectsOf(me.society, s.turn)).toMatchObject({ happiness: 2, growth: 20 });
+    expect(effectsOf(best, s.turn, [])).toMatchObject({ happiness: 3, growth: 30 });
+    expect(effectsOf(me, s.turn, [])).toMatchObject({ happiness: 2, growth: 20 });
     const end = UNTIL + partyTurns(s.speed);
-    expect(effectsOf(me.society, end).growth).toBe(20);
-    expect(effectsOf(me.society, end + 1).growth).toBe(0);
-    expect(scoreParts(s, me).medals).toBe(MEDAL_SCORE.silver);
+    expect(effectsOf(me, end, []).growth).toBe(20);
+    expect(effectsOf(me, end + 1, []).growth).toBe(0);
+    expect(scoreParts(s, me).medals).toBe(FAIR_SCORE.silver);
     expect([votesOf(s, 0), votesOf(s, 1)]).toEqual([2, 3]);
   });
 

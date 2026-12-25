@@ -5,12 +5,12 @@
  */
 import {
   FAIR_IDS,
+  FAIR_MARKS,
   FAIRS,
   type FairId,
+  type FairMedal,
   type FairShare,
   HELP_STEP,
-  MEDAL_MARKS,
-  type MedalId,
   MOST_HELP,
 } from './content/fairs.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -31,7 +31,7 @@ export interface OpenFair {
 export interface FairPlace {
   seat: number;
   work: number;
-  medal: MedalId | null;
+  medal: FairMedal | null;
 }
 export interface FairResult {
   fair: FairId;
@@ -44,9 +44,9 @@ export interface Fairs {
   held: FairResult[];
 }
 /** A medal a country won. What it does stops after a while, but it counts for the score for good. */
-export interface Medal {
+export interface FairWin {
   fair: FairId;
-  medal: MedalId;
+  medal: FairMedal;
   /** The last turn of the celebrations. */
   until: number;
 }
@@ -85,7 +85,7 @@ export function helpFor(state: GameState, seat: number, fair: FairId): number {
 /** The work it takes for each medal, except that gold also has to be the most. */
 export function medalMarks(open: OpenFair, seat: number): { silver: number; bronze: number } {
   const all = open.base[seat]! * (open.until - open.since + 1);
-  return { silver: Math.ceil(all * MEDAL_MARKS.silver), bronze: Math.ceil(all * MEDAL_MARKS.bronze) };
+  return { silver: Math.ceil(all * FAIR_MARKS.silver), bronze: Math.ceil(all * FAIR_MARKS.bronze) };
 }
 
 /** The part of its production a country gives now, in percent. */

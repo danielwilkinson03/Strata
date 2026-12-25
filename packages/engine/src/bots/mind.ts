@@ -1,5 +1,6 @@
 /** What a bot knows and has decided so far this turn. Every part of the bot reads it and adds to its plan. */
 import { MOVE_PARTS } from '../content/roads.ts';
+import { RULERS } from '../content/rulers.ts';
 import { UNITS } from '../content/units.ts';
 import type { VowKey } from '../content/vows.ts';
 import { disc, distance } from '../hex.ts';
@@ -7,10 +8,11 @@ import { type Enemies, enemiesOf } from '../preview.ts';
 import type { Rng } from '../rng.ts';
 import { enterCost, fastestStep, findPath, type Mover, slotOf, stepCost, stepsThisTurn } from '../rules.ts';
 import { movesOf, rangeOf } from '../strength.ts';
+import { heldTiles, lineFor } from '../tactics.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { stormy } from './disasters.ts';
-import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
+import { MANNERS, type Manner, NEUTRAL } from './leaders.ts';
 import { DIFFICULTIES, type Skill } from './skill.ts';
 
 export interface Mind {
@@ -86,7 +88,8 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   const { grid, tiles } = view;
   // Someone standing in for a person plays carefully and well, whatever level the bots are at.
   const skill = DIFFICULTIES[mode === 'play' ? view.bots : 'hard'];
-  const manner = mode === 'play' ? MANNERS[LEADERS[view.players[me]!.civ]] : NEUTRAL;
+  const { reign } = view.players[me]!;
+  const manner = mode === 'play' && reign ? MANNERS[RULERS[reign.ruler].manner] : NEUTRAL;
   const mine = view.units.filter((u) => u.owner === me);
   const military = (domain: 'land' | 'sea' | 'air') =>
     mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);
@@ -110,6 +113,19 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     });
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
+  const foes = view.units.filter((u) => u.owner !== me && enemies.has(u.owner) && !u.truce);
+  /** Where enemy soldiers in sight stop whoever comes by. */
+  const held = heldTiles(grid, (i) => tiles[i], foes);
+  const foeAt = (i: number) => foes.some((f) => f.at === i) || enemies.has(cityAt.get(i)?.owner ?? view.seat);
+  /** How many steps of a path a unit takes this turn. */
+  const steps = (u: ViewUnit, path: readonly number[]): number =>
+    stepsThisTurn(
+      costs(u, path),
+      movesOf(u),
+      (n) => !!lineFor(u, held, false) && held.has(path[n - 1]!) && !foeAt(path[n]!),
+    );
+  // Camps it has paid are closed to it for as long as that lasts.
+  for (const c of view.camps) if (c.truce !== undefined || c.job) occupied.add(c.at);
   const plan: Action[] = [];
   const busy = new Set<string>();
   const claimed = new Set(
@@ -137,7 +153,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     myCities: view.cities.filter((c) => c.own),
     atWar,
     enemies,
-    foes: view.units.filter((u) => u.owner !== me && enemies.has(u.owner)),
+    foes: [...foes],
     foeCities: view.cities.filter((c) => atWar.has(c.owner)),
     target: undefined,
     // Gold in last turn's offers may be taken up as this turn ends.
@@ -190,6 +206,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
         from: u.at,
         to,
         fastest,
+        line: lineFor(u, held, foeAt(to)),
         ownCity: (i) => cityAt.get(i)?.owner === me,
         blocked: (i) => m.closed(u, i, avoid),
       });
@@ -208,14 +225,14 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       );
       const path = m.reach(u, to, parked);
       if (!path?.length || path.some((at) => !tiles[at])) return false;
-      return stepsThisTurn(costs(u, path), moves) === path.length;
+      return steps(u, path) === path.length;
     },
     sneak(u, to) {
       if (!skill.teamwork || m.myCities.length === 0) return m.go(u, to);
       const path = m.reach(u, to, m.perilous);
       if (!path?.length) return false;
       // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
-      const leg = path.slice(0, stepsThisTurn(costs(u, path), movesOf(u)));
+      const leg = path.slice(0, steps(u, path));
       return m.go(u, leg.findLast((i) => !claimed.has(i)) ?? leg[0]!);
     },
     canStand(u, at) {
@@ -242,10 +259,16 @@ function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
     for (const i of disc(view.grid, at, steps)) out.add(i);
   };
   for (const u of view.units)
-    if (enemies.has(u.owner) && UNITS[u.type].kind === 'military' && UNITS[u.type].domain !== 'air')
+    if (
+      enemies.has(u.owner) &&
+      !u.truce &&
+      UNITS[u.type].kind === 'military' &&
+      UNITS[u.type].domain !== 'air'
+    )
       near(u.at, Math.max(2, rangeOf(u)));
+  const paid = new Set(view.camps.filter((c) => c.truce !== undefined || c.job).map((c) => c.at));
   view.tiles.forEach((t, i) => {
-    if (t?.camp) near(i, 3);
+    if (t?.camp && !paid.has(i)) near(i, 3);
     if (fallout && t?.x) out.add(i);
   });
   for (const e of view.you.events)

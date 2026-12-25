@@ -2,6 +2,7 @@
  * Builds what one player may see. This is the only thing that ever leaves the server, and it starts from an
  * empty object: anything not added here on purpose stays secret.
  */
+import { eraEnds, fameIn, focusOptions, lastAge, picksOpen } from './ages.ts';
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
 import { coalitionsFor } from './coalitions.ts';
 import { AIMS } from './content/aims.ts';
@@ -15,6 +16,8 @@ import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { givenShare, helpFor, medalMarks, nextFair } from './fairs.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
+import { medalsOf } from './medals.ts';
+import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
 import {
   atWar,
@@ -29,11 +32,11 @@ import {
   scoreParts,
   studyOptions,
 } from './rules.ts';
+import { pilgrimCost } from './sharing.ts';
 import {
   beliefCost,
   beliefOptions,
   DIG_TECH,
-  faithOf,
   governmentOptions,
   personCost,
   policyCost,
@@ -42,14 +45,30 @@ import {
   treasuresIn,
 } from './society.ts';
 import { deedPoints, deedsOf, hears, reasonsFor, trustOf, warDeed } from './standing.ts';
+import { storyOf } from './story.ts';
+import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, pointsFrom, upkeep, WEALTH_RATE } from './turn/economy.ts';
+import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
 import { noHarvest } from './turn/society.ts';
-import type { GameState, Race, View, ViewCity, ViewFairs, ViewFeats, ViewPlayer, ViewTile } from './types.ts';
+import type {
+  GameState,
+  Race,
+  View,
+  ViewAges,
+  ViewCity,
+  ViewFairs,
+  ViewFeats,
+  ViewPlayer,
+  ViewTile,
+} from './types.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { campsFor } from './world/bargains.ts';
+import { calendarEra } from './world/owners.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
+import { inTruce } from './world/truces.ts';
 
 /** A tile as the player knows it, or null if they have never seen it. */
 export function knownTile(state: GameState, seat: number, i: number): ViewTile | null {
@@ -69,6 +88,8 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.dr) out.dr = memory.dr;
   if (memory.rs) out.rs = memory.rs;
   if (memory.rd) out.rd = memory.rd;
+  if (memory.q) out.q = memory.q;
+  if (memory.qw) out.qw = 1;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -162,6 +183,17 @@ function raceOf(state: GameState, seat: number, other: number): Race {
   };
 }
 
+/** Whose beliefs people in a city follow. Its ruler knows all of it, and others only who follows theirs. */
+function followersIn(state: GameState, seat: number, id: string): NonNullable<ViewCity['followers']> {
+  const city = state.cities[id];
+  const { met } = state.players[seat]!;
+  return Object.entries(city?.followers ?? {})
+    .map(([by, share]) => ({ seat: Number(by), share: share! }))
+    .filter((f) => f.seat === seat || city!.owner === seat)
+    .sort((a, b) => b.share - a.share)
+    .map((f) => ({ ...f, seat: f.seat === seat || met.includes(f.seat) ? f.seat : null }));
+}
+
 function featsFor(state: GameState, seat: number): ViewFeats {
   const p = state.players[seat]!;
   const { starts, stage, offer, aim } = p.feats;
@@ -183,6 +215,26 @@ function featsFor(state: GameState, seat: number): ViewFeats {
     stage: Math.max(0, stage),
     ends: stageEnd(Math.max(0, stage), state.turnLimit),
     next: nextOffer(p.feats, state.turn, state.turnLimit),
+  };
+}
+
+function agesFor(state: GameState, seat: number): ViewAges {
+  const { ages, society } = state.players[seat]!;
+  const era = ages.era ?? calendarEra(state.turn, state.turnLimit);
+  return {
+    fame: fameIn(ages, era, state.turnLimit),
+    low: ages.low,
+    high: ages.high,
+    ends: lastAge(era) ? null : eraEnds(era, state.turnLimit),
+    glories: ages.glories
+      .filter((g) => g.fame && calendarEra(g.turn, state.turnLimit) === era)
+      .map((g) => ({ ...g })),
+    // A city that was lost is noted without fame, and is no conquest.
+    done: [...new Set(ages.glories.filter((g) => g.fame || g.id !== 'conquest').map((g) => g.id))],
+    options: focusOptions(state, state.players[seat]!),
+    open: picksOpen(society.age),
+    picks: [...ages.picks],
+    past: [...ages.past],
   };
 }
 
@@ -230,7 +282,9 @@ export function viewFor(state: GameState, seat: number): View {
     if (!out) return null;
     if (seen[i]) out.v = 1;
     if (tile.o === seat && tile.c) out.c = tile.c;
-    // Workers may build roads on land nobody owns.
+    // Only its own country knows how long the repairs will take.
+    if (tile.o === seat && tile.qw) out.qw = tile.qw;
+    // Workers may build roads and forts on land nobody owns.
     if (tile.w && (tile.o === seat || (tile.o === undefined && standing.has(i)))) out.w = { ...tile.w };
     return out;
   });
@@ -252,13 +306,22 @@ export function viewFor(state: GameState, seat: number): View {
       if (memory.city.owner !== seat) cities.push({ ...memory.city, at });
       return;
     }
-    const { yields, percent, surplus, given, jobs, idle, happiness } = cityReport(state, own, empire);
+    const {
+      yields,
+      percent,
+      surplus,
+      given,
+      jobs,
+      idle,
+      happiness,
+      faith: prayers,
+    } = cityReport(state, own, empire);
     const cost = own.making && itemCost(own.making, state.speed);
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
     production += yields.production + given;
     culture += yields.culture;
-    faith += faithOf(own);
+    faith += prayers;
     const made = pointsFrom(own, jobs, empire.society.people);
     for (const k of PERSON_KIND_IDS) points[k] = Math.round((points[k] + made[k]) * 100) / 100;
     cities.push({
@@ -272,9 +335,10 @@ export function viewFor(state: GameState, seat: number): View {
         surplus,
         given,
         culture: own.culture,
-        cultureNeeded: cultureNeeded(own.claimed, state.speed),
+        cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
         queue: [...own.queue],
+        plots: { ...own.plots },
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         stock: { ...own.stock },
         buildings: [...own.buildings],
@@ -305,6 +369,10 @@ export function viewFor(state: GameState, seat: number): View {
     const report = reports.get(c.id);
     if (report) c.spied = structuredClone(report);
   }
+  for (const c of cities) {
+    const followers = followersIn(state, seat, c.id);
+    if (followers.length) c.followers = followers;
+  }
   const next = nextCouncil(state);
 
   return {
@@ -326,14 +394,19 @@ export function viewFor(state: GameState, seat: number): View {
         at: u.at,
         hp: u.hp,
         perks: [...u.perks],
+        // Trenches are there for all to see. Someone who has only begun to dig in gives nothing away.
+        ...(u.dug && (u.owner === seat || inTrench(u)) ? { dug: u.dug } : {}),
         ...(u.owner === seat
           ? {
               order: u.order && { ...u.order },
               xp: u.xp,
               pick: u.pick,
               ...(u.auto ? { auto: true as const } : {}),
+              ...(u.until === undefined ? {} : { until: u.until }),
             }
-          : {}),
+          : inTruce(state, u, seat)
+            ? { truce: true as const }
+            : {}),
       })),
     cities,
     players: state.players.map((o) => {
@@ -343,18 +416,23 @@ export function viewFor(state: GameState, seat: number): View {
         kind: o.kind,
         name: o.name,
         civ: o.civ,
+        ...(o.society.reigns.length ? { reign: { ...o.society.reigns.at(-1)! } } : {}),
         // Public to everyone: names, countries and who is still in the match.
         alive: o.alive,
         met,
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,
-        ...(met || over ? { score: scoreOf(state, o), government: o.society.government } : {}),
+        ...(met || over
+          ? { score: scoreOf(state, o), government: o.society.government, age: o.society.age.kind }
+          : {}),
         ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
         ...(met ? { race: raceOf(state, seat, o.seat), ...standingOf(state, seat, o.seat) } : {}),
       };
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    camps: campsFor(state, seat),
+    pins: pinsFor(state, seat),
     disasters:
       state.disasters &&
       state.disasters.coming.flatMap(({ kind, tiles, strikes }) => {
@@ -381,11 +459,16 @@ export function viewFor(state: GameState, seat: number): View {
         limit: routeLimit(p.techs, mine, empire.society.routes),
       },
       plan: structuredClone(p.plan),
+      hire: {
+        options: hireOptions(state, seat).map((unit) => ({ unit, cost: hireCost(unit, state.speed) })),
+        used: hiredCount(state, p),
+      },
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
       spies: p.spies.map(({ report: _, ...spy }) => {
-        const at = spy.city ? p.known.findIndex((k) => k && k.city?.id === spy.city) : -1;
+        const place = spy.city ?? spy.held?.city;
+        const at = place ? p.known.findIndex((k) => k && k.city?.id === place) : -1;
         const seen = p.known[at];
         return {
           ...structuredClone(spy),
@@ -400,6 +483,8 @@ export function viewFor(state: GameState, seat: number): View {
         beliefCost: beliefCost(p.society.beliefs.length, state.speed),
         personCost: personCost(p.society.met, state.speed),
         faithIncome: faith,
+        pilgrimCost: pilgrimCost(eraOf(p.techs), state.speed),
+        sharedBy: empire.shared,
         pointsIncome: points,
         governments: governmentOptions(p.techs, p.society.government),
         policyChoices: policyOptions(p.techs, p.society.policies),
@@ -410,6 +495,7 @@ export function viewFor(state: GameState, seat: number): View {
         }),
       },
       feats: featsFor(state, seat),
+      ages: agesFor(state, seat),
       making: { ...empire.society.making },
       supply,
       events: p.events.map((e) => ({ ...e })),
@@ -433,6 +519,8 @@ export function viewFor(state: GameState, seat: number): View {
     coalitions: coalitionsFor(state, seat),
     fairs: fairsFor(state, seat, production),
     ending: state.ending && { ...state.ending, scores: [...state.ending.scores] },
-    ...(over ? { history: state.history.map((h) => [...h]) } : {}),
+    ...(over
+      ? { history: state.history.map((h) => [...h]), story: storyOf(state), medals: medalsOf(state) }
+      : {}),
   };
 }

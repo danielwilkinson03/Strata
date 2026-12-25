@@ -32,6 +32,8 @@ export function reasonText(view: View, seat: number, r: Reason): string {
       return `${name} did not keep up a deal with you`;
     case 'spy-caught':
       return `you caught a spy from ${name}`;
+    case 'sent-raiders':
+      return `${name} paid raiders to attack you`;
     case 'took-city':
       return `${name} took a city from you`;
     case 'nuke':

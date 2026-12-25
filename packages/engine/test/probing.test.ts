@@ -5,9 +5,11 @@ import {
   AIMS,
   BELIEFS,
   BUILDINGS,
+  DISTRICTS,
   deserialize,
   disc,
   FAIR_SHARES,
+  FOCUSES,
   type GameState,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -61,13 +63,25 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
           ]),
         ],
   });
-  const item = pick([`unit:${key(UNITS)}`, `building:${key(BUILDINGS)}`, `wonder:${key(WONDERS)}`]);
+  const item = pick([
+    `unit:${key(UNITS)}`,
+    `building:${key(BUILDINGS)}`,
+    `district:${key(DISTRICTS)}`,
+    `wonder:${key(WONDERS)}`,
+  ]);
   return parseAction(
     pick([
       { type: 'research', tech: key(TECHS) },
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
+      {
+        type: 'plot',
+        city,
+        district: key(DISTRICTS),
+        at: maybe(pick(disc(s.grid, (city && s.cities[city]?.at) || 0, 4))),
+      },
       { type: 'goal', tech: maybe(key(TECHS)) },
+      { type: 'focus', focus: key(FOCUSES), on },
       { type: 'aim', aim: maybe(key(AIMS)) },
       { type: 'give', share: pick(FAIR_SHARES) },
       { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
@@ -102,12 +116,17 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       {
         type: 'spy',
         spy: pick(p.spies)?.id,
-        to: { city: anyCity, mission: pick(['watch', 'gold', 'plans']) },
+        to: { city: anyCity, mission: pick(['watch', 'gold', 'plans', 'rumour', 'heist', 'rescue']) },
       },
       { type: 'government', government: key(GOVERNMENTS) },
       { type: 'learn-policy', policy: key(POLICIES) },
       { type: 'belief', belief: key(BELIEFS) },
+      { type: 'pilgrims', city: maybe(anyCity) },
       { type: 'person', person: pick(p.society.guests)?.id, use: { do: 'settle', city } },
+      { type: 'pay-raiders', camp: pick(s.camps)?.at, against: maybe(rival), on },
+      { type: 'pay-raiders', camp: near, against: null, on },
+      { type: 'hire', city: anyCity, unit: key(UNITS), on },
+      { type: 'keep-hired', unit: unit?.id, on },
       { type: 'display', treasure: key(s.treasures), city: maybe(city) },
     ]),
   );
@@ -126,11 +145,19 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
   for (const p of s.players)
     if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {} });
   for (const c of Object.values(s.cities))
-    if (!known.has(c.id)) Object.assign(c, { making: null, queue: [], stock: {} });
+    if (!known.has(c.id))
+      Object.assign(c, {
+        making: null,
+        queue: [],
+        plots: { campus: 5 },
+        stock: {},
+        followers: { 1: 55, 3: 20 },
+      });
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
     if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';
     if (!view.tiles[i]?.v) t.rd = 1;
+    if (!view.tiles[i]?.v && t.o !== seat && !t.r) Object.assign(t, { q: 'campus', qw: 2 });
   });
   s.sites = s.sites?.filter((x) => view.tiles[x.at]?.v) ?? null;
 }

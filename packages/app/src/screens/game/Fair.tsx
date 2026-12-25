@@ -1,20 +1,20 @@
 import {
   FAIR_IDS,
+  FAIR_MEDALS,
   FAIR_PRIZES,
+  FAIR_SCORE,
   FAIR_SHARES,
   FAIRS,
   type FairId,
+  type FairMedal,
   HELP_STEP,
-  MEDAL_IDS,
-  MEDAL_SCORE,
-  type MedalId,
   MOST_HELP,
   partyTurns,
   type View,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { effectText } from '../../guide/effects.ts';
-import { capital, listText, nameOf, plural } from '../../text.ts';
+import { capital, landOf, listText, nameOf, plural } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Bar } from './Bar.tsx';
 import type { Place, Send } from './shared.ts';
@@ -24,8 +24,8 @@ const short = (n: number): number => (n < 20 ? Math.round(n * 10) / 10 : Math.ro
 
 type Now = NonNullable<View['fairs']['now']>;
 
-const prize = (fair: FairId, medal: MedalId): string =>
-  `${effectText(FAIR_PRIZES[FAIRS[fair].kind][medal])}. ${MEDAL_SCORE[medal]} points for your score`;
+const prize = (fair: FairId, medal: FairMedal): string =>
+  `${effectText(FAIR_PRIZES[FAIRS[fair].kind][medal])}. ${FAIR_SCORE[medal]} points for your score`;
 
 /** World's Fairs and Olympic Games: the one going on, medals won, and when the next one is. */
 export function FairSheet({
@@ -35,6 +35,11 @@ export function FairSheet({
   ...place
 }: Place & { view: View; locked: boolean; send: Send }) {
   const { now, next, held } = view.fairs;
+  // Bots go by their country, because their ruler may have changed since.
+  const winner = (seat: number) => {
+    const p = view.players[seat]!;
+    return p.kind === 'bot' ? landOf(p.civ) : nameOf(view, seat);
+  };
   const about = (id: EntryId) => place.open({ at: 'entry', id });
   return (
     <Sheet {...place} title={now ? FAIRS[now.fair].name : 'Fairs and Games'}>
@@ -61,11 +66,11 @@ export function FairSheet({
         <section key={h.fair} className="rival">
           <strong>{FAIRS[h.fair].name}</strong>
           <span>Turn {h.turn}</span>
-          {MEDAL_IDS.map((m) => {
+          {FAIR_MEDALS.map((m) => {
             const won = h.places.filter((p) => p.medal === m);
             const strangers = won.filter((p) => p.seat === undefined).length;
             const names = [
-              ...won.flatMap((p) => (p.seat === undefined ? [] : [nameOf(view, p.seat)])),
+              ...won.flatMap((p) => (p.seat === undefined ? [] : [winner(p.seat)])),
               ...(strangers
                 ? [plural(strangers, 'country you have not met', 'countries you have not met')]
                 : []),
@@ -136,7 +141,7 @@ function Open({ view, now, locked, send }: { view: View; now: Now; locked: boole
       </div>
       {strangers && <p className="note">Countries you have not met may be giving work too.</p>}
       <h4>Medals</h4>
-      {MEDAL_IDS.map((m) => (
+      {FAIR_MEDALS.map((m) => (
         <div key={m} className="row">
           <strong>
             {capital(m)}

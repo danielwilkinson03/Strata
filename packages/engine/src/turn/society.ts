@@ -5,6 +5,7 @@ import { PEOPLE, PERSON_IDS, PERSON_KIND_IDS, type PersonId, type PersonKind } f
 import { TREASURES, type TreasureId } from '../content/treasures.ts';
 import { type Rng, randomInt, shuffle } from '../rng.ts';
 import { eraOf, isMilitary, MAX_HP } from '../rules.ts';
+import { pilgrimCost } from '../sharing.ts';
 import {
   BATTLE_POINTS,
   beliefCost,
@@ -95,9 +96,11 @@ export function resolveSociety(state: GameState, harvest: readonly Harvest[], rn
     const s = p.society;
     const gain = harvest[p.seat]!;
     s.culture = round1(s.culture + gain.culture);
-    // Once there is nothing left to choose, faith feeds the arts instead.
-    if (s.beliefs.length < MOST_BELIEFS) s.faith = round1(s.faith + gain.faith);
-    else s.culture = round1(s.culture + gain.faith);
+    // Once there is nothing left to choose, a country saves only enough to send pilgrims. The rest feeds the arts.
+    const room = pilgrimCost(eraOf(p.techs), state.speed) - s.faith;
+    const saved = s.beliefs.length < MOST_BELIEFS ? gain.faith : Math.max(0, Math.min(gain.faith, room));
+    s.faith = round1(s.faith + saved);
+    s.culture = round1(s.culture + gain.faith - saved);
     learnPolicy(state, p);
     takeBelief(state, p);
     changeGovernment(state, p);

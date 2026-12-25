@@ -11,15 +11,19 @@ import { ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type ResourceId, resourceDef, type Yields } from './content/terrain.ts';
+import { TOWNS } from './content/towns.ts';
 import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
+import { districtGains, districtsOf } from './districts.ts';
 import { distance, type Grid } from './hex.ts';
 import { lawOn, lawTrade } from './laws.ts';
 import { linkBetween, networkOf, roadsIn } from './roads.ts';
+import { sharesWith } from './sharing.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
 import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
 import { sourcesOf } from './supply.ts';
 import type { City, GameState, Item, View, ViewCity } from './types.ts';
+import { allyEffects, hostile, isTown } from './world/owners.ts';
 
 // ---- Happiness ----
 
@@ -67,7 +71,7 @@ export interface Empire {
   everywhere: Yields;
   everywherePercent: Yields;
   growth: number;
-  /** Everything its government, policies and beliefs do. */
+  /** Everything its government, policies, beliefs and allied towns do. */
   society: Totals;
   /** Happiness from laws of the World Council. */
   laws: number;
@@ -75,13 +79,15 @@ export interface Empire {
   merchants: number;
   /** Foreign trade routes that end in each city. */
   incoming: Map<string, number>;
+  /** Cities abroad that share its beliefs. */
+  shared: number;
   /** The road or railway each city's own trade route can follow all the way, as far as the country knows. */
   roads: Map<string, RoadGrade>;
 }
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
-  const society = player ? effectsOf(player.society, state.turn) : sumEffects([]);
+  const society = player ? effectsOf(player, state.turn, allyEffects(state, seat)) : sumEffects([]);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -94,6 +100,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     laws: player && lawOn(state, 'work-hours') ? LAW_NUMBERS.happiness : 0,
     merchants: player ? merchantRate(trustOf(state, seat)) * lawTrade(state) : 1,
     incoming: new Map(),
+    shared: 0,
     roads: new Map(),
   };
   let net: ReturnType<typeof networkOf> | undefined;
@@ -101,6 +108,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     const end = c.route ? state.cities[c.route] : undefined;
     if (end?.owner === seat && c.owner !== seat)
       out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
+    if (player && sharesWith(state, seat, c)) out.shared += 1;
     if (c.owner !== seat) continue;
     out.cities += 1;
     if (end && player) {
@@ -130,11 +138,12 @@ export function empireOf(state: GameState, seat: number): Empire {
   return out;
 }
 
-export function happinessOf(city: City, empire: Empire): Happiness {
+/** `districts` is what the city's districts add. */
+export function happinessOf(city: City, empire: Empire, districts = 0): Happiness {
   const parts = {
     base: BASE_HAPPINESS,
     luxuries: empire.luxuries,
-    buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), 0),
+    buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), districts),
     wonders: empire.happiness + city.wonders.reduce((sum, w) => sum + (WONDERS[w].happiness ?? 0), 0),
     people: -Math.floor(city.size * PER_CITIZEN),
     empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
@@ -147,11 +156,20 @@ export function happinessOf(city: City, empire: Empire): Happiness {
 }
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
-export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number {
+export function cityDefence(
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
+  city: City,
+): number {
   const player = state.players[city.owner];
-  let sum = residentDefence(city.people) + (player ? defenceOf(player.society, state.turn) : 0);
+  let sum =
+    residentDefence(city.people) +
+    (player ? defenceOf(player, state.turn, allyEffects(state, city.owner)) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
+  // Its walls hold until it is wrecked, even while an enemy stands before them.
+  for (const d of districtsOf(state, city))
+    if (d.id === 'garrison' && d.runs)
+      sum += districtGains(state, city, d.id, d.at, player?.techs ?? []).defence;
   for (const c of Object.values(state.cities))
     if (c.owner === city.owner) for (const w of c.wonders) sum += WONDERS[w].defenceEverywhere ?? 0;
   return sum;
@@ -230,7 +248,7 @@ export const tradeRange = (techs: readonly TechId[]): number =>
 export const routeLimit = (
   techs: readonly TechId[],
   cities: readonly Pick<City, 'buildings' | 'wonders'>[],
-  /** From government, policies and beliefs. */
+  /** From the country's ability, government, policies, beliefs and allied towns. */
   extra: number,
 ): number =>
   extra +
@@ -247,7 +265,8 @@ const tenth = (n: number): number => Math.round(n * 10) / 10;
 
 /**
  * What a route brings to the city it starts from. Foreign routes pay in gold and ideas, home ones in goods.
- * `merchants` is how well foreign traders like this country: see `merchantRate`.
+ * `merchants` is how well foreign traders like this country: see `merchantRate`. `abroad` is what the country
+ * itself adds to its foreign routes, whatever others think of it.
  */
 export function routeYields(
   foreign: boolean,
@@ -256,11 +275,15 @@ export function routeYields(
   merchants = 1,
   /** The road or railway that leads all the way there. */
   road: RoadGrade | 0 = 0,
+  abroad: Partial<Yields> = {},
 ): Partial<Yields> {
   const scale =
     (1 + era * 0.15) * (foreign ? merchants : 1) * (1 + (road ? ROADS[roadOf(road)].trade : 0) / 100);
   return foreign
-    ? { gold: tenth((3 + endSize * 0.3) * scale), science: tenth((1 + endSize * 0.15) * scale) }
+    ? addYields(addYields(noYields(), abroad), {
+        gold: tenth((3 + endSize * 0.3) * scale),
+        science: tenth((1 + endSize * 0.15) * scale),
+      })
     : { food: tenth((1 + endSize * 0.12) * scale), production: tenth((1 + endSize * 0.12) * scale) };
 }
 /** Gold the other country earns from each route that ends in its city. */
@@ -268,24 +291,28 @@ export const HOST_GOLD = 2;
 
 /** Every city this one could trade with, from what the player knows. */
 export function tradePartners(
-  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'tiles' | 'laws'>,
+  view: Pick<View, 'cities' | 'players' | 'towns' | 'you' | 'grid' | 'seat' | 'tiles' | 'turn' | 'laws'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; road: RoadGrade | 0; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
+  const allies = view.towns.filter((t) => t.ally === view.seat).map((t) => TOWNS[t.id].ally.effects);
+  const run = { civ: view.players[view.seat]!.civ, society: view.you.society };
+  const { abroad } = effectsOf(run, view.turn, allies);
   const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST) * lawTrade(view);
   return view.cities
     .filter(
       (c) =>
         c.id !== from.id &&
-        view.players[c.owner] &&
+        (view.players[c.owner] || (isTown(c.owner) && view.towns.some((t) => t.owner === c.owner))) &&
         inRange(view.grid, from.at, c.at, range) &&
-        !view.players[c.owner]!.atWar &&
+        !hostile(view, c.owner) &&
         tradeOpenIn(view, view.seat, c.owner),
     )
     .map((city) => {
       const foreign = city.owner !== view.seat;
       const road = linkBetween(roadsIn(view), from.at, city.at);
-      return { city, foreign, road, yields: routeYields(foreign, city.size, view.you.era, merchants, road) };
+      const yields = routeYields(foreign, city.size, view.you.era, merchants, road, abroad);
+      return { city, foreign, road, yields };
     });
 }
 export const inRange = (grid: Grid, a: number, b: number, range: number): boolean =>
@@ -298,7 +325,12 @@ export const paceOf = (
   production: number,
   item: Item,
   making: Record<'unit' | 'building' | 'wonder', number>,
-): number => Math.round(production * (100 + (making[item.split(':')[0] as keyof typeof making] ?? 0))) / 100;
+): number => {
+  const kind = item.split(':')[0];
+  // Whatever helps with buildings helps with districts too.
+  const extra = making[(kind === 'district' ? 'building' : kind) as keyof typeof making] ?? 0;
+  return Math.round(production * (100 + extra)) / 100;
+};
 
 // ---- Buying ----
 

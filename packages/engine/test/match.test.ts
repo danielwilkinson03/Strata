@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  ABILITIES,
   applyAction,
   CIVS,
   canResearch,
@@ -11,6 +12,7 @@ import {
   eraOf,
   isMilitary,
   nextStep,
+  RULERS,
   researchable,
   runStep,
   SAVE_VERSION,
@@ -127,6 +129,7 @@ describe('saved matches', () => {
     const json = gunzipSync(readFileSync(new URL(`./fixtures/${file}`, import.meta.url))).toString();
     const s = deserialize(json);
     expect(s.version).toBe(SAVE_VERSION);
+    for (const p of s.players) expect(p.plan).toMatchObject({ camps: {}, hire: [], stay: {} });
     const from = s.turn;
     expect(viewFor(s, 0).units.length).toBeGreaterThan(0);
     for (let i = 0; i < 3; i++) endTurn(s);
@@ -198,8 +201,8 @@ describe('content', () => {
     for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
-  it('tells a sourced story for every technology, country and era', () => {
-    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...ERAS];
+  it('tells a sourced story for every technology, ruler, country and era', () => {
+    const all = [...Object.values(TECHS), ...Object.values(RULERS), ...Object.values(ABILITIES), ...ERAS];
     for (const { name, story, sources } of all) {
       expect(story.length, name).toBeGreaterThan(60);
       // Longer than this does not fit a phone card.

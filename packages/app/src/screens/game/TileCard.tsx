@@ -1,7 +1,10 @@
 import {
+  ABILITIES,
   DISASTERS,
+  DISTRICTS,
   FEATURES,
   IMPROVEMENTS,
+  IN_FORT,
   isFloodplain,
   isVolcano,
   NATURAL_WONDERS,
@@ -13,18 +16,53 @@ import {
   terrainDef,
   tileYields,
   type View,
+  type ViewPin,
   VOLCANOES,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { plural, threatText, workName } from '../../text.ts';
+import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
+import { DistrictNote } from './Districts.tsx';
+import { pinTitle } from './MapViews.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
-import { CardHead } from './UnitCard.tsx';
+import { CampNote, CardHead } from './UnitCard.tsx';
+
+/** The marks on a tile, and a way to add one. */
+export function Pins({
+  view,
+  pins,
+  at,
+  locked,
+  open,
+}: Omit<Parameters<typeof TileCard>[0], 'explain' | 'onClose'>) {
+  const here = pins.filter((p) => p.at === at);
+  const mine = here.some((p) => p.by === view.seat);
+  return (
+    <>
+      {here.map((p) => (
+        <p key={p.by} className="pinned">
+          <strong>{pinTitle(view, p)}</strong>
+          {p.note && `: ${p.note}`}
+        </p>
+      ))}
+      {!locked && (
+        <div className="actions">
+          <button type="button" onClick={() => open({ at: 'pin', tile: at })}>
+            {mine ? 'Change your mark' : 'Put a mark here'}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** Explains a piece of land when nothing else is standing there. */
 export function TileCard(props: {
   view: View;
+  /** Marks this player wants to see. */
+  pins: readonly ViewPin[];
+  locked: boolean;
   at: number;
   explain: (id: EntryId) => void;
   open: (panel: Panel) => void;
@@ -37,6 +75,7 @@ export function TileCard(props: {
       <section className="card">
         <CardHead {...props} title="Unexplored" about="guide:start" />
         <p>Nobody from your country has been here yet.</p>
+        <Pins {...props} />
       </section>
     );
   const wonder = tile.n && NATURAL_WONDERS[tile.n];
@@ -57,31 +96,41 @@ export function TileCard(props: {
             ? 'Raider camp'
             : tile.find
               ? 'Abandoned settlement'
-              : wonder
-                ? wonder.name
-                : tile.vo
-                  ? VOLCANOES[tile.vo].name
-                  : name.join(', ')
+              : tile.q
+                ? DISTRICTS[tile.q].name
+                : wonder
+                  ? wonder.name
+                  : tile.vo
+                    ? VOLCANOES[tile.vo].name
+                    : name.join(', ')
         }
         about={
           tile.camp
             ? 'guide:raiders'
             : tile.find
               ? 'guide:exploring'
-              : tile.n
-                ? `natural:${tile.n}`
-                : tile.vo
-                  ? `volcano:${tile.vo}`
-                  : tile.r
-                    ? `resource:${tile.r}`
-                    : tile.f
-                      ? `land:${tile.f}`
-                      : `land:${tile.t}`
+              : tile.q
+                ? `district:${tile.q}`
+                : tile.n
+                  ? `natural:${tile.n}`
+                  : tile.vo
+                    ? `volcano:${tile.vo}`
+                    : tile.r
+                      ? `resource:${tile.r}`
+                      : tile.f
+                        ? `land:${tile.f}`
+                        : `land:${tile.t}`
         }
       />
-      <p className="numbers">
-        <Yields of={tileYields(tile, view.you.techs)} />
-      </p>
+      {tile.q ? (
+        <DistrictNote view={view} tile={tile} at={props.at} id={tile.q} />
+      ) : (
+        <p className="numbers">
+          <Yields
+            of={tileYields(tile, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land)}
+          />
+        </p>
+      )}
       {coming.map((d) => (
         <p key={d.kind} data-tone="bad">
           {DISASTERS[d.kind].signs}. {DISASTERS[d.kind].name} expected when{' '}
@@ -113,7 +162,7 @@ export function TileCard(props: {
       {tile.find && (
         <p>The first to get here learns something, or finds gold or a map. Send a Scout or any other unit.</p>
       )}
-      {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
+      {tile.camp && <CampNote view={view} at={props.at} open={props.open} />}
       {view.places
         .filter((p) => p.tiles.includes(props.at))
         .map((p) => (
@@ -129,7 +178,12 @@ export function TileCard(props: {
           </button>
         ))}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
-      {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
+      {tile.i && (
+        <p>
+          {IMPROVEMENTS[tile.i].name}
+          {tile.i === 'fort' && `. Soldiers here defend with ${percent(IN_FORT)} strength`}
+        </p>
+      )}
       {tile.rd && <p>{ROADS[roadOf(tile.rd)].name}</p>}
       {tile.w && (
         <p>
@@ -144,6 +198,7 @@ export function TileCard(props: {
             : `Belongs to ${ownerLook(view, tile.o).name}`}
         {!tile.v && '. Not in sight now, so this may have changed'}
       </p>
+      <Pins {...props} />
     </section>
   );
 }

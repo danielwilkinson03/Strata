@@ -3,11 +3,14 @@
  * nothing is trusted: `parseAction` rebuilds each request from known parts, and `applyAction` checks it
  * against what that player may do and see. A rejected request changes nothing.
  */
+import { focusOptions, picksOpen } from './ages.ts';
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
 import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
+import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
@@ -17,6 +20,7 @@ import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { bestRoad } from './content/roads.ts';
+import { isRuler } from './content/rulers.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
@@ -26,11 +30,14 @@ import { PROJECTS } from './content/victories.ts';
 import { parseVow, type VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
+import { canPlot, settlePlot } from './districts.ts';
 import { aimTarget, featCounter } from './feats.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { lawOn } from './laws.ts';
+import { cleanText, LONGEST_NOTE, PIN_KINDS, type PinKind, setPin } from './pins.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
+import { heirsOf, nextSuccession } from './rulers.ts';
 import {
   atWar,
   autoTask,
@@ -38,11 +45,14 @@ import {
   canImprove,
   canMake,
   canStudy,
+  eraOf,
   firstStep,
   isAircraft,
   itemCost,
+  mayBuild,
   pathTo,
 } from './rules.ts';
+import { mayVisit, pilgrimCost, pilgrimsReach } from './sharing.ts';
 import {
   beliefOptions,
   effectsOf,
@@ -57,6 +67,7 @@ import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
+import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
@@ -74,10 +85,13 @@ import {
 } from './types.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { planAid } from './world/asks.ts';
+import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { isTown } from './world/owners.ts';
+import { allyEffects, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
+import { inTruce, isPaidCamp } from './world/truces.ts';
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
 const isCount = (v: unknown): v is number =>
@@ -92,6 +106,7 @@ function isItem(v: unknown): v is Item {
     extra === undefined &&
     ((kind === 'unit' && isKey(UNITS, id)) ||
       (kind === 'building' && isKey(BUILDINGS, id)) ||
+      (kind === 'district' && isKey(DISTRICTS, id)) ||
       (kind === 'wonder' && isKey(WONDERS, id)) ||
       (kind === 'project' && isKey(PROJECTS, id)))
   );
@@ -172,6 +187,9 @@ export function parseAction(a: unknown): Action | null {
       if (a.item === null) return { type: 'produce', city: a.city, item: null };
       return isItem(a.item) ? { type: 'produce', city: a.city, item: a.item } : null;
     }
+    case 'plot':
+      if (!isId(a.city) || !isKey(DISTRICTS, a.district) || !(a.at === null || isCount(a.at))) return null;
+      return { type: 'plot', city: a.city, district: a.district, at: a.at };
     case 'queue': {
       const { city, items } = a;
       if (!isId(city) || !Array.isArray(items) || items.length > LIST_LIMIT) return null;
@@ -208,6 +226,8 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'aid':
+      return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
       if (!isCount(a.seat)) return null;
       if (a.deal === null) return { type: 'propose', seat: a.seat, deal: null };
@@ -261,6 +281,8 @@ export function parseAction(a: unknown): Action | null {
     }
     case 'belief':
       return isKey(BELIEFS, a.belief) ? { type: 'belief', belief: a.belief } : null;
+    case 'pilgrims':
+      return a.city === null || isId(a.city) ? { type: 'pilgrims', city: a.city } : null;
     case 'person': {
       if (!isKey(PEOPLE, a.person)) return null;
       const { person } = a;
@@ -277,6 +299,11 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'heir':
+      return isRuler(a.ruler) ? { type: 'heir', ruler: a.ruler } : null;
+    case 'focus':
+      if (!isKey(FOCUSES, a.focus) || typeof a.on !== 'boolean') return null;
+      return { type: 'focus', focus: a.focus as FocusId, on: a.on };
     case 'give':
       return FAIR_SHARES.includes(a.share as FairShare)
         ? { type: 'give', share: a.share as FairShare }
@@ -284,6 +311,26 @@ export function parseAction(a: unknown): Action | null {
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
+    case 'pay-raiders':
+      if (!isCount(a.camp) || !(a.against === null || isCount(a.against)) || typeof a.on !== 'boolean')
+        return null;
+      return { type: 'pay-raiders', camp: a.camp, against: a.against, on: a.on };
+    case 'hire':
+      if (!isId(a.city) || !isKey(UNITS, a.unit) || typeof a.on !== 'boolean') return null;
+      return { type: 'hire', city: a.city, unit: a.unit, on: a.on };
+    case 'keep-hired':
+      return isId(a.unit) && typeof a.on === 'boolean'
+        ? { type: 'keep-hired', unit: a.unit, on: a.on }
+        : null;
+    case 'pin': {
+      if (!isCount(a.at)) return null;
+      if (a.pin === null) return { type: 'pin', at: a.at, pin: null };
+      if (!isRecord(a.pin)) return null;
+      const { kind, to } = a.pin;
+      const note = cleanText(a.pin.note, LONGEST_NOTE);
+      if (note === null || !PIN_KINDS.includes(kind as PinKind) || !isSet(to, SEATS, isCount)) return null;
+      return { type: 'pin', at: a.at, pin: { kind: kind as PinKind, note, to: [...to] } };
+    }
     case 'confirm':
       return { type: 'confirm' };
     default:
@@ -333,6 +380,28 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       };
       return OK;
     }
+    case 'heir':
+      if (nextSuccession(turn, state.turnLimit) === null) return no('not-allowed');
+      if (!heirsOf(p.civ, p.society.reigns).includes(action.ruler)) return no('not-allowed');
+      p.society.heir = action.ruler;
+      return OK;
+    case 'focus': {
+      const { focus, on } = action;
+      const { ages, society } = p;
+      const others = ages.picks.filter((id) => id !== focus);
+      if (!on) {
+        // Once a turn has ended with it, a choice is no longer among these.
+        if (others.length === ages.picks.length) return no('not-allowed');
+        ages.picks = others;
+        return OK;
+      }
+      if (!focusOptions(state, p).includes(focus)) return no('not-allowed');
+      // With one place there is nothing to weigh up: the new choice replaces the old one.
+      const open = picksOpen(society.age);
+      if (open > 1 && others.length >= open) return no('no-room');
+      ages.picks = open > 1 ? [...others, focus] : [focus];
+      return OK;
+    }
     case 'give':
       if (!state.fairs.open) return no('not-allowed');
       p.giving = action.share;
@@ -343,8 +412,21 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (action.item && !canMake(state, city, action.item)) return no('not-allowed');
       if (city.making !== action.item) refund(state, city);
       city.making = action.item;
+      settlePlot(state, city);
       // What is being made now is no longer something for later.
       if (!action.item?.startsWith('unit:')) city.queue = city.queue.filter((i) => i !== action.item);
+      return OK;
+    }
+    case 'plot': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      const { district, at } = action;
+      if (at !== null && !canPlot(state, city, district, at, p.techs)) return no('not-allowed');
+      // One place holds one district, so the latest choice counts.
+      for (const d of DISTRICT_IDS) if (city.plots[d] === at) delete city.plots[d];
+      if (at === null) delete city.plots[district];
+      else city.plots[district] = at;
+      settlePlot(state, city);
       return OK;
     }
     case 'queue': {
@@ -422,6 +504,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'learn-policy':
     case 'policies':
     case 'belief':
+    case 'pilgrims':
     case 'person':
     case 'display': {
       const error = planSociety(state, p, action);
@@ -439,8 +522,28 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = planTalks(state, p, action);
       return error ? no(error) : OK;
     }
+    case 'pay-raiders': {
+      const error = planBargain(state, seat, action.camp, action.against, action.on);
+      return error ? no(error) : OK;
+    }
+    case 'hire': {
+      const error = planHire(state, seat, action);
+      return error ? no(error) : OK;
+    }
+    case 'keep-hired': {
+      const error = planStay(state, seat, action.unit, action.on);
+      return error ? no(error) : OK;
+    }
+    case 'pin': {
+      const error = setPin(state, seat, action.at, action.pin);
+      return error ? no(error) : OK;
+    }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
+    case 'aid': {
+      const error = planAid(state, seat, action.town, action.on);
+      return error ? no(error) : OK;
+    }
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
@@ -564,12 +667,12 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
     case 'spy': {
       const spy = p.spies.find((s) => s.id === action.spy);
       if (!spy) return 'not-yours';
+      if (spy.held) return 'not-allowed';
       const { to } = action;
       if (to && to !== 'home') {
         // Judged by what the player last saw of the city, never by what is hidden.
         const seen = p.known.find((k) => k && k.city?.id === to.city);
-        if (!seen || !seen.city || !missionFits(state, p.seat, to.mission, seen.city.owner))
-          return 'not-allowed';
+        if (!seen || !seen.city || !missionFits(state, p.seat, to.mission, seen.city)) return 'not-allowed';
       }
       spy.next = to && (to === 'home' ? to : { ...to });
       return null;
@@ -579,7 +682,7 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
 
 type SocietyAction = Extract<
   Action,
-  { type: 'government' | 'learn-policy' | 'policies' | 'belief' | 'person' | 'display' }
+  { type: 'government' | 'learn-policy' | 'policies' | 'belief' | 'pilgrims' | 'person' | 'display' }
 >;
 
 /** How the country is run. Everything but the place of a treasure waits until the turn ends. */
@@ -609,6 +712,12 @@ function planSociety(state: GameState, p: Player, action: SocietyAction): Action
       if (!beliefOptions(s.beliefs).includes(action.belief)) return 'not-allowed';
       s.belief = action.belief;
       return null;
+    case 'pilgrims': {
+      const error = action.city && checkPilgrims(state, p, action.city);
+      if (error) return error;
+      p.plan.pilgrims = action.city;
+      return null;
+    }
     case 'person': {
       const guest = s.guests.find((g) => g.id === action.person);
       if (!guest) return 'not-yours';
@@ -646,18 +755,33 @@ function refund(state: GameState, city: City): void {
   delete city.paid;
 }
 
+/** Judged by what the player last saw of the city, never by what is hidden. */
+function checkPilgrims(state: GameState, p: Player, to: string): ActionError | null {
+  const at = p.known.findIndex((k) => k && k.city?.id === to);
+  const seen = p.known[at];
+  if (!seen || !seen.city || seen.city.owner === p.seat) return 'not-allowed';
+  const { beliefs, faith } = p.society;
+  if (!beliefs.length || faith < pilgrimCost(eraOf(p.techs), state.speed)) return 'not-allowed';
+  if (!mayVisit(state, p.seat, seen.city.owner)) return 'not-allowed';
+  const homes = Object.values(state.cities).flatMap((c) => (c.owner === p.seat ? [c.at] : []));
+  return pilgrimsReach(state.grid, homes, at, p.techs) ? null : 'cannot-reach';
+}
+
 /** Judges the other city by what the player last saw of it, never by what is hidden. */
 function checkTrade(state: GameState, from: City, to: string): ActionError | null {
   const p = state.players[from.owner]!;
   const at = p.known.findIndex((k) => k && k.city?.id === to);
   const seen = p.known[at];
-  if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
-  if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
-  if (!tradeOpen(state, p.seat, seen.city.owner)) return 'embargo';
+  if (!seen || !seen.city || to === from.id) return 'not-allowed';
+  const { owner } = seen.city;
+  if (!state.players[owner] && !townOf(state, owner)?.met.includes(p.seat)) return 'not-allowed';
+  if (atWar(state, p.seat, owner)) return 'not-allowed';
+  if (!tradeOpen(state, p.seat, owner)) return 'embargo';
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
-  return used < routeLimit(p.techs, cities, effectsOf(p.society, state.turn).routes) ? null : 'no-routes';
+  const { routes } = effectsOf(p, state.turn, allyEffects(state, p.seat));
+  return used < routeLimit(p.techs, cities, routes) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
@@ -679,6 +803,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
         if (def.kind === 'civilian') return 'not-allowed';
       }
       if (owners.some((o) => !atWar(state, u.owner, o.owner))) return 'at-peace';
+      if (owners.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
+      if (known && known.camp && isPaidCamp(state, order.to, u.owner)) return 'paid-off';
       if (owners.length && def.kind === 'civilian') return 'not-allowed';
       return planPath(state, u, order.to, seen, byLand)?.length ? null : 'cannot-reach';
     }
@@ -688,6 +814,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
         return 'cannot-reach';
       const seen = visibleTo(state, u.owner);
       if (!seen[order.to]) return 'no-target';
+      const there = Object.values(state.units).filter((o) => o.at === order.to);
+      if (there.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       const enemy =
         Object.values(state.units).some(
           (o) =>
@@ -712,7 +840,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       const inCity = Object.values(state.cities).some((c) => c.at === u.at);
       const fine =
         def.can?.includes('improve') &&
-        tile.o === u.owner &&
+        mayBuild(tile, u.owner, order.what) &&
         !inCity &&
         canImprove(tile, order.what, p.techs);
       return fine ? null : 'not-allowed';
@@ -736,10 +864,15 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
     case 'pillage':
       return canPillage(state, u) ? null : 'not-allowed';
     case 'upgrade': {
+      // Soldiers for rent look after their own arms.
+      if (u.until !== undefined) return 'not-allowed';
       // Gold and resources already promised elsewhere this turn are spoken for.
       const others = ownUnits(state, u.owner).filter((o) => o !== u);
       const supply = supplyLeft(others, supplyOf(state, u.owner));
-      const options = upgradesFor({ techs: p.techs, supply, onOwnLand: tile.o === u.owner }, u.type);
+      const options = upgradesFor(
+        { civ: p.civ, techs: p.techs, supply, onOwnLand: tile.o === u.owner },
+        u.type,
+      );
       if (!options.includes(order.into)) return 'not-allowed';
       const cost = upgradeCost(u.type, order.into, state.speed);
       return freeGold(p, others, state.speed) >= cost ? null : 'too-poor';

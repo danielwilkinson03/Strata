@@ -4,60 +4,84 @@
  * written by hand.
  */
 import {
+  ABILITIES,
   AGES,
   AIM_SCORE,
   AIMS,
   ALLY,
+  ASK_THANKS,
   BELIEFS,
+  BUILDING_IDS,
   BUILDINGS,
   BUY_RATE,
+  bargainTurns,
   CALLS,
+  CITIZENS_PER_DISTRICT,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
+  type CivId,
   COLLECTION,
   coalitionTurns,
+  DARK_FAME,
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
   DISASTERS,
+  DISTRICT_IDS,
+  DISTRICT_REPAIR,
+  DISTRICTS,
   dealTurns,
   deedTurns,
+  districtDef,
   ERAS,
   FAIR_IDS,
+  FAIR_MEDALS,
   FAIR_PRIZES,
+  FAIR_SCORE,
   FAIRS,
   FEATURES,
   FIERY_WONDERS,
+  FLANK,
+  FOCUSES,
+  FORTIFIED,
   FRIEND,
   fairTurns,
   featureDef,
   flightTurns,
+  foundersOf,
   GOVERNMENTS,
   GUARD_ODDS,
   HEAD_START,
   HELP_STEP,
   HILL_YIELDS,
+  HOST_CULTURE,
   HOST_GOLD,
+  hireTurns,
   IMPROVEMENTS,
+  IN_FORT,
+  IN_TRENCH,
+  isBuildingOf,
   isSeat,
   isTown,
+  isUnitOf,
   itemCost,
   joinTurns,
   LAWS,
-  LEADERS,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
   MANNERS,
-  MEDAL_IDS,
-  MEDAL_SCORE,
+  MEDALS,
   MISSIONS,
   MOST_BELIEFS,
   MOST_CEDED,
+  MOST_FLANKS,
   MOST_GOOD,
   MOST_HELP,
+  MOST_HIRED,
+  MOST_PINS,
   MOVE_PARTS,
   merchantRate,
   missionTurns,
@@ -69,12 +93,15 @@ import {
   type PactDef,
   PEOPLE,
   PERSON_KINDS,
+  PILGRIM_SHARE,
   POLICIES,
   PRAISE_TRUST,
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
   partyTurns,
+  plainBuilding,
+  REIGNS,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -82,10 +109,14 @@ import {
   RESOURCES,
   RICHEST_SOIL,
   ROADS,
+  RULERS,
   reasonTurns,
   researchCost,
   resourceDef,
+  rulersOf,
   SETTINGS,
+  SHARED_FROM,
+  SHARED_GIFT,
   SKILL_ODDS,
   SPEEDS,
   SPY_TECHS,
@@ -97,12 +128,15 @@ import {
   TERRAIN,
   TOWN_WAR_TURNS,
   TOWNS,
+  TRADE_REACH,
   TREASURES,
+  TRENCH_TURNS,
   TURN_LIMIT_MS,
   taskOf,
   techDef,
   terrainDef,
   truceTurns,
+  UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
   VICTORIES,
@@ -113,19 +147,44 @@ import {
   WONDERS,
   type WonderDef,
   warningTurns,
+  wiki,
   wordTurns,
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, plural, strengthText, threatText } from '../text.ts';
+import {
+  capital,
+  featName,
+  featText,
+  lowerFirst,
+  percent,
+  plural,
+  strengthText,
+  threatText,
+} from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
-import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
+import {
+  abilityText,
+  buildingEffects,
+  districtEffects,
+  effectText,
+  gainsText,
+  ownBuilding,
+  ownUnit,
+  placeText,
+  projectText,
+  reignText,
+  settleText,
+  unitEdge,
+  wonderEffects,
+} from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
   ['building', 'Buildings', 'city'],
+  ['district', 'Districts', 'land'],
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
@@ -135,6 +194,7 @@ export const SECTIONS = [
   ['disaster', 'Natural disasters', 'storm'],
   ['government', 'Governments', 'country'],
   ['policy', 'Policies', 'news'],
+  ['age', 'Focuses of an age', 'wonder'],
   ['belief', 'Beliefs', 'culture'],
   ['person', 'Great people', 'people'],
   ['treasure', 'Treasures', 'wonder'],
@@ -147,6 +207,7 @@ export const SECTIONS = [
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
   ['civ', 'Countries', 'country'],
+  ['ruler', 'Rulers', 'people'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
@@ -209,7 +270,7 @@ const NOTICE = noticeTurns('standard');
 const TRUCE_TURNS = truceTurns('standard');
 const FLIGHT = flightTurns('standard');
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
+const GUIDE: readonly [id: string, name: string, body: readonly string[], sources?: readonly string[]][] = [
   [
     'start',
     'Your first turns',
@@ -248,6 +309,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'districts',
+    'City districts',
+    [
+      `A district is a whole quarter with one purpose, such as a campus or a port, on a tile of its own outside the city centre. A city can have one of each kind. It has room for one from the start, and one more for every ${CITIZENS_PER_DISTRICT} citizens.`,
+      'Where it stands matters. A campus does best beside mountains, a port beside fish, a market on a river. When you choose a district, the map shows what each place would add. Districts also help their neighbours, so think ahead about how they fit together.',
+      'Each district has buildings that belong to it, and every one of those in the city makes the district better. A campus gains from a library, for instance. The buildings work without the district too.',
+      'A district takes up its tile: a farm, mine or forest there is cleared away, and nobody works the land. It needs no citizens of its own.',
+      `Enemies, raiders and disasters can wreck a district. It then gives nothing until the city has repaired it, which takes ${plural(DISTRICT_REPAIR, 'turn')} at standard speed once no enemy stands there. An enemy who only stands in one also stops its work, but the walls of a Garrison protect the city until it is wrecked.`,
+    ],
+  ],
+  [
     'happiness',
     'Happiness',
     [
@@ -279,7 +351,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       `Shrines, temples and monasteries bring in faith. With enough of it your people take up a belief, up to ${MOST_BELIEFS} in a match. Each one is kept for good, and rivals can hold the same ones.`,
       'The beliefs in Strata are practices found in many faiths. The game does not name or compare real religions.',
-      'Once your people hold all the beliefs they can, their faith adds to your culture.',
+      'Once your people hold all the beliefs they can, they save only enough faith to send pilgrims. The rest adds to your culture.',
+    ],
+  ],
+  [
+    'sharing',
+    'Beliefs that travel',
+    [
+      `Once you hold a belief, people abroad can come to share it. When ${SHARED_FROM}% of a city’s people do, the city brings you ${SHARED_GIFT.gold} gold and ${SHARED_GIFT.culture} culture a turn. The city gains too: ${HOST_CULTURE} culture for each country whose beliefs it shares.`,
+      'Trade routes with other countries carry beliefs both ways, a little each turn, and faster the more beliefs you hold. Where no traders come, people slowly drift away again.',
+      `Pilgrims win over ${PILGRIM_SHARE}% of a city’s people at once, and can also visit independent towns. Send them from Culture, under Beliefs. They take faith, travel as far as your traders do, and leave when the turn ends. One group can leave each turn.`,
+      'Nobody follows the beliefs of two countries at once, so in a full city one country’s gain is another’s loss. A war or an embargo between you stops traders, pilgrims and what the city brings.',
+      'You see how many share your beliefs in the cities you know. In your own cities you see everyone’s, under Overview.',
     ],
   ],
   [
@@ -337,6 +420,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'tactics',
+    'Tactics and forts',
+    [
+      `Flanking: when a soldier attacks another on land, each friend on another side of the enemy adds ${FLANK}% strength, for up to ${MOST_FLANKS} friends. Another side means beside the enemy, but not right beside the attacker. Allies who are in the same war count too. Cities cannot be flanked.`,
+      'Holding the line: nobody walks past an enemy soldier. A land unit that comes next to one stops there until the next turn, unless it attacks. So a few soldiers can close a pass. Scouts slip through, helicopters fly over, and Scouts do not hold a line themselves.',
+      `Digging in: Fortify gives ${percent(FORTIFIED)} defence at once. Keep a unit on foot or a gun dug in for ${TRENCH_TURNS} turns and it has trenches, which give ${percent(IN_TRENCH)} instead and last until it moves, even while it shoots. Everyone who sees the unit can see its trenches.`,
+      `Forts: with ${techDef(IMPROVEMENTS.fort.tech!).name}, Workers can build a fort on your own land or on land nobody owns, where there is no resource. Any land soldier inside has ${percent(IN_FORT)} defence at once and cannot be flanked. That goes for an enemy who gets in first, so keep someone there. Enemies can wreck an empty fort.`,
+      'Only the best of these three counts. Hills and forests help on top of it.',
+    ],
+  ],
+  [
     'alone',
     'Units that work alone',
     [
@@ -383,6 +477,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'ages',
+    'Golden and dark ages',
+    [
+      'Great deeds bring your country fame: a wonder, a great person, a personal goal reached, a natural wonder found, or a voyage all the way round the world. Country, then Age, lists everything that counts.',
+      'When the calendar reaches a new era, the fame of the era before decides what comes next. A lot of it brings a golden age, with happier cities and a focus of your choice. Very little brings a dark age, with less happiness, gold and culture. Anything between is a steady age. After that, fame starts from nothing again.',
+      `A dark age is also a chance. You choose how your people get through it, every great deed brings ${DARK_FAME} more fame, and it takes less to rise again. If you go straight from a dark age to a golden one, it is an age of renewal, with two focuses instead of one.`,
+      'How much fame it takes is settled as an era begins. A large country needs more than a small one, and after a great era your people expect more. The focus of your last golden age cannot be chosen again for the next.',
+      'Everyone who has met a country knows whether it is in a golden or a dark age. How much fame it has stays its own secret.',
+    ],
+  ],
+  [
     'fairs',
     'World’s Fairs and Olympic Games',
     [
@@ -390,7 +495,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'The dates are the same for everyone and known from the start, and the menu always shows what comes next.',
       `You win bronze or silver by giving enough for the size of your country, so a small one can do as well as a large one. A quarter of your production from beginning to end is usually enough for silver. Gold goes to whoever gave the most work, among those with enough for silver.`,
       `Each event has something that makes your work count for more, by up to ${MOST_HELP}%: friends abroad, luxuries, treaties or places for sport.`,
-      `Games make your people happier and your cities grow faster. Fairs bring science and culture. This lasts for ${partyTurns('standard')} turns at standard speed. Medals also add points for good: ${MEDAL_IDS.map((m) => `${MEDAL_SCORE[m]} for ${m}`).join(', ')}. Each gold medal gives you one more vote in the World Council.`,
+      `Games make your people happier and your cities grow faster. Fairs bring science and culture. This lasts for ${partyTurns('standard')} turns at standard speed. Medals also add points for good: ${FAIR_MEDALS.map((m) => `${FAIR_SCORE[m]} for ${m}`).join(', ')}. Each gold medal gives you one more vote in the World Council.`,
       'After every turn you see how much work the countries you have met have given. What anyone gives this turn stays secret until it ends.',
     ],
   ],
@@ -414,11 +519,20 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'map',
+    'Map views and marks',
+    [
+      'The button with three layers, at the top of the map, colours it to show one thing: resources, how good free land is for a city, where enemies could strike next turn, or trade. Everything is worked out from what your country knows, so an enemy out of sight does not show.',
+      `You can also put up to ${MOST_PINS} marks on the map, each with a short note, such as where to found a city or whom to watch. Tap a tile and choose Put a mark here, or use the same button at the top. Marks change nothing in the match, and bots never read them.`,
+      'Only you see your marks. You can show one to a friend whose country is your ally: they see it at once, and no longer once the alliance ends.',
+    ],
+  ],
+  [
     'combat',
     'Fighting',
     [
       'You can only attack countries you are at war with. Send a unit onto an enemy to attack, or tap an enemy in range with a unit that shoots.',
-      'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests and fortifying all help the defender.',
+      'Stronger units deal more damage and take less, and hurt units fight worse. Hills, forests, trenches and forts all help the defender, and attacking from several sides helps you. See Tactics and forts.',
       'Units that shoot are not hit back, but are weak if someone reaches them. Units heal when they neither move nor fight, fastest inside a city.',
       'After you order an attack, the unit’s card shows what will probably happen. You can cancel until you end your turn.',
       'Soldiers dress in the style of their part of the world, and change with the eras. Their dress makes them no stronger or weaker.',
@@ -508,7 +622,10 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       `Your first spy comes with ${techDef(SPY_TECHS[0]!).name}, and three later technologies bring one more each. Send them from Rivals, under Spies. The journey is part of the mission.`,
       `A spy gets better with each success, up to twice, and each time adds ${SKILL_ODDS} to the chance in a hundred. A spy of yours set to catch others takes ${GUARD_ODDS} away from every foreign spy in that city.`,
-      'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, you lose some trust, and you wait a while for a new one.',
+      'If a mission works, the other country notices what is gone, but not who took it. If it fails, about half of all spies are caught. Then the other country learns who sent them, and you lose some trust.',
+      'A spy who is caught is held in that city. Send another spy to free them before the time runs out, and they come home with all they have learned. If you do not, someone new takes their place. They are also freed if the city falls to someone else, or its country becomes your ally.',
+      `False reports take ${-DEEDS.rumour.trust} trust from a country, fading over ${deedTurns('rumour', 'standard')} turns at standard speed. Its people know that the story is false. Everyone else only hears that nobody has shown proof. A second report does not add to the first.`,
+      'Only treasures on display can be stolen. A spy who watches a city tells you what it shows, and a spy of yours who catches others protects your museums.',
       'Allies cannot spy on each other.',
     ],
   ],
@@ -527,14 +644,43 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Raiders camp in land that nobody owns. They wreck farms and mines, capture workers, and rob cities that cannot defend themselves, but they never keep a city.',
       'Move a soldier onto a camp to clear it and take its gold. Towns nearby will thank you too. New camps appear only where no country can see.',
+      `You can also pay a camp: select it on the map, or open Rivals, then Others. For a price it leaves you alone for ${bargainTurns('standard')} turns at standard speed, and you may not attack it either. Other camps make no such promise.`,
+      'For a higher price a camp goes after a rival you know, if it can reach one of their cities. It gathers more people and leaves everyone else alone. A treaty or a promise not to attack rules this out, and so does being paid by that rival to stay away. If a camp turns you down, you keep your gold.',
+      'Nobody hears who paid. But if the rival takes the camp, they find out. You then lose trust with everyone who knows you both, and they have a good reason for war.',
+      'In 991, after losing the Battle of Maldon, the English paid Viking raiders 10,000 pounds of silver to go away. It was the first payment of what became known as the Danegeld.',
     ],
+    wiki('Danegeld'),
+  ],
+  [
+    'pirates',
+    'Pirates',
+    [
+      `Raider camps beside open sea send out pirate ships. A ship that lies within ${TRADE_REACH} tiles of a city robs a trade route that starts or ends there, every turn it stays.`,
+      'If there is no trade to rob, pirates wreck a farm or mine on the shore. They also attack ships and land units at sea that are weaker than they are.',
+      'They first have to lie in wait for a turn, so you have time to act. Sink them with your own ships, put a soldier on a farm to guard it, or pay their camp. They keep two tiles away from cities with walls, and never attack a city.',
+      'Roman writers tell how pirates caught the young Julius Caesar on his way to Rhodes, and let him go only for a ransom.',
+    ],
+    wiki('Julius_Caesar'),
+  ],
+  [
+    'hired-soldiers',
+    'Hired soldiers',
+    [
+      `Once you know Currency, any of your cities can hire soldiers for gold. Select the city and tap Hire soldiers. They arrive as the turn ends and serve for ${hireTurns('standard')} turns at standard speed. You can pay again to keep them.`,
+      `They cost no upkeep and bring their own horses, iron and fuel, but they cannot be upgraded. You can have at most ${MOST_HIRED} at a time.`,
+      'Which soldiers are for hire follows the calendar, not your own technology. A rich country that spends its time on peaceful things can still defend itself.',
+      'In 401 BC Cyrus the Younger hired about ten thousand Greek soldiers to take the Persian throne from his brother. They won their part of the battle at Cunaxa, but Cyrus was killed. The Greeks then had to fight their way home.',
+    ],
+    wiki('Ten_Thousand'),
   ],
   [
     'towns',
     'Independent towns',
     [
-      `Towns rule themselves and never attack. Win them over with gifts of gold, or by clearing raider camps near them. With standing ${FRIEND} a town is your friend and sends something every turn.`,
-      `The best friend with at least ${ALLY} standing becomes its only ally, gains more, and sees what the town sees. Standing fades with time, so friends need looking after.`,
+      `Towns rule themselves and never attack. Win them over by doing what they ask, by clearing raider camps near them, or with gifts of gold. With standing ${FRIEND} a town is your friend and sends something every turn.`,
+      `Now and then a town asks for help: a trade route, a luxury on loan, a building, a great person, a soldier to keep watch, or the end of a raider camp. Every country it knows gets the same request. Doing it in time is worth ${ASK_THANKS} standing, even if others do it too, and for a while your standing there fades half as fast. Nothing happens if you leave it.`,
+      `The best friend with at least ${ALLY} standing becomes its only ally. The ally gains more, sees what the town sees, and gets something no other town gives. Standing fades with time, so friends need looking after.`,
+      'Gifts buy less goodwill as the eras pass, so doing what towns ask matters more and more. Your cities can also send trade routes to towns, which pay like any foreign route.',
       `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
     ],
   ],
@@ -564,7 +710,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
       'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
-      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals and medals. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals, and medals from fairs and Games. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -616,11 +762,53 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     ],
   ],
   [
+    'strengths',
+    'Country strengths',
+    [
+      'Every country has one ability, one unit and one building that no other country has, all from its real history. You can read about them when you choose a country, and later under Country, then Strengths.',
+      'Its own unit and building take the place of ordinary ones. They cost the same and come at the same time, but are better. Your cities offer them by themselves.',
+      'If a city changes hands, a building of its old country’s own becomes the ordinary one.',
+    ],
+  ],
+  [
+    'rulers',
+    'Rulers',
+    [
+      `Every country has ${REIGNS} rulers in a match, one after another. Each is a real person from its history and is good at something else, which helps the whole country while they lead it.`,
+      'You choose the first of them together with your country. After each quarter of the match a new one follows, in every country on the same turn, so luck plays no part.',
+      'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
+      'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
+      'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+    ],
+  ],
+  [
     'speeds',
     'Match speeds',
     [
       'Speed is chosen when a match is made. A faster match has fewer turns, and everything costs less to match, so every speed runs from the ancient world to the future.',
       ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
+    ],
+  ],
+  [
+    'story',
+    'The story of a match',
+    [
+      'When a match is over, everyone can watch it again from the first turn to the last in about a minute: how every country grew, and its great moments. Nobody can see it earlier, because it shows the whole world.',
+      'Open it with Watch the story on the final scores. Drag the bar to any turn, or use the arrows to go from one moment to the next.',
+      'Save as pictures keeps the moment you are looking at, or the whole story in a few pictures. You see them first, and choose whether to save or share them.',
+      'A match that began before stories were kept starts its story at a later turn.',
+    ],
+  ],
+  [
+    'medals',
+    'Medals and the hall of fame',
+    [
+      'These medals are given when a match is over, for unusual feats. Unlike those of the Olympic Games and World’s Fairs, they are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
+      `All the medals there are: ${Object.values(MEDALS)
+        .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
+        .join(', ')}.`,
+      'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
     ],
   ],
   [
@@ -640,7 +828,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[]][] = [
     [
       'Bots take the seats nobody else does. They follow the same rules as you and see no more than you would in their place. A harder bot only plays better. It gets no extra gold or help, and it never cares whether a rival is a person or a bot.',
       ...Object.values(DIFFICULTIES).map((d) => `${d.name}: ${d.blurb}`),
-      'Each leader also has a manner of their own. It is shown under Rivals and changes what they prefer, never what they are given.',
+      'Each ruler also has a manner of their own. It is shown under Rivals and changes what a bot prefers, never what it is given. So a rival can change its ways when a new ruler takes over.',
       ...Object.values(MANNERS).map((m) => `${m.name}: ${m.blurb}`),
     ],
   ],
@@ -650,6 +838,11 @@ const builds = [
   ...listOf(UNITS).map(([id, d]) => ({ id: `unit:${id}` as EntryId, tech: d.tech, later: d.obsolete })),
   ...listOf(BUILDINGS).map(([id, d]) => ({
     id: `building:${id}` as EntryId,
+    tech: d.tech,
+    later: undefined,
+  })),
+  ...listOf(DISTRICTS).map(([id, d]) => ({
+    id: `district:${id}` as EntryId,
     tech: d.tech,
     later: undefined,
   })),
@@ -681,8 +874,21 @@ const builds = [
     later: undefined,
   })),
 ];
-/** Everything a technology makes possible. */
-export const unlockedBy = (id: string): EntryId[] => builds.filter((b) => b.tech === id).map((b) => b.id);
+/** Units and buildings that belong to one country, and what that country cannot make because of them. */
+const barred = (civ: CivId): Set<EntryId> =>
+  new Set([
+    ...UNIT_IDS.filter((u) => !isUnitOf(civ, u)).map((u) => `unit:${u}` as const),
+    ...BUILDING_IDS.filter((b) => !isBuildingOf(civ, b)).map((b) => `building:${b}` as const),
+  ]);
+const NATIONAL = new Set<EntryId>([
+  ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
+]);
+/** Everything a technology makes possible, for one country or for all of them. */
+export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+  const out = civ && barred(civ);
+  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+}
 
 /** More about what each promise is about. */
 const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
@@ -698,7 +904,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
 
-  for (const [id, name, body] of GUIDE) add({ id: `guide:${id}`, name, brief: body[0]!, body });
+  for (const [id, name, body, sources = []] of GUIDE)
+    add({ id: `guide:${id}`, name, brief: body[0]!, body, sources });
 
   for (const [id, d] of listOf(TECHS)) {
     const task = taskOf(id, speed);
@@ -713,7 +920,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ...(task ? [['Head start', featText(task.feat, task.n)] as const] : []),
       ],
       links: some([
-        ['Unlocks', unlockedBy(id)],
+        ['Unlocks', unlockedBy(id).filter((x) => !NATIONAL.has(x))],
+        ['Unlocks for one country', unlockedBy(id).filter((x) => NATIONAL.has(x))],
         [
           'Improves',
           builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
@@ -761,10 +969,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Uses', d.population && `${d.population} citizen`],
         ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
         ['Borders', d.crossesBorders && 'May cross them in peacetime'],
+        ['Only for', d.civ && CIVS[d.civ].name],
+        ['Better at', d.civ && unitEdge(id)],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
         ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
+        ['Instead of', d.replaces ? [`unit:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(UNITS)
+            .filter(([, o]) => o.replaces === id)
+            .map(([o]) => `unit:${o}` as const),
+        ],
         ['Outdated by', tech(d.obsolete)],
       ]),
       sources: sources(d),
@@ -782,17 +999,56 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
         ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
+        ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',
           listOf(BUILDINGS)
-            .filter(([, o]) => o.needs === id)
+            .filter(([o, b]) => b.needs === plainBuilding(id) && o !== id)
+            .map(([o]) => `building:${o}` as const),
+        ],
+        [
+          'Belongs to',
+          DISTRICT_IDS.filter((x) => districtDef(x).buildings.includes(plainBuilding(id))).map(
+            (x) => `district:${x}` as const,
+          ),
+        ],
+        ['Instead of', d.replaces ? [`building:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(BUILDINGS)
+            .filter(([, o]) => o.replaces === id)
             .map(([o]) => `building:${o}` as const),
         ],
       ]),
       sources: sources(d),
+    });
+  }
+
+  for (const id of DISTRICT_IDS) {
+    const d = districtDef(id);
+    add({
+      id: `district:${id}`,
+      name: d.name,
+      brief: districtEffects(id),
+      body: [d.story],
+      facts: known([
+        ['Gives', gainsText(d.gains)],
+        ...d.place.map((rule) => ['Better place', placeText(rule, id)] as const),
+        ['Each building that belongs to it', gainsText(d.perBuilding)],
+        ['Also', d.extra],
+        ['Cost', `${itemCost(`district:${id}`, speed)} production`],
+        ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
+        ['Where', d.water ? 'On the coast, beside land' : 'On land, but not on a mountain or a resource'],
+      ]),
+      links: some([
+        ['Needs', tech(d.tech)],
+        ['Buildings that belong to it', d.buildings.map((b) => `building:${b}` as const)],
+        ['How it works', ['guide:districts']],
+      ]),
+      sources: d.sources,
     });
   }
 
@@ -819,9 +1075,16 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     add({
       id: `improvement:${id}`,
       name: d.name,
-      brief: yieldText(d.yields),
+      brief: id === 'fort' ? `${percent(IN_FORT)} defence for soldiers inside` : yieldText(d.yields),
+      body: story(d),
       facts: known([
         ['Gives', yieldText(d.yields)],
+        [
+          'Defence',
+          id === 'fort' && `${percent(IN_FORT)} for any land soldier inside, who cannot be flanked`,
+        ],
+        ['Where', id === 'fort' && 'Your own land or land nobody owns, without a resource'],
+        ['Building time', turnsText(d.turns, speed)],
         ['Later', d.later && `${yieldText(d.later.yields)} with ${techDef(d.later.tech).name}`],
       ]),
       links: some([
@@ -833,6 +1096,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .map(([r]) => `resource:${r}` as const),
         ],
       ]),
+      sources: sources(d),
     });
 
   for (const [id, d] of listOf(ROADS))
@@ -953,7 +1217,10 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       name: d.name,
       brief: `Friends gain ${d.gives}`,
       body: story(d),
-      facts: [['Gives friends', d.gives]],
+      facts: [
+        ['Gives friends', d.gives],
+        [`Only for its ally: ${d.ally.name}`, effectText(d.ally.effects)],
+      ],
       links: [['How it works', ['guide:towns']]],
       sources: [d.source],
     });
@@ -987,6 +1254,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Needs', tech(d.tech)],
         ['How it works', ['guide:government']],
       ],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(FOCUSES))
+    add({
+      id: `age:${id}`,
+      name: d.name,
+      brief: `For ${d.for === 'dark' ? 'a dark age' : 'a golden age'}`,
+      body: story(d),
+      facts: [
+        ['When ages begin', effectText(d.effects(1))],
+        ['In the last era', effectText(d.effects(ERAS.length - 1))],
+      ],
+      links: [['How it works', ['guide:ages']]],
       sources: d.sources,
     });
   for (const [id, d] of listOf(BELIEFS))
@@ -1089,8 +1369,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       facts: [
         ['Held', `Turns ${since} to ${until}`],
         ['What helps', `${d.help}: +${HELP_STEP}% work, up to ${MOST_HELP}%`],
-        ...MEDAL_IDS.map(
-          (m) => [capital(m), `${effectText(FAIR_PRIZES[d.kind][m])}, and ${MEDAL_SCORE[m]} points`] as const,
+        ...FAIR_MEDALS.map(
+          (m) => [capital(m), `${effectText(FAIR_PRIZES[d.kind][m])}, and ${FAIR_SCORE[m]} points`] as const,
         ),
         ['Lasts', `${partyTurns(speed)} turns, and the points for good`],
       ],
@@ -1167,13 +1447,41 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     add({
       id: `civ:${id}`,
       name: d.name,
-      brief: `Led by ${d.leader}`,
-      body: story(d),
+      brief: `Rulers: ${rulersOf(id)
+        .map((r) => RULERS[r].name)
+        .join(', ')}`,
+      body: story(ABILITIES[id]),
       facts: [
-        ['Leader', d.leader],
-        ['As a bot', MANNERS[LEADERS[id]].name],
+        [ABILITIES[id].name, abilityText(id)],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
+      ],
+      links: [
+        ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
+        ['Its own unit', [`unit:${ownUnit(id)}`]],
+        ['Its own building', [`building:${ownBuilding(id)}`]],
+        ['How it works', ['guide:strengths']],
+      ],
+      sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
+    });
+
+  for (const [id, d] of listOf(RULERS))
+    add({
+      id: `ruler:${id}`,
+      name: d.name,
+      brief: `${CIVS[d.civ].name}, ${d.years}`,
+      body: story(d),
+      facts: [
+        ['Ruled', d.years],
+        ...Array.from({ length: REIGNS }, (_, n) => {
+          const when = `${d.title}, ${['first', 'second', 'third', 'last'][n]} quarter of the match`;
+          return [when, reignText(id, n)] as const;
+        }).filter((_, n) => n > 0 || foundersOf(d.civ).includes(id)),
+        ['As a bot', MANNERS[d.manner].name],
+      ],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:rulers']],
       ],
       sources: d.sources,
     });
