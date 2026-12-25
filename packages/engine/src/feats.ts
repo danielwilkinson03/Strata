@@ -116,7 +116,8 @@ export function featCounter(state: GameState, seat: number): (feat: Feat) => num
 }
 
 /** How many of something it takes at this speed. */
-const scaledCount = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].feats));
+export const scaledCount = (n: number, speed: SpeedId): number =>
+  Math.max(1, Math.round(n * SPEEDS[speed].feats));
 
 // ---- Head starts ----
 

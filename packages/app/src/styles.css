@@ -1506,3 +1506,221 @@ summary {
   display: grid;
   gap: 10px;
 }
+.watch {
+  margin-top: 14px;
+}
+.medal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.medal > .i {
+  flex: none;
+  color: var(--gold);
+}
+.medal > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.medal strong {
+  color: var(--text);
+}
+.medal[data-you] strong {
+  color: var(--gold);
+}
+.medal small {
+  display: block;
+  font-size: 0.875rem;
+}
+.medal > i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.story-film {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--ink);
+}
+.story-film > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--top) + 6px) 8px 10px 20px;
+}
+.story-film h2 {
+  font-size: 1.75rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.story-film header p {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.story-film canvas {
+  display: block;
+  align-self: center;
+  width: min(100%, calc(52dvh * var(--aspect)));
+  /* Never lower than the whole world, and taller where there is room, for a better look at the moments. */
+  flex: 1 0 auto;
+  height: 0;
+  min-height: calc(min(100vw, 52dvh * var(--aspect)) / var(--aspect));
+  max-height: 100vw;
+}
+.story-film .caption {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 5.25rem;
+  padding: 8px 20px;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.story-film .caption .i {
+  flex: none;
+  color: var(--gold);
+}
+.race {
+  position: relative;
+  flex: none;
+  height: calc(var(--rows) * 2.75rem);
+  margin: 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.race li {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 2.375rem;
+  padding: 0 12px;
+  border-left: 6px solid var(--main);
+  border-radius: 6px;
+  background: var(--panel);
+  overflow: hidden;
+  transform: translateY(calc(var(--row) * 2.75rem));
+  transition: transform 0.45s ease-in-out;
+}
+.race li > i {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 5px;
+  border-top: 1px solid rgb(255 255 255 / 0.3);
+  background: var(--main);
+}
+.race li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.race strong {
+  color: var(--text);
+}
+.race [data-you] strong {
+  color: var(--gold);
+}
+.race b {
+  font-variant-numeric: tabular-nums;
+}
+.story-film > footer {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding: 14px 20px calc(var(--bottom) + 6px);
+}
+.story-film input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  accent-color: var(--gold);
+}
+.story-film .controls {
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  gap: 10px;
+}
+.story-film .controls button {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+}
+.story-film .big {
+  min-height: 48px;
+  font-size: 1rem;
+}
+.story-film ~ .sheet {
+  z-index: 4;
+}
+.pictures {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.pictures[data-many] {
+  grid-template-columns: 1fr 1fr;
+}
+.pictures img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.foot > p {
+  margin-bottom: 8px;
+}
+.medals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.medals li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ranks .medals li {
+  padding: 0;
+  border: 0;
+}
+.medals .i {
+  color: var(--gold);
+}
+.fame .result {
+  margin-top: 8px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.fame .result summary {
+  min-height: 0;
+  line-height: 1.4;
+  padding: 8px 0;
+}
+.fame .result summary span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--soft);
+}

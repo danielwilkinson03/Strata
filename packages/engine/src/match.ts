@@ -16,6 +16,7 @@ import { type Rng, shuffle } from './rng.ts';
 import { makeUnit } from './rules.ts';
 import { SAVE_VERSION } from './save.ts';
 import { newSociety } from './society.ts';
+import { newStory } from './story.ts';
 import { newPlan } from './turn/diplomacy.ts';
 import { resolveTurn } from './turn/index.ts';
 import { type GameState, SEATS } from './types.ts';
@@ -121,6 +122,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     laws: noLaws(),
     coalitions: [],
     history: [],
+    story: newStory(),
     ending: null,
   };
   starts.forEach((start, seat) => {

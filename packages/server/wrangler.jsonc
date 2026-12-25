@@ -8,12 +8,14 @@
       { "name": "MATCHES", "class_name": "MatchObject" },
       { "name": "USERS", "class_name": "UserObject" },
       { "name": "PEOPLE", "class_name": "PeopleObject" },
-      { "name": "BACKUPS", "class_name": "BackupObject" }
+      { "name": "BACKUPS", "class_name": "BackupObject" },
+      { "name": "FAME", "class_name": "FameObject" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["MatchObject", "UserObject", "PeopleObject"] },
-    { "tag": "v2", "new_sqlite_classes": ["BackupObject"] }
+    { "tag": "v2", "new_sqlite_classes": ["BackupObject"] },
+    { "tag": "v3", "new_sqlite_classes": ["FameObject"] }
   ],
   // Only what the server itself reports is kept. Cloudflare's own record of each request would include the sign-in
   // token of every live connection, and players' internet addresses.

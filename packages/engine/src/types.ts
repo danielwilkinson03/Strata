@@ -32,9 +32,11 @@ import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
+import type { Award } from './medals.ts';
 import type { Pin } from './pins.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
+import type { Story, ViewStory } from './story.ts';
 import type { Council } from './victory.ts';
 
 export const SEATS = 5;
@@ -583,6 +585,8 @@ export interface GameState {
   coalitions: Coalition[];
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
+  /** Everything needed to watch the match again. Secret until it is over. */
+  story: Story;
   ending: Ending | null;
 }
 
@@ -971,6 +975,8 @@ export interface View {
   laws: Laws;
   coalitions: ViewCoalition[];
   ending: Ending | null;
-  /** Every seat's score turn by turn. Only sent once the match is over. */
+  /** Every seat's score turn by turn. Only sent once the match is over, like the story and the medals. */
   history?: number[][];
+  story?: ViewStory;
+  medals?: Award[];
 }
