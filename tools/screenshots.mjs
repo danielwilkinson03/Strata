@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=8`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=9`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
