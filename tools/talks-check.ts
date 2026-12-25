@@ -101,13 +101,16 @@ function stage(s: GameState): GameState {
   const shore = need(
     s.tiles
       .flatMap((t, i) =>
-        t.o === undefined && t.t !== 'coast' && t.t !== 'ocean' && t.t !== 'mountain' ? [i] : [],
+        t.o === undefined && !t.fl && t.t !== 'coast' && t.t !== 'ocean' && t.t !== 'mountain' ? [i] : [],
       )
       .filter((i) => neighbours(s.grid, i).some(wet) && !Object.values(s.units).some((u) => u.at === i))
       .sort((a, b) => distance(s.grid, a, home.at) - distance(s.grid, b, home.at))[0],
     'free land by the sea',
   );
   s.camps = [{ at: shore, ready: 0 }];
+  // Nobody else is close enough to clear the camp in the turn in which Ann pays it.
+  for (const u of Object.values(s.units))
+    if (u.owner !== 0 && distance(s.grid, u.at, shore) <= 10) delete s.units[u.id];
   // Camps Ann heard of from others are gone now.
   for (const k of me.known) if (k) delete k.camp;
   const berth = neighbours(s.grid, shore).find(wet)!;
