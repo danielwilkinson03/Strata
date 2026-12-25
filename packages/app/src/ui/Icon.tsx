@@ -1,3 +1,5 @@
+import type { RoleId } from '@strata/engine';
+
 /** Strata's own small icons, drawn for this game. Shape always carries the meaning, never colour alone. */
 const SHAPES = {
   food: 'M12 22V8M12 12c-4 0-5-2-5-5 3 0 5 1 5 5Zm0 0c4 0 5-2 5-5-3 0-5 1-5 5Zm0 6c-4 0-5-2-5-5 3 0 5 1 5 5Zm0 0c4 0 5-2 5-5-3 0-5 1-5 5ZM12 7c-2-2-2-3 0-5 2 2 2 3 0 5Z',
@@ -31,6 +33,9 @@ const SHAPES = {
   storm: 'M7 14a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1A3.500 3.500 0 0 1 17 14M13 10l-3 5h4l-3 6',
   done: 'M4 13l5 5L20 6',
   add: 'M12 5v14M5 12h14',
+  back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  medal: 'M8 3l4 6 4-6M12 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 3.500v5M9.500 15h5',
   up: 'M12 20V5M5 12l7-7 7 7',
   remove: 'M6 6l12 12M18 6 6 18',
   layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
@@ -39,6 +44,16 @@ const SHAPES = {
   tree: 'M3 9h5v6H3V9Zm13-6h5v6h-5V3Zm0 12h5v6h-5v-6ZM8 12h4M16 6h-4v12h4',
 } as const;
 export type IconName = keyof typeof SHAPES;
+
+/** What each kind of small town lives from. */
+export const ROLE_ICONS: Record<RoleId, IconName> = {
+  farming: 'food',
+  mining: 'production',
+  trade: 'gold',
+  fort: 'shield',
+  college: 'science',
+  holy: 'culture',
+};
 
 /** The outline of an icon, 24 across, for drawing it on the map. */
 export const outlineOf = (name: IconName): string => SHAPES[name];

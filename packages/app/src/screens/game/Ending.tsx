@@ -1,5 +1,7 @@
-import { CIVS, type VictoryId, type View } from '@strata/engine';
+import { CIVS, isWhole, MEDALS, medalText, TOWNS, type VictoryId, type View } from '@strata/engine';
 import { useState } from 'react';
+import { finished } from '../../story/board.ts';
+import { Icon } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { ScoreTable } from './Country.tsx';
 import type { Place } from './shared.ts';
@@ -13,14 +15,18 @@ const HOW: Record<VictoryId, string> = {
 export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; onLeave: () => void }) {
   const ending = view.ending!;
   const winner = view.players[ending.winner]!;
+  const me = view.players[view.seat]!;
   const won = ending.winner === view.seat;
   const history = view.history ?? [];
+  const medals = view.medals ?? [];
+  const film = finished(view);
   const [turn, setTurn] = useState(history.length - 1);
   const scores = history[turn] ?? ending.scores;
   // The final order stays put while looking back, so names do not jump around.
   const order = [...view.players].sort(
     (a, b) =>
       Number(b.seat === ending.winner) - Number(a.seat === ending.winner) ||
+      Number(!!a.outOfRace) - Number(!!b.outOfRace) ||
       ending.scores[b.seat]! - ending.scores[a.seat]!,
   );
   const first = view.turn - history.length + 1;
@@ -48,6 +54,45 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
             ? `${won ? 'are' : 'is'} the last country standing.`
             : `${won ? 'have' : 'has'} won on turn ${view.turn}: ${HOW[ending.reason]}`}
       </p>
+      {me.leads && me.friend === ending.winner && (
+        <p className="lead">{TOWNS[me.leads].name}, your town, stood by the winner.</p>
+      )}
+      {film && (
+        <button type="button" className="big watch" onClick={() => place.open({ at: 'story' })}>
+          Watch the story
+          <small>
+            {isWhole(film.story)
+              ? 'The whole match in about a minute'
+              : `The match from turn ${film.story.frames[0]!.t}, in about a minute`}
+          </small>
+        </button>
+      )}
+      {medals.length > 0 && (
+        <>
+          <h4>Medals</h4>
+          {medals.map(({ medal, seat, value }) => {
+            const p = view.players[seat]!;
+            return (
+              <div key={`${medal}${seat}`} className="medal" data-you={seat === view.seat || undefined}>
+                <Icon name="medal" size={28} />
+                <span>
+                  <strong>{MEDALS[medal].name}</strong> {seat === view.seat ? 'You' : p.name}
+                  <small>
+                    {MEDALS[medal].blurb}. {medalText(medal, value)}.
+                  </small>
+                </span>
+                <i style={{ background: CIVS[p.civ].colours[0] }} />
+              </div>
+            );
+          })}
+        </>
+      )}
+      {view.pasts?.some((p) => p.length) && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'moments' })}>
+          <strong>Events from history</strong>
+          <span>What every country decided</span>
+        </button>
+      )}
       {history.length > 1 && (
         <>
           <h4>Score over time</h4>
@@ -61,7 +106,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
             <i style={{ background: CIVS[p.civ].colours[0] }} />
             <span>
               <strong>{p.name}</strong> {CIVS[p.civ].name}
-              {!p.alive && ', fallen'}
+              {!p.alive ? ', fallen' : p.leads && `, leading ${TOWNS[p.leads].name}`}
             </span>
             <b>{scores[p.seat]}</b>
           </li>

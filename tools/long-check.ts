@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Action, autoTask, SPEEDS, type SpeedId, seededRng, TECH_IDS, type View } from '@strata/engine';
-import type { MatchUpdate, Update } from '@strata/match';
+import type { Hall, MatchUpdate, Update } from '@strata/match';
 import { planTurn } from '../packages/engine/src/bots/index.ts';
 
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -35,7 +35,7 @@ const MOST_ACTIONS = 12;
 /** How many of the last requests are kept for the report of a failure. */
 const KEPT = 60;
 
-type Answer = { status: number; error?: string; update: Update };
+type Answer = { status: number; error?: string; update: Update; hall?: Hall };
 
 class Server {
   private process: ChildProcess | null = null;
@@ -131,7 +131,7 @@ class Server {
 /** Ann leaves what she can to lists, a goal, and units that work alone. */
 function delegate(view: View): Action[] {
   const goal = TECH_IDS.findLast((t) => !view.you.techs.includes(t));
-  const city = view.cities.find((c) => c.own && c.own.queue.length < 2);
+  const city = view.cities.find((c) => c.own && !c.own.small && c.own.queue.length < 2);
   const own = city?.own;
   const next = own?.options.find(
     ({ item }) => item.startsWith('building:') && item !== own.making && !own.queue.includes(item),
@@ -148,6 +148,10 @@ const leftAlone = (view: View, a: Action): boolean =>
   a.type === 'research' ||
   (a.type === 'order' && view.units.some((u) => u.id === a.unit && autoTask(u.type) !== null));
 
+/** Whether the match waits for this player: they have a country, or have just lost it and may choose a town. */
+const plays = (view: View): boolean =>
+  view.players[view.seat]!.alive || (!!view.you.lead && !view.you.confirmed);
+
 /** After a failure: whether the players could simply have gone on, once the server has been restarted. */
 async function goesOn(server: Server, id: string): Promise<string> {
   try {
@@ -162,7 +166,7 @@ async function goesOn(server: Server, id: string): Promise<string> {
     if (ending) return 'The match was already over, and still opens.';
     for (const who of PLAYERS) {
       const view = await look(who);
-      if (!view.players[view.seat]!.alive || view.you.confirmed) continue;
+      if (!plays(view) || view.you.confirmed) continue;
       const request = { id: `${who}-goes-on-${turn}`, turn: view.turn, action: { type: 'confirm' } };
       await server.ask(who, `matches/${id}/act`, request);
     }
@@ -206,7 +210,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
   const server = new Server(port);
   const rng = seededRng(port);
   const seen = new Map<string, MatchUpdate>();
-  let [requests, crashes, cutShort, repeats, slowest] = [0, 0, 0, 0, 0];
+  let [requests, crashes, cutShort, repeats, slowest, defeats] = [0, 0, 0, 0, 0, 0];
   let id = '';
   try {
     await server.start();
@@ -242,18 +246,22 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       for (const who of PLAYERS) seen.set(who, await look(who));
     };
 
-    const fallen = () =>
-      PLAYERS.every((who) => {
-        const { view } = seen.get(who)!;
-        return !view.players[view.seat]!.alive;
-      });
+    const fallen = () => PLAYERS.every((who) => !plays(seen.get(who)!.view));
 
     await refresh();
     for (let turn = 1; !seen.get('ann')!.view.ending; turn++) {
       if (seen.get('ann')!.view.turn !== turn) throw problem(`expected turn ${turn}`);
       for (const who of PLAYERS) {
         const { view } = seen.get(who)!;
-        if (!view.players[view.seat]!.alive) continue;
+        if (!view.players[view.seat]!.alive) {
+          const { lead } = view.you;
+          if (!lead?.open) continue;
+          const action = { type: 'lead-town', town: lead.any ? 'any' : lead.towns[0] };
+          const { status, error } = await act(who, { id: `${who}-turn-${turn}-lead`, turn, action });
+          if (status !== 200) throw problem(`choosing a town was answered with ${status} ${error}`);
+          defeats++;
+          continue;
+        }
         const plan = [
           ...(who === 'ann' ? delegate(view) : []),
           ...planTurn(view, rng, 'play').filter((a) => who !== 'ann' || !leftAlone(view, a)),
@@ -272,10 +280,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
           }
         }
       }
-      const living = PLAYERS.filter((who) => {
-        const { view } = seen.get(who)!;
-        return view.players[view.seat]!.alive;
-      });
+      const living = PLAYERS.filter((who) => plays(seen.get(who)!.view));
       const all = living.length === PLAYERS.length;
       // Part of the match is a match night, which must survive the crashes like everything else.
       if (all && (turn === every - 2 || turn === every * 3 + 2))
@@ -325,7 +330,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
         if (view.turn !== turn || i > 200) {
           const people = PLAYERS.map((who) => {
             const { view: v, waitingFor } = seen.get(who)!;
-            return `${who} is ${v.players[v.seat]!.alive ? 'alive' : 'out'} on turn ${v.turn}, waiting for [${waitingFor}]`;
+            return `${who} is ${plays(v) ? 'alive' : 'out'} on turn ${v.turn}, waiting for [${waitingFor}]`;
           });
           throw problem(`turn ${turn} did not end properly after ${i} looks: ${people.join('; ')}`);
         }
@@ -344,7 +349,18 @@ async function play(speed: SpeedId, port: number): Promise<string> {
     await server.start();
     await compare('at the end of the match');
     const { view } = seen.get('ann')!;
-    return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
+    if (view.story?.frames[0]?.t !== 1) throw problem('the story of the match is not whole');
+    // Even if the server was cut off before the hall of fame heard of it, and only once however often one looks.
+    for (const who of PLAYERS) {
+      const { status, hall } = await server.ask(who, 'fame');
+      if (
+        status !== 200 ||
+        hall?.total !== 1 ||
+        hall.matches[0]?.players[0]?.score !== view.ending!.scores[view.ending!.winner]
+      )
+        throw problem(`the hall of fame shows ${who} something else: ${status} ${JSON.stringify(hall)}`);
+    }
+    return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), ${defeats} defeats, slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
   } catch (error) {
     throw await report(server, speed, id, error);
   } finally {

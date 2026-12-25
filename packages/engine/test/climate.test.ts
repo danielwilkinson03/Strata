@@ -249,7 +249,7 @@ describe('what players know of the climate', () => {
 
 describe('matches begun before climate change', () => {
   it('go on without it', () => {
-    const file = new URL('./fixtures/match-v20.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v29.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.climate).toBeNull();
     for (const p of s.players) p.techs = [...TECH_IDS];

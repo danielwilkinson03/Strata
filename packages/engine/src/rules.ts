@@ -6,6 +6,7 @@ import { BUILDING_IDS, BUILDINGS, hasBuilding, isBuildingOf } from './content/bu
 import { FLOODED_YIELDS } from './content/climate.ts';
 import { DISTRICT_IDS, DISTRICTS, type DistrictId } from './content/districts.ts';
 import { type LandBonus, onLand } from './content/effects.ts';
+import { FAIR_SCORE } from './content/fairs.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -26,6 +27,7 @@ import { isUnitOf, UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } 
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { hasPlaceFor, reachesSea } from './districts.ts';
+import { generalsAllowed, isGeneral } from './generals.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
@@ -33,7 +35,7 @@ import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { canStartProject } from './victory.ts';
-import { isTown, RAIDERS } from './world/owners.ts';
+import { inRace, isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
@@ -137,6 +139,8 @@ export function replacementFor(
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
+  // A small town has one job, and that is not making things.
+  if (city.small) return false;
   const { techs, civ } = state.players[city.owner]!;
   const { unit, building, district, wonder, project } = parseItem(item);
   const coastal = () => reachesSea(state, city);
@@ -144,8 +148,11 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     const def = UNITS[unit];
     if (!isUnitOf(civ, unit)) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
+    // A town keeps to itself. Only a country founds new cities.
+    if (def.can?.includes('found') && !inRace(state, city.owner)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
+    if (def.role === 'general' && !generalWanted(state, city)) return false;
     if (def.domain === 'sea' && !coastal()) return false;
     if (!def.resource && !def.upgrade) return true;
     const have = supply ?? supplyOf(state, city.owner);
@@ -167,6 +174,14 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
   }
   return !!project && canStartProject(state, city.owner, project);
+}
+/** Whether a country has room for another general, counting those its other cities are training. */
+function generalWanted(state: GameState, city: City): boolean {
+  const serving = Object.values(state.units).filter((u) => u.owner === city.owner && isGeneral(u)).length;
+  const coming = Object.values(state.cities).filter(
+    (c) => c.owner === city.owner && c.id !== city.id && c.making === 'unit:general',
+  ).length;
+  return serving + coming < generalsAllowed(eraOf(state.players[city.owner]!.techs));
 }
 export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
   return [
@@ -406,15 +421,21 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
+/** Health each point of defence adds to a city. */
+export const CITY_HP_PER_DEFENCE = 3;
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'speed' | 'wars'>,
   city: City,
-): number => 100 + 3 * cityDefence(state, city);
+): number => 100 + CITY_HP_PER_DEFENCE * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
-export type Slot = 'civilian' | 'land' | 'sea' | 'air';
+export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';
 export const slotOf = (u: Pick<Unit, 'type'>): Slot =>
-  UNITS[u.type].kind === 'civilian' ? 'civilian' : UNITS[u.type].domain;
+  UNITS[u.type].role === 'general'
+    ? 'general'
+    : UNITS[u.type].kind === 'civilian'
+      ? 'civilian'
+      : UNITS[u.type].domain;
 export const isAircraft = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].domain === 'air';
 
 export const makeUnit = (rng: Rng, type: UnitTypeId, owner: number, at: number, xp = 0): Unit => ({
@@ -450,6 +471,7 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     culture: 0,
     land: 0,
     goals: 0,
+    medals: 0,
   };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
@@ -460,8 +482,9 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
-  const { policies, beliefs, met, honours } = p.society;
+  const { policies, beliefs, met, honours, medals } = p.society;
   parts.goals = honours.length * AIM_SCORE;
+  parts.medals = medals.reduce((sum, m) => sum + FAIR_SCORE[m.medal], 0);
   parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
   // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
   for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;

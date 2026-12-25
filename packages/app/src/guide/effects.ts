@@ -10,7 +10,9 @@ import {
   districtDef,
   type Effects,
   FUELS,
+  type Gain,
   type Gains,
+  giftOf,
   type Item,
   type LandKind,
   NEARBY_KINDS,
@@ -19,11 +21,16 @@ import {
   type PersonKind,
   type PlacePart,
   type PlaceRule,
+  type Post,
   PROJECT_IDS,
   type ProjectId,
+  type Prowess,
   parseItem,
   type personGift,
+  type RoleId,
+  type RulerId,
   resourceDef,
+  roleDef,
   SPECIALIST_IDS,
   SPECIALISTS,
   TREASURES,
@@ -36,13 +43,15 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { capital, lowerFirst, plural, strengthText } from '../text.ts';
+import { capital, lowerFirst, lumpText, plural, signed, strengthText } from '../text.ts';
 
+/** "15% faster", or "15% slower". */
+const pace = (n: number): string => `${Math.abs(n)}% ${n < 0 ? 'slower' : 'faster'}`;
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
     .filter(([, n]) => n)
-    .map(([k, n]) => `+${n}${mark} ${k}`);
-const plus = (n: number | undefined, what: string): string[] => (n ? [`+${n} ${what}`] : []);
+    .map(([k, n]) => `${signed(n)}${mark} ${k}`);
+const plus = (n: number | undefined, what: string): string[] => (n ? [`${signed(n)} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
 /** `climate` is false in a match from before power and climate change, where buildings need no power. */
@@ -74,6 +83,29 @@ const GAIN_NAMES: Partial<Record<keyof Gains, string>> = { xp: 'experience for n
 /** "+3 science, +1 happiness" */
 export const gainsText = (g: Partial<Gains>): string =>
   (Object.entries(g) as [keyof Gains, number][]).flatMap(([k, n]) => plus(n, GAIN_NAMES[k] ?? k)).join(', ');
+
+/** What a job does beyond its gains. */
+export function roleExtra(id: RoleId): string[] {
+  const { sends, fort } = roleDef(id);
+  return [
+    ...(sends?.food ? [`sends ${sends.food}% of its spare food`] : []),
+    ...(sends?.production ? ['sends all of its production'] : []),
+    ...(fort ? ['walls that shoot', `${plural(fort.soldiers, 'soldier')} without upkeep`] : []),
+  ];
+}
+/** What a governor does for their city, at one rank. */
+export const postText = (p: Post): string =>
+  [
+    gainsText(p.gains ?? {}),
+    ...bonus(p.percent, '%'),
+    ...(p.growth ? [`${p.growth}% faster growth`] : []),
+    ...Object.entries(p.making ?? {}).map(
+      ([k, n]) => `${k === 'building' ? 'buildings and districts' : `${k}s`} made ${n}% faster`,
+    ),
+    ...(p.vigilance ? [`foreign spies ${p.vigilance}% less likely to succeed`] : []),
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 /** One thing that makes a place good for a district. */
 export function placeText({ by, each, most }: PlaceRule, id: DistrictId): string {
@@ -128,14 +160,14 @@ const LAND_NAMES: Record<LandKind, string> = {
   'river-farms': 'a farm beside a river',
 };
 
-/** What a government, policy, belief or a country's ability does. */
+/** What a government, policy, belief, allied town or country's ability does. */
 export function effectText(e: Effects): string {
   const everywhere = [
     ...bonus(e.everywhere),
     ...bonus(e.everywherePercent, '%'),
     ...plus(e.happiness, 'happiness'),
     ...plus(e.defence, 'defence'),
-    ...(e.growth ? [`${e.growth}% faster growth`] : []),
+    ...(e.growth ? [`${pace(e.growth)} growth`] : []),
   ];
   const capitalOnly = bonus(e.capital);
   const parts = [
@@ -145,10 +177,10 @@ export function effectText(e: Effects): string {
       ([k, y]) =>
         `Each ${SPECIALISTS[k as keyof typeof SPECIALISTS].name.toLowerCase()}: ${bonus(y).join(', ')}`,
     ),
-    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${n}% faster`),
+    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${pace(n)}`),
     ...routes(e.routes),
     ...(e.freeUnits ? [`${plural(e.freeUnits, 'more soldier')} without upkeep`] : []),
-    ...(e.people ? [`Great people come ${e.people}% faster`] : []),
+    ...(e.people ? [`Great people come ${pace(e.people)}`] : []),
     ...(e.treasures ? [`Each treasure on display: +${e.treasures} culture`] : []),
     ...(e.land ?? []).map(
       ({ on, yields }) => `Each citizen working ${LAND_NAMES[on]}: ${bonus(yields).join(', ')}`,
@@ -160,19 +192,35 @@ export function effectText(e: Effects): string {
   return parts.join('. ');
 }
 
+/** All an answer to a moment from history brings, apart from its price. */
+export function gainText(gain: Gain): string {
+  const { effects, turns } = gain;
+  const lasting = effects && turns ? `For ${plural(turns, 'turn')}, ${lowerFirst(effectText(effects))}` : '';
+  return [lumpText(gain), lasting].filter(Boolean).join('. ');
+}
+
+const prowessText = (prowess: Prowess | undefined) => [
+  prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
+  prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
+  prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+];
+const sentences = (parts: readonly unknown[]): string => parts.filter(Boolean).join('. ');
+
 /** What a country's ability does. */
 export function abilityText(civ: CivId): string {
   const { effects, prowess, founding } = ABILITIES[civ];
-  return [
+  return sentences([
     effectText(effects),
-    prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
-    prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
-    prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+    ...prowessText(prowess),
     founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
     founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
-  ]
-    .filter(Boolean)
-    .join('. ');
+  ]);
+}
+
+/** What a ruler does in one quarter of the match. */
+export function reignText(ruler: RulerId, stage: number): string {
+  const { effects, prowess } = giftOf(ruler);
+  return sentences([effectText(effects[stage]!), ...prowessText(prowess?.[stage])]);
 }
 
 export const ownUnit = (civ: CivId): UnitTypeId => UNIT_IDS.find((u) => UNITS[u].civ === civ)!;

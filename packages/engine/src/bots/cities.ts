@@ -14,8 +14,10 @@ import { districtGains, districtsOf, helpersOf, hostOf, plotOf } from '../distri
 import { disc, distance } from '../hex.ts';
 import { CITY_RADIUS, parseItem, tileYields } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
+import { gloryWorth } from './ages.ts';
 import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
+import { asking, favour, wantsBuilding } from './towns.ts';
 
 const WEIGHT: Yields = { food: 1.6, production: 2, gold: 0.8, science: 1.7, culture: 1.1 };
 /** What a point of score at the end is worth, next to a point of yield every turn. */
@@ -43,7 +45,7 @@ export const percentOf = (city: ViewCity, percent: Partial<Yields> | undefined):
 };
 
 /** Happiness matters most when a city is about to become unhappy, and a city grows into what it has spare. */
-const happinessWorth = (city: ViewCity): number => {
+export const happinessWorth = (city: ViewCity): number => {
   const { total } = city.own!.happiness;
   return total < 0 ? 14 : total < 2 ? 7 : total < 5 ? 3 : 0.5;
 };
@@ -52,13 +54,13 @@ const happinessWorth = (city: ViewCity): number => {
 const faithWorth = (m: Mind): number => (m.view.you.society.beliefChoices.length ? 1.6 : 0.9);
 const trainingWorth = (m: Mind): number => (m.atWar.size ? 0.25 : 0.1) * m.manner.army;
 
-/** What everything a district brings is worth to this city. */
-const gainsWorth = (m: Mind, city: ViewCity, g: Gains, defence: number): number =>
+/** What everything a district, a job or a governor brings is worth to this city. */
+export const cityWorth = (m: Mind, city: ViewCity, g: Partial<Gains>, defence: number): number =>
   worth(m, g) +
-  g.faith * faithWorth(m) +
-  g.happiness * happinessWorth(city) +
-  g.defence * defence +
-  g.xp * trainingWorth(m);
+  (g.faith ?? 0) * faithWorth(m) +
+  (g.happiness ?? 0) * happinessWorth(city) +
+  (g.defence ?? 0) * defence +
+  (g.xp ?? 0) * trainingWorth(m);
 
 /** Rough value per turn of a district here, counting some of the buildings that will come to belong to it. */
 function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number): number {
@@ -74,7 +76,7 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   // Land that nobody works yet costs little to give up.
   const land = disc(view.grid, city.at, CITY_RADIUS).filter((i) => view.tiles[i]?.c === city.id).length;
   const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
-  return gainsWorth(m, city, gains, defence) - lost - upkeep * 1.1;
+  return cityWorth(m, city, gains, defence) - lost - upkeep * 1.1;
 }
 
 /** What a building gives in this city when it has all the power it needs. */
@@ -154,7 +156,7 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
     const helped = districtsOf(m.view, city).reduce((sum, d) => {
       const { buildings, perBuilding } = districtDef(d.id);
       const helps = buildings.some((x) => x === (b.replaces ?? building));
-      return helps ? sum + gainsWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
+      return helps ? sum + cityWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
     }, 0);
     // More factories on the same power means less for each.
     const { grid } = m.view.you;
@@ -229,10 +231,18 @@ export function bestProject(
     if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
     const use = m.skill.foresight ? Math.min(horizon, left - turns) / horizon : 1;
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
+    const asked = building && !allow.taken.has(item) && wantsBuilding(m, building) ? favour(m) : 0;
     // A feat pays once, however late in the match it is.
-    const feat = building ? feats(`building:${building}`) : wonder ? feats('wonders') : 0;
+    const feat = building
+      ? feats(`building:${building}`)
+      : wonder
+        ? feats('wonders') + gloryWorth(m, 'wonder')
+        : 0;
     const gain =
-      itemWorth(m, city, item) * use + feat + ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
+      itemWorth(m, city, item) * use +
+      feat +
+      asked +
+      ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));
     if (value > 0 && (!best || value > best.value)) best = { item, value };
   }
@@ -266,14 +276,23 @@ function assignJobs(m: Mind, city: ViewCity): void {
 function runTrade(m: Mind): void {
   const { view } = m;
   let free = view.you.routes.limit - view.you.routes.used;
+  // One route is enough to please a town.
+  const wanted = new Set(asking(m, 'trade').map((t) => t.owner));
+  for (const c of m.myCities)
+    if (c.own!.trade) wanted.delete(m.view.cities.find((o) => o.id === c.own!.trade)?.owner ?? -1);
   for (const c of m.myCities) {
     if (free <= 0) break;
-    if (c.own!.trade) continue;
+    if (c.own!.trade || c.own!.small) continue;
     const best = tradePartners(view, c)
-      .map((p) => ({ id: p.city.id, v: m.guess(worth(m, p.yields)) }))
+      .map(({ city, yields }) => ({
+        id: city.id,
+        owner: city.owner,
+        v: m.guess(worth(m, yields)) + (wanted.has(city.owner) ? favour(m) : 0),
+      }))
       .sort((a, b) => b.v - a.v)[0];
     if (!best) continue;
     m.add({ type: 'trade', city: c.id, to: best.id });
+    wanted.delete(best.owner);
     free -= 1;
   }
 }

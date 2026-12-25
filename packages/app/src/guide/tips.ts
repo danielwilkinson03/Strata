@@ -1,11 +1,18 @@
 import {
+  armyOf,
   autoTask,
   bestRoad,
   CIVS,
+  canServe,
   DISASTERS,
   digsTrenches,
+  distance,
+  GATHER_REACH,
+  heirNeeded,
   heldTiles,
   hostile,
+  isGeneral,
+  isIdleCity,
   isWalled,
   knowsPact,
   missingLinks,
@@ -16,6 +23,7 @@ import {
   tradePartners,
   UNITS,
   type View,
+  type ViewCity,
   type ViewUnit,
 } from '@strata/engine';
 import { recall, remember } from '../ui/storage.ts';
@@ -24,6 +32,8 @@ export interface Moment {
   view: View;
   /** The player's own unit that is selected. */
   unit?: ViewUnit | undefined;
+  /** The city that is selected. */
+  city?: ViewCity | undefined;
   /** Nothing is left to do but end the turn. */
   ready: boolean;
 }
@@ -38,7 +48,7 @@ export interface Tip {
 }
 
 const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
-const cities = (m: Moment) => m.view.cities.filter((c) => c.own);
+const cities = (m: Pick<Moment, 'view'>) => m.view.cities.filter((c) => c.own);
 const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
 const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
 
@@ -102,7 +112,7 @@ export const TIPS: readonly Tip[] = [
     id: 'produce',
     text: 'Your city is waiting to be told what to make. A Warrior keeps it safe, and a Worker improves the land.',
     hint: 'next',
-    when: (m) => cities(m).some((c) => !c.own!.making),
+    when: (m) => cities(m).some((c) => isIdleCity(m.view, c)),
     done: (m) => cities(m).some((c) => c.own!.making),
   },
   {
@@ -122,6 +132,12 @@ export const TIPS: readonly Tip[] = [
     id: 'unhappy',
     text: 'One of your cities is unhappy, so it works and grows more slowly. Select it and tap its mood to see why. An Amphitheatre, a Courthouse or a luxury resource can help.',
     when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
+  },
+  {
+    id: 'moment',
+    text: 'Moments from real history now and then ask you to decide. Some answers bring something many turns later. Open More, then Events from history, to see what is still to come.',
+    hint: 'more',
+    when: (m) => m.view.you.fate.coming.length > 0,
   },
   {
     id: 'policy',
@@ -217,6 +233,30 @@ export const TIPS: readonly Tip[] = [
     done: (m) => mine(m).some((u) => !!u.dug),
   },
   {
+    id: 'general',
+    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one tap on the map moves everyone together.',
+    hint: 'army',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !armyOf(view.units, unit).length &&
+      view.units.some(
+        (u) => u.owner === view.seat && canServe(u) && distance(view.grid, u.at, unit.at) <= GATHER_REACH,
+      ),
+    done: (m) => mine(m).some((u) => !!u.army),
+  },
+  {
+    id: 'guard-general',
+    text: 'Your general stands alone. Keep a soldier on the same tile, because anyone who catches a general without a guard drives them off.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !unit.order &&
+      view.players.some((p) => p.atWar) &&
+      !view.cities.some((c) => c.at === unit.at) &&
+      !view.units.some((u) => u.owner === view.seat && u.at === unit.at && canServe(u)),
+  },
+  {
     id: 'fort',
     text: 'Your Workers can build forts. Put one in a pass or on a border and keep a soldier in it, and it is very hard to get past.',
     hint: 'fort',
@@ -237,10 +277,36 @@ export const TIPS: readonly Tip[] = [
       cities(m).some((c) => c.own!.making?.startsWith('district:')),
   },
   {
+    id: 'small-towns',
+    text: 'This settlement can stay a small town. It then does one job, such as farming or mining, and never asks for anything. That keeps a large country quick to play.',
+    hint: 'role',
+    when: ({ view, city }) =>
+      !!city?.own &&
+      cities({ view }).length > 3 &&
+      !city.own.obstacles.length &&
+      !city.own.making &&
+      !city.own.small,
+    done: ({ view }) => cities({ view }).some((c) => c.own!.small),
+  },
+  {
+    id: 'governors',
+    text: 'You can put a governor in charge of a city. Each is good at one thing and gets better with time. Open Country and tap Governors.',
+    hint: 'country',
+    when: ({ view }) => view.you.offices > view.you.governors.length && cities({ view }).length > 0,
+    done: ({ view }) => view.you.governors.length > 0 || Object.keys(view.you.plan.governors).length > 0,
+  },
+  {
     id: 'met',
     text: 'You have met another country. Open Rivals to compare scores, make deals or declare war.',
     hint: 'rivals',
     when: (m) => rivals(m).some((p) => p.met),
+  },
+  {
+    id: 'town-asks',
+    text: 'An independent town asks for help. Open Rivals, then Others, to see what it wants. Towns you help become friends, and send you something every turn.',
+    hint: 'rivals',
+    when: (m) => m.view.towns.some((t) => t.ask && !t.ask.done),
+    done: (m) => m.view.towns.some((t) => t.ask?.done || t.grateful),
   },
   {
     id: 'chat',
@@ -373,11 +439,38 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.goal !== null,
   },
   {
+    id: 'heir',
+    text: 'Your country will soon get a new ruler. Open Country, then Strengths, to choose between two. Each brings something else, so think about what comes next.',
+    hint: 'country',
+    when: (m) => heirNeeded(m.view),
+    done: (m) => !!m.view.you.society.heir,
+  },
+  {
     id: 'aim',
     text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
     hint: 'country',
     when: (m) => m.view.you.feats.offer.length > 0,
     done: (m) => !!m.view.you.feats.aim,
+  },
+  {
+    id: 'fame',
+    text: 'Great deeds bring fame. How much you earn in an era decides whether a golden or a dark age comes next. Open Country, then Age, to see how you are doing.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.glories.length > 0,
+  },
+  {
+    id: 'age-focus',
+    text: 'This age has a focus for you to choose. Open Country, then Age.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.options.length > 0 && !m.view.you.ages.picks.length,
+    done: (m) => m.view.you.society.age.focus.length > 0,
+  },
+  {
+    id: 'fair',
+    text: 'Every country can take part in this event. Open More, then Fairs and Games, and choose how much of your production to give. Even a small country can win a medal.',
+    hint: 'more',
+    when: (m) => !!m.view.fairs.now && cities(m).length > 0,
+    done: (m) => !!m.view.fairs.now?.share,
   },
   {
     id: 'head-start',
@@ -394,6 +487,16 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
   },
   {
+    id: 'town-friend',
+    text: 'Your town can stand by one country, which then gets what its allies used to get. Open Rivals, then Your town, to choose.',
+    hint: 'rivals',
+    when: (m) => {
+      const me = m.view.players[m.view.seat]!;
+      return m.view.you.holdsTown && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
+    },
+    done: (m) => m.view.players[m.view.seat]!.friend !== undefined || m.view.you.plan.friend != null,
+  },
+  {
     id: 'hurt',
     text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
     when: (m) => !!m.unit && m.unit.hp < 60,
@@ -401,7 +504,11 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'expand',
     text: 'One city is a start. Make a Settler to found another, before someone else takes the land.',
-    when: (m) => cities(m).length === 1 && cities(m)[0]!.size > 1 && m.view.turn > 8,
+    when: (m) =>
+      cities(m).length === 1 &&
+      cities(m)[0]!.size > 1 &&
+      m.view.turn > 8 &&
+      !m.view.players[m.view.seat]!.leads,
     done: (m) => cities(m).length > 1,
   },
   {
@@ -422,4 +529,6 @@ export const saveTips = (read: readonly string[]): void => remember('tips', read
 export const learned = (m: Moment, read: readonly string[]): string[] =>
   TIPS.filter((t) => !read.includes(t.id) && t.done?.(m)).map((t) => t.id);
 export const tipFor = (m: Moment, read: readonly string[]): Tip | undefined =>
-  m.view.you.confirmed || m.view.ending ? undefined : TIPS.find((t) => !read.includes(t.id) && t.when(m));
+  m.view.you.confirmed || m.view.ending || !m.view.players[m.view.seat]!.alive
+    ? undefined
+    : TIPS.find((t) => !read.includes(t.id) && t.when(m));

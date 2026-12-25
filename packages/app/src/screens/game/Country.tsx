@@ -1,12 +1,15 @@
-import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
+import { CIVS, MOODS, roleDef, type ScoreParts, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, signed, unitText } from '../../text.ts';
+import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
+import { Ages } from './Ages.tsx';
 import { climateLine, hasClimate } from './Climate.tsx';
 import { Goals } from './Goals.tsx';
-import { aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
+import { Rulers } from './Rulers.tsx';
+import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
+import { governorNeeds, officesText } from './Towns.tsx';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -17,6 +20,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   culture: 'Culture',
   land: 'Land',
   goals: 'Goals reached',
+  medals: 'Fairs and Games',
 };
 
 export const ScoreTable = ({ parts }: { parts: ScoreParts }) => (
@@ -75,13 +79,20 @@ export function Country({
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
-              ['strengths', 'Strengths'],
+              ['age', ageNeeds(view) ? 'Age !' : 'Age'],
+              ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
               ['score', 'Score'],
             ]}
           />
         </>
       }
     >
+      {tab === 'cities' && cities.length > 0 && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'governors' })}>
+          <strong>Governors{governorNeeds(view) && ' !'}</strong>
+          <span>{you.offices ? officesText(view) : 'From the Classical era on'}</span>
+        </button>
+      )}
       {tab === 'cities' && hasClimate(view) && (
         <button type="button" className="row" onClick={() => place.open({ at: 'climate' })}>
           <strong>Power and climate</strong>
@@ -99,7 +110,11 @@ export function Country({
               <span>
                 Size {c.size} · {MOODS[c.own!.happiness.mood].name.toLowerCase()} ·{' '}
                 {c.hp < c.maxHp && `${c.hp}/${c.maxHp} health · `}
-                {c.own!.making ? `making ${itemName(c.own!.making)}` : 'making nothing'}
+                {c.own!.small
+                  ? roleDef(c.own!.small.role).name.toLowerCase()
+                  : c.own!.making
+                    ? `making ${itemName(c.own!.making)}`
+                    : 'making nothing'}
               </span>
             </button>
           ))
@@ -110,7 +125,7 @@ export function Country({
         (units.length ? (
           units.map((u) => (
             <button type="button" key={u.id} className="row" onClick={() => go({ unit: u.id }, u.at)}>
-              <strong>{UNITS[u.type].name}</strong>
+              <strong>{unitName(u)}</strong>
               <span>
                 {u.hp < 100 && `${u.hp}/100 health · `}
                 {unitText(u)}
@@ -121,13 +136,18 @@ export function Country({
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
       {tab === 'strengths' && (
-        <Strengths
-          climate={!!view.climate}
-          civ={view.players[view.seat]!.civ}
-          about={(id) => place.open({ at: 'entry', id })}
-        />
+        <>
+          <Rulers {...{ view, locked, send }} open={place.open} />
+          <h4>Your country</h4>
+          <Strengths
+            climate={!!view.climate}
+            civ={view.players[view.seat]!.civ}
+            about={(id) => place.open({ at: 'entry', id })}
+          />
+        </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
+      {tab === 'age' && <Ages {...{ view, locked, send }} />}
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />

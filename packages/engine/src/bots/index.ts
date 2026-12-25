@@ -7,24 +7,32 @@
  */
 import type { Rng } from '../rng.ts';
 import type { Action, View } from '../types.ts';
+import { chooseFocus } from './ages.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
-import { courtTowns, runDiplomacy } from './diplomacy.ts';
+import { answerDilemma } from './dilemmas.ts';
+import { runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
+import { joinFair } from './fairs.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
+import { commandGenerals, generalsOf } from './generals.ts';
+import { placeGovernors } from './governors.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
+import { runTowns } from './roles.ts';
+import { chooseHeir } from './rulers.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
 import { runCountry } from './society.ts';
 import { runSpies } from './spies.ts';
 import { runStanding } from './standing.ts';
+import { courtTowns } from './towns.ts';
 import { voteForLeader } from './victory.ts';
 
 export type BotPlan = Action[];
@@ -34,7 +42,10 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const m = createMind(view, rng, mode);
   chooseResearch(m);
 
-  if (mode === 'play') runDeals(m);
+  if (mode === 'play') {
+    runDeals(m);
+    answerDilemma(m);
+  }
 
   // Looking for places to settle is slow, so it is skipped when nobody will go there.
   const settling =
@@ -47,20 +58,25 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     hireSoldiers(m);
     manageCities(m, started);
+    placeGovernors(m, runTowns(m));
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);
+    chooseHeir(m);
+    chooseFocus(m);
+    joinFair(m);
   }
 
   m.target = chooseTarget(m);
   const homes = assignGuards(m);
   if (mode === 'play') runDiplomacy(m, homes);
-  improveForces(m, [...m.army, ...m.ships, ...m.planes]);
+  improveForces(m, [...m.army, ...m.ships, ...m.planes, ...generalsOf(m)]);
   takeShelter(m);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);
   commandArmy(m, homes);
+  commandGenerals(m);
   commandScouts(m);
   commandWorkers(m);
   if (mode === 'play') {

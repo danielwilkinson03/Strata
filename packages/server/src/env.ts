@@ -1,4 +1,5 @@
 import type { BackupObject } from './backup-object.ts';
+import type { FameObject } from './fame-object.ts';
 import type { MatchObject } from './match-object.ts';
 import type { PeopleObject } from './people-object.ts';
 import type { UserObject } from './user-object.ts';
@@ -7,6 +8,7 @@ export interface Env {
   MATCHES: DurableObjectNamespace<MatchObject>;
   USERS: DurableObjectNamespace<UserObject>;
   PEOPLE: DurableObjectNamespace<PeopleObject>;
+  FAME: DurableObjectNamespace<FameObject>;
   BACKUPS: DurableObjectNamespace<BackupObject>;
   /** The Google account the server acts as. A secret. */
   FIREBASE_SERVICE_ACCOUNT?: string;
@@ -26,4 +28,6 @@ export interface Env {
 
 /** There is one keeper of backups for the whole game. */
 export const backups = (env: Env) => env.BACKUPS.getByName('everything');
+/** There is one hall of fame for the whole group. */
+export const fame = (env: Env) => env.FAME.getByName('everyone');
 export const missed = (error: unknown): void => console.error('The backups were not told of a change', error);

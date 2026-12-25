@@ -85,9 +85,18 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return 'battle-steel';
     case 'peace-offer':
     case 'town-met':
+    case 'town-asks':
       return 'met';
+    case 'town-thanks':
+      return 'peace';
     case 'town-ally':
       return e.on ? 'peace' : 'warning';
+    case 'town-friend':
+      return e.on ? 'peace' : 'warning';
+    case 'lead-failed':
+      return 'warning';
+    case 'town-lead':
+      return e.seat === seat ? 'triumph' : 'met';
     case 'wonder':
     case 'place':
     case 'find':
@@ -101,6 +110,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'treasure':
     case 'aim-reached':
       return 'triumph';
+    case 'age':
+      if (e.seat !== seat || e.kind === 'steady') return null;
+      return e.kind === 'dark' ? 'loss' : 'triumph';
     case 'deal-offer':
       return 'met';
     case 'deal':
@@ -122,6 +134,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.arrived ? 'learned' : 'warning';
     case 'spied':
       return e.worked ? 'warning' : 'learned';
+    case 'dilemma':
+      return 'met';
+    case 'dilemma-back':
     case 'spy-new':
     case 'spy-done':
       return 'learned';
@@ -131,8 +146,14 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
       return e.seat === seat ? 'loss' : null;
     case 'favourite':
       return (e.by === seat) === e.on ? 'triumph' : 'warning';
+    case 'ruler':
+      return e.seat === seat ? 'triumph' : null;
     case 'council':
       return e.leader === seat ? 'triumph' : e.leader === null ? null : 'warning';
+    case 'fair-open':
+      return 'met';
+    case 'fair-over':
+      return e.medal === 'gold' ? 'triumph' : e.medal ? 'learned' : null;
     case 'call':
       return 'warning';
     case 'law':
@@ -160,8 +181,12 @@ const plans = (view: View): string =>
     view.you.research,
     view.you.goal,
     view.you.feats.aim?.aim,
+    view.you.ages.picks,
     view.you.plan,
+    view.fairs.now?.share,
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
+    view.you.society.heir,
+    view.you.fate.open?.answer,
     [view.you.society.guests, view.you.society.storage],
     view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
     view.cities.map((c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade]),

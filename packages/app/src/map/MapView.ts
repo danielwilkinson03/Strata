@@ -1,6 +1,10 @@
 import {
+  armyOf,
+  calendarEra,
+  followsGeneral,
   hostile,
   inTrench,
+  isGeneral,
   isVolcano,
   techDef,
   terrainDef,
@@ -27,7 +31,7 @@ import {
   SphereGeometry,
   WebGLRenderer,
 } from 'three';
-import { type IconName, outlineOf } from '../ui/Icon.tsx';
+import { type IconName, outlineOf, ROLE_ICONS } from '../ui/Icon.tsx';
 import { Icons, type Picture } from './art/index.ts';
 import { Camera, MARGIN, type Orbit, POINTS } from './camera.ts';
 import { Effects } from './effects.ts';
@@ -64,7 +68,7 @@ import {
   replays,
   scenesBetween,
 } from './playback.ts';
-import { reachable, routeOf, targets } from './reach.ts';
+import { reachable, routeOf, strikes } from './reach.ts';
 import { eraByYear, type Item, itemsInCity, itemsOnTile, signFor } from './scenery.ts';
 import { type Shot, shotOf } from './shots.ts';
 import { type Hold, lampAt, lightAt, NOON, Sky } from './sky.ts';
@@ -1080,8 +1084,11 @@ export class MapView {
           .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
           .map((x) => x.at),
       );
-      for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);
-      for (const t of targets(view, unit)) {
+      // A general never attacks alone.
+      for (const t of reachable(view, unit))
+        if (!foes.has(t)) reach.add(t);
+        else if (!isGeneral(unit)) danger.add(t);
+      for (const t of strikes(view, unit)) {
         reach.delete(t);
         danger.add(t);
       }
@@ -1090,7 +1097,7 @@ export class MapView {
     this.land.mark({
       reach,
       danger,
-      chosen: at === undefined ? [] : [at],
+      chosen: at === undefined ? [] : [at, ...(unit ? armyOf(view.units, unit).map((u) => u.at) : [])],
       threat,
       lens: this.lens?.tiles ?? null,
     });
@@ -1102,7 +1109,7 @@ export class MapView {
       if (route.length)
         this.routes.push({
           points: [u.at, ...route].map((t) => tilePoint(view.grid, t)),
-          chosen: u.id === unit?.id,
+          chosen: !!unit && (u.id === unit.id || u.army === unit.id),
           attack: !moving,
         });
     }
@@ -1478,7 +1485,8 @@ export class MapView {
     const sails = domainOf(a.unit.type) !== 'land';
     if (t && terrainDef(t.t).water && !sails && hasModel('units/embarked')) return 'units/embarked';
     const { owner } = a.unit;
-    return unitModel(a.unit.type, this.view!.players.find((p) => p.seat === owner)?.civ);
+    const { players, turn, turnLimit } = this.view!;
+    return unitModel(a.unit.type, players.find((p) => p.seat === owner)?.civ, calendarEra(turn, turnLimit));
   }
   private readonly dyes = new Map<string, Color>();
   private colour(c: string): Color {
@@ -1596,7 +1604,7 @@ export class MapView {
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
       if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
-      if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed) {
+      if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed && !followsGeneral(view, a.unit)) {
         pen.beginPath();
         pen.arc(s.x + 11 * near, s.y - 11 * near, 5, 0, 7);
         pen.fillStyle = GOLD;
@@ -1828,7 +1836,7 @@ export class MapView {
   }
 
   private paintCityName(
-    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner'>,
+    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner' | 'small'>,
     x: number,
     y: number,
     k: number,
@@ -1845,7 +1853,9 @@ export class MapView {
     const long = pen.measureText(name).width;
     const count = `${c.size}`;
     const left = Math.max(22, pen.measureText(count).width + 12);
-    const w = left + long + 15;
+    /** Room for the sign of what a small town lives from. */
+    const sign = c.small ? 17 : 0;
+    const w = left + sign + long + 15;
     const pill = (from: number, to: number, high: number, colour: string) => {
       pen.fillStyle = colour;
       pen.beginPath();
@@ -1858,7 +1868,16 @@ export class MapView {
     pen.fillStyle = '#f3ead7';
     pen.fillText(count, -w / 2 + (left - pen.measureText(count).width) / 2, 0.8);
     pen.fillStyle = trim;
-    pen.fillText(name, -w / 2 + left + 4, 0.8);
+    pen.fillText(name, -w / 2 + left + sign + 4, 0.8);
+    if (c.small) {
+      pen.translate(-w / 2 + left + 3, -7);
+      pen.scale(14 / 24, 14 / 24);
+      pen.strokeStyle = trim;
+      pen.lineWidth = 2.6;
+      pen.lineJoin = 'round';
+      pen.lineCap = 'round';
+      pen.stroke(shapeOf(ROLE_ICONS[c.small]));
+    }
     pen.restore();
     if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
   }

@@ -12,6 +12,8 @@ import {
   seededRng,
   serialize,
   type Tile,
+  type Town,
+  takesTurn,
   type Unit,
   type UnitTypeId,
 } from '../src/index.ts';
@@ -45,6 +47,8 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   state.units = {};
   for (const p of state.players) {
     p.civ = PLAIN[p.seat]!;
+    // Nor does anyone rule them. Tests about rulers set that up themselves.
+    p.society.reigns = [];
     p.known = state.tiles.map(() => 0);
     p.met = [0, 1, 2, 3, 4].filter((s) => s !== p.seat);
     // Keeps everyone in the match without affecting the middle of the map.
@@ -94,7 +98,8 @@ export function runAll(state: GameState, rng = seededRng(5)): void {
 /** Confirms every human and lets the turn finish. */
 export function endTurn(state: GameState, rng = seededRng(5)): void {
   const turn = state.turn;
-  for (const p of state.players) if (p.kind === 'human' && p.alive) act(state, p.seat, { type: 'confirm' });
+  for (const p of state.players)
+    if (p.kind === 'human' && takesTurn(p)) act(state, p.seat, { type: 'confirm' });
   for (let step = nextStep(state); step && state.turn === turn; step = nextStep(state))
     runStep(state, step, rng);
 }
@@ -131,4 +136,20 @@ export const city = (id: string, owner: number, at: number): City => ({
   trade: null,
   route: null,
   followers: {},
+  small: null,
+});
+
+/** A town that has met nobody and asks for nothing. */
+export const town = (cityId: string, more: Partial<Town> = {}): Town => ({
+  id: 'samarkand',
+  owner: 101,
+  city: cityId,
+  met: [],
+  standing: [0, 0, 0, 0, 0],
+  ally: null,
+  ask: null,
+  asked: null,
+  asksFrom: 9999,
+  helped: [0, 0, 0, 0, 0],
+  ...more,
 });

@@ -14,7 +14,7 @@ import {
   votesNeeded,
   votesOf,
 } from '../victory.ts';
-
+import { inRace } from '../world/owners.ts';
 import { keepWord } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -96,7 +96,7 @@ export function resolveCouncil(state: GameState): number | null {
       // Whoever promised a vote and chose nobody keeps the promise.
       const vow = state.vows.find((v) => v.by === p.seat && parseVow(v.what).kind === 'elect');
       const choice = p.plan.vote ?? (vow ? parseVow(vow.what).on! : null);
-      const to = choice !== null && state.players[choice]!.alive ? choice : null;
+      const to = choice !== null && inRace(state, choice) ? choice : null;
       return { seat: p.seat, to, count: votesOf(state, p.seat) };
     });
   const needed = votesNeeded(state);
@@ -109,7 +109,7 @@ export function resolveCouncil(state: GameState): number | null {
   keepWord(state, (v) => {
     const { kind, on } = parseVow(v.what);
     // A promise about someone who has fallen since then cannot be kept or broken.
-    if (kind !== 'elect' || !state.players[on!]!.alive) return null;
+    if (kind !== 'elect' || !inRace(state, on!)) return null;
     return votes.find((x) => x.seat === v.by)?.to === on;
   });
   return again ? leader : null;

@@ -59,10 +59,10 @@ export function practiceClient(seed: number | null): Client {
       const summary = room.summaryFor(ME);
       return summary ? [summary] : [];
     },
-    async create({ name, speed, civ, world, bots, wins, disasters }) {
+    async create({ name, speed, civ, ruler, world, bots, wins, disasters }) {
       localStorage.removeItem(PREFIX + ID);
       room = new Room(new PhoneStore(), rng, () => Date.now(), null);
-      return reply(room.create(ID, { uid: ME, name, civ }, speed, world, bots, wins, disasters));
+      return reply(room.create(ID, { uid: ME, name, civ, ruler }, speed, world, bots, wins, disasters));
     },
     async join() {
       return { ok: false, error: 'not-found' };

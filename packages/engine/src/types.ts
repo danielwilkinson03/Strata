@@ -1,7 +1,9 @@
+import type { Ages, Glory } from './ages.ts';
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
 import type { Carbon, Climate, Grids, ViewClimate } from './climate.ts';
 import type { Coalition } from './coalitions.ts';
+import type { AgeKind, FocusId, GloryId } from './content/ages.ts';
 import type { AimId } from './content/aims.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
@@ -9,9 +11,13 @@ import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { SeaLevel } from './content/climate.ts';
 import type { DeedId } from './content/deeds.ts';
+import type { DilemmaId } from './content/dilemmas.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
+import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
+import type { GeneralId } from './content/generals.ts';
 import type { GovernmentId } from './content/governments.ts';
+import type { GovernorId } from './content/governors.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
 import type { MissionId } from './content/missions.ts';
@@ -22,6 +28,8 @@ import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
 import type { RoadGrade, RoadId } from './content/roads.ts';
+import type { RoleId } from './content/roles.ts';
+import type { RulerId } from './content/rulers.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
@@ -31,14 +39,22 @@ import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
+import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
+import type { Governor } from './governors.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
+import type { Award } from './medals.ts';
 import type { Pin } from './pins.ts';
+import type { Goods, Obstacle, Small } from './roles.ts';
+import type { Reign } from './rulers.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
+import type { Story, ViewStory } from './story.ts';
 import type { Council } from './victory.ts';
+import type { Ask, AskKind, Wish } from './world/asks.ts';
 
 export const SEATS = 5;
 
@@ -121,10 +137,13 @@ export interface CityGlimpse {
   capital?: true;
   /** Landmarks anyone who sees the city can see. Left out when there are none. */
   wonders?: WonderId[];
+  /** The job of a small town. Left out for a full city. */
+  small?: RoleId;
 }
 
 export type Order =
-  | { do: 'move'; to: number }
+  /** `march` is set for soldiers who move as one army, at the speed of the slowest. */
+  | { do: 'move'; to: number; march?: true }
   /** Shoot from a distance. For aircraft, fly out, strike and return. */
   | { do: 'shoot'; to: number }
   /** Launch a nuclear weapon. */
@@ -164,6 +183,10 @@ export interface Unit {
   until?: number;
   /** Raiders only: the camp they belong to, by its tile. */
   camp?: number;
+  /** Generals only: who this is. */
+  who?: GeneralId;
+  /** The general whose army this soldier belongs to, by unit id. */
+  army?: string;
 }
 
 export type Item =
@@ -204,6 +227,8 @@ export interface City {
   followers: Partial<Record<number, number>>;
   /** Gold already paid to finish the current item when this turn ends. */
   paid?: number;
+  /** Set for a small town, which does one job and makes nothing itself. Null for a full city. */
+  small: Small | null;
   capital?: true;
 }
 
@@ -270,6 +295,13 @@ export interface Town {
   standing: number[];
   /** The seat it is allied to. */
   ally: number | null;
+  /** What it asks of every country it knows. */
+  ask: Ask | null;
+  /** The kind of its last request, so that it asks for something else next, and when that may be. */
+  asked: AskKind | null;
+  asksFrom: number;
+  /** The turn each seat last did what it asked, or 0. */
+  helped: number[];
 }
 
 export type GameEvent = { turn: number } & (
@@ -296,7 +328,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'captured'; unit: UnitTypeId; at: number }
   | { type: 'lost-unit'; unit: UnitTypeId; at: number }
   | { type: 'found-failed'; at: number }
-  | { type: 'war'; seat: number; byMe: boolean }
+  /** `town` is set when the war came along with a town that one of the two has just taken over. */
+  | { type: 'war'; seat: number; byMe: boolean; town?: TownId }
   | { type: 'peace'; seat: number }
   | { type: 'peace-offer'; seat: number }
   | { type: 'covered' }
@@ -306,7 +339,10 @@ export type GameEvent = { turn: number } & (
   /** A unit exploring alone has nowhere left to go, and asks for orders again. */
   | { type: 'explored'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
-  | { type: 'level'; unit: UnitTypeId; at: number }
+  | { type: 'level'; unit: UnitTypeId; at: number; who?: GeneralId }
+  /** A general was caught without guards and got away to a city, wounded. `who` is one's own, or `seat` another's. */
+  | { type: 'routed'; who?: GeneralId; at: number; city: string }
+  | { type: 'drove-off'; who?: GeneralId; at: number; seat: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
   /** `seat` is left out for a fort on land nobody owns. */
@@ -319,7 +355,8 @@ export type GameEvent = { turn: number } & (
   /** Everyone hears of a finished wonder. `seat` is null for a country not met yet. */
   | { type: 'wonder-built'; wonder: WonderId; seat: number | null; city?: string; at?: number }
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
-  | { type: 'trade-ended'; city: string; to: string; at: number }
+  /** `full` when the country may keep fewer routes than before. */
+  | { type: 'trade-ended'; city: string; to: string; at: number; full?: true }
   /**
    * A road is complete, or as much of it as could be built if there is a `gap`. `from` is left out when a
    * Worker built it, and `to` when it ends outside a city.
@@ -345,13 +382,34 @@ export type GameEvent = { turn: number } & (
   /** There was no room for them or the city was lost, so the gold came back. */
   | { type: 'hire-failed'; unit: UnitTypeId; city: string; gold: number }
   /** There was too little gold left when the turn ended, so nothing was paid. */
-  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
+  | {
+      type: 'unpaid';
+      what: 'hire' | 'stay' | 'raiders' | 'city';
+      unit?: UnitTypeId;
+      city?: string;
+      gold: number;
+    }
+  /** A settlement took up a job as a small town, or became a full city. `free` if that was not its owner's choice. */
+  | { type: 'role'; city: string; role: RoleId | null; free?: true; at: number }
+  /** A governor has no city any more. */
+  | { type: 'governor'; governor: GovernorId; news: 'home' }
+  | { type: 'governor'; governor: GovernorId; news: 'rank'; rank: number; city: string; at: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId | DistrictId; at: number; sea?: true }
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
+  /** A player whose country had fallen leads this town now. `at` is left out for whoever does not know it. */
+  | { type: 'town-lead'; seat: number; town: TownId; at?: number }
+  /** The town chosen fell, or someone else got there first. */
+  | { type: 'lead-failed' }
+  /** The town led by `seat` stands by this country now, or no longer does. */
+  | { type: 'town-friend'; seat: number; town: TownId; on: boolean }
+  | { type: 'town-asks'; town: TownId; wish: Wish; at: number }
+  | { type: 'town-thanks'; town: TownId; amount: number; at: number }
+  /** The luxury meant for a town went elsewhere, or was lost. */
+  | { type: 'aid-failed'; town: TownId; resource: ResourceId; at: number }
   | { type: 'policy'; policy: PolicyId }
   | { type: 'belief'; belief: BeliefId }
   /** A city took up the beliefs of `by`, or gave them up. Told to both. `by` is null for a country not met. */
@@ -361,7 +419,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'government'; government: GovernmentId }
   | { type: 'person'; person: PersonId }
   | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
-  | { type: 'treasure'; treasure: TreasureId; city?: string; at?: number }
+  /** `traded` is set if it came from another country in a deal. */
+  | { type: 'treasure'; treasure: TreasureId; traded?: true; city?: string; at?: number }
   /** Deals. `seat` is always the other country. */
   | { type: 'deal-offer'; seat: number }
   | { type: 'deal'; seat: number }
@@ -440,9 +499,27 @@ export type GameEvent = { turn: number } & (
   | { type: 'flooded'; tiles: number[]; dry: boolean; at: number }
   /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
+  /** The next rulers take over as turn `on` ends. */
+  | { type: 'heirs'; on: number }
+  /** `ruler` now leads the country of `seat`. */
+  | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
   | { type: 'aim-offer' }
+  /** History asks this country for a decision. */
+  | ({ type: 'dilemma'; dilemma: DilemmaId } & Occasion)
+  /** An answer took effect. `alone` is set if nobody chose in time. */
+  | ({ type: 'dilemma-settled'; dilemma: DilemmaId; answer: string; era: number; alone?: true } & Occasion)
+  /** What came of an earlier answer. `twice` is set if a feat doubled it. */
+  | ({ type: 'dilemma-back'; dilemma: DilemmaId; answer: string; era: number; twice?: true } & Occasion)
   | { type: 'aim-reached'; aim: AimId; stage: number }
   | { type: 'aim-missed'; aim: AimId }
+  /** Great deeds, and the fame they brought. */
+  | { type: 'glory'; glories: Omit<Glory, 'turn'>[] }
+  /** A new age began. Rivals who have met the country hear of it too, unless it is a steady one. */
+  | { type: 'age'; seat: number; kind: AgeKind; era: number }
+  /** An event begins that everyone can give work to, until the end of a turn. */
+  | { type: 'fair-open'; fair: FairId; until: number }
+  /** `winner` took gold: null for a country not met yet, and left out if nobody did enough. */
+  | { type: 'fair-over'; fair: FairId; medal: FairMedal | null; winner?: number | null }
   /** What the World Council votes on next, and on which turn. */
   | { type: 'agenda'; laws: LawId[]; on: number }
   /** `repeal` is set if the vote was on ending a law. */
@@ -467,6 +544,8 @@ export interface Plan {
   peace: number[];
   /** Gold for towns, by the town's owner number. */
   gifts: Record<number, number>;
+  /** Towns to lend what they ask for, by owner number. */
+  aid: number[];
   /** Deals to offer, by seat. */
   deals: Record<number, Deal>;
   /** Offers accepted, by the seat that made them, and the gold each one takes. */
@@ -495,6 +574,14 @@ export interface Plan {
   stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Settlements that become small towns, change their job or become full cities, and what each costs. */
+  roles: Record<string, { to: RoleId | 'city'; gold: number }>;
+  /** Governors to send, and the city each goes to. */
+  governors: Partial<Record<GovernorId, string>>;
+  /** Without a country: the town to take over, or any at all for someone who knows none. */
+  lead: number | 'any' | null;
+  /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
+  friend?: number | null;
 }
 
 export interface Player {
@@ -526,6 +613,7 @@ export interface Player {
   /** Deals other seats offered last turn. They stand until this turn ends. */
   proposals: Record<number, Deal>;
   spies: Spy[];
+  governors: Governor[];
   /** Turns on which someone replaces a spy who was caught. */
   recruits: number[];
   /** Space projects finished, in order. */
@@ -533,8 +621,17 @@ export interface Player {
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
   feats: Feats;
+  ages: Ages;
+  /** Moments from history that asked it for a decision. */
+  fate: Fate;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
+  /** The town this player took over once their country had fallen, and the country it stands by. */
+  leads: { town: TownId; city: string; friend: number | null } | null;
+  /** Their country has just fallen, and the match waits while they choose a town. */
+  choosing: boolean;
+  /** The part of its production it gives to the event that is open, in percent. Secret like any other plan. */
+  giving: FairShare;
   events: GameEvent[];
 }
 
@@ -556,6 +653,8 @@ export interface ScoreParts {
   land: number;
   /** Personal goals reached. */
   goals: number;
+  /** Medals from World's Fairs and Olympic Games. */
+  medals: number;
 }
 
 export interface GameState {
@@ -607,8 +706,12 @@ export interface GameState {
   laws: Laws;
   /** Calls to join forces and the coalitions that came of them. */
   coalitions: Coalition[];
+  /** World's Fairs and Olympic Games. */
+  fairs: Fairs;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
+  /** Everything needed to watch the match again. Secret until it is over. */
+  story: Story;
   ending: Ending | null;
 }
 
@@ -623,15 +726,29 @@ export type Action =
   /** Everything the city should make after its current item. */
   | { type: 'queue'; city: string; items: Item[] }
   | { type: 'order'; unit: string; order: Order | null }
+  /** Choose everyone in a general's army. An empty list sends them all their own way. */
+  | { type: 'army'; general: string; units: string[] }
+  /** Give a general and the whole army orders at once: march or attack, dig in, or forget their orders. */
+  | { type: 'lead'; general: string; order: { do: 'move'; to: number } | { do: 'fortify' } | null }
   /** Let a unit work alone, or call it back. */
   | { type: 'automate'; unit: string; on: boolean }
   | { type: 'promote'; unit: string; perk: PerkId | null }
   | { type: 'buy'; city: string; on: boolean }
   | { type: 'specialists'; city: string; jobs: Jobs }
   | { type: 'trade'; city: string; to: string | null }
+  /** Make a small town of a settlement, change its job or make it a full city. Null takes back this turn's choice. */
+  | { type: 'role'; city: string; to: RoleId | 'city' | null }
+  /** Send a governor to a city, or take back this turn's choice. */
+  | { type: 'appoint'; governor: GovernorId; city: string | null }
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'gift'; town: number; gold: number }
+  /** Lend a town the luxury it asks for. */
+  | { type: 'aid'; town: number; on: boolean }
+  /** Without a country: take over a town as the turn ends, by its owner number, or null to think again. */
+  | { type: 'lead-town'; town: number | 'any' | null }
+  /** Leading a town: the country to stand by, or null for none. */
+  | { type: 'befriend'; seat: number | null }
   /** Offer a deal, or take back one that was chosen this turn. */
   | { type: 'propose'; seat: number; deal: Deal | null }
   | { type: 'accept'; seat: number; on: boolean }
@@ -655,6 +772,14 @@ export type Action =
   | { type: 'display'; treasure: TreasureId; city: string | null }
   /** Take on one of the goals on offer, or put it back. It is settled when the turn ends. */
   | { type: 'aim'; aim: AimId | null }
+  /** Choose who leads the country next. */
+  | { type: 'heir'; ruler: RulerId }
+  /** Choose a strength for this age, or put it back. It is settled when the turn ends. */
+  | { type: 'focus'; focus: FocusId; on: boolean }
+  /** Answer the dilemma that is open, or take the answer back. */
+  | { type: 'answer'; dilemma: DilemmaId; answer: string | null }
+  /** Give a part of all production to the event that is open, until it ends or this is changed. */
+  | { type: 'give'; share: FairShare }
   /** Name a place this country found first, or null to leave its name as it is. */
   | { type: 'name'; place: string; name: string | null }
   /** Pay a raider camp, or take that back. `against` is a rival to bother, or null to be left alone. */
@@ -738,6 +863,10 @@ export interface ViewUnit {
   /** Turns spent digging in. For others' units, only once the trenches are there to see. */
   dug?: number;
   until?: number;
+  /** Generals only: who this is. Everyone who sees them can tell. */
+  who?: GeneralId;
+  /** Own units only: the general whose army it belongs to. */
+  army?: string;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -756,6 +885,8 @@ export interface ViewCity extends CityGlimpse {
     /** What its yields are raised by, in percent. All of it is added together first. */
     percent: Yields;
     surplus: number;
+    /** Production that goes to a World's Fair or Olympic Games. It is already taken off `yields`. */
+    given: number;
     /** Culture saved towards the next tile of land, and how much that takes. */
     culture: number;
     cultureNeeded: number;
@@ -765,6 +896,14 @@ export interface ViewCity extends CityGlimpse {
     /** What the city cannot start yet, but could make once the rest of its list is done. */
     later: { item: Item; cost: number }[];
     stock: Partial<Record<Item, number>>;
+    /** The job of a small town, and what it sends to which city this turn. Null for a full city. */
+    small: (Small & { sends: Goods | null; to: string | null }) | null;
+    /** What comes in from small towns. Already part of its yields. */
+    received: Goods;
+    /** What keeps it from becoming a small town. */
+    obstacles: Obstacle[];
+    /** Percentage added to production of each kind of thing, by its country and its governor. */
+    helps: Record<'unit' | 'building' | 'wonder', number>;
     buildings: BuildingId[];
     options: { item: Item; cost: number }[];
     happiness: Happiness;
@@ -793,7 +932,15 @@ export interface ViewPlayer {
   kind: 'human' | 'bot';
   name: string;
   civ: CivId;
+  /** Who leads the country now. */
+  reign?: Reign;
   alive: boolean;
+  /** The town they lead since their country fell. Everyone hears of it. */
+  leads?: TownId;
+  /** The country that town stands by, if that is this player or one they have met. */
+  friend?: number;
+  /** Set for those this player has met who lead a town and cannot win. */
+  outOfRace?: true;
   met: boolean;
   atWar: boolean;
   /** Has offered you peace and is waiting for an answer. */
@@ -801,6 +948,7 @@ export interface ViewPlayer {
   /** Only for players you have met, and yourself. */
   score?: number;
   government?: GovernmentId;
+  age?: AgeKind;
   /** Only for players you have met: whom they are allied or at war with, among those you have met. */
   allies?: number[];
   wars?: number[];
@@ -874,6 +1022,54 @@ export interface ViewFeats {
   /** The turn on which goals are offered next, if there is one to come. */
   next: number | null;
 }
+/** What a player without a country can choose from. */
+export interface ViewLead {
+  /** Owner numbers of the towns they know that still rule themselves. */
+  towns: number[];
+  /** They know none, so they can only ask for any town at all. */
+  any: boolean;
+  /** False once they have ended the turn in which the match waited for their choice. */
+  open: boolean;
+}
+/** A player's own fame in this era, and what it will bring. */
+export interface ViewAges {
+  /** Fame so far. Below `low` a dark age follows, and from `high` on a golden one. */
+  fame: number;
+  low: number;
+  high: number;
+  /** The last turn that counts, or null in the last era, when no other age follows. */
+  ends: number | null;
+  /** Great deeds of this era, oldest first. */
+  glories: Glory[];
+  /** Kinds of great deeds done at least once in the match. */
+  done: GloryId[];
+  /** Strengths that can be chosen now, how many, and those chosen this turn. */
+  options: FocusId[];
+  open: number;
+  picks: FocusId[];
+  past: AgeKind[];
+}
+/** World's Fairs and Olympic Games, as far as this player can tell. */
+export interface ViewFairs {
+  now: {
+    fair: FairId;
+    since: number;
+    until: number;
+    /** The player's own work, the part of production given, and what their cities make before giving any. */
+    work: number;
+    share: FairShare;
+    production: number;
+    /** Percentage added to their work, and what silver and bronze take. */
+    help: number;
+    marks: { silver: number; bronze: number };
+    /** What countries they have met had given as the last turn ended. */
+    others: { seat: number; work: number }[];
+  } | null;
+  /** The next event to begin, and its first turn. */
+  next: { fair: FairId; since: number } | null;
+  /** Past events, oldest first. Medals of countries not met yet have no seat, and nothing else of theirs is told. */
+  past: { fair: FairId; turn: number; places: { seat?: number; work?: number; medal: FairMedal | null }[] }[];
+}
 /** An independent town this player has met. */
 export interface ViewTown {
   id: TownId;
@@ -885,6 +1081,18 @@ export interface ViewTown {
   allyAt: number;
   /** Its ally, if that is this player or a country they have met. */
   ally?: number;
+  /** What it asks for. Whether others have done it is never told. */
+  ask?: Wish & {
+    until: number;
+    done: boolean;
+    /** Turns a soldier has kept watch, and turns it takes. */
+    kept?: number;
+    need?: number;
+  };
+  /** What this player lends it. */
+  loan?: { resource: ResourceId; until: number };
+  /** It remembers this player's help until then, and its goodwill fades half as fast. */
+  grateful?: number;
   atWar: boolean;
   /** The first turn on which it would accept peace. */
   peaceFrom?: number;
@@ -966,6 +1174,9 @@ export interface View {
     goods: Partial<Record<ResourceId, number>>;
     spies: ViewSpy[];
     spiesAllowed: number;
+    governors: Governor[];
+    /** How many governors this country may have. */
+    offices: number;
     /** Renown made each turn, before ties with each country. */
     renown: number;
     /** Strategic resources: units they can support, and units that use them. */
@@ -992,8 +1203,12 @@ export interface View {
       storage: TreasureId[];
     };
     feats: ViewFeats;
-    /** Percentage added to production of each kind of thing. */
-    making: Record<'unit' | 'building' | 'wonder', number>;
+    /** Null while they have a country or a town, and when there is no town left. */
+    lead: ViewLead | null;
+    /** Whether they lead a town and still hold it, so that it can stand by someone. */
+    holdsTown: boolean;
+    ages: ViewAges;
+    fate: ViewFate;
     events: GameEvent[];
   };
   /** Wonders that exist. `seat` is left out for a country not met yet. */
@@ -1009,7 +1224,12 @@ export interface View {
   } | null;
   laws: Laws;
   coalitions: ViewCoalition[];
+  fairs: ViewFairs;
   ending: Ending | null;
-  /** Every seat's score turn by turn. Only sent once the match is over. */
+  /** Every seat's score turn by turn. Only sent once the match is over, like the story and the medals. */
   history?: number[][];
+  story?: ViewStory;
+  medals?: Award[];
+  /** How each country answered history, by seat. */
+  pasts?: Answered[][];
 }

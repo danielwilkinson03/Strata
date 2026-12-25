@@ -6,6 +6,7 @@ import {
   happinessOf,
   type Jobs,
   MOODS,
+  makingIn,
   paceOf,
   placeCitizens,
   routeYields,
@@ -13,9 +14,10 @@ import {
 import { runsAt } from '../climate.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
-import { DISTRICTS } from '../content/districts.ts';
+import { DISTRICTS, noGains } from '../content/districts.ts';
 import { LAW_NUMBERS } from '../content/laws.ts';
 import { PERSON_KIND_IDS, PERSON_KINDS } from '../content/people.ts';
+import { roleDef, TOWN_RATE } from '../content/roles.ts';
 import { SPECIALIST_IDS, specialistYields } from '../content/specialists.ts';
 import { type TechId, techDef } from '../content/techs.ts';
 import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../content/terrain.ts';
@@ -23,11 +25,15 @@ import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
+import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
+import { isGeneral } from '../generals.ts';
+import { postIn } from '../governors.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
 import { followList, setAside } from '../queue.ts';
 import { type Rng, shuffle } from '../rng.ts';
+import { fedByForts, type Goods, marketOf, roleGains, roleNow } from '../roles.ts';
 import {
   CITY_RADIUS,
   canMake,
@@ -58,10 +64,11 @@ import {
   treasuresIn,
 } from '../society.ts';
 import type { City, GameState, Item, Player, Unit } from '../types.ts';
-import { isSeat } from '../world/owners.ts';
+import { allyEffects, isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
+import { nameGeneral } from './generals.ts';
 import { heldByEnemy } from './siege.ts';
 import { type Harvest, noHarvest } from './society.ts';
 import { resolveProjects } from './victory.ts';
@@ -83,10 +90,16 @@ export interface CityReport {
   percent: Yields;
   /** Food gained or lost each turn, after everyone has eaten. */
   surplus: number;
+  /** Production that goes to a World's Fair or Olympic Games. It is already taken off `yields`. */
+  given: number;
   jobs: Jobs;
   idle: number;
   happiness: Happiness;
   faith: number;
+  /** What a small town sends to its nearest city. No longer part of its own yields. */
+  sends: Goods | null;
+  /** What small towns send here. */
+  received: Goods;
 }
 
 /** What a city makes each turn. Citizens on the land always work the most useful tiles. */
@@ -133,9 +146,14 @@ export function cityReport(
   // Citizens need not be sent to a district: whoever lives there works there.
   const districts = cityGains(state, city, techs, held);
   addYields(total, districts);
+  const role = roleNow(city, state.turn);
+  const job = role ? roleGains(state, city, role, techs, held) : noGains();
+  addYields(total, job);
+  const post = postIn(state, city);
+  addYields(total, post.gains);
   addYields(total, empire.everywhere);
   total.culture += HOST_CULTURE * sharedIn(city).length;
-  const percent = addYields(noYields(), empire.everywherePercent);
+  const percent = addYields(addYields(noYields(), empire.everywherePercent), post.percent);
   for (const b of city.buildings) {
     const { yields, percent: more } = BUILDINGS[b];
     const runs = runsAt(b, empire.grid.share);
@@ -156,7 +174,7 @@ export function cityReport(
   addYields(percent, people.percent);
   addYields(total, displayYields(treasuresIn(state, city.id), empire.society.treasures));
   if (city.id === home) addYields(total, empire.society.capital);
-  const happiness = happinessOf(city, empire, districts.happiness);
+  const happiness = happinessOf(city, empire, districts.happiness + job.happiness, post.gains?.happiness);
   const mood = MOODS[happiness.mood];
   for (const k of YIELD_KEYS) {
     if (k !== 'food') percent[k] += mood.work;
@@ -168,24 +186,68 @@ export function cityReport(
     for (const k of ['gold', 'culture'] as const) total[k] += SHARED_GIFT[k] * empire.shared;
     if (isSeat(city.owner)) total.science += lawScience(state);
   }
+  // So do the goods of small towns.
+  const received: Goods = { food: 0, production: 0 };
+  if (!city.small)
+    for (const town of sendersTo(state, city)) {
+      const { sends } = cityReport(state, town, empire);
+      received.food = round1(received.food + (sends?.food ?? 0));
+      received.production = round1(received.production + (sends?.production ?? 0));
+    }
+  addYields(total, received);
   for (const k of YIELD_KEYS) total[k] = round1(total[k]);
+  const share = role && marketFor(state, city) ? roleDef(role).sends : undefined;
+  const sends = share
+    ? {
+        food: round1((Math.max(0, total.food - city.size * 2) * (share.food ?? 0)) / 100),
+        production: round1((total.production * (share.production ?? 0)) / 100),
+      }
+    : null;
+  if (sends) for (const k of ['food', 'production'] as const) total[k] = round1(total[k] - sends[k]);
+  const given = round1((total.production * givenShare(state, city.owner)) / 100);
+  total.production = round1(total.production - given);
   const spare = total.food - city.size * 2;
-  const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
+  const surplus = round1(
+    spare > 0 ? spare * mood.growth * (1 + (empire.growth + (post.growth ?? 0)) / 100) : spare,
+  );
   return {
     yields: total,
     percent,
     surplus,
+    given,
     jobs,
     idle,
     happiness,
-    faith: round1(faithOf(city) + districts.faith),
+    faith: round1(faithOf(city) + districts.faith + job.faith + (post.gains?.faith ?? 0)),
+    sends,
+    received,
   };
 }
+
+const fullCities = (state: GameState, seat: number): City[] =>
+  Object.values(state.cities).filter((c) => c.owner === seat && !c.small);
+/** The city a small town sends its goods to. */
+export const marketFor = (state: GameState, town: City): City | undefined =>
+  marketOf(state.grid, town.at, fullCities(state, town.owner));
+/** The small towns that send something to this city. */
+function sendersTo(state: GameState, city: City): City[] {
+  const towns = Object.values(state.cities).filter((c) => {
+    const role = c.owner === city.owner ? roleNow(c, state.turn) : null;
+    return !!role && !!roleDef(role).sends;
+  });
+  if (!towns.length) return [];
+  const cities = fullCities(state, city.owner);
+  return towns.filter((t) => marketOf(state.grid, t.at, cities)?.id === city.id);
+}
+
+/** Gold from production that nobody uses. A small town never makes anything, so it gets a better price. */
+export const sold = (city: Pick<City, 'making' | 'small'>, production: number): number =>
+  city.making ? 0 : production * (city.small ? TOWN_RATE : WEALTH_RATE);
 
 /** Where help from friendly towns arrives: the capital, or the first city left if the capital has fallen. */
 function homeOf(state: GameState, seat: number): string | undefined {
   const mine = Object.values(state.cities).filter((c) => c.owner === seat);
-  return (mine.find((c) => c.capital) ?? mine[0])?.id;
+  return (mine.find((c) => c.capital) ?? mine.find((c) => !c.small) ?? mine[0])?.id;
 }
 
 /** The soldiers a country pays for. Those for rent were paid in advance. */
@@ -194,9 +256,15 @@ const paidArmy = (state: GameState, seat: number): Unit[] =>
     (u) => u.owner === seat && isMilitary(u) && u.until === undefined && !UNITS[u.type].unpaid,
   );
 
+/** How many soldiers a country feeds without paying for them. */
+const freeUnits = (state: GameState, seat: number): number =>
+  FREE_UNITS +
+  effectsOf(state.players[seat]!, state.turn, allyEffects(state, seat)).freeUnits +
+  fedByForts(state, { seat });
+
 export function upkeep(state: GameState, seat: number): number {
   const army = paidArmy(state, seat);
-  const free = FREE_UNITS + effectsOf(state.players[seat]!, state.turn).freeUnits;
+  const free = freeUnits(state, seat);
   let cost = Math.max(0, army.length - free) * (1 + eraOf(state.players[seat]!.techs) * 0.5);
   if (lawOn(state, 'arms-limits')) cost *= 1 + LAW_NUMBERS.arms / 100;
   cost += lawDues(state, seat);
@@ -225,19 +293,20 @@ export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<
   // Independent towns look after themselves: see world/towns.ts.
   const countries = Object.values(state.cities).filter((c) => isSeat(c.owner));
   const all = countries.map((city) => {
-    const { yields: y, surplus, jobs, faith } = cityReport(state, city, empires[city.owner]);
-    return { city, y, surplus, jobs, faith };
+    const { yields: y, surplus, given, jobs, faith } = cityReport(state, city, empires[city.owner]);
+    return { city, y, surplus, given, jobs, faith };
   });
   const wonders: { city: City; wonder: WonderId }[] = [];
   const projects: { city: City; project: ProjectId }[] = [];
   const totals = state.players.map(() => ({ gold: 0, science: 0 }));
   const harvest = state.players.map(noHarvest);
-  for (const { city, y, surplus, jobs, faith } of all) {
+  for (const { city, y, surplus, given, jobs, faith } of all) {
     const t = totals[city.owner]!;
     const h = harvest[city.owner]!;
     const { society } = empires[city.owner]!;
     h.culture += y.culture;
     h.faith += faith;
+    h.given += given;
     const points = pointsFrom(city, jobs, society.people);
     for (const k of PERSON_KIND_IDS) h.points[k] += points[k];
     t.gold += y.gold;
@@ -296,10 +365,10 @@ function build(
     if (unit && UNITS[unit].resource)
       tell(state, city.owner, { type: 'no-supply', city: city.name, item, at: city.at } as never);
     setAside(city);
-    return production * WEALTH_RATE;
+    return sold(city, production);
   }
   const cost = itemCost(item, state.speed);
-  const done = (city.stock[item] ?? 0) + paceOf(production, item, society.making);
+  const done = (city.stock[item] ?? 0) + paceOf(production, item, makingIn(state, city, society.making));
   city.stock[item] = round1(done);
   if (done < cost) return 0;
   const { unit, building, district, wonder, project } = parseItem(item);
@@ -333,6 +402,7 @@ function build(
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
     const made = makeUnit(rng, unit, city.owner, at, trainingOf(state, city, unit, society.training));
+    if (isGeneral(made)) made.who = nameGeneral(state, city.owner, rng);
     state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else if (district) {
@@ -350,7 +420,9 @@ const trainingOf = (state: GameState, city: City, unit: UnitTypeId, extra: numbe
   UNITS[unit].kind === 'military' && !UNITS[unit].nuke
     ? city.buildings.reduce(
         (sum, b) => sum + (BUILDINGS[b].xp ?? 0),
-        extra + cityGains(state, city, state.players[city.owner]!.techs, heldByEnemy(state, city.owner)).xp,
+        extra +
+          (postIn(state, city).gains?.xp ?? 0) +
+          cityGains(state, city, state.players[city.owner]!.techs, heldByEnemy(state, city.owner)).xp,
       )
     : 0;
 
@@ -379,7 +451,7 @@ export function goBroke(state: GameState, p: Player): void {
   if (p.gold >= 0) return;
   p.gold = 0;
   const army = paidArmy(state, p.seat);
-  if (army.length <= FREE_UNITS + effectsOf(p, state.turn).freeUnits) return;
+  if (army.length <= freeUnits(state, p.seat)) return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
   bury(state, weakest);
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);

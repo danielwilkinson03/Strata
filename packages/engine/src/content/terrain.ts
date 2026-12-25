@@ -32,6 +32,7 @@ export const TERRAIN = {
   mountain: { name: 'Mountain', impassable: true, yields: {} },
 } as const satisfies Record<string, TerrainDef>;
 export type TerrainId = keyof typeof TERRAIN;
+export const TERRAIN_IDS = Object.keys(TERRAIN) as TerrainId[];
 export const terrainDef = (id: TerrainId): TerrainDef => TERRAIN[id];
 
 export const HILL_YIELDS: Partial<Yields> = { production: 1 };

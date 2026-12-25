@@ -7,7 +7,7 @@ import { atWar, scoreOf, warKey } from '../rules.ts';
 import { type Vow, vowBetween, warDeed } from '../standing.ts';
 import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
-import { isSeat } from '../world/owners.ts';
+import { inRace, isSeat } from '../world/owners.ts';
 import { resolveCoalitions } from './coalitions.ts';
 import { sendProposals } from './deals.ts';
 import { announce, breakVow, recordDeed, resolveStanding, spendReasons } from './standing.ts';
@@ -16,6 +16,7 @@ export const newPlan = (): Plan => ({
   declare: [],
   peace: [],
   gifts: {},
+  aid: [],
   deals: {},
   accept: {},
   leave: [],
@@ -30,6 +31,9 @@ export const newPlan = (): Plan => ({
   camps: {},
   hire: [],
   stay: {},
+  roles: {},
+  governors: {},
+  lead: null,
 });
 
 /** Starts a treaty, or keeps one that was about to end. */
@@ -49,9 +53,8 @@ export function makePeace(state: GameState, a: number, b: number): void {
   tell(state, b, { type: 'peace', seat: a } as never);
 }
 
-/** War ends every treaty, promise, trade and offer between two countries. */
-export function goToWar(state: GameState, a: number, b: number): void {
-  // An alliance can bring in a country nobody had met, and only those who have met can make peace.
+/** Makes two countries known to each other, and tells whoever did not know the other yet. */
+export function meet(state: GameState, a: number, b: number): void {
   for (const [me, them] of [
     [a, b],
     [b, a],
@@ -60,6 +63,12 @@ export function goToWar(state: GameState, a: number, b: number): void {
     state.players[me]!.met.push(them);
     tell(state, me, { type: 'met', seat: them } as never);
   }
+}
+
+/** War ends every treaty, promise, trade and offer between two countries. */
+export function goToWar(state: GameState, a: number, b: number): void {
+  // An alliance can bring in a country nobody had met, and only those who have met can make peace.
+  meet(state, a, b);
   state.wars[warKey(a, b)] = state.turn;
   state.pacts = state.pacts.filter((p) => !(p.pair.includes(a) && p.pair.includes(b)));
   const between = (x: { from: number; to: number }) => [x.from, x.to].every((s) => s === a || s === b);
@@ -185,7 +194,10 @@ function endPacts(state: GameState): void {
 export const isBond = (id: PactId): id is Exclude<PactId, 'peace'> => id !== 'peace';
 
 export function checkEnding(state: GameState, elected: number | null, rng: Rng): void {
-  const alive = state.players.filter((p) => p.alive);
+  // Someone who leads a town cannot win, unless there is no country left at all.
+  const standing = state.players.filter((p) => p.alive);
+  const countries = standing.filter((p) => inRace(state, p.seat));
+  const alive = countries.length ? countries : standing.length ? standing : state.players;
   const scores = state.players.map((p) => scoreOf(state, p));
   // A tied score goes to the more advanced country, and after that to chance, never to a seat.
   const best = (among: typeof alive) =>
@@ -193,7 +205,9 @@ export function checkEnding(state: GameState, elected: number | null, rng: Rng):
       (scores[b.seat]! - scores[a.seat]! || b.techs.length - a.techs.length) > 0 ? b : a,
     ).seat;
   const early = winners(state, elected);
-  if (alive.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
+  // Whoever is the only one left has won, even with no more than a town.
+  if (countries.length === 1 || standing.length === 1)
+    state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
   else if (early.length) {
     const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
     state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };

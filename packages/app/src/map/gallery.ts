@@ -99,6 +99,9 @@ if (params.has('style') || params.has('era') || params.has('size')) {
   view.you.era = num('era', view.you.era) as typeof view.you.era;
   home.size = num('size', home.size);
 }
+// A small town with this job in place of the city: `role=mining`.
+const role = params.get('role');
+if (role) home.small = role as NonNullable<typeof home.small>;
 const wonders = params.get('wonders');
 if (wonders) home.wonders = wonders.split(',') as NonNullable<typeof home.wonders>;
 if (params.has('walls')) home.own?.buildings.push('walls');

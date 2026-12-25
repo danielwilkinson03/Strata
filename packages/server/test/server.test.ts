@@ -352,6 +352,11 @@ describe('keeping people out', () => {
       { name: 'x', speed: 'quick', bots: 'unbeatable' },
       { name: 'x', speed: 'quick', wins: ['luck'] },
       { name: 'x', speed: 'quick', disasters: 'often' },
+      { name: 'x', speed: 'quick', civ: 'rome', ruler: 'constructor' },
+      { name: 'x', speed: 'quick', civ: 'rome', ruler: 'solon' },
+      // Only someone a country can begin with.
+      { name: 'x', speed: 'quick', civ: 'rome', ruler: 'hadrian' },
+      { name: 'x', speed: 'quick', ruler: 'trajan' },
     ])
       expect((await call('hal', '/matches', body)).status).toBe(400);
     expect((await call('hal', '/matches', { name: 'x'.repeat(5000), speed: 'quick' })).status).toBe(400);

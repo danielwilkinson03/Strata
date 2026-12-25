@@ -115,7 +115,7 @@ export function Match(props: {
           onNight={setNight}
           onBack={onLeave}
           onStart={() => void client.start(id).then(report)}
-          onChange={(name, civ) => void client.join(id, { name, civ }).then(report)}
+          onChange={(name, civ, ruler) => void client.join(id, { name, civ, ruler }).then(report)}
         />
       ) : (
         <main className="home">
@@ -147,7 +147,7 @@ export function Match(props: {
           <button
             type="button"
             className="gold"
-            onClick={() => void client.join(id, { name: 'Player', civ: null }).then(report)}
+            onClick={() => void client.join(id, { name: 'Player', civ: null, ruler: null }).then(report)}
           >
             Come back
           </button>

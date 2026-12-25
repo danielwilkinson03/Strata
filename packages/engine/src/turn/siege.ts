@@ -1,9 +1,11 @@
 /** What happens around a city under attack: enemy soldiers on its land, a full siege, and shots from its walls. */
 import { bury, cityStrength, damage, reportFight, train, unitStrength } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
+import { roleDef } from '../content/roles.ts';
 import { UNITS } from '../content/units.ts';
 import { distance, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
+import { roleNow } from '../roles.ts';
 import { atWar, isAircraft, isMilitary } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { seesUnit, visibleTo } from '../vision.ts';
@@ -12,8 +14,10 @@ import { inTruce } from '../world/truces.ts';
 const BESIEGERS = 3;
 export const WALL_RANGE = 2;
 /** Barracks help a city hold out, but only real fortifications have guns or archers on them. */
-export const hasWalls = (city: City): boolean =>
-  city.buildings.some((b) => (BUILDINGS[b].defence ?? 0) >= 12);
+export function hasWalls(state: Pick<GameState, 'turn'>, city: City): boolean {
+  const role = roleNow(city, state.turn);
+  return (!!role && !!roleDef(role).fort) || city.buildings.some((b) => (BUILDINGS[b].defence ?? 0) >= 12);
+}
 
 /** Tiles an enemy soldier or ship stands on. Citizens cannot work them. A hidden submarine is not noticed. */
 export function heldByEnemy(state: GameState, seat: number): Set<number> {
@@ -34,7 +38,7 @@ export function isBesieged(state: GameState, city: City): boolean {
 export function resolveCityFire(state: GameState, rng: Rng): void {
   const hits: (() => void)[] = [];
   for (const city of Object.values(state.cities)) {
-    if (city.hp <= 0 || !hasWalls(city)) continue;
+    if (city.hp <= 0 || !hasWalls(state, city)) continue;
     const near = Object.values(state.units).filter(
       (u) =>
         atWar(state, city.owner, u.owner) &&

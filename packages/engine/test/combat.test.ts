@@ -19,7 +19,7 @@ import {
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
 import { landSoldiers } from '../src/world/raiders.ts';
-import { act, arena, city, endTurn, war } from './helpers.ts';
+import { act, arena, city, endTurn, town, war } from './helpers.ts';
 
 const order = (unit: string, o: Order | null) => ({ type: 'order', unit, order: o }) as const;
 const own = (s: GameState, seat: number, at: number, more: object = {}) =>
@@ -221,9 +221,7 @@ describe('upgrades that need a resource', () => {
     state.players[0]!.techs.push('guilds');
     state.players[0]!.gold = 100;
     own(state, 0, 1000);
-    state.towns = [
-      { id: 'samarkand', owner: 101, city: 't', met: [0], standing: [0, 0, 0, 0, 0], ally: null },
-    ];
+    state.towns = [town('t', { met: [0] })];
     state.cities.t = city('t', 101, 1200);
     const upgrade = order('u0', { do: 'upgrade', into: 'crossbowman' });
     const gift = (gold: number) => ({ type: 'gift', town: 101, gold }) as const;
