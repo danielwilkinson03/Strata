@@ -64,7 +64,7 @@ export const districtRoom = (size: number): number => 1 + Math.floor(size / CITI
  */
 function fits(land: Land, at: number, id: DistrictId): boolean {
   const t = land.tiles[at];
-  if (!t || t.q || t.n || t.x || t.fl || t.f === 'oasis') return false;
+  if (!t || t.q || t.n || t.pk || t.x || t.fl || t.f === 'oasis') return false;
   if (!districtDef(id).water) return isLand(t);
   return t.t === 'coast' && neighbours(land.grid, at).some((n) => land.tiles[n] && isLand(land.tiles[n]!));
 }

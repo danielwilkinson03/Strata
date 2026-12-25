@@ -23,6 +23,7 @@ import { resolveDilemmas } from './dilemmas.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
 import { repairDistricts } from './districts.ts';
+import { resolveDrift } from './drift.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
@@ -32,6 +33,7 @@ import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
+import { resolveParks } from './parks.ts';
 import { resolveRanged } from './ranged.ts';
 import { resolveRulers, shiftPower } from './rulers.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
@@ -91,6 +93,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   checkEliminated(state);
   resolveRoles(state);
   resolveGovernors(state);
+  resolveParks(state);
   resolveTrade(state);
   resolveTraders(state);
   usePeople(state);
@@ -116,6 +119,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
+  resolveDrift(state, rng);
   rehouseCompanies(state);
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);

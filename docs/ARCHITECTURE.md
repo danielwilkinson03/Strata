@@ -62,6 +62,19 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A governor belongs to the country, not the city. If the city is lost, they come home with their experience. `served` counts turns in office, and rank follows from it.
 - To add a job: add it to `content/roles.ts`, give it an icon in `ROLE_ICONS` and a workplace in `scenery.ts`. To add a governor: add it to `content/governors.ts`. The bots weigh both by what they bring.
 
+## Cities that change sides
+- The code calls it drift. `drift.ts` works out which foreign culture a city feels most (`tiesOf`), and `content/drift.ts` has the numbers. `City.drift` holds the country it looks to and how many steps it has come.
+- `turn/drift.ts` moves it on as the turn ends, after peace is made and before anything counts cities. It takes a step only if the foreign culture is stronger and the city is unhappy, and goes back otherwise. `cedeCity` then hands the city over, as it does in a deal.
+- The owner sees what draws the city, so `tiesOf` reads only the owner's own map and the culture totals that all who have met a country see. Never let it look at a city the owner doesn't know.
+- The owner gets everything (`own.drift`). The country it looks to gets only how far it has come (`drawn`), and never how unhappy it is. Nobody else hears of it.
+- A foreign pull also costs happiness (`parts.abroad`), and the mood decides whether the city leaves. So anything that makes cities happier also keeps them.
+
+## National parks
+- `Tile.pk` marks protected land. The park belongs to the city that owns the tile, so it needs no record of its own and goes with the city. `parks.ts` works out where one fits and what it brings, for the rules, the bots and the app alike, and `content/parks.ts` has the numbers.
+- Opening one is a plan (`plan.parks`), hidden from others and paid for when the turn ends by `turn/parks.ts`. If the land or the gold is gone by then, nothing is spent.
+- Anything new that builds on a tile must refuse one with `pk`, as `canImprove`, `canPave` and `fits` in `districts.ts` do. Whoever builds a road goes round one (`isRoadless`), but a road that was there first can still become a railway.
+- A resource the player can't see yet must not give itself away, so land that hides one can still become a park.
+
 ## Power and climate
 - `content/climate.ts` holds the numbers, `climate.ts` the sums, and `turn/climate.ts` what happens as a turn ends. `GameState.climate` is null in a match that began before this was added. Such a match has no power rules, no carbon tax, and none of the buildings marked `climate` in `content/buildings.ts`.
 - **Power**: a country has one grid (`gridOf`). A building with `uses` gives `UNPOWERED` of its output without power, and more with each part of the need that is met. Clean power is used first, then oil, then coal, so nobody has to switch a power station off. A coal or oil station stands idle without a source of that fuel.

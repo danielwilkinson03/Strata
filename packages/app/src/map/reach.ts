@@ -7,6 +7,7 @@ import {
   findPath,
   heldTiles,
   hostile,
+  isRoadless,
   keepsUp,
   lineFor,
   MOVE_PARTS,
@@ -238,7 +239,7 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       ownCity: ownCityAt(view),
       line: lineFor(u, heldIn(view), foeAt(view, to)),
       fastest: fastestStep(view.tiles),
-      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o),
+      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o) || (byLand && isRoadless(view.tiles[i])),
     }) ?? []
   );
 }

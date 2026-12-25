@@ -28,6 +28,7 @@
     "talks-check": "node tools/talks-check.ts",
     "map-check": "node tools/map-check.ts",
     "towns-check": "node tools/towns-check.ts",
+    "parks-check": "node tools/parks-check.ts",
     "lead-check": "node tools/lead-check.ts",
     "rules-check": "node tools/rules-check.ts",
     "audio": "node tools/audio/build.ts",

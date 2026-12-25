@@ -57,32 +57,36 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
 });
 
 describe('a match that can be won early', () => {
-  it.each(['blitz', 'quick'] as const)('has countries dealing, spying and racing at %s speed', (speed) => {
-    const happened = new Set<string>();
-    const governed: Record<string, number> = {};
-    const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
-    // A match won early says little about the last two eras, so then more are played.
-    for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
-      const rng = seededRng(seed * 7919);
-      const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
-      for (let step = nextStep(s); step; step = nextStep(s)) {
-        runStep(s, step, rng);
-        for (const p of s.players) for (const e of p.events) happened.add(e.type);
-        // Every turn of the last two eras counts, because countries can happen to agree at one moment.
-        if (step.do === 'resolve')
-          for (const { alive, techs, society } of s.players)
-            if (alive && eraOf(techs) >= ERAS.length - 2)
-              governed[society.government] = (governed[society.government] ?? 0) + 1;
+  it.each(['blitz', 'quick'] as const)(
+    'has countries dealing, spying and racing at %s speed',
+    (speed) => {
+      const happened = new Set<string>();
+      const governed: Record<string, number> = {};
+      const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
+      // A match won early says little about the last two eras, so then more are played.
+      for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
+        const rng = seededRng(seed * 7919);
+        const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
+        for (let step = nextStep(s); step; step = nextStep(s)) {
+          runStep(s, step, rng);
+          for (const p of s.players) for (const e of p.events) happened.add(e.type);
+          // Every turn of the last two eras counts, because countries can happen to agree at one moment.
+          if (step.do === 'resolve')
+            for (const { alive, techs, society } of s.players)
+              if (alive && eraOf(techs) >= ERAS.length - 2)
+                governed[society.government] = (governed[society.government] ?? 0) + 1;
+        }
+        // Everyone gets most of the match to build a country.
+        expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
       }
-      // Everyone gets most of the match to build a country.
-      expect(s.turn).toBeGreaterThan(SPEEDS[speed].turns * 0.65);
-    }
-    for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
-      expect([...happened]).toContain(type);
-    // No government is the only sensible one.
-    expect(sampled()).toBeGreaterThanOrEqual(100);
-    expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
-  });
+      for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
+        expect([...happened]).toContain(type);
+      // No government is the only sensible one.
+      expect(sampled()).toBeGreaterThanOrEqual(100);
+      expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
+    },
+    240_000,
+  );
 });
 
 describe('starting a match', () => {

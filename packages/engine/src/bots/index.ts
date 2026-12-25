@@ -23,6 +23,7 @@ import { commandGenerals, generalsOf } from './generals.ts';
 import { placeGovernors } from './governors.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
+import { openParks } from './parks.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
@@ -58,6 +59,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
   if (mode === 'play') {
     hireSoldiers(m);
+    openParks(m);
     runCompanies(m);
     manageCities(m, started);
     placeGovernors(m, runTowns(m));
