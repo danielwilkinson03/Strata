@@ -108,7 +108,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveDiplomacy(state);
   withdrawPins(state);
   endClosedRoutes(state);
-  syncVision(state);
+  syncVision(state, 1);
   findPlaces(state, rng);
   findWonders(state);
   watchShips(state);

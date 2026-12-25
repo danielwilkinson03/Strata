@@ -87,7 +87,7 @@ export interface Goods {
   production: number;
 }
 
-export type Obstacle = 'capital' | 'wonders' | 'size' | 'buildings' | 'districts';
+export type Obstacle = 'capital' | 'wonders' | 'size' | 'buildings' | 'districts' | 'last';
 /** What keeps a city from becoming a small town. */
 export function obstacles(
   land: Land,
@@ -101,6 +101,21 @@ export function obstacles(
     ...(districtsOf(land, c).length ? (['districts'] as const) : []),
   ];
 }
+
+/** Everything that keeps a city from becoming a small town, with what its owner has planned for the others. */
+export const cityObstacles = (state: GameState, city: City): Obstacle[] => {
+  const { roles } = state.players[city.owner]?.plan ?? { roles: {} };
+  const other = Object.values(state.cities).some(
+    (c) => c.owner === city.owner && c.id !== city.id && staysCity(c, roles),
+  );
+  return [...obstacles(state, city), ...(other ? [] : (['last'] as const))];
+};
+
+/** Whether a settlement is a full city, and its owner has not chosen a job for it this turn. */
+export const staysCity = (
+  c: { id: string; small?: unknown },
+  plans: Readonly<Record<string, { to: RoleId | 'city' }>>,
+): boolean => !c.small && (plans[c.id]?.to ?? 'city') === 'city';
 
 /** Gold it takes to turn a small town into a full city. */
 export const cityPrice = (era: number, speed: GameState['speed']): number => scaled(40 + 35 * era, speed);
@@ -126,7 +141,5 @@ export const fedByForts = (state: Pick<GameState, 'cities' | 'turn'>, p: Pick<Pl
   }, 0);
 
 /** A city that makes nothing and could. A small town never does, nor does a city about to become one. */
-export const isIdleCity = (view: View, c: ViewCity): boolean => {
-  const plan = view.you.plan.roles[c.id];
-  return !!c.own && !c.own.making && !c.own.small && (!plan || plan.to === 'city');
-};
+export const isIdleCity = (view: View, c: ViewCity): boolean =>
+  !!c.own && !c.own.making && staysCity(c, view.you.plan.roles);

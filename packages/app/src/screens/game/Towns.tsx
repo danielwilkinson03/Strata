@@ -18,6 +18,7 @@ import {
   roleTurns,
   SMALL_BUILDINGS,
   SMALL_SIZE,
+  staysCity,
   travelTurns,
   type View,
   type ViewCity,
@@ -38,6 +39,7 @@ const WHY_NOT: Record<Obstacle, string> = {
   size: `it has more than ${SMALL_SIZE} citizens`,
   buildings: `it has more than ${SMALL_BUILDINGS} buildings`,
   districts: 'it has a district',
+  last: 'your country needs at least one other full city',
 };
 export const whyNot = (own: Own): string => own.obstacles.map((o) => WHY_NOT[o]).join(' and ');
 
@@ -223,7 +225,7 @@ export function governorNeeds(view: View): boolean {
   const { governors, plan } = view.you;
   const waiting = governors.some((g) => !seatOf(view, g) && !plan.governors[g.id]);
   if (!waiting && vacancies(view) <= 0) return false;
-  return view.cities.some((c) => c.own && !c.own.small && !chargeOf(view, c.id));
+  return view.cities.some((c) => c.own && staysCity(c, view.you.plan.roles) && !chargeOf(view, c.id));
 }
 
 export const officesText = (view: View): string => {
@@ -233,7 +235,7 @@ export const officesText = (view: View): string => {
 
 /** Who governs this city, for its overview. */
 export function CityGovernor({ view, city, onOpen }: { view: View; city: OwnCity; onOpen: () => void }) {
-  if (!view.you.offices || city.own.small) return null;
+  if (!view.you.offices || !staysCity(city, view.you.plan.roles)) return null;
   const id = chargeOf(view, city.id);
   const g = view.you.governors.find((o) => o.id === id);
   const coming = !!id && (view.you.plan.governors[id] === city.id || (!!g && g.from > view.turn));
@@ -263,7 +265,7 @@ export function GovernorsSheet({
   const [open, setOpen] = useState<GovernorId | null>(null);
   const { offices } = view.you;
   const free = vacancies(view);
-  const cities = view.cities.filter((c) => c.own && !c.own.small);
+  const cities = view.cities.filter((c) => c.own && staysCity(c, view.you.plan.roles));
   const post = (governor: GovernorId, to: string | null) => {
     setOpen(null);
     void send({ type: 'appoint', governor, city: to });

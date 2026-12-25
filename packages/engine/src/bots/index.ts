@@ -49,8 +49,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     hireSoldiers(m);
     manageCities(m, started);
-    runTowns(m);
-    placeGovernors(m);
+    placeGovernors(m, runTowns(m));
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);

@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   cityDefence,
+  cityMaxHp,
   cityPrice,
   deserialize,
   disc,
@@ -17,6 +18,7 @@ import {
   roleTurns,
   seededRng,
   serialize,
+  tradePartners,
   viewFor,
 } from '../src/index.ts';
 import { captureCity } from '../src/turn/capture.ts';
@@ -99,6 +101,22 @@ describe('becoming a small town', () => {
     }
   });
 
+  it('is not for the last full city of a country, whether or not that is a capital', () => {
+    const s = country();
+    delete s.cities.home!.capital;
+    s.cities.b = { ...city('b', 0, 2000), size: 3 };
+    settled(s, 'farming', 'b');
+    expect(role(s, 'fort', 0, 'home').ok).toBe(true);
+    // The other one has to stay a city now, also if the first is lost before the turn ends.
+    expect(role(s, 'fort')).toEqual({ ok: false, error: 'not-allowed' });
+    expect(viewFor(s, 0).cities.find((c) => c.id === 'a')!.own!.obstacles).toEqual(['last']);
+    s.cities.a!.owner = 1;
+    next(s);
+    expect(s.cities.home!.small).toBeNull();
+    expect(s.cities.b!.small?.role).toBe('farming');
+    expect(news(s, 'role')).toEqual([]);
+  });
+
   it('makes nothing, has no specialists and sends out no traders', () => {
     const s = country();
     settled(s, 'trade');
@@ -108,6 +126,9 @@ describe('becoming a small town', () => {
     expect(act(s, 0, { type: 'produce', city: 'a', item: 'unit:warrior' }).ok).toBe(false);
     expect(act(s, 0, { type: 'queue', city: 'a', items: ['unit:warrior'] }).ok).toBe(false);
     expect(act(s, 0, { type: 'trade', city: 'a', to: 'home' }).ok).toBe(false);
+    syncVision(s);
+    const v = viewFor(s, 0);
+    expect(tradePartners(v, v.cities.find((c) => c.id === 'a')!)).toEqual([]);
     expect(act(s, 0, { type: 'specialists', city: 'a', jobs: { scholar: 1 } }).ok).toBe(false);
     expect(act(s, 0, { type: 'plot', city: 'a', district: 'campus', at: AT + 2 }).ok).toBe(false);
   });
@@ -120,6 +141,14 @@ describe('becoming a small town', () => {
     for (let n = 0; n < 6; n++) settled(s, 'farming', `b${n}`);
     expect(mood()).toBeGreaterThan(before);
   });
+});
+
+it('a rival sees the strength of a fort town from its first turn', () => {
+  const s = country([{ type: 'scout', owner: 1, at: AT + 2 }]);
+  s.cities.a!.small = { role: 'fort', from: s.turn + 1 };
+  next(s);
+  const seen = viewFor(s, 1).cities.find((c) => c.id === 'a')!;
+  expect(seen.maxHp).toBe(cityMaxHp(s, s.cities.a!));
 });
 
 describe('what the jobs bring', () => {

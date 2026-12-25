@@ -1,19 +1,27 @@
 import { UNITS } from './content/units.ts';
 import { partnersOf } from './diplomacy.ts';
+import { postIn } from './governors.ts';
 import { disc, distance } from './hex.ts';
-import { cityMaxHp } from './rules.ts';
+import { CITY_HP_PER_DEFENCE, cityMaxHp } from './rules.ts';
 import { digTurns } from './society.ts';
 import { sightOf } from './strength.ts';
 import type { City, CityGlimpse, GameState, Site, TileMemory, Unit } from './types.ts';
 import { isSeat, isTown, townOf } from './world/owners.ts';
 
-export const glimpse = (state: GameState, c: City): CityGlimpse => ({
+/** Only its own country knows who governs a city, so others do not see what a governor adds to its walls. */
+const healthSeen = (state: GameState, c: City, seat: number): Pick<CityGlimpse, 'hp' | 'maxHp'> => {
+  const hidden = c.owner === seat ? 0 : (postIn(state, c).gains?.defence ?? 0) * CITY_HP_PER_DEFENCE;
+  const maxHp = cityMaxHp(state, c) - hidden;
+  return { hp: hidden ? Math.min(c.hp, maxHp) : c.hp, maxHp };
+};
+
+/** What a player who sees a city learns of it. */
+const glimpse = (state: GameState, c: City, seat: number): CityGlimpse => ({
   id: c.id,
   name: c.name,
   owner: c.owner,
   size: c.size,
-  hp: c.hp,
-  maxHp: cityMaxHp(state, c),
+  ...healthSeen(state, c, seat),
   ...(c.capital ? { capital: true as const } : {}),
   ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
   ...(c.small ? { small: c.small.role } : {}),
@@ -88,7 +96,7 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   if (t.q) m.q = t.q;
   if (t.qw) m.qw = 1;
   const city = cities.get(i);
-  if (city) m.city = glimpse(state, city);
+  if (city) m.city = glimpse(state, city, seat);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;
   if (state.finds.some((f) => f.at === i)) m.e = 1;
   const { known } = state.players[seat]!;
@@ -127,13 +135,17 @@ export function reveal(
   for (const t of disc(state.grid, at, sight)) remember(state, seat, t, cities);
 }
 
-/** Updates every player's memory and list of known rivals. Call after anything changes on the map. */
-export function syncVision(state: GameState): void {
+/**
+ * Updates every player's memory and list of known rivals. Call after anything changes on the map. As a turn
+ * ends, `ahead` is 1: players will look at this during the next turn, when a town or governor may start work.
+ */
+export function syncVision(state: GameState, ahead = 0): void {
+  const soon = ahead ? { ...state, turn: state.turn + ahead } : state;
   const cities = citiesByTile(state);
   for (const p of state.players) {
     if (!p.alive) continue;
     const seen = visibleTo(state, p.seat);
-    for (let i = 0; i < seen.length; i++) if (seen[i]) remember(state, p.seat, i, cities);
+    for (let i = 0; i < seen.length; i++) if (seen[i]) remember(soon, p.seat, i, cities);
     const meet = (seat: number, at: number) => {
       if (isTown(seat)) {
         const town = townOf(state, seat);

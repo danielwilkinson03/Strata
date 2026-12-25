@@ -286,6 +286,9 @@ describe('small things', () => {
     expect(asked()).toBe(false);
     s.players[0]!.plan.roles = {};
     s.cities[id]!.small = { role: 'farming', from: 1 };
+    s.players[0]!.known[500] = {
+      city: { id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100, small: 'farming' },
+    };
     expect(asked()).toBe(false);
   });
   it('says what is still undecided before a turn ends early', () => {

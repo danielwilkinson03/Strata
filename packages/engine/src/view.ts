@@ -18,7 +18,7 @@ import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.
 import { officesIn } from './governors.ts';
 import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
-import { obstacles } from './roles.ts';
+import { cityObstacles } from './roles.ts';
 import {
   atWar,
   canMake,
@@ -279,7 +279,7 @@ export function viewFor(state: GameState, seat: number): View {
           to: (roleDef(own.small.role).sends && marketFor(state, own)?.id) ?? null,
         },
         received,
-        obstacles: own.small ? [] : obstacles(state, own),
+        obstacles: own.small ? [] : cityObstacles(state, own),
         helps: makingIn(state, own, empire.society.making),
         buildings: [...own.buildings],
         options: makeable(state, own, supply).map((item) => ({ item, cost: itemCost(item, state.speed) })),

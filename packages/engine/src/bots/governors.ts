@@ -23,9 +23,9 @@ function postWorth(m: Mind, city: ViewCity, post: Post): number {
   );
 }
 
-export function placeGovernors(m: Mind): void {
+export function placeGovernors(m: Mind, leaving?: string): void {
   const { governors, offices } = m.view.you;
-  const cities = m.myCities.filter((c) => !c.own!.small);
+  const cities = m.myCities.filter((c) => !c.own!.small && c.id !== leaving);
   const home = new Set(cities.map((c) => c.id));
   const taken = new Set(governors.flatMap((g) => (g.city && home.has(g.city) ? [g.city] : [])));
   let free = offices - governors.length;

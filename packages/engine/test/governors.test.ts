@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cityDefence,
+  cityMaxHp,
   type GameState,
   GOVERNOR_IDS,
   GOVERNORS,
@@ -55,6 +56,17 @@ describe('appointing governors', () => {
     expect(t.players[0]!.plan.governors).toEqual({ judge: 'a' });
     expect(appoint(t, 'judge', null).ok).toBe(true);
     expect(t.players[0]!.plan.governors).toEqual({});
+  });
+
+  it('nobody is sent to a city that is about to become a small town', () => {
+    const s = country();
+    const stay = (to: 'farming' | null) => act(s, 0, { type: 'role', city: 'b', to });
+    appoint(s, 'builder', 'b');
+    expect(stay('farming').ok).toBe(true);
+    expect(s.players[0]!.plan.governors).toEqual({});
+    expect(appoint(s, 'builder', 'b')).toEqual({ ok: false, error: 'not-allowed' });
+    stay(null);
+    expect(appoint(s, 'builder', 'b').ok).toBe(true);
   });
 
   it('takes office after the journey, and gets better with every turn there', () => {
@@ -211,6 +223,20 @@ describe('fair play', () => {
     appoint(s, 'judge', 'a');
     serving(s, 'scholar', 'b');
     expect(JSON.stringify(viewFor(s, 1))).toBe(before);
+  });
+
+  it('nobody else sees them in the health of a city, but its owner does', () => {
+    const s = country(2, [{ type: 'scout', owner: 1, at: A + 2 }]);
+    const seen = (seat: number) => {
+      syncVision(s);
+      const { hp, maxHp } = viewFor(s, seat).cities.find((c) => c.id === 'a')!;
+      return { hp, maxHp };
+    };
+    const [rival, own] = [seen(1), seen(0)];
+    serving(s, 'defender', 'a');
+    s.cities.a!.hp = cityMaxHp(s, s.cities.a!);
+    expect(seen(1)).toEqual({ hp: rival.maxHp, maxHp: rival.maxHp });
+    expect(seen(0).maxHp).toBe(own.maxHp + 24);
   });
 });
 

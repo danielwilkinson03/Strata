@@ -302,6 +302,7 @@ export function tradePartners(
   view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'tiles' | 'turn' | 'laws'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; road: RoadGrade | 0; yields: Partial<Yields> }[] {
+  if (from.small) return [];
   const range = tradeRange(view.you.techs);
   const { abroad } = effectsOf({ civ: view.players[view.seat]!.civ, society: view.you.society }, view.turn);
   const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST) * lawTrade(view);

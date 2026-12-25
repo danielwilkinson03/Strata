@@ -33,7 +33,8 @@ function townWorth(m: Mind, city: ViewCity, role: RoleId): number {
   );
 }
 
-export function runTowns(m: Mind): void {
+/** Returns the city that becomes a small town as this turn ends, if any does. */
+export function runTowns(m: Mind): string | undefined {
   const { view, progress } = m;
   const { era } = view.you;
   const full = m.myCities.filter((c) => !c.own!.small);
@@ -48,7 +49,7 @@ export function runTowns(m: Mind): void {
     m.gold -= price;
   }
 
-  if (full.length <= ENOUGH) return;
+  if (full.length <= ENOUGH) return undefined;
   const crowded = m.myCities.length > 5 ? 0.25 : 0;
   // What everyone gains when one city fewer has to be kept happy.
   const relief = crowded * m.myCities.reduce((sum, c) => sum + happinessWorth(c), 0);
@@ -59,4 +60,5 @@ export function runTowns(m: Mind): void {
     .filter((x) => x.v > 0)
     .sort((a, b) => b.v - a.v)[0];
   if (ready) m.add({ type: 'role', city: ready.c.id, to: ready.role });
+  return ready?.c.id;
 }

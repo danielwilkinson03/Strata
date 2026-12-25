@@ -402,10 +402,12 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
+/** Health each point of defence adds to a city. */
+export const CITY_HP_PER_DEFENCE = 3;
 export const cityMaxHp = (
   state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'speed'>,
   city: City,
-): number => 100 + 3 * cityDefence(state, city);
+): number => 100 + CITY_HP_PER_DEFENCE * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
 export type Slot = 'civilian' | 'land' | 'sea' | 'air';

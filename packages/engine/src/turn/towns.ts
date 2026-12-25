@@ -3,7 +3,7 @@ import { tell } from '../combat.ts';
 import { GOVERNOR_IDS, type GovernorId } from '../content/governors.ts';
 import type { RoleId } from '../content/roles.ts';
 import { officesIn, rankOf, travelTurns } from '../governors.ts';
-import { cityPrice, obstacles, roleTurns } from '../roles.ts';
+import { cityObstacles, cityPrice, roleTurns, staysCity } from '../roles.ts';
 import { eraOf } from '../rules.ts';
 import type { ActionError, City, GameState, Player } from '../types.ts';
 import { freeGold } from './service.ts';
@@ -27,8 +27,10 @@ export function planRole(
     return error;
   };
   if (to !== 'city') {
-    if (!city.small && obstacles(state, city).length) return keep('not-allowed');
+    if (!city.small && cityObstacles(state, city).length) return keep('not-allowed');
     roles[id] = { to, gold: 0 };
+    // A small town has no governor, so nobody sets out for it.
+    for (const g of GOVERNOR_IDS) if (p.plan.governors[g] === id) delete p.plan.governors[g];
     return null;
   }
   const gold = cityPrice(eraOf(p.techs), state.speed);
@@ -52,7 +54,7 @@ export function planGovernor(
   }
   const city = state.cities[to];
   if (city?.owner !== p.seat) return 'not-yours';
-  if (city.small) return 'not-allowed';
+  if (!staysCity(city, p.plan.roles)) return 'not-allowed';
   const now = p.governors.find((g) => g.id === id);
   if (!now) {
     const fresh = GOVERNOR_IDS.filter(
@@ -95,7 +97,7 @@ export function resolveRoles(state: GameState): void {
 }
 
 function takeJob(state: GameState, p: Player, city: City, role: RoleId): void {
-  if (city.small?.role === role || (!city.small && obstacles(state, city).length)) return;
+  if (city.small?.role === role || (!city.small && cityObstacles(state, city).length)) return;
   if (!city.small) {
     p.gold = round1(p.gold + (city.paid ?? 0));
     delete city.paid;
