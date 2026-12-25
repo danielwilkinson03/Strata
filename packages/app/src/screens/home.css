@@ -1,0 +1,206 @@
+/* The main menu is a slice through the ground: the sky, a city, and one layer of earth for each choice. */
+.earth {
+  /* Text keeps to the middle of a wide window, while the layers run from edge to edge. */
+  --side: max(24px, calc(50% - 256px));
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--deep);
+  --deep: #2a2024;
+}
+.earth > header {
+  position: relative;
+  flex: 3 0 auto;
+  min-height: clamp(16rem, 38dvh, 23rem);
+  /* The words end above the roofs. */
+  padding: calc(var(--top) + clamp(20px, 7dvh, 72px)) var(--side) 112px;
+  background: var(--sky);
+}
+.earth h1 {
+  position: relative;
+  font-size: min(5.6rem, 25vw);
+  line-height: 0.9;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff3dc;
+}
+.earth header p {
+  position: relative;
+  max-width: 15rem;
+  text-shadow: 0 1px 6px rgb(18 60 74 / 0.8);
+  margin-top: 8px;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  color: #fff3dc;
+}
+.skyline {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 427px;
+  height: 330px;
+  margin-left: -213.5px;
+  pointer-events: none;
+}
+.skyline svg {
+  position: absolute;
+  inset: 0;
+  width: 427px;
+  height: 330px;
+  overflow: visible;
+}
+.skyline .rocket {
+  inset: 10px auto auto 333px;
+  width: 36px;
+  height: 240px;
+  animation: launch 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (max-height: 760px) {
+  .skyline .rocket {
+    top: 82px;
+  }
+}
+@keyframes launch {
+  from {
+    transform: translateY(210px);
+    opacity: 0;
+  }
+}
+.layer {
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 244 14' preserveAspectRatio='none'%3E%3Cpath d='M0,7Q30,0 61,5T122,7T183,8T244,7V14H0Z'/%3E%3C/svg%3E");
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: clamp(5.25rem, 12dvh, 7rem);
+  padding: 18px var(--side);
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  color: var(--on);
+  background: var(--specks) 0 0 / 214px 90px var(--fill);
+  --specks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 214 90'%3E%3Cg opacity='.12'%3E%3Cpath d='M12,14h11v3h-11zM58,8h6v3h-6zM96,22h14v3h-14zM160,12h9v3h-9zM196,30h12v4h-12zM30,40h8v3h-8zM74,48h13v3h-13zM132,42h7v3h-7zM176,58h10v3h-10zM8,66h12v4h-12zM52,76h9v3h-9zM108,70h12v3h-12zM150,82h8v3h-8z'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Two waves above each layer: its lighter edge, and the layer itself over it. */
+.layer::before,
+.layer::after {
+  content: "";
+  position: absolute;
+  inset: -17px 0 auto;
+  height: 14px;
+  background: var(--edge);
+  mask: var(--wave) 0 0 / 244px 14px repeat-x;
+  pointer-events: none;
+}
+.layer::before {
+  box-shadow: none;
+  height: 17px;
+  mask-size: 244px 17px;
+}
+.layer::after {
+  top: -9px;
+  height: 10px;
+  background: var(--fill);
+  mask-size: 244px 10px;
+}
+.layer > span {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--title);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.layer small {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--plain);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.layer:active:not(:disabled, .bedrock) {
+  filter: brightness(1.12);
+}
+.layer:focus-visible {
+  outline-color: #fff3dc;
+  outline-offset: -8px;
+}
+.layer:disabled {
+  opacity: 1;
+}
+.layer:disabled > * {
+  opacity: 0.6;
+}
+.layer:disabled > .find {
+  opacity: 0.3;
+}
+.find {
+  flex: none;
+  width: 3.75rem;
+  height: 4.5rem;
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+  transform: rotate(8deg);
+}
+.layer[data-layer="0"] {
+  --fill: #d99a35;
+  --edge: #6d9440;
+  --on: #2c1804;
+}
+.layer[data-layer="1"] {
+  --fill: #a83f24;
+  --edge: #f0b957;
+  --on: #fff3e2;
+}
+.layer[data-layer="1"] .find {
+  transform: rotate(-9deg);
+}
+.layer[data-layer="2"] {
+  --fill: #5e3b33;
+  --edge: #d0633d;
+  --on: #fff3e2;
+}
+.bedrock {
+  flex: none;
+  display: block;
+  min-height: 0;
+  padding-bottom: calc(var(--bottom) + 14px);
+  --fill: var(--deep);
+  --edge: #87574a;
+  --on: var(--text);
+}
+.bedrock nav.pair button {
+  border: 0;
+  font-family: var(--title);
+  font-size: 1.3125rem;
+  font-weight: 600;
+}
+.bedrock .offer {
+  margin-top: 14px;
+}
+.bedrock a {
+  color: var(--gold);
+}
+:root[data-contrast] .layer {
+  --specks: none;
+  --on: #fff;
+}
+:root[data-contrast] .layer[data-layer="0"] {
+  --on: #000;
+}
+:root[data-contrast] .layer[data-layer="1"] {
+  --fill: #7d2813;
+}
+:root[data-contrast] .layer[data-layer="2"] {
+  --fill: #3a221c;
+}

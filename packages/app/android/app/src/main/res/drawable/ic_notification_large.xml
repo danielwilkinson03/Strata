@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon in one colour, for phones that tint every icon to match the wallpaper. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M36.5,51.5L51.5,29L66.5,51.5Q59,54.5 51.5,52T36.5,51.5Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M29,55.5Q41.5,51 54,56.5T79,55V62Q66.5,67.5 54,62.5T29,62.5Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M29,67.5Q41.5,63.5 54,69T79,67.5V74.5Q66.5,80 54,75T29,75Z" />
+</vector>

@@ -19,6 +19,8 @@
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
     "@capacitor/share": "^9.0.3",
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "@fontsource-variable/rokkitt": "^5.3.1",
     "@strata/engine": "*",
     "@strata/match": "*",
     "firebase": "^13.5.1",

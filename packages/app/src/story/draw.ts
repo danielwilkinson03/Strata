@@ -37,12 +37,14 @@ const LAND: Record<TerrainId, string> = {
   mountain: '#76706c',
 };
 const HILL = 'rgb(60 45 20 / 0.16)';
-const INK = '#14202b';
-const TEXT = '#f3ead7';
-const SOFT = '#b9c4cb';
-const GOLD = '#ffcf5c';
-const SERIF = '"Noto Serif", Georgia, serif';
-const SANS = 'system-ui, Roboto, sans-serif';
+const INK = '#241b1e';
+const TEXT = '#fbf0de';
+const SOFT = '#d6c4b6';
+const GOLD = '#f0b24a';
+/** The layers of the ground that mark everything of the game, as in styles.css. */
+const LAYERS = ['#6d9440', '#d99a35', '#b4472a', '#5e3b33'];
+const TITLE = '"Rokkitt Variable", Rockwell, serif';
+const SANS = '"Libre Franklin Variable", system-ui, Roboto, sans-serif';
 
 const RADIUS = 1 / Math.sqrt(3);
 /** Corners of a tile, in tiles from its middle. Side `d` lies between corner d and corner d + 1. */
@@ -352,13 +354,17 @@ export class Painter {
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = INK;
     ctx.fillRect(0, 0, PICTURE.w, PICTURE.h);
+    LAYERS.forEach((colour, i) => {
+      ctx.fillStyle = colour;
+      ctx.fillRect(0, i * 7, PICTURE.w, 7);
+    });
     const turn = Math.floor(turnAt(board, ms));
     const over = ms >= board.end;
     const beat = beatAt(board, ms);
     ctx.textAlign = 'center';
     const middle = PICTURE.w / 2;
     ctx.fillStyle = GOLD;
-    ctx.font = `700 64px ${SERIF}`;
+    ctx.font = `700 64px ${TITLE}`;
     ctx.fillText(over ? 'The end of the story' : yearText(yearOf(turn, film.turnLimit)), middle, 104);
     ctx.fillStyle = SOFT;
     ctx.font = `34px ${SANS}`;
@@ -368,7 +374,7 @@ export class Painter {
     this.map(ctx, box, ms, 2.4);
 
     ctx.fillStyle = TEXT;
-    ctx.font = `700 42px ${SERIF}`;
+    ctx.font = `700 42px ${TITLE}`;
     let y = box.y + box.h + 68;
     for (const line of wrapped(ctx, over ? endingText(film) : beat ? beatText(beat, film) : '', 960).slice(
       0,
@@ -410,7 +416,7 @@ export class Painter {
     }
     ctx.textAlign = 'center';
     ctx.fillStyle = SOFT;
-    ctx.font = `700 28px ${SERIF}`;
+    ctx.font = `700 28px ${TITLE}`;
     ctx.fillText('Strata', middle, PICTURE.h - 26);
     return canvas;
   }
