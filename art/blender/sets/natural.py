@@ -14,7 +14,7 @@ GRASS = "#6f8a45"
 # Busy surfaces make big files, so these get a slightly smaller picture to stay under 700 KB.
 SMALLER = {
     "vatnajokull": 832, "great-barrier-reef": 896, "victoria-falls": 896, "pamukkale": 896, "ha-long-bay": 896,
-    "table-mountain": 896, "everest": 896, "fuji": 960, "grand-canyon": 960,
+    "table-mountain": 896, "everest": 896, "fuji": 960, "volcano": 896, "grand-canyon": 960,
 }
 
 
@@ -788,10 +788,47 @@ def krakatoa():
     finish("krakatoa")
 
 
+def volcano():
+    # Not a wonder: every mountain that can erupt. A steep, broken cone after stratovolcanoes such as Merapi and
+    # Mayon, https://en.wikipedia.org/wiki/Stratovolcano, with cold black lava on its sides and a glow in the crater.
+    turn = A + noise(X * 0.5, Y * 0.5, 15) * 0.2
+    r = R * (1 + 0.06 * noise(np.cos(A) * 2, np.sin(A) * 2, 12))
+    z = 8.8 * np.exp(-np.maximum(r - 0.95, 0) / 3.0) - 0.7
+    gully = fbm(np.cos(turn) * (2.6 + R * 0.6), np.sin(turn) * (2.6 + R * 0.6), 26, 5, True)
+    z -= (1 - gully) * 1.25 * step(0.9, 3.0, R) * step(8, 4.5, R)
+    # The rim is lowest towards the player, so the crater can be seen into.
+    rim = 7.3 + 0.35 * noise(np.cos(A) * 2.4, np.sin(A) * 2.4, 29) + 0.75 * np.sin(A)
+    z = np.minimum(z, rim)
+    crater = step(1.25, 0.75, np.hypot(X, Y))
+    z -= crater * 1.15
+    z += fbm(X * 1.6, Y * 1.6, 35, 4) * 0.14
+    # Old flows down the front and the sides.
+    flow = np.zeros_like(X)
+    for path in ([(0.1, -0.9), (0.7, -2.6), (0.2, -4.4), (1.0, -6.4)], [(-0.8, -0.4), (-2.6, -1.4), (-3.8, -3.2)], [(0.9, 0.2), (3.0, 0.3), (5.2, -0.8)]):
+        far, t = lines(X + noise(X * 1.1, Y * 1.1, 33) * 0.5, Y, path)
+        flow = np.maximum(flow, step(lerp(0.65, 1.05, t), 0.35, far))
+    flow *= 1 - crater
+    z += flow * 0.22
+    green = step(1.9, 1.0, z + fbm(X * 1.2, Y * 1.2, 41, 4) * 1.0) * (1 - flow)
+    one, two, who = cells(X * 4.2, Y * 4.2, 13)
+    z += green * step(0.75, 0.1, one) * 0.16
+    z = apron(z, 8.0, 0.7, 0.25)
+    glow = step(0.85, 0.35, np.hypot(X, Y))
+    crack = step(0.55, 0.8, fbm(X * 2.6, Y * 2.6, 45, 3, True))
+    colour = paint(
+        "#4c4443", ("#6e5a4f", step(-0.3, 0.5, fbm(X * 1.3, Y * 1.3, 22, 5))), ("#8a7468", step(5.2, 7.0, z) * 0.6), ("#332e30", step(0.1, 0.3, hollows(z)) * 0.6),
+        ("#23201f", flow), ("#3a3433", flow * crack * 0.6), ("#58713a", green), ("#3f5a2d", green * who), (GRASS, step(0.35, 0.05, z) * (1 - flow)),
+        ("#5a2015", crater), ("#d8481a", glow), ("#ffb03a", glow * crack),
+    )
+    ground(z, skin("volcano", z, colour, np.where(glow > 0.5, 0.5, 0.94), shade=0.35), 4400, 170)
+    finish("volcano")
+
+
 ALL = {
     "natural/" + f.__name__.replace("_", "-"): f
     for f in (
         everest, fuji, kilimanjaro, uluru, grand_canyon, yellowstone, victoria_falls, angel_falls, uyuni,
         giants_causeway, pamukkale, table_mountain, vatnajokull, great_barrier_reef, ha_long_bay, krakatoa,
+        volcano,
     )
 }

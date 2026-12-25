@@ -119,7 +119,7 @@ export function signFor(t: ViewTile): Sign | null {
   if (t.dig) return 'dig';
   if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
   if (t.find && !hasModel('improvements/ruins')) return 'works';
-  if (t.n && !hasModel(`natural/${t.n}`)) return 'wonder';
+  if ((t.n && !hasModel(`natural/${t.n}`)) || (t.vo && !hasModel('natural/volcano'))) return 'wonder';
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
 
@@ -140,6 +140,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
   const built = !!t.i || !!t.camp || !!t.find;
   if (t.n) put(`natural/${t.n}`);
+  if (t.vo) put('natural/volcano', 0, 0, front * 0.4);
   const extra = extras.get(i);
   if (extra) put(extra);
   // Each river crossing belongs to one of the two tiles, so that it gets one bridge.

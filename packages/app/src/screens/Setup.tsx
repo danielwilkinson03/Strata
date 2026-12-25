@@ -42,6 +42,7 @@ export function Setup(props: {
   const [speed, setSpeed] = useState<SpeedId>('standard');
   const [bots, setBots] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [wins, setWins] = useState<VictoryId[]>(VICTORY_IDS);
+  const [disasters, setDisasters] = useState(true);
   const [civ, setCiv] = useState<CivId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,7 +55,7 @@ export function Setup(props: {
     let reply: Reply =
       kind === 'join'
         ? await client.join(code, options)
-        : await client.create({ ...options, speed, world, bots, wins });
+        : await client.create({ ...options, speed, world, bots, wins, disasters });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -140,6 +141,20 @@ export function Setup(props: {
         </fieldset>
       )}
       {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}
+      {kind !== 'join' && (
+        <fieldset>
+          <legend>Forces of nature</legend>
+          <button
+            type="button"
+            className="row"
+            aria-pressed={disasters}
+            onClick={() => setDisasters(!disasters)}
+          >
+            <strong>Natural disasters</strong>
+            <span>Floods, volcanoes, droughts and storms, always with a warning first</span>
+          </button>
+        </fieldset>
+      )}
       <Countries chosen={civ} onChoose={setCiv} />
       {error && (
         <p className="error" role="alert">

@@ -37,7 +37,7 @@ describe('hidden information', () => {
   it('does not change a view when anything out of sight changes', () => {
     const s = newMatch(5);
     playTo(s, 60);
-    // A partner who loses what they were sending can no longer send it, and that is no secret.
+    // A country notices when goods it buys stop coming, so nothing is being delivered here.
     s.flows = [];
     const before = JSON.stringify(viewFor(s, 0));
     const view = viewFor(s, 0);
@@ -64,11 +64,11 @@ describe('hidden information', () => {
         Object.assign(p.plan, { deals: { 0: deal }, accept: { 2: 5 }, pledged: 5, vote: 0 });
         // And what they are about to say and do in public.
         Object.assign(p.plan, { words: { 0: 'condemn' }, embargo: { 0: true } });
+        // What this player offered them stays, because it is this player's to know.
+        const own = p.proposals[0];
         Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
-        // An offer this player made is theirs to see, so it stays.
-        const made = p.proposals[0];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
-        if (made) p.proposals[0] = made;
+        if (own) p.proposals[0] = own;
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
         const spy = {
           skill: 1,

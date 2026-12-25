@@ -81,6 +81,7 @@ describe('what each country has of its own', () => {
       const { civ, replaces, ...own } = BUILDINGS[id];
       if (!civ) continue;
       const plain = BUILDINGS[replaces!];
+      expect([own.guards, own.river, own.coastal], id).toEqual([plain.guards, plain.river, plain.coastal]);
       expect(plain.civ, id).toBeUndefined();
       expect([own.cost, own.tech, own.needs], id).toEqual([plain.cost, plain.tech, plain.needs]);
       // Other buildings and tests name the ordinary one, never a country's own.

@@ -1,5 +1,6 @@
 import { createMatch, distance, nextStep, runStep, seededRng, type View, viewFor } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
+import { aftermath } from '../src/map/nature.ts';
 import { follows, type Moment, momentOf, scenesBetween } from '../src/map/playback.ts';
 
 /** Plays bots for some turns and hands over each seat's views before and after every turn. */
@@ -85,6 +86,21 @@ describe('playing back a turn', () => {
           }
     });
     expect(fell).toBeGreaterThan(0);
+  });
+
+  it('shows the disasters in the player’s own news, once and where they happened', () => {
+    let seen = 0;
+    watch(60, 5, (a, b) => {
+      const told = b.you.events.flatMap((e) => (e.type === 'disaster' && e.turn === a.turn ? [e.at] : []));
+      const woes = scenesBetween(momentOf(a), b).flatMap((s) => s.woes);
+      expect(woes.map((w) => w.at).sort()).toEqual(told.sort());
+      // Water and ash lie only where the player saw the disaster.
+      const { water, ash } = aftermath(b);
+      const known = new Set(b.you.events.flatMap((e) => (e.type === 'disaster' ? e.tiles : [])));
+      for (const i of [...water, ...ash]) expect(known.has(i)).toBe(true);
+      seen += woes.length;
+    });
+    expect(seen).toBeGreaterThan(5);
   });
 
   it('launches a nuclear weapon before the blast, and shows no blast when it was stopped', () => {

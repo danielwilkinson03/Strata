@@ -1,8 +1,10 @@
 import {
   ABILITIES,
+  DISASTERS,
   FEATURES,
   IMPROVEMENTS,
   isFloodplain,
+  isVolcano,
   NATURAL_WONDERS,
   ownerLook,
   RESOURCES,
@@ -12,9 +14,10 @@ import {
   terrainDef,
   tileYields,
   type View,
+  VOLCANOES,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { plural, workName } from '../../text.ts';
+import { plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
@@ -44,6 +47,7 @@ export function TileCard(props: {
     tile.f && FEATURES[tile.f].name.toLowerCase(),
   ].filter(Boolean);
   const resource = tile.r && resourceDef(tile.r);
+  const coming = view.disasters?.filter((d) => d.tiles.includes(props.at)) ?? [];
   const fits = resource && resource.improvement;
   return (
     <section className="card">
@@ -56,7 +60,9 @@ export function TileCard(props: {
               ? 'Abandoned settlement'
               : wonder
                 ? wonder.name
-                : name.join(', ')
+                : tile.vo
+                  ? VOLCANOES[tile.vo].name
+                  : name.join(', ')
         }
         about={
           tile.camp
@@ -65,16 +71,24 @@ export function TileCard(props: {
               ? 'guide:exploring'
               : tile.n
                 ? `natural:${tile.n}`
-                : tile.r
-                  ? `resource:${tile.r}`
-                  : tile.f
-                    ? `land:${tile.f}`
-                    : `land:${tile.t}`
+                : tile.vo
+                  ? `volcano:${tile.vo}`
+                  : tile.r
+                    ? `resource:${tile.r}`
+                    : tile.f
+                      ? `land:${tile.f}`
+                      : `land:${tile.t}`
         }
       />
       <p className="numbers">
         <Yields of={tileYields(tile, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land)} />
       </p>
+      {coming.map((d) => (
+        <p key={d.kind} data-tone="bad">
+          {DISASTERS[d.kind].signs}. {DISASTERS[d.kind].name} expected when{' '}
+          {d.strikes === view.turn ? 'this turn' : `turn ${d.strikes}`} ends. {threatText(d.kind)}
+        </p>
+      ))}
       {tile.r && (
         <p>
           {RESOURCES[tile.r].name}
@@ -87,6 +101,13 @@ export function TileCard(props: {
           {plural(tile.x, 'more turn')}.
         </p>
       )}
+      {view.disasters && isVolcano(tile) && (
+        <p>A volcano. Its ash can wreck the land around it, and leaves richer soil.</p>
+      )}
+      {!!tile.dr && (
+        <p data-tone="bad">Drought: the land gives a third less food for {plural(tile.dr, 'more turn')}.</p>
+      )}
+      {!!tile.rs && <p data-tone="good">Richer soil after a flood or ash: +{tile.rs} food</p>}
       {!!tile.dig && (
         <p>Something from the past lies buried here. A Worker can dig it up in {plural(tile.dig, 'turn')}.</p>
       )}

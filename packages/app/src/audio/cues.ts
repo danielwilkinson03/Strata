@@ -55,7 +55,10 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'spy-failed':
     case 'sacked':
     case 'pillaged':
+    case 'disaster-coming':
       return 'warning';
+    case 'disaster':
+      return e.hurt || e.land || e.cities.length ? 'loss' : null;
     case 'nuke-loss':
       return 'loss';
     case 'nuke':
