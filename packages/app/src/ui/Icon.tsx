@@ -33,9 +33,15 @@ const SHAPES = {
   add: 'M12 5v14M5 12h14',
   up: 'M12 20V5M5 12l7-7 7 7',
   remove: 'M6 6l12 12M18 6 6 18',
+  layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  note: 'M4 20l1-5L16 4l4 4L9 19l-5 1ZM13.500 6.500l4 4',
+  danger: 'M12 3 2.500 20h19L12 3Zm0 6v5M12 17v.100',
   tree: 'M3 9h5v6H3V9Zm13-6h5v6h-5V3Zm0 12h5v6h-5v-6ZM8 12h4M16 6h-4v12h4',
 } as const;
 export type IconName = keyof typeof SHAPES;
+
+/** The outline of an icon, 24 across, for drawing it on the map. */
+export const outlineOf = (name: IconName): string => SHAPES[name];
 
 export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
   <svg

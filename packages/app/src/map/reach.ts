@@ -11,11 +11,15 @@ import {
   type Mover,
   movesOf,
   neighbours,
+  pathTo,
   rangeOf,
   rebaseRange,
   roadGoals,
   stepCost,
+  type TechId,
+  terrainDef,
   UNITS,
+  type UnitDef,
   type View,
   type ViewCity,
   type ViewUnit,
@@ -75,12 +79,47 @@ export function reachable(view: View, u: ViewUnit): number[] {
     ]
       .map((x) => x.at)
       .filter((at) => at !== u.at && distance(view.grid, u.at, at) <= rebaseRange(u));
-  const own = ownCityAt(view);
-  const closed = closedTo(view, u);
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
+  // Where enemy soldiers would stop it.
   const line = lineFor(u, heldIn(view), false)?.held;
+  return spread(view, u, m, { own: ownCityAt(view), closed: closedTo(view, u), held, line });
+}
+
+/**
+ * Tiles an enemy could walk or sail to, as far as this player can tell. Their technologies are secret, so they are
+ * taken to know as much as the player, and whatever this unit itself gives away. Whoever stands in the way may fall
+ * first, so nobody blocks or stops them.
+ */
+export function threatened(view: View, u: ViewUnit): number[] {
+  const cities = new Set(view.cities.map((c) => c.at));
+  // An invader gets no help from its victim's roads.
+  const def: UnitDef = UNITS[u.type];
+  const here = view.tiles[u.at]?.t;
+  const techs: TechId[] = [...view.you.techs, ...(def.tech ? pathTo(def.tech, []) : [])];
+  if (here === 'ocean') techs.push('navigation');
+  if (here && terrainDef(here).water) techs.push('sailing');
+  const m: Mover = { def, techs, shut: (o) => o === view.seat };
+  return spread(view, u, m, { own: (i) => cities.has(i), closed: () => false, held: new Set() });
+}
+
+/** Every tile that the moves of one turn are enough for. */
+function spread(
+  view: View,
+  u: ViewUnit,
+  m: Mover,
+  way: {
+    /** Cities that ships can enter. */
+    own: (at: number) => boolean;
+    closed: (owner: number | undefined) => boolean;
+    /** Tiles that can be entered, but not passed. */
+    held: ReadonlySet<number>;
+    /** Tiles where this unit has to stop. */
+    line?: ReadonlySet<number> | undefined;
+  },
+): number[] {
+  const { own, closed, held, line } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
