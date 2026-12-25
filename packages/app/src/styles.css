@@ -1954,22 +1954,22 @@ blockquote {
   margin: auto 0 0;
   padding-top: 16px;
 }
-.shares {
+.blame {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
-.shares th,
-.shares td {
+.blame th,
+.blame td {
   padding: 8px 0 8px 12px;
   border-bottom: 1px solid var(--line);
   text-align: right;
 }
-.shares :is(th, td):first-child {
+.blame :is(th, td):first-child {
   padding-left: 0;
   text-align: left;
 }
-.shares [data-you] {
+.blame [data-you] {
   font-weight: 700;
 }
 fieldset > .note {

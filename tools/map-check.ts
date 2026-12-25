@@ -11,6 +11,7 @@ import {
   createMatch,
   DEFAULT_WORLD,
   disc,
+  distance,
   type GameState,
   neighbours,
   nextStep,
@@ -244,13 +245,14 @@ try {
   await page.locator('.legend', { hasText: 'Rising sea' }).waitFor();
   await shot('85-view-rising-sea');
   await button('Turn off this map view').tap();
-  const wet = Math.max(
-    sunk.tiles.findIndex((t) => t.fl && t.o === 0),
-    0,
-  );
+  const seat = Object.values(sunk.cities).find((c) => c.owner === 0 && c.capital)!.at;
+  const wet = sunk.tiles
+    .flatMap((t, i) => (t.fl && t.o === 0 && !Object.values(sunk.units).some((u) => u.at === i) ? [i] : []))
+    .sort((a, b) => distance(sunk.grid, a, seat) - distance(sunk.grid, b, seat))[0]!;
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   const at = await page.evaluate((i: number) => (globalThis as any).strataTest.screenOf(i), wet);
   await page.touchscreen.tap(at.x, at.y);
+  await page.locator('.card', { hasText: 'Under water since the sea rose' }).waitFor();
   await shot('86-flooded-land');
 } catch (error) {
   problems.push(String(error));
