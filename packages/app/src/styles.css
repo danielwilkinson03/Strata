@@ -815,7 +815,7 @@ nav.pair button {
 .tabs button {
   flex: 1;
   min-height: 44px;
-  padding: 4px 6px;
+  padding: 4px 2px;
   border: 0;
   background: none;
   font-size: 0.9375rem;
