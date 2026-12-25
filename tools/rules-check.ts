@@ -51,6 +51,7 @@ try {
   await button(/^Earth/).tap();
   await button(/^Renaissance Era/).tap();
   await button('Nuclear weapons').tap();
+  await button('Crises').tap();
   await button('More raiders').tap();
   await button('Shuffled technology tree').tap();
   await button('True starting places').tap();
@@ -68,7 +69,10 @@ try {
 
   const begun = await view();
   expect('it starts on a later turn', begun.turn === firstTurn({ era: 3 }, SPEEDS.blitz.turns));
-  expect('all rules arrived', begun.rules.power && begun.rules.homes && !begun.rules.nukes);
+  expect(
+    'all rules arrived',
+    begun.rules.power && begun.rules.homes && !begun.rules.nukes && !begun.rules.crises,
+  );
   expect(
     'the tree is another one',
     TECH_IDS.some((t) => String(needsOf(t, begun.tree)) !== String(techDef(t).needs)),
@@ -96,10 +100,11 @@ try {
     if (await anyway.isVisible()) await anyway.tap();
     await page.getByText(`Turn ${turn + 1}/`).waitFor();
     await page.waitForTimeout(300);
-    // A new era or age is celebrated first.
-    const moment = page.locator('.moment').last();
+    // A new era or age is celebrated first, and rulers may have something to say.
+    const moment = page.locator('.moment, .audience').last();
     while (await moment.isVisible()) {
-      await moment.locator('button').last().tap();
+      const go = moment.getByRole('button', { name: 'Continue' });
+      await ((await go.isVisible()) ? go : moment.locator('button').last()).tap();
       await page.waitForTimeout(200);
     }
     if (await page.locator('.sheet').isVisible()) await close();

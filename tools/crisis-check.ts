@@ -130,6 +130,17 @@ async function play(kind: CrisisKind) {
   await endTurn(dates.starts);
   await shot(`72-${kind}-begins`);
   if ((await view()).crises?.now?.kind !== kind) throw new Error(`No ${kind}`);
+  let next = dates.starts + 1;
+  const openCrisis = async () => {
+    await closeAll();
+    await page.locator('.dock').getByRole('button', { name: 'More' }).tap();
+    await page.getByRole('button', { name: /^Crises/ }).tap();
+  };
+  if (kind === 'peoples') {
+    // They set out from far away, so the first of them may come into sight later.
+    while (next <= dates.ends && !(await view()).units.some((u) => u.folk)) await endTurn(next++);
+    await openCrisis();
+  }
   await page.locator('.sheet').getByRole('button', { name: 'Show', exact: true }).first().tap();
   await page.waitForTimeout(1500);
   await shot(`73-${kind}-card`);
@@ -158,13 +169,15 @@ async function play(kind: CrisisKind) {
     await page.waitForTimeout(1500);
     await shot('75-plague-healers');
   } else {
-    let next = dates.starts + 1;
     while (!(await view()).units.some((u) => u.folk?.host)) await endTurn(next++);
-    await closeAll();
-    await page.locator('.dock').getByRole('button', { name: 'More' }).tap();
-    await page.getByRole('button', { name: /^Crises/ }).tap();
+    await openCrisis();
     await shot('73b-peoples-near');
-    await button(/^Offer a home in/).tap();
+    // The card of the unit chosen earlier has the same button, underneath.
+    await page
+      .locator('.sheet')
+      .getByRole('button', { name: /^Offer a home in/ })
+      .first()
+      .tap();
     await until('offering a home', (v) => Object.keys(v.you.plan.welcome).length === 1);
     await shot('74-peoples-offered');
   }
