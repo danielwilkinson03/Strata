@@ -7,35 +7,38 @@ const WINDOWS =
 /** One stretch of hills, as wide as the town. Its ends meet, so any number can stand side by side. */
 const HILLS = 'M0,76L52,44 96,68 160,24 214,64 268,36 330,70 380,40 427,76V100H0Z';
 
+/** The rocket is a picture of its own, so that a phone can move it without drawing the city again and again. */
 export const Skyline = () => (
-  <svg className="skyline" viewBox="0 0 427 330" aria-hidden="true">
-    <defs>
-      <linearGradient id="trail" x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0" stopColor="#fff3dc" stopOpacity="0" />
-        <stop offset="1" stopColor="#fff3dc" />
-      </linearGradient>
-    </defs>
-    <circle cx="118" cy="290" r="46" fill="#ffe6b0" />
-    {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
-      <path key={n} d={HILLS} transform={`translate(${n * 427} 234)`} fill="#2f6f70" opacity="0.75" />
-    ))}
-    <g className="path">
-      <g className="rocket">
-        <path d="M352,248C352,168 348,98 346,50L356,50C356,98 360,168 366,248Z" fill="url(#trail)" />
-        <path
-          d="M351,14q9,14 9,30v14l7,10h-32l7,-10v-14q0,-16 9,-30z"
-          fill="#fff3dc"
-          stroke="#123c4a"
-          strokeWidth="1"
-        />
-        <circle cx="351" cy="40" r="3.4" fill="#b4472a" />
+  <div className="skyline">
+    <svg viewBox="0 0 427 330" aria-hidden="true">
+      <circle cx="118" cy="290" r="46" fill="#ffe6b0" />
+      {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
+        <path key={n} d={HILLS} transform={`translate(${n * 427} 234)`} fill="#2f6f70" opacity="0.75" />
+      ))}
+    </svg>
+    <svg className="rocket" viewBox="333 10 36 240" aria-hidden="true">
+      <defs>
+        <linearGradient id="trail" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#fff3dc" stopOpacity="0" />
+          <stop offset="1" stopColor="#fff3dc" />
+        </linearGradient>
+      </defs>
+      <path d="M352,248C352,168 348,98 346,50L356,50C356,98 360,168 366,248Z" fill="url(#trail)" />
+      <path
+        d="M351,14q9,14 9,30v14l7,10h-32l7,-10v-14q0,-16 9,-30z"
+        fill="#fff3dc"
+        stroke="#123c4a"
+        strokeWidth="1"
+      />
+      <circle cx="351" cy="40" r="3.4" fill="#b4472a" />
+    </svg>
+    <svg viewBox="0 0 427 330" aria-hidden="true">
+      <g transform="translate(0 234)">
+        <path d={TOWN} fill="#143c42" />
+        <path d={WINDOWS} fill="#ffe6b0" opacity="0.85" />
       </g>
-    </g>
-    <g transform="translate(0 234)">
-      <path d={TOWN} fill="#143c42" />
-      <path d={WINDOWS} fill="#ffe6b0" opacity="0.85" />
-    </g>
-  </svg>
+    </svg>
+  </div>
 );
 
 const FINDS = {

@@ -43,14 +43,24 @@
   width: 427px;
   height: 330px;
   margin-left: -213.5px;
+  pointer-events: none;
+}
+.skyline svg {
+  position: absolute;
+  inset: 0;
+  width: 427px;
+  height: 330px;
   overflow: visible;
 }
-.rocket {
+.skyline .rocket {
+  inset: 10px auto auto 333px;
+  width: 36px;
+  height: 240px;
   animation: launch 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @media (max-height: 760px) {
-  .path {
-    transform: translateY(72px);
+  .skyline .rocket {
+    top: 82px;
   }
 }
 @keyframes launch {
