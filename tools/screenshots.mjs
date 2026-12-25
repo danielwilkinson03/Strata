@@ -433,8 +433,10 @@ try {
     (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
   );
   if (quarterAt < 0) throw new Error('No district stands on the map');
-  await page.evaluate((id) => window.strataTest.open(id), seen.tiles[quarterAt].c);
-  await page.waitForTimeout(400);
+  // News or a tip may lie on top of it.
+  for (const name of ['Close news', 'Got it']) if (await button(name).isVisible()) await button(name).tap();
+  await page.evaluate((t) => window.strataTest.look(t), quarterAt);
+  await page.waitForTimeout(1000);
   await tapTile(quarterAt);
   await page.getByText(/ gains \+|In ruins/).waitFor();
   await page.waitForTimeout(400);
