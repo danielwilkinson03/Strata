@@ -125,10 +125,17 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - Nothing about strengths is saved. Matches that began without them get them, and work under way changes over when the match is loaded (`adoptOwn`).
 - An own unit looks like the one it replaces until it has a model called `units/<its id>`.
 
-## Balance
-`npm run balance` plays many bot matches side by side and lists who won, by seat, country, leader's manner and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+## Rulers
+- `content/rulers.ts` holds five real rulers for each country. The first two can begin a match, and the others follow. Each has one of the `GIFTS`, which works like any other `Effects` and grows with the quarter of the match, and a manner for when a bot plays them. The rulers of one country all have different gifts, which a test checks.
+- `rulers.ts` says when successions happen and who is next in line. They come after each quarter of the match, for everyone at once. `turn/rulers.ts` carries them out as the last step of a turn, so a new gift counts from the next turn on.
+- `society.reigns` keeps everyone who has led the country, and `society.heir` the player's choice. Only the present reign is public. The choice never leaves the server until the turn ends.
+- A bot goes by the name of its ruler, so its name changes with it. Use the seat, never the name, to tell countries apart.
+- To add a ruler, add an entry with sources. To have more or fewer in a match, change `REIGNS`, the lists in `GIFTS`, and check that every country has one ruler more than that.
 
-- A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, a leader's manner that plays too well (`bots/leaders.ts`). The report shows both.
+## Balance
+`npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
+
+- A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
 - Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.

@@ -322,6 +322,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           only({ at: 'production', city: idleCity.id });
         },
       };
+    // Before anything that may be left waiting, because this has a last turn.
+    if (heirs)
+      return {
+        text: 'Choose a successor',
+        go: () => {
+          seen('heir');
+          only({ at: 'country', tab: 'strengths' });
+        },
+      };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
     if (talks) return { text: talks.text, go: answer };
     if (aims)
@@ -330,14 +339,6 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           seen('aims');
           only({ at: 'country', tab: 'goals' });
-        },
-      };
-    if (heirs)
-      return {
-        text: 'Choose a successor',
-        go: () => {
-          seen('heir');
-          only({ at: 'country', tab: 'strengths' });
         },
       };
     const unitNext = others[0] ?? idle[0];

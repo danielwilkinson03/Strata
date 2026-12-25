@@ -43,7 +43,7 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | Do reminders pause overnight? | No. Daniel decided they come at any time of day. |
 | Reminders for a paused match | When it pauses, then after 1, 3 and 7 days, then no more. |
 | How clever are bots? | Easy, Normal or Hard, chosen with the match. Harder bots only plan better: they get no extra gold, no discounts and no secrets. A bot finishing a turn for a person always plays carefully, at any level. |
-| Do bots have characters? | Six manners, such as Conqueror or Trader, one for each leader. Everyone can look them up. They change what a bot prefers, not what it gets. |
+| Do bots have characters? | Six manners, such as Conqueror or Trader. Every ruler has one. Everyone can look them up. They change what a bot prefers, not what it gets. |
 | How a match is won | Conquest, or the highest score after the last turn. Science, culture and diplomacy can win it earlier, and each of those can be switched off when the match is made. If two countries win in the same turn, the higher score decides, then more technologies, then chance. |
 | Science victory | Four space projects in order: a satellite, a Moon landing, an orbital station and a Mars expedition, which then flies for 12 turns at standard speed. It is lost if the city that launched it falls. Everyone hears about each project. |
 | Culture victory | Wonders, treasures on display and settled artists make renown abroad from the Printing Press on. It wins once a country's renown in every other country has passed all the culture that country ever made, and only for a country that knows the Internet, so nobody wins this way halfway through. |
@@ -156,7 +156,11 @@ Daniel can change any of these.
 
 | Question | Choice |
 | --- | --- |
-| When do rulers change? | About three times, at moments known beforehand and the same for everyone, so luck gives nobody an edge. Successors are real people. |
+| When do rulers change? | Three times: after each quarter of the match, on the same turn for everyone, so luck gives nobody an edge. Successors are real people. |
+| Who comes next? | You choose between two, up to the turn it happens. Whoever you pass over is offered again. Nobody sees your choice, and without one the first of the two follows. |
+| What do rulers bring? | Each country has five, all good at something else, such as science, trade or defence. It helps the whole country while they lead it, and is worth more later in a match. |
+| Which rulers are there? | Only people who ruled before 1914, as with the first leaders. Their order in a match is not their real one. |
+| What about matches that already began? | They go on under the leader they had, and join in at the next change. |
 | How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. A proposal lapses after an hour. The night also ends when someone misses 3 turns in a row or comes back without having agreed, or when fewer than two players are left. |
 | How do days away work? | A player sets them once for all their matches. The bot also finishes the turn being played when they begin. Friends see until when it plays, but not plans for later. |
 | How bad are natural disasters? | They wound units, wreck improvements and can cost a city food or a citizen, but never destroy a unit or take a city. Every one is announced at least a turn ahead to whoever can see the place, an eruption two. |
@@ -229,7 +233,7 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 26 ✓ | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
-| 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
+| 27 ✓ | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
 | 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 ✓ | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |

@@ -819,6 +819,7 @@ nav.pair button {
   border: 0;
   background: none;
   font-size: 0.9375rem;
+  white-space: nowrap;
 }
 .tabs [aria-selected="true"] {
   background: var(--raised);
@@ -1505,4 +1506,19 @@ summary {
 .night {
   display: grid;
   gap: 10px;
+}
+.ruler small {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  color: var(--soft);
+}
+.row.now {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.row.now > div {
+  flex: 1;
+  min-width: 0;
 }
