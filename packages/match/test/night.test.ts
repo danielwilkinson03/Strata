@@ -437,5 +437,5 @@ it('loads a match saved before there were match nights and days away', () => {
   night(room, 'ann', 5);
   night(room, 'ben', 5);
   room.setHoliday('ben', { from: T0, to: T0 + DAY });
-  expect(JSON.parse(store.data.get('meta')!)).toMatchObject({ version: 6, night: null });
+  expect(JSON.parse(store.data.get('meta')!)).toMatchObject({ version: 7, night: null });
 });

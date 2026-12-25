@@ -97,6 +97,25 @@ describe('lobby', () => {
     expect(view(restored, 'a').wins).toEqual(['science', 'culture', 'diplomacy']);
   });
 
+  it('keeps the choice of natural disasters, and leaves them out of a lobby saved before there were any', () => {
+    for (const on of [true, false]) {
+      const store = new MemoryStore();
+      const open = () => new Room(store, seededRng(1), () => T0);
+      open().create('m', { uid: 'a', name: 'A', civ: null }, 'blitz', undefined, undefined, undefined, on);
+      const room = open();
+      expect(room.updateFor('a')).toMatchObject({ kind: 'lobby', disasters: on });
+      const { disasters: _, ...old } = JSON.parse(store.read('meta')!);
+      room.start('a');
+      expect(view(open(), 'a').disasters).toEqual(on ? [] : null);
+
+      const before = new MemoryStore();
+      before.write('meta', JSON.stringify({ ...old, version: 6 }));
+      const restored = new Room(before, seededRng(1), () => T0);
+      expect(restored.start('a').ok).toBe(true);
+      expect(view(restored, 'a').disasters).toBeNull();
+    }
+  });
+
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {
     const room = new Room(new MemoryStore(), seededRng(1), () => T0);
     room.create('m', { uid: 'a', name: 'A', civ: 'rome' }, 'quick');

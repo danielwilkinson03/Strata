@@ -55,7 +55,7 @@ export function Lobby(props: {
         {lobby.wins.length
           ? `Ways to win early: ${lobby.wins.map((w) => VICTORIES[w].name.toLowerCase()).join(', ')}.`
           : 'Only conquest can end it early.'}{' '}
-        Friends join with this code:
+        {lobby.disasters ? 'With natural disasters.' : 'No natural disasters.'} Friends join with this code:
       </p>
       <p className="code">{lobby.id}</p>
       <button type="button" className="big quiet" onClick={() => void invite(lobby.id).then(setCopied)}>

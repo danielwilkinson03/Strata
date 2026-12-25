@@ -9,6 +9,7 @@ import { enterCost, fastestStep, findPath, type Mover, slotOf, stepCost, stepsTh
 import { movesOf, rangeOf } from '../strength.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
+import { stormy } from './disasters.ts';
 import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
 import { DIFFICULTIES, type Skill } from './skill.ts';
 
@@ -262,6 +263,7 @@ function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
         (e.type === 'lost-unit' && UNITS[e.unit].kind === 'civilian'))
     )
       near(e.at, 2);
+  for (const i of stormy(view)) out.add(i);
   // Nobody is safer outside than behind the walls.
   for (const c of view.cities) if (c.own) out.delete(c.at);
   return out;

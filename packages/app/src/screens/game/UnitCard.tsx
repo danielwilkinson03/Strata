@@ -3,6 +3,7 @@ import {
   autoTask,
   bestRoad,
   canImprove,
+  DISASTERS,
   hostile,
   IMPROVEMENTS,
   type ImprovementId,
@@ -147,6 +148,18 @@ export function UnitCard(props: {
       {tile.x && (
         <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
       )}
+      {!inCity &&
+        view.disasters?.map(
+          (d) =>
+            d.tiles.includes(unit.at) &&
+            DISASTERS[d.kind].harm[1] > 0 && (
+              <p key={d.kind} data-tone="bad">
+                {DISASTERS[d.kind].name} expected here when{' '}
+                {d.strikes === view.turn ? 'this turn' : `turn ${d.strikes}`} ends. Whoever stays outside a
+                city loses {DISASTERS[d.kind].harm[0]} to {DISASTERS[d.kind].harm[1]} health.
+              </p>
+            ),
+        )}
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
       <div className="actions">
         {unit.auto ? (
