@@ -9,32 +9,28 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   councilTurns,
-  createMatch,
   dealTurns,
   distance,
   type GameState,
   neighbours,
-  nextStep,
   noTerms,
   RAIDERS,
-  runStep,
-  seededRng,
   serialize,
   TECH_IDS,
   viewFor,
 } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch, Unsuitable } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
-function stage(): GameState {
-  const rng = seededRng(33);
-  const s = createMatch({ speed: 'quick', seats: [] }, rng);
-  const vote = councilTurns(s.turnLimit)[1]!;
-  while (s.turn < vote) runStep(s, nextStep(s)!, rng);
+/** Which map to begin with, to try the check on another one: `npm run talks-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 33);
+
+function stage(s: GameState): GameState {
   const [me, ally, trader, rival] = s.players as [
     GameState['players'][0],
     GameState['players'][0],
@@ -77,15 +73,23 @@ function stage(): GameState {
   // Ann has not hired anyone yet.
   for (const u of Object.values(s.units)) if (u.owner === 0) delete u.until;
   // Raiders by the sea near Ann, with a ship.
-  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0),
+    'a city of your own',
+  );
   const wet = (i: number) => s.tiles[i]!.t === 'coast' && !Object.values(s.units).some((u) => u.at === i);
-  const shore = s.tiles
-    .flatMap((t, i) =>
-      t.o === undefined && t.t !== 'coast' && t.t !== 'ocean' && t.t !== 'mountain' ? [i] : [],
-    )
-    .filter((i) => neighbours(s.grid, i).some(wet) && !Object.values(s.units).some((u) => u.at === i))
-    .sort((a, b) => distance(s.grid, a, home.at) - distance(s.grid, b, home.at))[0]!;
+  const shore = need(
+    s.tiles
+      .flatMap((t, i) =>
+        t.o === undefined && t.t !== 'coast' && t.t !== 'ocean' && t.t !== 'mountain' ? [i] : [],
+      )
+      .filter((i) => neighbours(s.grid, i).some(wet) && !Object.values(s.units).some((u) => u.at === i))
+      .sort((a, b) => distance(s.grid, a, home.at) - distance(s.grid, b, home.at))[0],
+    'free land by the sea',
+  );
   s.camps = [{ at: shore, ready: 0 }];
+  // Camps Ann heard of from others are gone now.
+  for (const k of me.known) if (k) delete k.camp;
   const berth = neighbours(s.grid, shore).find(wet)!;
   for (const [id, type, at] of [
     ['guard', 'mechanized-infantry', shore],
@@ -105,7 +109,10 @@ function stage(): GameState {
     };
   me.known[shore] = { ...s.tiles[shore]!, camp: 1 } as (typeof me.known)[number];
   // One more was caught, in a city Ann knows, and waits to be freed.
-  const prison = Object.values(s.cities).find((c) => c.owner === rival.seat && me.known[c.at])!;
+  const prison = need(
+    Object.values(s.cities).find((c) => c.owner === rival.seat && me.known[c.at]),
+    'a rival city you know',
+  );
   me.spies.push({
     ...me.spies[0]!,
     id: 'caught',
@@ -135,8 +142,11 @@ function stage(): GameState {
   s.statements = [{ by: ally.seat, on: enemy.seat, say: 'condemn', since: s.turn - 4, until: s.turn + 9 }];
   s.embargoes = [{ by: ally.seat, on: enemy.seat, since: s.turn - 4 }];
   s.vows = [{ by: trader.seat, to: 0, what: 'no-war', since: s.turn - 3, until: s.turn + 13 }];
-  const theirs = Object.values(s.cities).filter((c) => c.owner === enemy.seat && !c.capital);
-  if (!theirs.length) throw new Error('The scene needs cities to bargain with');
+  const theirs = Object.values(s.cities).filter(
+    // Nobody gives up the city that guides its Mars expedition.
+    (c) => c.owner === enemy.seat && !c.capital && c.id !== enemy.ship?.city,
+  );
+  const offered = need(theirs[0], 'a city to bargain with');
   for (const c of theirs) {
     const known = me.known[c.at];
     if (known) known.city = { id: c.id, name: c.name, owner: c.owner, size: c.size, hp: 100, maxHp: 100 };
@@ -152,13 +162,13 @@ function stage(): GameState {
   ];
   enemy.gold = 500;
   me.proposals[enemy.seat] = {
-    give: { ...noTerms(), cities: [theirs[0]!.id], vows: ['no-war'] },
+    give: { ...noTerms(), cities: [offered.id], vows: ['no-war'] },
     take: { ...noTerms(), gold: 40 },
     pacts: ['peace'],
   };
   // Independent towns that ask for something: a luxury to borrow, a soldier near by, and the end of a camp.
   const [lender, guarded, camped] = s.towns;
-  if (!lender || !guarded || !camped) throw new Error('The scene needs three towns');
+  if (!lender || !guarded || !camped) throw new Unsuitable('The scene needs three towns');
   const mine = s.tiles.findIndex((t, i) => t.o === 0 && !Object.values(s.cities).some((c) => c.at === i));
   Object.assign(s.tiles[mine]!, { r: 'silk', i: 'plantation' });
   const ask = { until: s.turn + 7, done: [], watch: [1, 0, 0, 0, 0] };
@@ -175,7 +185,7 @@ function stage(): GameState {
   return s;
 }
 
-const scene = stage();
+const scene = stageMatch(SEED, (s) => councilTurns(s.turnLimit)[1]!, stage);
 const before = viewFor(scene, 0);
 const meta = {
   version: 1,
@@ -486,7 +496,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();
