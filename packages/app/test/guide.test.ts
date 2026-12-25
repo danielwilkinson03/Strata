@@ -441,3 +441,27 @@ describe('small things', () => {
     }
   });
 });
+
+describe('bots in the news', () => {
+  it('go by their country, because a new ruler gives them another name', () => {
+    const s = createMatch(
+      {
+        speed: 'standard',
+        seats: [
+          { kind: 'human', name: 'Ann', civ: 'egypt' },
+          { kind: 'bot', name: '', civ: 'ottomans' },
+          { kind: 'human', name: 'Ben', civ: 'rome' },
+        ],
+      },
+      seededRng(4),
+    );
+    for (const p of s.players) p.met = [0, 1, 2, 3, 4].filter((o) => o !== p.seat);
+    const view = viewFor(s, 0);
+    const war = (seat: number) => newsFor({ turn: 1, type: 'war', seat, byMe: false }, view)!.text;
+    expect(war(1)).toMatch(/^The Ottoman Empire declared war/);
+    expect(war(2)).toMatch(/^Ben \(Rome\) declared war/);
+    expect(newsFor({ turn: 1, type: 'peace', seat: 1 }, view)!.text).toBe(
+      'You are at peace with the Ottoman Empire.',
+    );
+  });
+});

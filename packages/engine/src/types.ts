@@ -302,7 +302,8 @@ export type GameEvent = { turn: number } & (
   /** Everyone hears of a finished wonder. `seat` is null for a country not met yet. */
   | { type: 'wonder-built'; wonder: WonderId; seat: number | null; city?: string; at?: number }
   | { type: 'wonder-missed'; wonder: WonderId; city: string; gold: number; at: number }
-  | { type: 'trade-ended'; city: string; to: string; at: number }
+  /** `full` when the country may keep fewer routes than before. */
+  | { type: 'trade-ended'; city: string; to: string; at: number; full?: true }
   /**
    * A road is complete, or as much of it as could be built if there is a `gap`. `from` is left out when a
    * Worker built it, and `to` when it ends outside a city.

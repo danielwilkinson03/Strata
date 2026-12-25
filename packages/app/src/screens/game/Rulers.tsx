@@ -5,6 +5,7 @@ import {
   type Reign,
   RULERS,
   type RulerId,
+  reignEffects,
   type View,
 } from '@strata/engine';
 import { reignText } from '../../guide/effects.ts';
@@ -57,6 +58,9 @@ export function Rulers({
   const next = view.ending ? null : nextSuccession(view.turn, view.turnLimit);
   const heirs = heirsOf(view.players[view.seat]!.civ, reigns);
   const left = next === null ? 0 : next - view.turn + 1;
+  const { used, limit } = view.you.routes;
+  // Nobody who can follow is good at the same thing, so a route that this ruler brought ends with them.
+  const routeLost = (reignEffects(now).routes ?? 0) > 0 && used >= limit;
   const about = (r: Reign) => open({ at: 'entry', id: `ruler:${r.ruler}` });
   return (
     <>
@@ -89,6 +93,7 @@ export function Rulers({
             {heir
               ? `${RULERS[heir].name} will follow. You can change this until then, and nobody else can see it.`
               : `If you do not choose, ${RULERS[heirs[0]!].name} will follow. Nobody else can see your choice.`}
+            {routeLost && ` Your country can then keep one trade route fewer, so one of yours will end.`}
           </p>
           {heirs.map((id) => (
             <RulerRow

@@ -44,9 +44,16 @@ export function resolveTrade(state: GameState): void {
         left -= 1;
         continue;
       }
+      const full = left <= 0 && open(c, to);
       c.trade = null;
       c.route = null;
-      tell(state, p.seat, { type: 'trade-ended', city: c.name, to: to?.name ?? '', at: c.at } as never);
+      tell(state, p.seat, {
+        type: 'trade-ended',
+        city: c.name,
+        to: to?.name ?? '',
+        at: c.at,
+        ...(full && { full }),
+      } as never);
     }
   }
 }
