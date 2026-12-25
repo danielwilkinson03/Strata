@@ -5,6 +5,7 @@ import {
   type AgeKind,
   ageAfter,
   ageDef,
+  allyEffects,
   applyAction,
   calendarEra,
   coverSeat,
@@ -205,8 +206,8 @@ describe('ages', () => {
     expect(income('golden', ['learning']).science).toBeGreaterThan(plain.science);
     income('golden', ['might']);
     const me = s.players[0]!;
-    expect(defenceOf(me, 1)).toBe(effectsOf(me, 1).defence);
-    expect(defenceOf(me, 1)).toBeGreaterThan(0);
+    expect(defenceOf(me, 1, allyEffects(s, 0))).toBe(effectsOf(me, 1, allyEffects(s, 0)).defence);
+    expect(defenceOf(me, 1, allyEffects(s, 0))).toBeGreaterThan(0);
   });
 
   it('do not follow the last era', () => {

@@ -84,7 +84,7 @@ const LAND_NAMES: Record<LandKind, string> = {
   'river-farms': 'a farm beside a river',
 };
 
-/** What a government, policy, belief or a country's ability does. */
+/** What a government, policy, belief, allied town or country's ability does. */
 export function effectText(e: Effects): string {
   const everywhere = [
     ...bonus(e.everywhere),

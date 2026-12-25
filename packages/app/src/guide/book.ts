@@ -9,6 +9,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ASK_THANKS,
   BELIEFS,
   BUILDING_IDS,
   BUILDINGS,
@@ -629,8 +630,10 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'towns',
     'Independent towns',
     [
-      `Towns rule themselves and never attack. Win them over with gifts of gold, or by clearing raider camps near them. With standing ${FRIEND} a town is your friend and sends something every turn.`,
-      `The best friend with at least ${ALLY} standing becomes its only ally, gains more, and sees what the town sees. Standing fades with time, so friends need looking after.`,
+      `Towns rule themselves and never attack. Win them over by doing what they ask, by clearing raider camps near them, or with gifts of gold. With standing ${FRIEND} a town is your friend and sends something every turn.`,
+      `Now and then a town asks for help: a trade route, a luxury on loan, a building, a great person, a soldier to keep watch, or the end of a raider camp. Every country it knows gets the same request. Doing it in time is worth ${ASK_THANKS} standing, even if others do it too, and for a while your standing there fades half as fast. Nothing happens if you leave it.`,
+      `The best friend with at least ${ALLY} standing becomes its only ally. The ally gains more, sees what the town sees, and gets something no other town gives. Standing fades with time, so friends need looking after.`,
+      'Gifts buy less goodwill as the eras pass, so doing what towns ask matters more and more. Your cities can also send trade routes to towns, which pay like any foreign route.',
       `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
     ],
   ],
@@ -1120,7 +1123,10 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       name: d.name,
       brief: `Friends gain ${d.gives}`,
       body: story(d),
-      facts: [['Gives friends', d.gives]],
+      facts: [
+        ['Gives friends', d.gives],
+        [`Only for its ally: ${d.ally.name}`, effectText(d.ally.effects)],
+      ],
       links: [['How it works', ['guide:towns']]],
       sources: [d.source],
     });

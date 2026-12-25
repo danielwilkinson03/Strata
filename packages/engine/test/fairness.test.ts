@@ -4,6 +4,7 @@ import {
   applyAction,
   coverSeat,
   deserialize,
+  inTrench,
   isAircraft,
   noTerms,
   parseAction,
@@ -106,7 +107,11 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+      if (u.owner !== 0) {
+        // A finished trench can be seen. That someone has only started to dig is their secret.
+        const trench = inTrench(u) ? ['dug'] : [];
+        expect(Object.keys(u).sort()).toEqual(['at', ...trench, 'hp', 'id', 'owner', 'perks', 'type']);
+      }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
       if (!p.met) {

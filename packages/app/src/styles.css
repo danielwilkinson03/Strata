@@ -1223,6 +1223,15 @@ dd {
 .rival .note {
   margin-top: 8px;
 }
+.request {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+}
+.request h4 {
+  margin: 0 0 4px;
+}
 
 .moment {
   position: fixed;

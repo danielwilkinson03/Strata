@@ -17,11 +17,13 @@ export function Rivals({
   locked,
   send,
   first,
+  go,
   ...place
-}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
+}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab; go: (at: number) => void }) {
   const [tab, setTab] = useState(first);
   const about = (id: EntryId) => place.open({ at: 'entry', id });
   const idle = view.you.spies.filter(isIdle).length;
+  const asked = view.ending ? 0 : view.towns.filter((t) => t.ask && !t.ask.done).length;
   return (
     <Sheet
       {...place}
@@ -34,7 +36,7 @@ export function Rivals({
           onPick={setTab}
           tabs={[
             ['countries', 'Countries'],
-            ['towns', 'Others'],
+            ['towns', asked ? `Others ${asked}` : 'Others'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
             ['council', toDecide(view) ? `Council ${toDecide(view)}` : 'Council'],
             ['winning', 'Winning'],
@@ -46,7 +48,7 @@ export function Rivals({
       {tab === 'towns' && (
         <>
           {view.towns.length ? (
-            <Towns view={view} locked={locked} send={send} explain={about} />
+            <Towns view={view} locked={locked} send={send} explain={about} go={go} />
           ) : (
             <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
           )}

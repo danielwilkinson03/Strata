@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=8`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=9`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -562,7 +562,8 @@ try {
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
     me.events = [
-      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era' && e.type !== 'age'),
+      // The map would play back last turn's battles first, which can take a minute without a graphics chip.
+      ...me.events.filter((e) => !['wonder-built', 'era', 'age'].includes(e.type) && e.turn < state.turn - 1),
       {
         turn: state.turn - 1,
         type: 'wonder-built',

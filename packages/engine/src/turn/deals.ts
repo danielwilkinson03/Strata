@@ -20,9 +20,10 @@ import {
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar } from '../rules.ts';
 import { tradeOpen, vowBetween } from '../standing.ts';
-import { goodsOf, ownSources, type Sources } from '../supply.ts';
+import { goodsOf, loansLast, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
+import { isSeat, townOf } from '../world/owners.ts';
 import { cedeCity } from './capture.ts';
 import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
@@ -295,12 +296,12 @@ function recallSpies(state: GameState, a: number, b: number): void {
 /** Whoever cannot pay or deliver in full breaks everything that was agreed in the same deal. */
 function payFlows(state: GameState): void {
   const { players } = state;
+  // Goods can also be on loan to an independent town. That is a favour, not a deal, so it ends without a word.
+  const there = (owner: number) => (isSeat(owner) ? players[owner]!.alive : !!townOf(state, owner));
   for (const f of state.flows)
-    if (f.until < state.turn && players[f.from]!.alive && players[f.to]!.alive)
+    if (f.until < state.turn && isSeat(f.to) && there(f.from) && there(f.to))
       recordDeed(state, f.from, f.to, 'kept-deal');
-  state.flows = state.flows.filter(
-    (f) => f.until >= state.turn && players[f.from]!.alive && players[f.to]!.alive,
-  );
+  state.flows = loansLast(state.flows.filter((f) => f.until >= state.turn && there(f.from) && there(f.to)));
   const broken = new Set<string>();
   const key = (f: { from: number; to: number; since: number }) =>
     `${Math.min(f.from, f.to)}-${Math.max(f.from, f.to)}-${f.since}`;
@@ -320,6 +321,7 @@ function payFlows(state: GameState): void {
     if (!keep(f)) {
       if (broken.has(key(f))) continue;
       broken.add(key(f));
+      if (!isSeat(f.to)) continue;
       recordDeed(state, f.from, f.to, 'broke-deal');
       tell(state, f.from, { type: 'deal-broken', seat: f.to, byMe: true } as never);
       tell(state, f.to, { type: 'deal-broken', seat: f.from, byMe: false } as never);

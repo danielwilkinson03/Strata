@@ -40,6 +40,7 @@ import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Story, ViewStory } from './story.ts';
 import type { Council } from './victory.ts';
+import type { Ask, AskKind, Wish } from './world/asks.ts';
 
 export const SEATS = 5;
 
@@ -255,6 +256,13 @@ export interface Town {
   standing: number[];
   /** The seat it is allied to. */
   ally: number | null;
+  /** What it asks of every country it knows. */
+  ask: Ask | null;
+  /** The kind of its last request, so that it asks for something else next, and when that may be. */
+  asked: AskKind | null;
+  asksFrom: number;
+  /** The turn each seat last did what it asked, or 0. */
+  helped: number[];
 }
 
 export type GameEvent = { turn: number } & (
@@ -337,6 +345,10 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
+  | { type: 'town-asks'; town: TownId; wish: Wish; at: number }
+  | { type: 'town-thanks'; town: TownId; amount: number; at: number }
+  /** The luxury meant for a town went elsewhere, or was lost. */
+  | { type: 'aid-failed'; town: TownId; resource: ResourceId; at: number }
   | { type: 'policy'; policy: PolicyId }
   | { type: 'belief'; belief: BeliefId }
   /** A city took up the beliefs of `by`, or gave them up. Told to both. `by` is null for a country not met. */
@@ -452,6 +464,8 @@ export interface Plan {
   peace: number[];
   /** Gold for towns, by the town's owner number. */
   gifts: Record<number, number>;
+  /** Towns to lend what they ask for, by owner number. */
+  aid: number[];
   /** Deals to offer, by seat. */
   deals: Record<number, Deal>;
   /** Offers accepted, by the seat that made them, and the gold each one takes. */
@@ -616,6 +630,8 @@ export type Action =
   | { type: 'declare-war'; seat: number; on: boolean }
   | { type: 'offer-peace'; seat: number; on: boolean }
   | { type: 'gift'; town: number; gold: number }
+  /** Lend a town the luxury it asks for. */
+  | { type: 'aid'; town: number; on: boolean }
   /** Offer a deal, or take back one that was chosen this turn. */
   | { type: 'propose'; seat: number; deal: Deal | null }
   | { type: 'accept'; seat: number; on: boolean }
@@ -884,6 +900,18 @@ export interface ViewTown {
   allyAt: number;
   /** Its ally, if that is this player or a country they have met. */
   ally?: number;
+  /** What it asks for. Whether others have done it is never told. */
+  ask?: Wish & {
+    until: number;
+    done: boolean;
+    /** Turns a soldier has kept watch, and turns it takes. */
+    kept?: number;
+    need?: number;
+  };
+  /** What this player lends it. */
+  loan?: { resource: ResourceId; until: number };
+  /** It remembers this player's help until then, and its goodwill fades half as fast. */
+  grateful?: number;
   atWar: boolean;
   /** The first turn on which it would accept peace. */
   peaceFrom?: number;
