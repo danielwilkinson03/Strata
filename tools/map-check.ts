@@ -5,29 +5,19 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import {
-  type City,
-  createMatch,
-  disc,
-  type GameState,
-  neighbours,
-  nextStep,
-  runStep,
-  seededRng,
-  serialize,
-  type View,
-} from '@strata/engine';
+import { disc, type GameState, neighbours, serialize, type View } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
-function stage(): GameState {
-  const rng = seededRng(33);
-  const s = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 60) runStep(s, nextStep(s)!, rng);
+/** Which map to begin with, to try the check on another one: `npm run map-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 33);
+
+function stage(s: GameState): GameState {
   const [me, ally, enemy] = s.players as [
     GameState['players'][0],
     GameState['players'][0],
@@ -40,7 +30,10 @@ function stage(): GameState {
   s.wars = { '0-2': s.turn - 2 };
   s.pacts = [{ kind: 'alliance', pair: [0, ally.seat], since: s.turn - 9 }];
   me.proposals = {};
-  const home = Object.values(s.cities).find((c) => c.owner === 0 && c.capital) as City;
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0 && c.capital),
+    'a capital',
+  );
   // One city still has to choose a partner.
   home.trade = home.route = null;
   // An enemy close to home, and a mark from the ally beside them.
@@ -51,17 +44,19 @@ function stage(): GameState {
       !Object.values(s.units).some((u) => u.at === i) &&
       !Object.values(s.cities).some((c) => c.at === i),
   );
-  Object.values(s.units)
-    .filter((u) => u.owner === enemy.seat && u.type !== 'settler' && u.type !== 'worker')
-    .slice(0, 2)
-    .forEach((u, n) => {
-      u.at = free[n * 2]!;
-    });
+  need(free.length >= 3, 'open land around the capital');
+  const soldiers = Object.values(s.units).filter(
+    (u) => u.owner === enemy.seat && u.type !== 'settler' && u.type !== 'worker',
+  );
+  need(soldiers.length > 0, 'an enemy with soldiers');
+  soldiers.slice(0, 2).forEach((u, n) => {
+    u.at = free[n * 2]!;
+  });
   ally.pins = [{ at: free[1]!, kind: 'attack', note: 'Strike here together', to: [0] }];
   return s;
 }
 
-const scene = stage();
+const scene = stageMatch(SEED, () => 60, stage);
 const capital = Object.values(scene.cities).find((c) => c.owner === 0 && c.capital)!;
 const foe = disc(scene.grid, capital.at, 3).find((i) =>
   Object.values(scene.units).some((u) => u.owner === 2 && u.at === i),
@@ -205,7 +200,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();
