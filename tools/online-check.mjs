@@ -249,6 +249,8 @@ try {
   await ann.context().setOffline(false);
   await ben.getByRole('button', { name: 'Messages, 1 new' }).waitFor();
   await ann.locator('.said[data-mine]', { hasText: 'Typed in a tunnel' }).waitFor();
+  // It stays in the box until the server has answered, which can take longer than its arrival in the chat.
+  await ann.waitForFunction(() => document.querySelector('.write textarea').value === '');
   if ((await ann.getByText('Typed in a tunnel').count()) !== 1) throw new Error('A message was shown twice');
   await ann.getByRole('button', { name: 'Close', exact: true }).tap();
   // Writing is possible from the list of rivals too.
