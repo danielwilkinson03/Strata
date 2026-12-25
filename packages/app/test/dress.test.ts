@@ -47,6 +47,12 @@ describe('national dress', () => {
       expect(shown, name).toContain(name);
   });
 
+  it('shows generals as their time would, by the calendar', () => {
+    const looks = [0, 2, 3, 4, 5, 8].map((era) => unitModel('general', 'japan', era));
+    const [horse, officer, car] = ['units/general', 'units/general-officer', 'units/general-car'];
+    expect(looks).toEqual([horse, horse, officer, officer, car, car]);
+  });
+
   it("has a model for every country's own unit", () => {
     const own = Object.keys(UNITS).filter((id) => 'replaces' in UNITS[id as keyof typeof UNITS]);
     for (const id of own) expect(hasModel(`units/${id}`), id).toBe(true);

@@ -31,7 +31,7 @@ const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
 function stage(): GameState {
-  const rng = seededRng(33);
+  const rng = seededRng(34);
   const s = createMatch({ speed: 'quick', seats: [] }, rng);
   const vote = councilTurns(s.turnLimit)[1]!;
   while (s.turn < vote) runStep(s, nextStep(s)!, rng);
@@ -382,6 +382,13 @@ try {
   await endTurn();
   await page.getByText(new RegExp(`^Turn ${before.turn + 1}/`)).waitFor();
   await page.waitForTimeout(500);
+  // Rulers with something to say about how the turn ended step forward.
+  await page.locator('.audience').waitFor();
+  await shot('57z-ruler-speaks');
+  while (await page.locator('.audience').isVisible()) {
+    await button('Continue').tap();
+    await page.waitForTimeout(100);
+  }
   const after = await view();
   if (!after.players[2].pacts.some((p: { kind: string }) => p.kind === 'research'))
     throw new Error('The deal was not carried out');

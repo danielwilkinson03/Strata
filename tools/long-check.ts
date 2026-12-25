@@ -256,7 +256,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
         if (!view.players[view.seat]!.alive) {
           const { lead } = view.you;
           if (!lead?.open) continue;
-          const action = { type: 'lead', town: lead.any ? 'any' : lead.towns[0] };
+          const action = { type: 'lead-town', town: lead.any ? 'any' : lead.towns[0] };
           const { status, error } = await act(who, { id: `${who}-turn-${turn}-lead`, turn, action });
           if (status !== 200) throw problem(`choosing a town was answered with ${status} ${error}`);
           defeats++;

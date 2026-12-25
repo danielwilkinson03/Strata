@@ -32,6 +32,8 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
   console lets it strike, and `woe=flood&after` shows what it leaves.
 - `wonders=petra&film=petra` films that wonder being built. The film comes four times as close as a player can, and shows
   walls from the inside while they rise.
+- `districts=0` puts every district round the city as in the first eras, 4 as in the age of steam and 6 as in
+  modern times. Add `ruins` to wreck half of them.
 - `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.
 - `hour=0` shows midnight (0.5 is noon), `year=0` midwinter in the north, `wind=300` other clouds, and `clear` no weather.
 
@@ -47,6 +49,7 @@ closest thing it has.
 | City buildings | `cities/<style>/house-a`, `house-b`, `house-c`, `grand` | tile units |
 | Later buildings, every country | `cities/industrial/{factory,terrace}`, `cities/modern/{block-a,block-b,tower-a,tower-b}`, `cities/future/{tower-a,tower-b}` | tile units |
 | Improvements | `improvements/<id>`, also `building-site`, `raider-camp`, `ruins`, `bridge`, `rail-bridge` and `trenches` | tile units |
+| City districts, in the look of three ages | `districts/{old,steam,new}/<district id>` | tile units |
 | Wonders | `wonders/<wonder id>` | tile units |
 | Natural wonders | `natural/<id>` | tile units |
 | Every volcano that is not a wonder | `natural/volcano` | tile units |
@@ -84,6 +87,7 @@ Always pass `limit=` to `save`, which removes the triangles that matter least.
 | Main city building | 2,600 | 512 | 250 KB |
 | Wonder or natural wonder | 5,000 | 1024 | 700 KB |
 | Improvement | 1,500 | 512 | 250 KB |
+| City district | 2,600 | 512 | 250 KB |
 | Tree or stone | 420 | 256 | 60 KB |
 
 The map draws only the outside of a surface, though Blender's preview shows both sides: give flat parts some thickness.
@@ -95,7 +99,7 @@ One model has one material and at most 32 bones. No see-through parts: glass is 
 - Natural, a little muted colours. Leave the strongest colours to the countries.
 - **Country colours**: use `M.main_cloth()`, `M.main_paint()`, `M.trim_cloth()` and `M.trim_paint()`. The game
   dyes them. Every unit shows its main colour on 25 to 40 % of what is seen from above, and the trim colour
-  somewhere. City buildings use a little, on banners and awnings. Wonders use none.
+  somewhere. City buildings and districts use a little, on banners and awnings. Wonders use none.
 - Base everything on the real thing. For wonders, landmarks and named weapons, put a link to the source you
   worked from in a comment above the function.
 - Do not copy models, pictures or designs from another game, and add no downloaded models or pictures.

@@ -6,6 +6,7 @@ import {
   COUNTRY_AGAIN,
   coverSeat,
   deserialize,
+  FAIR_IDS,
   type GameEvent,
   type GameState,
   inRace,
@@ -47,7 +48,7 @@ function scene() {
   return state;
 }
 const lead = (state: GameState, town: number | 'any' | null, seat = 0) =>
-  act(state, seat, { type: 'lead', town });
+  act(state, seat, { type: 'lead-town', town });
 const news = (state: GameState, seat: number, type: GameEvent['type']) =>
   state.players[seat]!.events.filter((e) => e.type === type);
 const no = (error: string) => ({ ok: false, error });
@@ -185,6 +186,28 @@ describe('after a defeat', () => {
     s.story.frames[0]!.t = 1;
     // Only the turn before the old war was peaceful: the town came with a war that never ended.
     expect(longestPeace(s)![0]).toBe(1);
+  });
+
+  it('starts afresh in an open fair and in the era', () => {
+    const s = scene();
+    const p = s.players[0]!;
+    s.fairs.open = {
+      fair: FAIR_IDS[0]!,
+      since: s.turn,
+      until: s.turn + 20,
+      base: [0.5, 5, 5, 5, 5],
+      work: [900, 0, 0, 0, 0],
+    };
+    p.giving = 10;
+    p.society.age = { kind: 'golden', era: 0, focus: [] };
+    lead(s, 101);
+    endTurn(s);
+    expect(p.giving).toBe(0);
+    expect(s.fairs.open!.work[0]).toBe(0);
+    expect(s.fairs.open!.base[0]).toBeGreaterThanOrEqual(5);
+    expect(p.society.age.kind).toBe('steady');
+    expect(p.ages).toMatchObject({ era: 0, low: 0 });
+    expect(p.ages.glories.every((g) => g.fame === 0)).toBe(true);
   });
 
   it('lets chance decide between two who want the same town', () => {
@@ -409,7 +432,7 @@ describe('fairness for and against the defeated', () => {
   it('refuses everything else, other turns, and those who still have a country', () => {
     const s = scene();
     const { applyAction } = { applyAction: act };
-    expect(applyAction(s, 1, { type: 'lead', town: 101 })).toEqual(no('not-allowed'));
+    expect(applyAction(s, 1, { type: 'lead-town', town: 101 })).toEqual(no('not-allowed'));
     expect(act(s, 0, { type: 'research', tech: 'writing' })).toEqual(no('eliminated'));
     expect(act(s, 0, { type: 'order', unit: 'home1', order: null })).toEqual(no('eliminated'));
     expect(lead(s, 102)).toEqual(no('not-allowed'));
@@ -417,15 +440,18 @@ describe('fairness for and against the defeated', () => {
     // A town they cannot name because they do not know it gets the same answer as one that does not exist.
     expect(lead(s, 150)).toEqual(lead(s, 102));
     for (const town of ['samarkand', -1, 1.5, undefined, {}])
-      expect(parseAction({ type: 'lead', town })).toBeNull();
+      expect(parseAction({ type: 'lead-town', town })).toBeNull();
     for (const seat of ['any', -1, undefined]) expect(parseAction({ type: 'befriend', seat })).toBeNull();
-    expect(parseAction({ type: 'lead', town: 'any', extra: 1 })).toEqual({ type: 'lead', town: 'any' });
+    expect(parseAction({ type: 'lead-town', town: 'any', extra: 1 })).toEqual({
+      type: 'lead-town',
+      town: 'any',
+    });
   });
 });
 
 describe('saved matches', () => {
   it('lets someone who fell before this existed take over a town', () => {
-    const file = new URL('./fixtures/match-v21.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v26.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     const p = s.players[0]!;
     for (const c of Object.values(s.cities)) if (c.owner === 0) c.owner = 1;

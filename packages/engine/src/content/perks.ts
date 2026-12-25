@@ -23,6 +23,20 @@ export interface PerkDef {
   tireless?: true;
   /** Fights at full strength from the water and across rivers. */
   amphibious?: true;
+  /** Generals only: what soldiers near them gain, mostly in percent. */
+  lead?: {
+    attack?: number;
+    defend?: number;
+    city?: number;
+    /** Tiles further that the general's help reaches. */
+    reach?: number;
+    /** Soldiers more in the army. */
+    room?: number;
+    /** Tiles more that the army marches in a turn. */
+    moves?: number;
+    heals?: number;
+    learns?: number;
+  };
 }
 
 const FOOT = ['melee', 'spear', 'antiair', 'recon'] as const;
@@ -30,6 +44,7 @@ const FAST = ['mounted', 'armour', 'helicopter'] as const;
 const FRONT = [...FOOT, ...FAST] as const;
 const SHOOTERS = ['ranged', 'siege'] as const;
 const NAVY = ['ship', 'submarine', 'carrier'] as const;
+const LEADERS = ['general'] as const;
 const PLANES = ['fighter', 'bomber'] as const;
 
 const DEFS = {
@@ -113,6 +128,54 @@ const DEFS = {
     blurb: 'Recovers health even after moving or fighting',
     roles: [...FRONT, ...NAVY, ...PLANES],
     tireless: true,
+  },
+  vanguard: {
+    name: 'Vanguard',
+    blurb: 'Soldiers near this general attack another 10% stronger',
+    roles: LEADERS,
+    lead: { attack: 10 },
+  },
+  discipline: {
+    name: 'Discipline',
+    blurb: 'Soldiers near this general defend another 10% stronger',
+    roles: LEADERS,
+    lead: { defend: 10 },
+  },
+  siegecraft: {
+    name: 'Siegecraft',
+    blurb: 'Soldiers near this general are 20% stronger against cities',
+    roles: LEADERS,
+    lead: { city: 20 },
+  },
+  'forced-march': {
+    name: 'Forced March',
+    blurb: 'The army marches 1 tile further a turn',
+    roles: LEADERS,
+    lead: { moves: 1 },
+  },
+  'field-hospital': {
+    name: 'Field Hospital',
+    blurb: 'Soldiers near this general recover 8 more health a turn',
+    roles: LEADERS,
+    lead: { heals: 8 },
+  },
+  'large-staff': {
+    name: 'Large Staff',
+    blurb: 'Leads 2 more soldiers',
+    roles: LEADERS,
+    lead: { room: 2 },
+  },
+  signals: {
+    name: 'Signals',
+    blurb: 'Helps soldiers 1 tile further away',
+    roles: LEADERS,
+    lead: { reach: 1 },
+  },
+  'drill-master': {
+    name: 'Drill Master',
+    blurb: 'Soldiers near this general learn half as much again from every fight',
+    roles: LEADERS,
+    lead: { learns: 50 },
   },
 } as const satisfies Record<string, PerkDef>;
 

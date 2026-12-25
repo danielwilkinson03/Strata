@@ -1,7 +1,10 @@
-import { CIVS, GOVERNMENTS, LEADERS, MANNERS, TOWNS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, TOWNS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
-import { effectText } from '../../guide/effects.ts';
+import { effectText, reignText } from '../../guide/effects.ts';
+import { lineOf } from '../../portraits/lines.ts';
+import { momentOf, moodOf } from '../../portraits/mood.ts';
+import { Portrait } from '../../portraits/Portrait.tsx';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -116,7 +119,7 @@ function Countries({
                 <strong>{p.name}</strong>
                 <span>
                   {p.leads ? `${TOWNS[p.leads].name}, once ${civ.name}` : civ.name}
-                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[RULERS[p.reign!.ruler].manner].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>
@@ -138,6 +141,20 @@ function Countries({
             {p.trust !== undefined && p.alive && (
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
+            {p.reign && p.alive && (
+              <div className="ruled">
+                <Portrait ruler={p.reign.ruler} mood={moodOf(view, p.seat)} />
+                <div>
+                  {p.kind === 'human' && <strong>{RULERS[p.reign.ruler].name}</strong>}
+                  <p className="note">
+                    {`${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
+                  </p>
+                  {!you && p.met && !view.ending && (
+                    <blockquote>“{lineOf(p.reign.ruler, momentOf(view, p.seat))}”</blockquote>
+                  )}
+                </div>
+              </div>
+            )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {p.leads && p.alive && !you && (
               <p className="note" data-tone={p.friend === view.seat ? 'good' : undefined}>
@@ -153,6 +170,11 @@ function Countries({
                   Your town
                 </button>
               </div>
+            )}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
             )}
             {bonds.length > 0 && (
               <p className="note">

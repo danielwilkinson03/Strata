@@ -2,14 +2,17 @@
 import { type Jobs, routeYields, tradePartners } from '../cities.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import type { DisasterKind } from '../content/disasters.ts';
+import { addGains, type DistrictId, districtDef, type Gains, noGains } from '../content/districts.ts';
 import { SPECIALIST_IDS, type SpecialistId } from '../content/specialists.ts';
 import { TECH_IDS } from '../content/techs.ts';
 import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { WONDERS, type WonderDef } from '../content/wonders.ts';
-import { distance } from '../hex.ts';
-import { parseItem } from '../rules.ts';
+import { districtGains, districtsOf, helpersOf, hostOf, plotOf } from '../districts.ts';
+import { disc, distance } from '../hex.ts';
+import { CITY_RADIUS, parseItem, tileYields } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
+import { gloryWorth } from './ages.ts';
 import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
 import { asking, favour, wantsBuilding } from './towns.ts';
@@ -45,25 +48,61 @@ const happinessWorth = (city: ViewCity): number => {
   return total < 0 ? 14 : total < 2 ? 7 : total < 5 ? 3 : 0.5;
 };
 
-/** Rough value per turn of a building or wonder in this city. */
+/** What faith is worth, next to other yields. */
+const faithWorth = (m: Mind): number => (m.view.you.society.beliefChoices.length ? 1.6 : 0.9);
+const trainingWorth = (m: Mind): number => (m.atWar.size ? 0.25 : 0.1) * m.manner.army;
+
+/** What everything a district brings is worth to this city. */
+const gainsWorth = (m: Mind, city: ViewCity, g: Gains, defence: number): number =>
+  worth(m, g) +
+  g.faith * faithWorth(m) +
+  g.happiness * happinessWorth(city) +
+  g.defence * defence +
+  g.xp * trainingWorth(m);
+
+/** Rough value per turn of a district here, counting some of the buildings that will come to belong to it. */
+function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number): number {
+  const { view } = m;
+  const { techs } = view.you;
+  const host = hostOf(city);
+  const at = plotOf(view, { ...host, plots: city.own!.plots }, id, techs);
+  if (at === undefined) return 0;
+  const { buildings, perBuilding, upkeep } = districtDef(id);
+  const gains = districtGains(view, host, id, at, techs);
+  const toCome = Math.min(3, buildings.length - helpersOf(host, id)) * (1 - m.progress);
+  addGains(gains, perBuilding, toCome * 0.6);
+  // Land that nobody works yet costs little to give up.
+  const land = disc(view.grid, city.at, CITY_RADIUS).filter((i) => view.tiles[i]?.c === city.id).length;
+  const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
+  return gainsWorth(m, city, gains, defence) - lost - upkeep * 1.1;
+}
+
+/** Rough value per turn of a building, district or wonder in this city. */
 export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
-  const { building, wonder } = parseItem(item);
+  const { building, district, wonder } = parseItem(item);
   const own = m.myCities.length;
   const near = m.foes.some((f) => distance(m.view.grid, f.at, city.at) <= 6);
   const defence = (near ? 0.6 : m.atWar.size ? 0.3 : 0.1) * m.manner.defence;
+  if (district) return districtWorth(m, city, district, defence);
   if (building) {
     const b = BUILDINGS[building];
     const slots = SPECIALIST_IDS.reduce((sum, k) => sum + (b.slots?.[k] ?? 0), 0);
     // A route is worth what the best one would bring, less a share for the harbour or road it may never fill.
     const route = worth(m, routeYields(true, 8, m.view.you.era)) * 0.7 * m.manner.trade;
+    const helped = districtsOf(m.view, city).reduce((sum, d) => {
+      const { buildings, perBuilding } = districtDef(d.id);
+      const helps = buildings.some((x) => x === (b.replaces ?? building));
+      return helps ? sum + gainsWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
+    }, 0);
     return (
       worth(m, b.yields) +
       worth(m, percentOf(city, b.percent)) +
       (b.happiness ?? 0) * happinessWorth(city) +
-      (b.faith ?? 0) * (m.view.you.society.beliefChoices.length ? 1.6 : 0.9) +
+      (b.faith ?? 0) * faithWorth(m) +
       (b.displays ?? 0) * (m.view.you.society.storage.length ? 5 : 1.2) +
       (b.defence ?? 0) * defence +
-      (b.xp ?? 0) * (m.atWar.size ? 0.25 : 0.1) * m.manner.army +
+      (b.xp ?? 0) * trainingWorth(m) +
+      helped +
       (b.routes ?? 0) * route +
       (b.guards && m.view.disasters ? (SAFETY[b.guards] ?? 0) : 0) +
       slots * (city.size > 6 ? 2 : 0.5) -
@@ -106,9 +145,16 @@ export function bestProject(
   const feats = featWorth(m);
   let best: { item: Item; value: number } | null = null;
   for (const { item, cost } of city.own!.options) {
-    const { building, wonder } = parseItem(item);
-    if (!building && !wonder) continue;
+    const { building, district, wonder } = parseItem(item);
+    if (!building && !district && !wonder) continue;
     if (building && !allow.upkeep && BUILDINGS[building].upkeep > 0 && !BUILDINGS[building].yields?.gold)
+      continue;
+    if (
+      district &&
+      !allow.upkeep &&
+      districtDef(district).upkeep > 0 &&
+      districtDef(district).main !== 'gold'
+    )
       continue;
     const turns = Math.ceil(Math.max(0, cost - (city.own!.stock[item] ?? 0)) / speed);
     if (turns > left || (wonder && (!allow.wonders || allow.taken.has(item) || turns > patience))) continue;
@@ -116,7 +162,11 @@ export function bestProject(
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
     const asked = building && !allow.taken.has(item) && wantsBuilding(m, building) ? favour(m) : 0;
     // A feat pays once, however late in the match it is.
-    const feat = feats(building ? `building:${building}` : 'wonders');
+    const feat = building
+      ? feats(`building:${building}`)
+      : wonder
+        ? feats('wonders') + gloryWorth(m, 'wonder')
+        : 0;
     const gain =
       itemWorth(m, city, item) * use +
       feat +

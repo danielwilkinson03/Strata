@@ -1,11 +1,13 @@
-import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
+import { CIVS, MOODS, type ScoreParts, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, signed, unitText } from '../../text.ts';
+import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
+import { Ages } from './Ages.tsx';
 import { Goals } from './Goals.tsx';
-import { aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
+import { Rulers } from './Rulers.tsx';
+import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -16,6 +18,7 @@ const PARTS: Record<keyof ScoreParts, string> = {
   culture: 'Culture',
   land: 'Land',
   goals: 'Goals reached',
+  medals: 'Fairs and Games',
 };
 
 export const ScoreTable = ({ parts }: { parts: ScoreParts }) => (
@@ -74,7 +77,8 @@ export function Country({
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
-              ['strengths', 'Strengths'],
+              ['age', ageNeeds(view) ? 'Age !' : 'Age'],
+              ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
               ['score', 'Score'],
             ]}
           />
@@ -103,7 +107,7 @@ export function Country({
         (units.length ? (
           units.map((u) => (
             <button type="button" key={u.id} className="row" onClick={() => go({ unit: u.id }, u.at)}>
-              <strong>{UNITS[u.type].name}</strong>
+              <strong>{unitName(u)}</strong>
               <span>
                 {u.hp < 100 && `${u.hp}/100 health · `}
                 {unitText(u)}
@@ -114,9 +118,14 @@ export function Country({
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
       {tab === 'strengths' && (
-        <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        <>
+          <Rulers {...{ view, locked, send }} open={place.open} />
+          <h4>Your country</h4>
+          <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
+      {tab === 'age' && <Ages {...{ view, locked, send }} />}
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />

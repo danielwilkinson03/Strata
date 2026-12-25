@@ -1,5 +1,5 @@
 import { terrainDef } from '../content/terrain.ts';
-import { digsTrenches, TRENCH_TURNS } from '../strength.ts';
+import { digsTrenches, isWalled, TRENCH_TURNS } from '../strength.ts';
 import type { GameState } from '../types.ts';
 import { citiesByTile } from '../vision.ts';
 import { isSeat } from '../world/owners.ts';
@@ -12,7 +12,7 @@ export function resolveTrenches(state: GameState, moved: ReadonlySet<string>): v
   const cities = citiesByTile(state);
   for (const u of Object.values(state.units)) {
     const tile = state.tiles[u.at]!;
-    const open = !cities.has(u.at) && tile.i !== 'fort' && !terrainDef(tile.t).water;
+    const open = !cities.has(u.at) && !isWalled(tile, u.owner) && !terrainDef(tile.t).water;
     if (moved.has(u.id) || !open || !isSeat(u.owner) || !digsTrenches(u.type)) delete u.dug;
     else if (u.order?.do === 'fortify') u.dug = Math.min(TRENCH_TURNS, (u.dug ?? 0) + 1);
   }

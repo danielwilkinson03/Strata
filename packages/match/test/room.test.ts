@@ -80,6 +80,32 @@ describe('lobby', () => {
     expect(view(restored, 'a').bots).toBe('normal');
   });
 
+  it('starts under the chosen ruler, who goes when the country changes', () => {
+    const store = new MemoryStore();
+    const room = new Room(store, seededRng(1), () => T0);
+    room.create('m', { uid: 'a', name: 'A', civ: 'rome', ruler: 'trajan' }, 'blitz');
+    room.join({ uid: 'b', name: 'B', civ: 'mali', ruler: 'sundiata' });
+    expect(room.updateFor('a')).toMatchObject({ kind: 'lobby', seats: [{ ruler: 'trajan' }, {}] });
+    room.join({ uid: 'b', name: 'B', civ: 'egypt' });
+    expect(room.updateFor('b')).toMatchObject({ kind: 'lobby', seats: [{}, { ruler: null }] });
+
+    const old = JSON.parse(store.read('meta')!);
+    for (const s of old.seats) delete s.ruler;
+    room.start('a');
+    const ruling = (r: Room) =>
+      view(r, 'a')
+        .players.slice(0, 2)
+        .map((p) => p.reign?.ruler);
+    expect(ruling(room)).toEqual(['trajan', 'hatshepsut']);
+    expect(view(room, 'a').players[0]!.name).toBe('A');
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 7 }));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.start('a').ok).toBe(true);
+    expect(ruling(restored)).toEqual(['augustus', 'hatshepsut']);
+  });
+
   it('allows only the chosen ways to win, and gives a lobby saved before that choice all of them', () => {
     const store = new MemoryStore();
     const open = () => new Room(store, seededRng(1), () => T0);
@@ -368,8 +394,11 @@ describe('a player whose country has fallen', () => {
     expect(room.summaryFor('ann')!.yourMove).toBe(false);
 
     const { towns, any } = view(room, 'ann').you.lead!;
-    expect(send(room, 'ann', { type: 'lead', town: any ? 'any' : towns[0] })).toEqual({ ok: true });
-    expect(send(room, 'ann', { type: 'lead', town: null }, 2)).toEqual({ ok: false, error: 'wrong-turn' });
+    expect(send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] })).toEqual({ ok: true });
+    expect(send(room, 'ann', { type: 'lead-town', town: null }, 2)).toEqual({
+      ok: false,
+      error: 'wrong-turn',
+    });
     confirm(room, 'ben');
     room.advance();
     expect(view(room, 'ann').players[0]!.alive).toBe(true);
@@ -380,7 +409,7 @@ describe('a player whose country has fallen', () => {
     const { room } = fall(['ann']);
     expect(view(room, 'ann')).toMatchObject({ turn: 2, ending: null });
     const { towns, any } = view(room, 'ann').you.lead!;
-    send(room, 'ann', { type: 'lead', town: any ? 'any' : towns[0] });
+    send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] });
     confirm(room, 'ann');
     room.advance();
     expect(view(room, 'ann')).toMatchObject({ turn: 3, ending: null });
@@ -393,7 +422,7 @@ describe('a player whose country has fallen', () => {
     confirm(room, 'ben');
     room.advance();
     expect(view(room, 'ben').turn).toBe(3);
-    expect(send(room, 'ann', { type: 'lead', town: 'any' })).toEqual({ ok: false, error: 'away' });
+    expect(send(room, 'ann', { type: 'lead-town', town: 'any' })).toEqual({ ok: false, error: 'away' });
     room.join({ uid: 'ann', name: 'Ann', civ: null });
     expect(view(room, 'ann').you.lead!.open).toBe(true);
   });

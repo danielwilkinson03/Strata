@@ -51,6 +51,12 @@ export const newEra = (view: View, since: number): number | null =>
     null,
   );
 
+/** Whether a golden or a dark age began for this player since turn `since`. */
+export const newAge = (view: View, since: number): boolean =>
+  view.you.events.some(
+    (e) => e.type === 'age' && e.seat === view.seat && e.kind !== 'steady' && e.turn >= since,
+  ) && view.you.society.age.kind !== 'steady';
+
 /** The wonders this player finished since turn `since`, oldest first. */
 export const wondersSince = (view: View, since: number): WonderId[] =>
   view.you.events.flatMap((e) =>

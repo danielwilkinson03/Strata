@@ -128,6 +128,8 @@ export function topicOf(e: GameEvent, seat: number): string | null {
     case 'ship-lost':
     case 'council':
     case 'agenda':
+    case 'fair-open':
+    case 'fair-over':
       return `${e.turn}.${e.type}`;
     case 'law':
       return `${e.turn}.law.${e.law}`;
@@ -137,6 +139,9 @@ export function topicOf(e: GameEvent, seat: number): string | null {
       return `${e.turn}.coalition.${e.against}`;
     case 'nuke':
       return `${e.turn}.nuke.${e.by}`;
+    case 'age':
+      // A steady one is only told to the country itself.
+      return e.kind === 'steady' ? null : `${e.turn}.age.${e.seat}`;
     case 'eliminated':
       return `${e.turn}.eliminated.${e.seat}`;
     case 'town-lead':

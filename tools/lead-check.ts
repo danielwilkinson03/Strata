@@ -67,12 +67,23 @@ try {
     }
     throw new Error(`Never happened: ${what}`);
   };
+  /** Rulers with something to say and new ages open on top of everything else. */
+  const listen = async () => {
+    await page.waitForTimeout(400);
+    const top = page.locator('.moment, .audience').last();
+    while (await top.isVisible()) {
+      const go = top.getByRole('button', { name: 'Continue' });
+      await ((await go.isVisible()) ? go : top.locator('button').last()).tap();
+      await page.waitForTimeout(200);
+    }
+  };
   const endTurn = async (turn: number) => {
     await button(/^End turn/).tap();
     const anyway = button('End turn anyway');
     await page.waitForTimeout(300);
     if (await anyway.isVisible()) await anyway.tap();
     await until(`turn ${turn}`, (v) => v.turn === turn);
+    await listen();
   };
 
   const url = server.resolvedUrls!.local[0]!;
@@ -99,6 +110,7 @@ try {
     .getByRole('button', { name: /^Take over/ })
     .tap();
   await until('leading the town', (v) => v.players[0]!.alive);
+  await listen();
   await page
     .getByText(/^You lead/)
     .first()

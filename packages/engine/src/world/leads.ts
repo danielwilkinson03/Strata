@@ -12,6 +12,7 @@ import { UNITS } from '../content/units.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, canMake, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
 import { goToWar, meet } from '../turn/diplomacy.ts';
+import { rejoinFair } from '../turn/fairs.ts';
 import { roomFor } from '../turn/hire.ts';
 import type { Action, ActionError, GameState, Player, Town, ViewLead } from '../types.ts';
 import { calendarEra, ledTown, techsOf } from './owners.ts';
@@ -164,6 +165,10 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   Object.assign(city, { owner: seat, capital: true });
   state.towns = state.towns.filter((t) => t !== town);
   settleIn(state, p, city.id, era, rng);
+  rejoinFair(state, seat, city);
+  // The fame of the country that fell brings no age to the town. It joins this era like a latecomer.
+  p.society.age = { kind: 'steady', era, focus: [] };
+  Object.assign(p.ages, { era: null, picks: [] });
 
   for (const o of state.players)
     tell(state, o.seat, {

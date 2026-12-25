@@ -10,7 +10,7 @@ import {
   type VictoryId,
   WONDERS,
 } from '@strata/engine';
-import { listText } from '../text.ts';
+import { capital, landOf, listText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import type { Beat, Finished } from './board.ts';
 
@@ -34,13 +34,22 @@ const ICONS: Record<Moment['what'], IconName> = {
 };
 export const iconOf = (m: Moment): IconName => ICONS[m.what];
 
-/** Players by name alone: the scores beside the film say which country is theirs. */
+/**
+ * Players by name alone: the scores beside the film say which country is theirs. Bots go by their country,
+ * because their ruler may have been someone else at the time.
+ */
 const nameIn = ({ players, story }: Cast, owner: number): string => {
   const town = story.towns.find((t) => t.owner === owner);
-  return players[owner]?.name ?? (town ? TOWNS[town.id].name : 'raiders');
+  const p = players[owner];
+  if (p?.kind === 'bot') return landOf(p.civ);
+  return p?.name ?? (town ? TOWNS[town.id].name : 'raiders');
 };
 
-export function momentText(m: Moment, cast: Cast): string {
+/** A caption may begin with "the Aztec Empire". */
+const sentence = (text: string): string => (text.startsWith('the ') ? capital(text) : text);
+
+export const momentText = (m: Moment, cast: Cast): string => sentence(textOf(m, cast));
+function textOf(m: Moment, cast: Cast): string {
   const who = nameIn(cast, m.seat);
   switch (m.what) {
     case 'capital':
@@ -50,7 +59,9 @@ export function momentText(m: Moment, cast: Cast): string {
     case 'given':
       return `${m.city} passes from ${nameIn(cast, m.from)} to ${who}`;
     case 'fallen':
-      return `${CIVS[cast.players[m.seat]!.civ].name} falls, and ${who} is out of the match`;
+      return cast.players[m.seat]!.kind === 'bot'
+        ? `${who} falls, and is out of the match`
+        : `${CIVS[cast.players[m.seat]!.civ].name} falls, and ${who} is out of the match`;
     case 'return':
       return `${who} comes back as the leader of ${TOWNS[m.town].name}`;
     case 'war':
@@ -85,12 +96,12 @@ export function beatText({ moments }: Beat, cast: Cast): string {
   const names = listText([...new Set(same.map((m) => nameIn(cast, m.seat)))]);
   if (same.length > 1 && first.what === 'capital') return `The first cities of ${names}`;
   if (same.length > 1 && first.what === 'coalition')
-    return `${names} stand up to ${nameIn(cast, first.against)} together, and succeed`;
+    return sentence(`${names} stand up to ${nameIn(cast, first.against)} together, and succeed`);
   const eras = same.flatMap((m) =>
     m.what === 'era' && first.what === 'era' && m.era === first.era ? [m] : [],
   );
   if (eras.length > 1 && first.what === 'era')
-    return `${names} are the first to enter the ${ERAS[first.era]!.name}`;
+    return sentence(`${names} are the first to enter the ${ERAS[first.era]!.name}`);
   return momentText(first, cast);
 }
 

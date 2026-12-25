@@ -68,7 +68,7 @@ function Fallen({ view, busy, send, onEnd, onLeave, ...place }: Props) {
                 on={plan.lead === 'any'}
                 disabled={shut}
                 name="it"
-                set={(on) => send({ type: 'lead', town: on ? 'any' : null })}
+                set={(on) => send({ type: 'lead-town', town: on ? 'any' : null })}
               />
             </section>
           )}
@@ -88,7 +88,7 @@ function Fallen({ view, busy, send, onEnd, onLeave, ...place }: Props) {
                 on={plan.lead === t.owner}
                 disabled={shut}
                 name={TOWNS[t.id].name}
-                set={(on) => send({ type: 'lead', town: on ? t.owner : null })}
+                set={(on) => send({ type: 'lead-town', town: on ? t.owner : null })}
               />
             </section>
           ))}
