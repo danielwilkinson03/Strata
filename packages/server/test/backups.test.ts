@@ -15,7 +15,7 @@ const KEY = await backupKey('test signing key');
 /** Stands in for Google: signs the server in and keeps documents the way Firestore does. */
 class FakeGoogle {
   docs = new Map<string, Record<string, never>>();
-  mode: 'working' | 'no-database' | 'down' | 'open' = 'working';
+  mode: 'working' | 'no-database' | 'down' | 'open' | 'read-only' = 'working';
   /** Turns down writes to this shelf, as for a backup that is too big. */
   refuse: string | null = null;
   commits = 0;
@@ -32,6 +32,8 @@ class FakeGoogle {
       return new Response('{}', { status: 403 });
     const path = decodeURIComponent(url.pathname).replace('/v1/', '');
     if (path.endsWith(':commit')) {
+      if (this.mode === 'read-only')
+        return new Response('{"error":{"status": "RESOURCE_EXHAUSTED"}}', { status: 429 });
       if (this.refuse && (await request.clone().text()).includes(this.refuse))
         return new Response('{"error":{"status": "INVALID_ARGUMENT"}}', { status: 400 });
       this.commits++;
@@ -327,18 +329,20 @@ describe('backups', () => {
     expect(await automation('status')).toMatchObject({ state: 'ok', waiting: 0, matches: 1 });
   });
 
-  it('starts at once when a check finds that the database is back', async () => {
+  it('makes the waiting backups at once when a check finds that the database is back', async () => {
     google.mode = 'no-database';
     await newMatch('zoe');
     await later();
     expect((await automation('check')).state).toBe('off');
+    // Reading works again before writing does, which is not enough.
+    google.mode = 'read-only';
+    expect(await automation('check')).toMatchObject({
+      state: 'problem',
+      problems: ['The backup database cannot be reached'],
+    });
     google.mode = 'working';
-    expect((await automation('status')).state).toBe('off');
-    expect(await automation('check')).toMatchObject({ state: 'ok', problems: [] });
-    const due = await runInDurableObject(keeper(), (_, state) => state.storage.getAlarm());
-    expect(due).toBeLessThanOrEqual(clock);
-    await later(1000);
-    expect(await automation('status')).toMatchObject({ state: 'ok', matches: 1, waiting: 0 });
+    expect(await automation('check')).toMatchObject({ state: 'ok', problems: [], matches: 1, waiting: 0 });
+    expect(google.copies).toHaveLength(2);
   });
 
   it('finds a change nobody reported', async () => {
