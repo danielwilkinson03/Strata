@@ -231,7 +231,12 @@ try {
   await button(/^Continue practice/).tap();
   await page.locator('.views').waitFor();
   await page.waitForTimeout(1500);
-  if (await page.locator('.moment').isVisible()) await button('Continue').tap();
+  // A new era and a new age can open together, and the last one lies on top.
+  const moment = page.locator('.moment').last();
+  for (let i = 0; i < 5 && (await moment.isVisible()); i++) {
+    await moment.locator('button').last().tap();
+    await page.waitForTimeout(300);
+  }
   await shot('82-sea-news');
   for (const close of ['Close', 'Close news', 'Deselect'])
     while (await button(close).isVisible()) await button(close).tap();
@@ -249,6 +254,9 @@ try {
   const wet = sunk.tiles
     .flatMap((t, i) => (t.fl && t.o === 0 && !Object.values(sunk.units).some((u) => u.at === i) ? [i] : []))
     .sort((a, b) => distance(sunk.grid, a, seat) - distance(sunk.grid, b, seat))[0]!;
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  await page.evaluate((i: number) => (globalThis as any).strataTest.look(i), wet);
+  await page.waitForTimeout(1500);
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   const at = await page.evaluate((i: number) => (globalThis as any).strataTest.screenOf(i), wet);
   await page.touchscreen.tap(at.x, at.y);
