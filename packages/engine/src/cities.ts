@@ -2,6 +2,7 @@
  * How a city is doing: its citizens, happiness, trade and wonders. These rules only read the match, so the
  * server, the bots and the app all get the same answers.
  */
+import { companyGains } from './companies.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { DisasterKind } from './content/disasters.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
@@ -81,6 +82,8 @@ export interface Empire {
   shared: number;
   /** The road or railway each city's own trade route can follow all the way, as far as the country knows. */
   roads: Map<string, RoadGrade>;
+  /** What the companies run from each city earn. */
+  companies: Map<string, Yields>;
 }
 
 export function empireOf(state: GameState, seat: number): Empire {
@@ -100,6 +103,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     incoming: new Map(),
     shared: 0,
     roads: new Map(),
+    companies: player ? companyGains(state, seat) : new Map(),
   };
   let net: ReturnType<typeof networkOf> | undefined;
   for (const c of Object.values(state.cities)) {

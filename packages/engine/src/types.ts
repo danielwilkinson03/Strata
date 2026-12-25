@@ -1,11 +1,13 @@
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
 import type { Coalition } from './coalitions.ts';
+import type { Company, CompanyPlan, CompanyReport } from './companies.ts';
 import type { AimId } from './content/aims.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
+import type { GoodId } from './content/companies.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
@@ -340,8 +342,18 @@ export type GameEvent = { turn: number } & (
   /** There was no room for them or the city was lost, so the gold came back. */
   | { type: 'hire-failed'; unit: UnitTypeId; city: string; gold: number }
   /** There was too little gold left when the turn ended, so nothing was paid. */
-  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
+  | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders' | 'company'; unit?: UnitTypeId; gold: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
+  /** Everyone who has met a country hears of its companies. Only its own people are told the city. */
+  | { type: 'company'; good: GoodId; seat: number; city?: string; at?: number }
+  /** The city or the sources for it were lost first, so the gold came back. */
+  | { type: 'company-failed'; good: GoodId; gold: number }
+  | { type: 'company-grew'; good: GoodId; size: number; at: number }
+  /** Too few sources are left for it to do business. */
+  | { type: 'company-idle'; good: GoodId; at: number }
+  /** Its city was lost, so it is now run from another. */
+  | { type: 'company-fled'; good: GoodId; city: string; shrank: boolean; at: number }
+  | { type: 'monopoly'; good: GoodId; seat: number; on: boolean }
   | { type: 'sacked'; city: string; gold: number; at: number }
   | { type: 'pillaged'; what: ImprovementId | DistrictId; at: number; sea?: true }
   | { type: 'town-met'; town: TownId; at: number }
@@ -485,6 +497,8 @@ export interface Plan {
   stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Companies to found, move or close, by the luxury each trades in. */
+  companies: Partial<Record<GoodId, CompanyPlan>>;
 }
 
 export interface Player {
@@ -595,6 +609,7 @@ export interface GameState {
   laws: Laws;
   /** Calls to join forces and the coalitions that came of them. */
   coalitions: Coalition[];
+  companies: Company[];
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
   ending: Ending | null;
@@ -651,6 +666,12 @@ export type Action =
   | { type: 'hire'; city: string; unit: UnitTypeId; on: boolean }
   /** Keep a hired soldier for longer. */
   | { type: 'keep-hired'; unit: string; on: boolean }
+  /** Found, move or close the company for a luxury, or null to take that back. */
+  | {
+      type: 'company';
+      good: GoodId;
+      want: { do: 'found' | 'move'; city: string } | { do: 'close' } | null;
+    }
   /** Put a mark on the map for oneself or allies, or take it away. */
   | { type: 'pin'; at: number; pin: Omit<Pin, 'at'> | null }
   | { type: 'confirm' };
@@ -810,6 +831,8 @@ export interface ViewPlayer {
   statements?: { on: number; say: Say; since: number; until: number }[];
   /** Whom they refuse to trade with. */
   embargoes?: number[];
+  /** Its companies, for yourself and those you have met. All of this is news that spreads as a turn ends. */
+  companies?: { good: GoodId; size: number; sole: boolean }[];
   /** Promises between you: `mine` are those you made. */
   vows?: { mine: boolean; what: VowKey; until: number }[];
   /** Good reasons you have to go to war with them, and what a war begun now would be remembered as. */
@@ -948,6 +971,15 @@ export interface View {
     sources: Partial<Record<ResourceId, number>>;
     /** The part of them that could be sent abroad: from the country's own land, and not promised yet. */
     goods: Partial<Record<ResourceId, number>>;
+    companies: {
+      own: CompanyReport[];
+      /** Luxuries in use at home that have no company yet, with all there is of them in the world. */
+      open: { good: GoodId; sources: number; world: number }[];
+      /** How many there will be as the turn ends, the most there can be, and the price of the next one. */
+      used: number;
+      room: number;
+      cost: number;
+    };
     spies: ViewSpy[];
     spiesAllowed: number;
     /** Renown made each turn, before ties with each country. */

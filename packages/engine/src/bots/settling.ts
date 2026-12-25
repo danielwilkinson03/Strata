@@ -33,11 +33,13 @@ export function siteValues(
     view.you.events.flatMap((e) => (e.type === 'found-failed' ? disc(grid, e.at, 1) : [])),
   );
   const owned = new Set(tiles.flatMap((t) => (t?.o === view.seat && t.r ? [t.r] : [])));
+  /** More of these makes a company richer, and may bring a monopoly. */
+  const trading = new Set<string>(view.you.companies.own.map((c) => c.good));
   const worth = tiles.map((t) => {
     if (!t || (t.o !== undefined && t.o !== view.seat)) return 0;
     const y = tileYields(t, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land);
     const r = t.r && resourceDef(t.r);
-    const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : owned.has(t.r!) ? 1.5 : 4;
+    const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : trading.has(t.r!) ? 3.5 : owned.has(t.r!) ? 1.5 : 4;
     return y.food * 1.2 + y.production * 1.6 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;
   });
   tiles.forEach((t, i) => {

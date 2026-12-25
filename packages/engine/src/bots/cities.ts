@@ -1,6 +1,7 @@
 /** How bots run their cities: what is worth building, who works where, trade, and when to spend gold. */
 import { type Jobs, routeYields, tradePartners } from '../cities.ts';
 import { BUILDINGS } from '../content/buildings.ts';
+import { MARKET_GOLD } from '../content/companies.ts';
 import type { DisasterKind } from '../content/disasters.ts';
 import { addGains, type DistrictId, districtDef, type Gains, noGains } from '../content/districts.ts';
 import { SPECIALIST_IDS, type SpecialistId } from '../content/specialists.ts';
@@ -72,6 +73,8 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   // Land that nobody works yet costs little to give up.
   const land = disc(view.grid, city.at, CITY_RADIUS).filter((i) => view.tiles[i]?.c === city.id).length;
   const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
+  if (id === 'market')
+    for (const c of view.you.companies.own) if (c.city === city.id) gains.gold += c.size * MARKET_GOLD;
   return gainsWorth(m, city, gains, defence) - lost - upkeep * 1.1;
 }
 

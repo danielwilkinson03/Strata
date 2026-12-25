@@ -9,6 +9,7 @@ import type { Rng } from '../rng.ts';
 import type { Action, View } from '../types.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
+import { runCompanies } from './companies.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
 import { courtTowns, runDiplomacy } from './diplomacy.ts';
@@ -46,6 +47,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
   if (mode === 'play') {
     hireSoldiers(m);
+    runCompanies(m);
     manageCities(m, started);
     runCountry(m, started);
     sendPilgrims(m);

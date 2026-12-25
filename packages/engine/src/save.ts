@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -212,6 +212,12 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     cities: Object.fromEntries(
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, plots: {} }]),
     ),
+  }),
+  // Companies. Nobody has founded any yet.
+  20: (old) => ({
+    ...old,
+    companies: [],
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, companies: {} } })),
   }),
 };
 

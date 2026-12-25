@@ -13,6 +13,7 @@ import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
+import { payCompanies, rehouseCompanies, resolveCompanies } from './companies.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
@@ -60,6 +61,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const peace = resolveDeals(state, rng);
   resolveBargains(state, rng);
   payHired(state);
+  payCompanies(state);
   planRaiders(state, rng);
   resolveRanged(state, rng);
   resolveNukes(state, rng);
@@ -84,6 +86,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveSpies(state, rng);
   // Before anything new is learned, so that pilgrims cost what their country was told.
   spreadBeliefs(state);
+  resolveCompanies(state);
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveHired(state, rng);
   easeDroughts(state);
@@ -100,6 +103,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTowns(state, rng);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
+  rehouseCompanies(state);
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);
   resolveDiplomacy(state);

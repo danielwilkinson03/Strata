@@ -1,4 +1,5 @@
 /** Treaties and trade: which offers a bot takes up, and what it offers others. */
+import { BUYER_GOLD } from '../content/companies.ts';
 import { PACTS, type PactDef, type PactId } from '../content/pacts.ts';
 import { type ResourceId, resourceDef } from '../content/terrain.ts';
 import { parseVow, type VowKey } from '../content/vows.ts';
@@ -61,6 +62,8 @@ export function dislikes(m: Mind, p: ViewPlayer): boolean {
   return harm <= -12 || (p.trust ?? START_TRUST) < 25;
 }
 
+const trades = (m: Mind, r: ResourceId): boolean => m.view.you.companies.own.some((c) => c.good === r);
+
 /** What terms are worth in gold, to receive or to give up. */
 function termsValue(m: Mind, p: ViewPlayer, t: Terms, giving: boolean): number {
   const turns = dealTurns(m.view.speed);
@@ -75,7 +78,9 @@ function termsValue(m: Mind, p: ViewPlayer, t: Terms, giving: boolean): number {
   }
   for (const r of t.resources) {
     const have = (sources[r] ?? 0) - (giving ? 1 : 0);
-    sum += sourceValue(m, r, have) * turns * (giving ? 1.1 : 0.9);
+    // A company earns more from every country that takes its goods.
+    const sale = giving && trades(m, r) ? BUYER_GOLD * 0.7 : 0;
+    sum += Math.max(0, sourceValue(m, r, have) - sale) * turns * (giving ? 1.1 : 0.9);
   }
   // Something real and unique is not sold for small change.
   return sum + t.treasures.length * (giving ? 700 : 250) * m.pace;
@@ -196,9 +201,9 @@ function idea(m: Mind, p: ViewPlayer): Deal | null {
     .map((r) => ({ r, v: sourceValue(m, r, 0) }))
     .sort((a, b) => b.v - a.v)[0];
   if (!wanted || wanted.v < 1) return null;
-  const spare = (Object.keys(goods) as ResourceId[]).filter(
-    (r) => resourceDef(r).kind === 'luxury' && goods[r]! > 1 && !theirs.has(r),
-  )[0];
+  const spare = (Object.keys(goods) as ResourceId[])
+    .filter((r) => resourceDef(r).kind === 'luxury' && goods[r]! > 1 && !theirs.has(r))
+    .sort((a, b) => Number(trades(m, b)) - Number(trades(m, a)))[0];
   const take = { ...noTerms(), resources: [wanted.r] };
   if (spare) return { give: { ...noTerms(), resources: [spare] }, take, pacts: [] };
   const price = Math.ceil(wanted.v * 0.7);
