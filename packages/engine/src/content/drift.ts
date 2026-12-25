@@ -4,15 +4,15 @@
  */
 
 /** Cities draw each other from this many tiles away. */
-export const DRIFT_REACH = 8;
+export const DRIFT_REACH = 10;
 /** What a wonder adds to how strongly a city draws others, counted in citizens. */
 export const WONDER_DRAW = 3;
 /** How much more a capital draws, in percent. */
 export const CAPITAL_DRAW = 50;
 /** The city's own people count for this much of their size. They are the ones who can be won over. */
 export const OWN_SHARE = 0.5;
-/** Happiness a city loses for each half that a foreign culture is stronger than its own, and the most it can lose. */
-export const LURE = { each: 0.5, most: 3 } as const;
+/** Happiness a city loses for each quarter that a foreign culture is stronger than its own, and the most it can lose. */
+export const LURE = { each: 0.25, most: 6 } as const;
 /** How much stronger the ties to its own country are while soldiers of that country stand in the city, in percent. */
 export const GUARD_TIES = 25;
 /**

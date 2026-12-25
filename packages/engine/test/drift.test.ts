@@ -6,6 +6,7 @@ import {
   driftNeeded,
   type GameState,
   LEAST_DRIFT,
+  LURE,
   lureOf,
   SPEEDS,
   type SpeedId,
@@ -90,9 +91,9 @@ describe('cities that change sides', () => {
   it('makes a city a little unhappier while a foreign culture is stronger there', () => {
     const s = border();
     const drawn = cityReport(s, s.cities.a!).happiness;
-    expect(drawn.parts.abroad).toBe(-3);
+    expect(drawn.parts.abroad).toBe(-LURE.most);
     s.players[0]!.society.total = 5000;
-    expect(cityReport(s, s.cities.a!).happiness.total).toBe(drawn.total + 3);
+    expect(cityReport(s, s.cities.a!).happiness.total).toBe(drawn.total + LURE.most);
     expect(lureOf({ hold: 100, pull: 101, to: 1 })).toBe(1);
     expect(lureOf({ hold: 100, pull: 100, to: 1 })).toBe(0);
   });

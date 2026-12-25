@@ -246,7 +246,7 @@ Daniel can change any of these.
 | Where does a small town's food go? | Half of what a farming town can spare goes to the nearest full city. A mining town sends all its production. Other towns sell their production for gold. |
 | How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
 | When does a city change sides? | When it is unhappy and a foreign culture is stronger there than its own, for 15 turns at standard speed, or half that in unrest. No luck is involved. |
-| What makes a foreign culture stronger? | All the culture that country ever made, and large, close cities, wonders and a capital within 8 tiles. The country's own cities hold it in the same way, and soldiers in the city add 25%. |
+| What makes a foreign culture stronger? | All the culture that country ever made, and large, close cities, wonders and a capital within 10 tiles. The country's own cities hold it in the same way, and soldiers in the city add 25%. |
 | Which cities never leave? | Capitals, a country's last full city, and the city that guides a ship to Mars. Nobody joins an enemy, and a country loses one city a turn at most. Allies do draw each other's cities, because nearly all neighbours are allies by then. |
 | Who is told? | The owner, at the start and near the end, with the number of turns. The country it looks to hears that it wants to come, but not how long that takes. |
 | What does a national park need? | Photography, gold, and at least three tiles of mountain, forest, rainforest, marsh, oasis or natural wonder that nobody has built on. A city can have one, and it is for good. |
