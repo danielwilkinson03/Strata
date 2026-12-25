@@ -545,7 +545,7 @@ try {
   await page.goto(`${still}&film`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   // Without a graphics chip each picture of the film can take a second, and one tap waits for a dozen of them.
-  page.setDefaultTimeout(60_000);
+  page.setDefaultTimeout(150_000);
   const film = (step) => page.locator(`.film[data-step=${step}]`).waitFor();
   await film('film');
   await page.waitForTimeout(3000);
