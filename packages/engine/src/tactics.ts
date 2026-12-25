@@ -9,7 +9,7 @@ import { type Role, UNITS, type UnitTypeId } from './content/units.ts';
 import { allied } from './diplomacy.ts';
 import { distance, type Grid, neighbours } from './hex.ts';
 import { atWar, type Line } from './rules.ts';
-import { isAboard, movesOf } from './strength.ts';
+import { isAboard, isWalled, movesOf } from './strength.ts';
 import type { GameState, Tile, Unit, View, ViewTile, ViewUnit } from './types.ts';
 import { RAIDERS } from './world/owners.ts';
 import { inTruce, mayFight } from './world/truces.ts';
@@ -40,13 +40,14 @@ export function flankers(
   grid: Grid,
   u: Standing,
   at: number,
+  foe: number,
   tiles: readonly AnyTile[],
   friends: readonly Standing[],
 ): number {
   const target = tiles[at];
   if (UNITS[u.type].domain !== 'land' || distance(grid, u.at, at) !== 1) return 0;
   // A fort has walls on every side.
-  if (!target || terrainDef(target.t).water || target.i === 'fort') return 0;
+  if (!target || terrainDef(target.t).water || isWalled(target, foe)) return 0;
   const sides = new Set(
     friends
       .filter((f) => distance(grid, f.at, at) === 1 && distance(grid, f.at, u.at) > 1)
@@ -64,7 +65,7 @@ export function flankersIn(state: GameState, u: Unit, at: number, foe: number): 
       !inTruce(state, f, foe) &&
       (f.owner === u.owner || (allied(state, f.owner, u.owner) && atWar(state, f.owner, foe))),
   );
-  return flankers(state.grid, u, at, state.tiles, friends);
+  return flankers(state.grid, u, at, foe, state.tiles, friends);
 }
 
 /** For previews: friends in sight, unless they have been told to leave. */
@@ -78,7 +79,7 @@ export function flankersSeen(view: View, u: ViewUnit, at: number, foe: number): 
     const { order } = f;
     return !((order?.do === 'move' || order?.do === 'road') && order.to !== at) && order?.do !== 'disband';
   });
-  return flankers(view.grid, u, at, view.tiles, friends);
+  return flankers(view.grid, u, at, foe, view.tiles, friends);
 }
 
 /** Whether enemy soldiers beside this unit keep it from going on this turn. */

@@ -19,8 +19,11 @@ import { finishPeace, resolveDeals } from './deals.ts';
 import { resolveDilemmas } from './dilemmas.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
+import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
+import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
+import { disbandLost } from './generals.ts';
 import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
@@ -90,6 +93,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveHired(state, rng);
   easeDroughts(state);
+  repairDistricts(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
@@ -98,6 +102,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolveTrenches(state, moved);
   resolvePromotions(state);
+  disbandLost(state);
 
   resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
@@ -114,6 +119,11 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveRenown(
     state,
     harvest.map((h) => h.culture),
+  );
+  resolveFairs(
+    state,
+    harvest.map((h) => h.given),
+    rng,
   );
   resolveFeats(state, rng);
   resolveAges(state);

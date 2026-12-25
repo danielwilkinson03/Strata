@@ -403,6 +403,20 @@ input {
   font-size: 14px;
   font-style: normal;
 }
+/* An army stays small on the card, so that the map around its general stays in view. */
+.army {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.army button {
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+.army small {
+  color: var(--soft);
+}
 .perks {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -919,6 +933,29 @@ nav.pair button {
 }
 .aim span {
   font-size: 0.875rem;
+  color: var(--soft);
+}
+.shares {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  gap: 8px;
+}
+.shares button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 4px;
+}
+.shares button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.shares + .note,
+.shares + .note + .note {
+  margin-top: 8px;
+}
+.shares small {
   color: var(--soft);
 }
 .research small {
@@ -1775,4 +1812,145 @@ summary {
   display: block;
   font-size: 0.875rem;
   color: var(--soft);
+}
+
+/*
+ * Portraits of rulers. The second picture has its eyes closed and lies over the first. `:where` keeps these rules
+ * weaker than the ones that stop all movement.
+ */
+.portrait {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 76px;
+  aspect-ratio: 300 / 372;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--raised);
+}
+.row .portrait {
+  display: block;
+}
+.portrait img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.portrait:where([data-live]) img {
+  transform-origin: 50% 100%;
+  animation: breathe 5.5s ease-in-out infinite;
+}
+.portrait img + img {
+  opacity: 0;
+}
+.portrait:where([data-live]) img + img {
+  animation:
+    breathe 5.5s ease-in-out infinite,
+    blink 4.7s step-end infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.012);
+  }
+}
+@keyframes blink {
+  62% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0;
+  }
+}
+blockquote {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  line-height: 1.4;
+}
+.ruled,
+.host {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+.ruled > div,
+.host > div {
+  flex: 1;
+  min-width: 0;
+}
+.rival .ruled .note {
+  margin-top: 0;
+}
+.host .portrait {
+  width: 132px;
+}
+.host blockquote {
+  font-size: 1.125rem;
+}
+.host + .note {
+  margin-top: 12px;
+}
+.row.ruler {
+  position: relative;
+  min-height: 116px;
+  padding-left: 100px;
+}
+.ruler > .portrait {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+}
+.page > .portrait {
+  width: min(100%, 220px);
+  margin: 0 auto 14px;
+}
+
+/* A ruler who steps forward: at a first meeting, a war or a peace. */
+.audience {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--top) + 20px) 24px calc(var(--bottom) + 16px);
+  overflow-y: auto;
+  text-align: center;
+  outline: none;
+  background: radial-gradient(circle at 50% 34%, #35506a, var(--ink) 75%);
+  animation: rise 0.3s ease-out;
+}
+.audience[data-mood="angry"] {
+  background: radial-gradient(circle at 50% 34%, #5c2f2c, var(--ink) 75%);
+}
+.audience > :first-child {
+  margin-top: auto;
+}
+.audience .portrait {
+  width: min(78vw, 300px, 40dvh);
+  margin: 8px 0;
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+}
+.audience h2 {
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  line-height: 1.15;
+  color: var(--gold);
+}
+.audience blockquote {
+  max-width: 26rem;
+  font-size: 1.1875rem;
+}
+.answers {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  margin: auto 0 0;
+  padding-top: 16px;
 }

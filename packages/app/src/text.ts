@@ -12,13 +12,18 @@ import {
   type CivId,
   DILEMMAS,
   DISASTERS,
+  DISTRICTS,
   type DilemmaId,
   type DisasterKind,
+  type DistrictId,
   digsTrenches,
   ERAS,
+  FAIRS,
   type Feat,
   type Gain,
   type GameEvent,
+  GENERALS,
+  type GeneralId,
   GLORIES,
   type Glory,
   type GloryId,
@@ -84,10 +89,15 @@ import {
 import type { ClientError } from './client/client.ts';
 
 export const itemName = (item: Item): string => {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
+  if (district) return DISTRICTS[district].name;
   if (project) return PROJECTS[project].name;
   return unit ? UNITS[unit].name : wonder ? WONDERS[wonder].name : BUILDINGS[building!].name;
 };
+const isDistrict = (id: string): id is DistrictId => Object.hasOwn(DISTRICTS, id);
+/** "a farm" or "the campus": a country has many farms, but a city only one of each district. */
+const theWork = (id: ImprovementId | RoadId | DistrictId): string =>
+  isDistrict(id) ? `the ${DISTRICTS[id].name.toLowerCase()}` : `a ${workName(id).toLowerCase()}`;
 /** What a Worker is building or an enemy has wrecked. */
 export const workName = (id: ImprovementId | RoadId): string =>
   id === 'road' || id === 'railway' ? ROADS[id].name : IMPROVEMENTS[id].name;
@@ -102,6 +112,11 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const generalTitle = (who?: GeneralId): string => (who ? GENERALS[who].name : 'the general');
+/** A unit's name on its card and in lists. Generals are real people with names of their own. */
+export const unitName = (u: Pick<ViewUnit, 'type' | 'who'>): string =>
+  u.who ? GENERALS[u.who].name : UNITS[u.type].name;
 
 /** What a town asks for, and how to do it. Names a country’s own version of things. */
 export function wishText(wish: Wish, speed: SpeedId, civ?: CivId): string {
@@ -221,7 +236,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
     case 'move':
-      return 'Moving when the turn ends';
+      return order.march ? 'Marching with the army' : 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
     case 'nuke':
@@ -484,7 +499,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     case 'level':
-      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+      return {
+        text: `${e.who ? generalTitle(e.who) : `Your ${UNITS[e.unit].name}`} has earned a promotion.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'routed':
+      return {
+        text: `Enemies caught ${generalTitle(e.who)} without guards. The general got away to ${e.city}, badly wounded, and the army has no leader.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'drove-off':
+      return {
+        text: `You caught ${generalTitle(e.who)} of ${who(e.seat)} without guards. The general fled, badly wounded.`,
+        tone: 'good',
+        at: e.at,
+      };
     case 'upgraded':
       return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
     case 'upgrade-failed':
@@ -495,13 +526,13 @@ function newsOf(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${workName(e.what).toLowerCase()}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
+        text: `You wrecked ${theWork(e.what)}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
     case 'lost-land':
       return {
-        text: `${who(e.seat)} wrecked your ${workName(e.what).toLowerCase()}.`,
+        text: `${who(e.seat)} wrecked your ${(isDistrict(e.what) ? DISTRICTS[e.what].name : workName(e.what)).toLowerCase()}.`,
         tone: 'bad',
         at: e.at,
       };
@@ -647,7 +678,7 @@ function newsOf(e: GameEvent, view: View): News | null {
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
       return {
-        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked ${theWork(e.what)}.`,
         tone: 'bad',
         at: e.at,
       };
@@ -970,6 +1001,25 @@ function newsOf(e: GameEvent, view: View): News | null {
         text: `The ${era} begins as ${article(name.toLowerCase())} for your country.${e.kind === 'steady' ? '' : ' Choose its focus under Country, Age.'}`,
         tone: e.kind === 'dark' ? 'bad' : e.kind === 'steady' ? 'plain' : 'good',
       };
+    }
+    case 'fair-open': {
+      const { name } = FAIRS[e.fair];
+      return {
+        text: `Preparations for the ${name} have begun. Every country can give work until turn ${e.until} ends. Open More, then Fairs and Games.`,
+        tone: 'plain',
+      };
+    }
+    case 'fair-over': {
+      const { name } = FAIRS[e.fair];
+      const winner =
+        e.winner === undefined
+          ? 'Nobody gave enough to win'
+          : `${e.winner === null ? 'A country you have not met' : who(e.winner)} won`;
+      const text =
+        e.medal === 'gold'
+          ? 'You won gold, ahead of everyone else'
+          : `${winner} gold${e.medal ? `, and you won ${e.medal}` : ''}`;
+      return { text: `The ${name} came to an end. ${text}.`, tone: e.medal ? 'good' : 'plain' };
     }
     case 'agenda':
       return {

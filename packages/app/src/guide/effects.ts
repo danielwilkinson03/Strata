@@ -6,14 +6,20 @@ import {
   type BuildingId,
   type CivId,
   DISASTERS,
+  type DistrictId,
+  districtDef,
   type Effects,
   type Gain,
+  type Gains,
   giftOf,
   type Item,
   type LandKind,
+  NEARBY_KINDS,
   PERKS,
   PERSON_KINDS,
   type PersonKind,
+  type PlacePart,
+  type PlaceRule,
   PROJECT_IDS,
   type ProjectId,
   type Prowess,
@@ -59,6 +65,36 @@ export function buildingEffects(id: BuildingId): string {
     ...SPECIALIST_IDS.flatMap((k) =>
       b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
     ),
+  ].join(', ');
+}
+
+const GAIN_NAMES: Partial<Record<keyof Gains, string>> = { xp: 'experience for new units' };
+/** "+3 science, +1 happiness" */
+export const gainsText = (g: Partial<Gains>): string =>
+  (Object.entries(g) as [keyof Gains, number][]).flatMap(([k, n]) => plus(n, GAIN_NAMES[k] ?? k)).join(', ');
+
+/** One thing that makes a place good for a district. */
+export function placeText({ by, each, most }: PlaceRule, id: DistrictId): string {
+  const kind = NEARBY_KINDS[by];
+  const gain = `+${each} ${districtDef(id).main}`;
+  if ('where' in kind) return `${gain} ${kind.where}`;
+  if (by === 'wonders')
+    return `${gain} for each ${kind.one} of the city, up to ${most}, if it is beside the centre`;
+  return `${gain} for each ${kind.one} next to it${most ? `, up to ${most}` : ''}`;
+}
+/** "2 mountains +2" */
+export function partText({ by, n, gain }: PlacePart): string {
+  const kind = NEARBY_KINDS[by];
+  return `${'where' in kind ? capital(kind.where) : plural(n, kind.one, kind.many)} +${gain}`;
+}
+
+/** What a district gives wherever it stands. */
+export function districtEffects(id: DistrictId): string {
+  const { gains, upkeep, extra } = districtDef(id);
+  return [
+    gainsText(gains),
+    ...(upkeep ? [`costs ${upkeep} gold a turn`] : []),
+    ...(extra ? [lowerFirst(extra)] : []),
   ].join(', ');
 }
 
@@ -205,11 +241,12 @@ export const projectText = (id: ProjectId): string =>
 
 /** One line on what an item does, for the list of things to make. */
 export function itemBlurb(item: Item): string {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
   const plain = unit ? UNITS[unit].replaces : building && BUILDINGS[building].replaces;
   // Only a player of that country is ever offered one.
   const mine = plain ? `Only yours. ` : '';
   if (project) return projectText(project);
+  if (district) return districtEffects(district);
   if (wonder) return wonderEffects(wonder);
   if (building) {
     const { upkeep } = BUILDINGS[building];

@@ -3,6 +3,7 @@ import { tell } from '../combat.ts';
 import { levelOf, PERK_IDS, PERKS, type PerkId } from '../content/perks.ts';
 import { roadOf } from '../content/roads.ts';
 import { UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
+import { isWreckable, wreckDistrict } from '../districts.ts';
 import { atWar, isMilitary, MAX_HP, scaled } from '../rules.ts';
 import { type Supply, supplyOf } from '../supply.ts';
 import type { GameState, Player, Unit, View, ViewUnit } from '../types.ts';
@@ -142,7 +143,7 @@ export const canPillage = (state: GameState, u: Unit): boolean => {
     UNITS[u.type].domain === 'land' &&
     (tile.o === undefined
       ? tile.i === 'fort'
-      : (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
+      : (isWreckable(tile) || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
         atWar(state, u.owner, tile.o))
   );
 };
@@ -154,13 +155,15 @@ export function resolvePillage(state: GameState): void {
     if (!canPillage(state, u)) continue;
     const tile = state.tiles[u.at]!;
     // Whatever stands there goes first, and the road the next time. There is nothing to loot on a road.
-    const what = tile.i ?? roadOf(tile.rd!);
+    const district = tile.q && !tile.qw ? tile.q : undefined;
+    const what = district ?? tile.i ?? roadOf(tile.rd!);
     const seat = tile.o;
     // There is nothing to gain from forts on nobody's land, or people would build them to loot them.
-    const loot = !!tile.i && seat !== undefined;
-    const gold = loot ? scaled(25, state.speed) : 0;
+    const loot = isWreckable(tile) && seat !== undefined;
+    const gold = loot ? scaled(district ? 40 : 25, state.speed) : 0;
     if (loot) u.hp = Math.min(MAX_HP, u.hp + 20);
-    if (tile.i) delete tile.i;
+    if (district) wreckDistrict(state, tile);
+    else if (tile.i) delete tile.i;
     else delete tile.rd;
     delete tile.w;
     const p = state.players[u.owner];

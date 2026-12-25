@@ -14,6 +14,7 @@ import {
   DISASTER_KINDS,
   DISASTERS,
   ERAS,
+  FAIRS,
   firstStep,
   foundersOf,
   type GameEvent,
@@ -64,6 +65,7 @@ import { layoutTree } from '../src/guide/tree.ts';
 import {
   ageNeeds,
   aimNeeds,
+  fairNeeds,
   heirNeeds,
   lawsOpen,
   momentNeeds,
@@ -109,6 +111,7 @@ describe('the encyclopedia', () => {
       promise: VOWS,
       law: LAWS,
       call: CALLS,
+      fair: FAIRS,
       mission: MISSIONS,
       victory: VICTORIES,
       project: PROJECTS,
@@ -379,6 +382,37 @@ describe('events from history', () => {
   });
 });
 
+describe('fairs and games', () => {
+  it('asks once as an event begins, and again on its last turn if nothing was given', () => {
+    const s = newMatch();
+    const settler = Object.values(s.units).find((u) => u.owner === 0 && u.type === 'settler')!;
+    applyAction(s, 0, 1, { type: 'order', unit: settler.id, order: { do: 'found' } });
+    applyAction(s, 0, 1, { type: 'confirm' });
+    for (let step = nextStep(s); step && s.turn === 1; step = nextStep(s)) runStep(s, step, seededRng(1));
+    s.fairs.open = {
+      fair: 'olympia',
+      since: 2,
+      until: 4,
+      base: [10, 10, 10, 10, 10],
+      work: [0, 0, 0, 0, 0],
+    };
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    applyAction(s, 0, 2, { type: 'give', share: 10 });
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    applyAction(s, 0, 2, { type: 'give', share: 0 });
+    s.turn = 3;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    s.turn = 4;
+    // One turn cannot win a medal from nothing, but it can finish one.
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+    const { bronze } = viewFor(s, 0).fairs.now!.marks;
+    s.fairs.open.work[0] = bronze - 0.5;
+    expect(fairNeeds(viewFor(s, 0))).toBe(true);
+    s.fairs.open.work[0] = bronze;
+    expect(fairNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
 describe('small things', () => {
   it('ignores settings it does not understand', () => {
     expect(cleanSettings(null)).toEqual(DEFAULTS);
@@ -525,6 +559,11 @@ describe('small things', () => {
       { type: 'age', seat: 0, kind: 'renewal', era: 3 },
       { type: 'aim-offer' },
       { type: 'aim-missed', aim: 'shores' },
+      { type: 'fair-open', fair: 'olympia', until: 57 },
+      { type: 'fair-over', fair: 'olympia', medal: null },
+      { type: 'fair-over', fair: 'olympia', medal: 'gold', winner: 0 },
+      { type: 'fair-over', fair: 'expo', medal: 'bronze', winner: 1 },
+      { type: 'fair-over', fair: 'expo', medal: null, winner: null },
       { type: 'agenda', laws: ['free-trade', 'no-nukes'] as LawId[], on: 90 },
       { type: 'law', law: 'relief', repeal: false, passed: true },
       { type: 'law', law: 'relief', repeal: true, passed: false },

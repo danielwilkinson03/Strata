@@ -1,5 +1,7 @@
 import {
   type Action,
+  FAIR_SHARES,
+  followsGeneral,
   heirNeeded,
   type LawId,
   parseVow,
@@ -11,6 +13,7 @@ import {
   type WonderId,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
+import type { Audience } from '../../portraits/mood.ts';
 import { plural } from '../../text.ts';
 
 export type Send = (action: Action) => Promise<boolean>;
@@ -34,7 +37,8 @@ export type Panel =
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country'; tab?: CountryTab }
   | { at: 'rivals'; tab?: RivalsTab }
-  | { at: 'talk'; seat: number }
+  /** `extra` is for one opened on top of news that has not been read yet, which closing it must leave. */
+  | { at: 'talk'; seat: number; extra?: boolean }
   | { at: 'standing'; seat: number }
   /** `to` is a seat. Left out, it opens on whatever is new. */
   | { at: 'chat'; to?: number }
@@ -44,6 +48,8 @@ export type Panel =
   /** The moment from history that waits for an answer, and the list of all the player had. */
   | { at: 'moment' }
   | { at: 'moments' }
+  /** World's Fairs and Olympic Games. */
+  | { at: 'fair' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */
@@ -57,6 +63,8 @@ export type Panel =
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
+  /** Rulers with something to say, one after another. */
+  | { at: 'audience'; all: Audience[] }
   | { at: 'age' }
   | { at: 'book' }
   | { at: 'entry'; id: EntryId }
@@ -75,7 +83,7 @@ export interface Place {
 }
 
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
+  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto && !followsGeneral(view, u));
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;
@@ -105,6 +113,22 @@ export const ageNeeds = (view: View): boolean => {
 export const momentNeeds = (view: View): boolean => {
   const { open } = view.you.fate;
   return !!open && !open.answer && !view.ending && view.players[view.seat]!.alive;
+};
+/**
+ * Whether this player gives nothing to an event that has just begun, or that ends this turn with a medal still
+ * in reach.
+ */
+export const fairNeeds = (view: View): boolean => {
+  const { now } = view.fairs;
+  if (!now) return false;
+  const most = now.work + (now.production * Math.max(...FAIR_SHARES) * (100 + now.help)) / 10_000;
+  const { bronze } = now.marks;
+  return (
+    !now.share &&
+    view.players[view.seat]!.alive &&
+    view.cities.some((c) => c.own) &&
+    (view.turn === now.since || (view.turn === now.until && now.work < bronze && most >= bronze))
+  );
 };
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;

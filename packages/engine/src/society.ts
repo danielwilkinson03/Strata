@@ -8,6 +8,7 @@ import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
+import { FAIR_PRIZES, FAIRS } from './content/fairs.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
@@ -18,6 +19,7 @@ import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
 import { type Boon, boonEffects, boonsOn } from './dilemmas.ts';
+import type { FairWin } from './fairs.ts';
 import { nextSuccession, type Reign, reignEffects } from './rulers.ts';
 import type { City, GameState, View } from './types.ts';
 
@@ -63,6 +65,8 @@ export interface Society {
   heir: RulerId | null;
   /** The age the country is in. */
   age: CountryAge;
+  /** Medals won at World's Fairs and Olympic Games, oldest first. */
+  medals: FairWin[];
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -94,6 +98,7 @@ export const newSociety = (): Society => ({
   boons: [],
   heir: null,
   age: newAge(),
+  medals: [],
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -130,7 +135,7 @@ export interface Run {
   civ: CivId;
   society: Pick<
     Society,
-    'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'age' | 'boons'
+    'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'medals' | 'reigns' | 'age' | 'boons'
   >;
 }
 
@@ -150,6 +155,7 @@ export function effectsOf(
     ...s.reigns.slice(-1).map(reignEffects),
     ...ageEffects(s.age),
     ...boonsOn(s.boons, turn).map(boonEffects),
+    ...s.medals.filter((x) => turn <= x.until).map((x) => FAIR_PRIZES[FAIRS[x.fair].kind][x.medal]),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);

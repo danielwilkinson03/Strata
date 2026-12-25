@@ -7,8 +7,10 @@ import {
   BUILDINGS,
   DILEMMA_IDS,
   DILEMMAS,
+  DISTRICTS,
   deserialize,
   disc,
+  FAIR_SHARES,
   FOCUSES,
   type GameState,
   GOVERNMENTS,
@@ -65,12 +67,23 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
         ],
   });
   const dilemma = pick(DILEMMA_IDS)!;
-  const item = pick([`unit:${key(UNITS)}`, `building:${key(BUILDINGS)}`, `wonder:${key(WONDERS)}`]);
+  const item = pick([
+    `unit:${key(UNITS)}`,
+    `building:${key(BUILDINGS)}`,
+    `district:${key(DISTRICTS)}`,
+    `wonder:${key(WONDERS)}`,
+  ]);
   return parseAction(
     pick([
       { type: 'research', tech: key(TECHS) },
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
+      {
+        type: 'plot',
+        city,
+        district: key(DISTRICTS),
+        at: maybe(pick(disc(s.grid, (city && s.cities[city]?.at) || 0, 4))),
+      },
       { type: 'goal', tech: maybe(key(TECHS)) },
       { type: 'focus', focus: key(FOCUSES), on },
       { type: 'aim', aim: maybe(key(AIMS)) },
@@ -79,6 +92,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
         dilemma: p.fate.open?.id ?? dilemma,
         answer: maybe(key(DILEMMAS[p.fate.open?.id ?? dilemma].answers)),
       },
+      { type: 'give', share: pick(FAIR_SHARES) },
       { type: 'queue', city, items: [item, `unit:${key(UNITS)}`] },
       { type: 'automate', unit: unit?.id, on },
       { type: 'trade', city, to: maybe(anyCity) },
@@ -141,17 +155,24 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
     if (p.seat !== seat) Object.assign(p, { gold: randomInt(rng, 5000), progress: {}, fate: newFate() });
   for (const c of Object.values(s.cities))
     if (!known.has(c.id))
-      Object.assign(c, { making: null, queue: [], stock: {}, followers: { 1: 55, 3: 20 } });
+      Object.assign(c, {
+        making: null,
+        queue: [],
+        plots: { campus: 5 },
+        stock: {},
+        followers: { 1: 55, 3: 20 },
+      });
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.
     if (!view.tiles[i]?.v && t.o !== seat && !t.r) t.i = 'farm';
     if (!view.tiles[i]?.v) t.rd = 1;
+    if (!view.tiles[i]?.v && t.o !== seat && !t.r) Object.assign(t, { q: 'campus', qw: 2 });
   });
   s.sites = s.sites?.filter((x) => view.tiles[x.at]?.v) ?? null;
 }
 
 describe('an altered app', () => {
-  it.each([45, 82])('learns nothing on turn %i by watching or by trying things', (turn) => {
+  it.each([48, 82])('learns nothing on turn %i by watching or by trying things', (turn) => {
     const s = newMatch(5, 1, 'blitz');
     playTo(s, turn, 1);
     expect(s.turn).toBe(turn);

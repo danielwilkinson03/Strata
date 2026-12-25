@@ -5,6 +5,7 @@
  */
 import { bury, tell } from '../combat.ts';
 import { UNITS } from '../content/units.ts';
+import { wreckDistrict } from '../districts.ts';
 import { disc, distance } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, cityMaxHp, isMilitary, unitsAt } from '../rules.ts';
@@ -90,6 +91,7 @@ function explode(state: GameState, by: Unit, to: number, blast: number, rng: Rng
     if (tile.o !== undefined && !city) loss(tile.o).land += 1;
     delete tile.w;
     delete tile.i;
+    if (tile.q) wreckDistrict(state, tile, 3);
     if (!city) delete tile.rd;
     delete tile.f;
     if (!city && !tile.n && tile.t !== 'ocean' && tile.t !== 'coast' && tile.t !== 'mountain')

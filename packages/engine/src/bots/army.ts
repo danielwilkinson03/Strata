@@ -1,9 +1,10 @@
 /** How the bot leads its soldiers: guarding cities, shooting first, and gathering before it attacks. */
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
+import { isWreckable } from '../districts.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Preview, previewFight } from '../preview.ts';
-import { movesOf, rangeOf } from '../strength.ts';
+import { isWalled, movesOf, rangeOf } from '../strength.ts';
 import type { ViewCity, ViewUnit } from '../types.ts';
 import { sworn } from './council.ts';
 import { bestShot, expectDamage, goodAttack, shoot } from './forces.ts';
@@ -122,7 +123,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
     }
     const home = homes.get(u.id);
     const under = tiles[u.at]!;
-    if (under.i && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
+    if (isWreckable(under) && under.o !== undefined && m.atWar.has(under.o) && (u.hp < 80 || rng() < 0.35)) {
       m.order(u, { do: 'pillage' });
       continue;
     }
@@ -177,7 +178,7 @@ export function commandArmy(m: Mind, homes: ReadonlyMap<string, ViewCity>): void
       (f) =>
         isSoldier(f) &&
         !m.cityAt.has(f.at) &&
-        tiles[f.at]?.i !== 'fort' &&
+        !(tiles[f.at] && isWalled(tiles[f.at]!, f.owner)) &&
         distance(grid, u.at, f.at) <= movesOf(u) + 1,
     );
     for (const f of near) {
