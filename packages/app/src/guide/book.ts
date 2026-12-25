@@ -15,6 +15,7 @@ import {
   BUY_RATE,
   bargainTurns,
   CALLS,
+  CITIZENS_PER_DISTRICT,
   CITY_AIR_SPACE,
   CITY_RADIUS,
   CITY_SPACING,
@@ -26,8 +27,12 @@ import {
   DIFFICULTIES,
   DIG_TECH,
   DISASTERS,
+  DISTRICT_IDS,
+  DISTRICT_REPAIR,
+  DISTRICTS,
   dealTurns,
   deedTurns,
+  districtDef,
   ERAS,
   FEATURES,
   FIERY_WONDERS,
@@ -136,9 +141,12 @@ import type { IconName } from '../ui/Icon.tsx';
 import {
   abilityText,
   buildingEffects,
+  districtEffects,
   effectText,
+  gainsText,
   ownBuilding,
   ownUnit,
+  placeText,
   projectText,
   settleText,
   unitEdge,
@@ -150,6 +158,7 @@ export const SECTIONS = [
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
   ['building', 'Buildings', 'city'],
+  ['district', 'Districts', 'land'],
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
@@ -268,6 +277,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `A new city needs at least ${CITY_SPACING - 1} empty tiles between it and any other city. It uses land up to ${CITY_RADIUS} tiles away.`,
       'Each citizen eats 2 food a turn, and works a tile or a job in a building. Those on the land pick the most useful tiles by themselves. Spare food is stored until the city grows. A city that runs out of food shrinks.',
       'Culture pushes a city’s borders outward, one tile at a time. The same culture also counts towards your country’s next policy.',
+    ],
+  ],
+  [
+    'districts',
+    'City districts',
+    [
+      `A district is a whole quarter with one purpose, such as a campus or a port, on a tile of its own outside the city centre. A city can have one of each kind. It has room for one from the start, and one more for every ${CITIZENS_PER_DISTRICT} citizens.`,
+      'Where it stands matters. A campus does best beside mountains, a port beside fish, a market on a river. When you choose a district, the map shows what each place would add. Districts also help their neighbours, so think ahead about how they fit together.',
+      'Each district has buildings that belong to it, and every one of those in the city makes the district better. A campus gains from a library, for instance. The buildings work without the district too.',
+      'A district takes up its tile: a farm, mine or forest there is cleared away, and nobody works the land. It needs no citizens of its own.',
+      `Enemies, raiders and disasters can wreck a district. It then gives nothing until the city has repaired it, which takes ${plural(DISTRICT_REPAIR, 'turn')} at standard speed once no enemy stands there.`,
     ],
   ],
   [
@@ -734,6 +754,11 @@ const builds = [
     tech: d.tech,
     later: undefined,
   })),
+  ...listOf(DISTRICTS).map(([id, d]) => ({
+    id: `district:${id}` as EntryId,
+    tech: d.tech,
+    later: undefined,
+  })),
   ...listOf(WONDERS).map(([id, d]) => ({ id: `wonder:${id}` as EntryId, tech: d.tech, later: undefined })),
   ...listOf(GOVERNMENTS).map(([id, d]) => ({
     id: `government:${id}` as EntryId,
@@ -897,6 +922,12 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .filter(([o, b]) => b.needs === plainBuilding(id) && o !== id)
             .map(([o]) => `building:${o}` as const),
         ],
+        [
+          'Belongs to',
+          DISTRICT_IDS.filter((x) => districtDef(x).buildings.includes(plainBuilding(id))).map(
+            (x) => `district:${x}` as const,
+          ),
+        ],
         ['Instead of', d.replaces ? [`building:${d.replaces}` as const] : []],
         [
           'Some countries have their own',
@@ -906,6 +937,31 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ],
       ]),
       sources: sources(d),
+    });
+  }
+
+  for (const id of DISTRICT_IDS) {
+    const d = districtDef(id);
+    add({
+      id: `district:${id}`,
+      name: d.name,
+      brief: districtEffects(id),
+      body: [d.story],
+      facts: known([
+        ['Gives', gainsText(d.gains)],
+        ...d.place.map((rule) => ['Better place', placeText(rule, id)] as const),
+        ['Each building that belongs to it', gainsText(d.perBuilding)],
+        ['Also', d.extra],
+        ['Cost', `${itemCost(`district:${id}`, speed)} production`],
+        ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
+        ['Where', d.water ? 'On the coast, beside land' : 'On land, but not on a mountain or a resource'],
+      ]),
+      links: some([
+        ['Needs', tech(d.tech)],
+        ['Buildings that belong to it', d.buildings.map((b) => `building:${b}` as const)],
+        ['How it works', ['guide:districts']],
+      ]),
+      sources: d.sources,
     });
   }
 

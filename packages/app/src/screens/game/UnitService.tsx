@@ -5,6 +5,7 @@ import {
   flankBonus,
   hireCost,
   hireTurns,
+  isWreckable,
   LEVELS,
   levelOf,
   PERKS,
@@ -166,7 +167,7 @@ export function ServiceOrders({
   if (def.kind !== 'military') return null;
   const tile = view.tiles[unit.at]!;
   const offer = upgradeOffer(view, unit);
-  const wreckable = !!tile.i || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
+  const wreckable = isWreckable(tile) || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
   const canPillage =
     def.domain === 'land' &&
     (tile.o === undefined ? tile.i === 'fort' : wreckable && enemiesOf(view).has(tile.o));

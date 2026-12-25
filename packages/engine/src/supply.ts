@@ -12,7 +12,7 @@ export type Sources = Partial<Record<ResourceId, number>>;
 
 /**
  * Luxury and strategic sources on a country's own land. One counts once it has the right improvement. Some,
- * such as pearls, need none. A city also works whatever strategic resource it stands on.
+ * such as pearls, need none. A city or district also works whatever strategic resource it stands on.
  */
 export function ownSources(state: GameState, seat: number): Sources {
   const out: Sources = {};
@@ -24,7 +24,7 @@ export function ownSources(state: GameState, seat: number): Sources {
     if (def.revealedBy && !techs.includes(def.revealedBy)) return;
     const counts =
       def.kind === 'strategic'
-        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i)
+        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i) || !!t.q
         : def.kind === 'luxury' && t.i === def.improvement;
     if (counts) out[t.r] = (out[t.r] ?? 0) + 1;
   });

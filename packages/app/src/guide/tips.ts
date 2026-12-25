@@ -6,6 +6,7 @@ import {
   digsTrenches,
   heldTiles,
   hostile,
+  isWalled,
   knowsPact,
   missingLinks,
   pilgrimGoals,
@@ -44,7 +45,9 @@ const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.sea
 /** Where trenches can be dug: on land, outside cities and forts. */
 const openGround = (view: View, at: number) => {
   const tile = view.tiles[at];
-  return !!tile && tile.i !== 'fort' && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at);
+  return (
+    !!tile && !isWalled(tile, view.seat) && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at)
+  );
 };
 
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
@@ -224,6 +227,14 @@ export const TIPS: readonly Tip[] = [
       rivals(m).some((p) => p.met) &&
       m.view.turn > 25,
     done: (m) => m.view.tiles.some((t) => t?.i === 'fort' && t.o === m.view.seat),
+  },
+  {
+    id: 'districts',
+    text: 'Your cities can now build a district, such as a campus or a garrison, on a tile of its own. Choose one under Build, and the map shows which places suit it best.',
+    when: (m) => cities(m).some((c) => c.own!.options.some((o) => o.item.startsWith('district:'))),
+    done: (m) =>
+      m.view.tiles.some((t) => !!t?.q && t.o === m.view.seat) ||
+      cities(m).some((c) => c.own!.making?.startsWith('district:')),
   },
   {
     id: 'met',

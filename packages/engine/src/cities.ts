@@ -13,6 +13,7 @@ import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type ResourceId, resourceDef, type Yields } from './content/terrain.ts';
 import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
+import { districtGains, districtsOf } from './districts.ts';
 import { distance, type Grid } from './hex.ts';
 import { lawOn, lawTrade } from './laws.ts';
 import { linkBetween, networkOf, roadsIn } from './roads.ts';
@@ -135,11 +136,12 @@ export function empireOf(state: GameState, seat: number): Empire {
   return out;
 }
 
-export function happinessOf(city: City, empire: Empire): Happiness {
+/** `districts` is what the city's districts add. */
+export function happinessOf(city: City, empire: Empire, districts = 0): Happiness {
   const parts = {
     base: BASE_HAPPINESS,
     luxuries: empire.luxuries,
-    buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), 0),
+    buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), districts),
     wonders: empire.happiness + city.wonders.reduce((sum, w) => sum + (WONDERS[w].happiness ?? 0), 0),
     people: -Math.floor(city.size * PER_CITIZEN),
     empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
@@ -152,11 +154,17 @@ export function happinessOf(city: City, empire: Empire): Happiness {
 }
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
-export function cityDefence(state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number {
+export function cityDefence(
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles'>,
+  city: City,
+): number {
   const player = state.players[city.owner];
   let sum = residentDefence(city.people) + (player ? defenceOf(player, state.turn) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
+  for (const d of districtsOf(state, city))
+    if (d.id === 'garrison' && d.runs)
+      sum += districtGains(state, city, d.id, d.at, player?.techs ?? []).defence;
   for (const c of Object.values(state.cities))
     if (c.owner === city.owner) for (const w of c.wonders) sum += WONDERS[w].defenceEverywhere ?? 0;
   return sum;
@@ -310,7 +318,12 @@ export const paceOf = (
   production: number,
   item: Item,
   making: Record<'unit' | 'building' | 'wonder', number>,
-): number => Math.round(production * (100 + (making[item.split(':')[0] as keyof typeof making] ?? 0))) / 100;
+): number => {
+  const kind = item.split(':')[0];
+  // Whatever helps with buildings helps with districts too.
+  const extra = making[(kind === 'district' ? 'building' : kind) as keyof typeof making] ?? 0;
+  return Math.round(production * (100 + extra)) / 100;
+};
 
 // ---- Buying ----
 

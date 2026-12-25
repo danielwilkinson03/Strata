@@ -10,6 +10,7 @@ import {
   IN_FORT,
   IN_TRENCH,
   inTrench,
+  isWalled,
   mayBuild,
   movesOf,
   ownerLook,
@@ -78,7 +79,12 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
 const Shelter = ({ unit, tile }: { unit: ViewUnit; tile: ViewTile | null | undefined }) => {
   const { kind, domain } = UNITS[unit.type];
   if (kind !== 'military' || domain !== 'land') return null;
-  if (tile?.i === 'fort') return <p>In a fort: {percent(IN_FORT)} defence, and cannot be flanked.</p>;
+  if (tile && isWalled(tile, unit.owner))
+    return (
+      <p>
+        In a {tile.q ? 'garrison' : 'fort'}: {percent(IN_FORT)} defence, and cannot be flanked.
+      </p>
+    );
   return inTrench(unit) ? <p>In trenches: {percent(IN_TRENCH)} defence.</p> : null;
 };
 

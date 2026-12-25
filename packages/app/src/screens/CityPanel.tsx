@@ -1,9 +1,16 @@
 import {
   BUILDINGS,
+  CITIZENS_PER_DISTRICT,
   CIVS,
+  DISTRICTS,
+  type DistrictId,
+  districtGains,
+  districtRoom,
+  districtsOf,
   type Happiness,
   HOST_CULTURE,
   HOST_GOLD,
+  hostOf,
   type Item,
   isSeat,
   itemCost,
@@ -34,10 +41,11 @@ import {
 } from '@strata/engine';
 import { Fragment, useState } from 'react';
 import { type EntryId, ownerEntry } from '../guide/book.ts';
-import { bonus, itemBlurb, wonderEffects } from '../guide/effects.ts';
+import { bonus, gainsText, itemBlurb, wonderEffects } from '../guide/effects.ts';
 import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
+import { districtHere } from './game/Districts.tsx';
 import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
 import { CardHead } from './game/UnitCard.tsx';
 
@@ -51,6 +59,8 @@ export function CityCard(props: {
   send: Send;
   onOpen: (tab: CityTab) => void;
   onHire: () => void;
+  /** Lets the player point out where a district goes. */
+  onPlot: (district: DistrictId) => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -89,6 +99,7 @@ export function CityCard(props: {
   const cost = own.making && itemCost(own.making, view.speed);
   const done = own.making ? (own.stock[own.making] ?? 0) : 0;
   const { mood, total } = own.happiness;
+  const district = own.making && parseItem(own.making).district;
   return (
     <section className="card">
       <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:cities" />
@@ -148,6 +159,11 @@ export function CityCard(props: {
             </button>
           )
         )}
+        {district && (
+          <button type="button" disabled={locked} onClick={() => props.onPlot(district)}>
+            Choose its place
+          </button>
+        )}
         {view.you.hire.options.length > 0 && (
           <button type="button" data-hint="hire" onClick={props.onHire}>
             Hire soldiers
@@ -176,6 +192,7 @@ export function CitySheet({
   locked,
   send,
   canFilm,
+  onPlot,
   ...place
 }: Place & {
   view: View;
@@ -184,6 +201,8 @@ export function CitySheet({
   locked: boolean;
   send: Send;
   canFilm: (wonder: WonderId) => boolean;
+  /** Lets the player point out where a district goes, to start on it now or for later. */
+  onPlot: (district: DistrictId, start: boolean) => void;
 }) {
   const [tab, setTab] = useState(first);
   const { own } = city;
@@ -197,7 +216,7 @@ export function CitySheet({
     >
       {tab === 'build' && (
         <Build
-          {...{ view, own, locked }}
+          {...{ view, city, own, locked, onPlot }}
           about={(id) => place.open({ at: 'entry', id })}
           pick={(item) => {
             void send({ type: 'produce', city: city.id, item });
@@ -232,6 +251,7 @@ export const WonderSheet = ({ ids, ...place }: Place & { ids: readonly WonderId[
 
 const KINDS = [
   ['project', 'Space projects'],
+  ['district', 'Districts'],
   ['building', 'Buildings'],
   ['wonder', 'World wonders'],
   ['unit', 'Units'],
@@ -239,13 +259,23 @@ const KINDS = [
 
 function Build(props: {
   view: View;
+  city: ViewCity;
+  onPlot: (district: DistrictId, start: boolean) => void;
   own: Own;
   locked: boolean;
   pick: (i: Item) => void;
   list: (items: Item[]) => Promise<boolean>;
   about: (id: EntryId) => void;
 }) {
-  const { view, own, pick, about } = props;
+  const { view, city, own, about } = props;
+  /** A district first asks where it should stand. */
+  const pick = (item: Item) => {
+    const { district } = parseItem(item);
+    if (district && own.making !== item) props.onPlot(district, true);
+    else props.pick(item);
+  };
+  const standing = districtsOf(view, city).length;
+  const room = districtRoom(city.size);
   // Each request holds the whole list, so the next one waits for the answer to this one.
   const [busy, setBusy] = useState(false);
   const locked = props.locked || busy;
@@ -277,7 +307,7 @@ function Build(props: {
   return (
     <>
       {own.queue.length > 0 ? (
-        <Queue {...{ view, own, locked, list }} />
+        <Queue {...{ view, own, locked, list }} onPlot={(d) => props.onPlot(d, false)} />
       ) : (
         <p className="note">Tap an item to make it now, or + to line it up for later.</p>
       )}
@@ -315,6 +345,12 @@ function Build(props: {
                 Only one country can finish each wonder. If you miss it, you get half back as gold.
               </p>
             )}
+            {kind === 'district' && (
+              <p className="note">
+                Each takes a tile outside the city, and works better in the right place. {city.name} has{' '}
+                {standing} of {room}, and room for another at size {room * CITIZENS_PER_DISTRICT}.
+              </p>
+            )}
             {kind === 'project' && (
               <p className="note">Every country hears when one is finished. They cannot be bought.</p>
             )}
@@ -336,7 +372,7 @@ function Build(props: {
                       paceOf(own.yields.production, item, view.you.making),
                     )}
                   </span>
-                  <em>{itemBlurb(item)}</em>
+                  <em>{districtHere(view, city, item) ?? itemBlurb(item)}</em>
                 </button>
                 {add(item)}
                 <button
@@ -376,7 +412,13 @@ function Build(props: {
 }
 
 /** What the city makes next, in order. */
-function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Item[]) => Promise<void> }) {
+function Queue(props: {
+  view: View;
+  own: Own;
+  locked: boolean;
+  list: (items: Item[]) => Promise<void>;
+  onPlot: (district: DistrictId) => void;
+}) {
   const { view, own, locked, list } = props;
   const { queue, making } = own;
   const ready = new Set(own.options.map((o) => o.item));
@@ -407,6 +449,17 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
                   ? `made as a ${itemName(newer(item)!)}`
                   : 'waits until it is possible'}
             </span>
+            {parseItem(item).district && (
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Choose a place for ${itemName(item)}`}
+                disabled={locked}
+                onClick={() => props.onPlot(parseItem(item).district!)}
+              >
+                <Icon name="land" />
+              </button>
+            )}
             {n > 0 && (
               <button
                 type="button"
@@ -437,7 +490,7 @@ function Queue(props: { view: View; own: Own; locked: boolean; list: (items: Ite
 const PARTS: Record<keyof Happiness['parts'], string> = {
   base: 'A place to call home',
   luxuries: 'Luxuries',
-  buildings: 'Buildings',
+  buildings: 'Buildings and districts',
   wonders: 'Wonders',
   people: 'Crowding',
   empire: 'Running many cities',
@@ -597,6 +650,7 @@ function About({
   canFilm: (id: WonderId) => boolean;
   film: (id: WonderId) => void;
 }) {
+  const quarters = districtsOf(view, city);
   return (
     <>
       <p className="note">
@@ -633,6 +687,17 @@ function About({
           {f.seat === null ? 'a country you have not met' : ownerLook(view, f.seat).name}.
           {f.share >= SHARED_FROM && ` That brings the city ${HOST_CULTURE} culture.`}
         </p>
+      ))}
+      {quarters.length > 0 && <h4>Districts: {quarters.length}</h4>}
+      {quarters.map((d) => (
+        <div key={d.id} className="row">
+          <strong>{DISTRICTS[d.id].name}</strong>
+          <em>
+            {d.runs
+              ? gainsText(districtGains(view, hostOf(city), d.id, d.at, view.you.techs))
+              : 'In ruins, and being repaired'}
+          </em>
+        </div>
       ))}
       <h4>Buildings: {own.buildings.length}</h4>
       {own.buildings.length === 0 && <p className="note">Nothing built yet.</p>}

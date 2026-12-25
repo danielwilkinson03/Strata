@@ -1,6 +1,8 @@
 /** What a city makes after its current item, chosen beforehand by its owner. */
 import { BUILDING_IDS, BUILDINGS, hasBuilding } from './content/buildings.ts';
+import { DISTRICT_IDS } from './content/districts.ts';
 import { UNITS, upgradesOf } from './content/units.ts';
+import { districtsOf, settlePlot } from './districts.ts';
 import { canMake, parseItem, replacementFor } from './rules.ts';
 import type { City, GameState, Item } from './types.ts';
 
@@ -15,7 +17,7 @@ export function canList(state: GameState, city: City, item: Item, before: readon
   const ahead = city.making ? [city.making, ...before] : before;
   if (!isUnit(item) && ahead.includes(item)) return false;
   const buildings = [...city.buildings, ...ahead.flatMap((i) => parseItem(i).building ?? [])];
-  // A city too small for a Settler today may well have grown by the time its turn comes.
+  // A city too small for a Settler or another district today may well have grown by the time its turn comes.
   return canMake(state, { ...city, buildings, size: Number.POSITIVE_INFINITY }, item);
 }
 
@@ -26,7 +28,11 @@ export function listOnly(state: GameState, city: City): Item[] {
     const { needs } = BUILDINGS[b];
     return needs && hasBuilding(ahead, needs);
   });
-  const items: Item[] = ['unit:settler', ...next.map((b) => `building:${b}` as const)];
+  const items: Item[] = [
+    'unit:settler',
+    ...DISTRICT_IDS.map((d) => `district:${d}` as const),
+    ...next.map((b) => `building:${b}` as const),
+  ];
   return items.filter((i) => !canMake(state, city, i) && canList(state, city, i, city.queue));
 }
 
@@ -41,7 +47,7 @@ export function fitsList(state: GameState, city: City, items: readonly Item[]): 
 
 /** Whether a city could still make this one day. Outdated units count while something newer can take their place. */
 function hasFuture(state: GameState, city: City, item: Item): boolean {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
   const { techs, projects } = state.players[city.owner]!;
   if (unit) {
     const { obsolete } = UNITS[unit];
@@ -50,6 +56,7 @@ function hasFuture(state: GameState, city: City, item: Item): boolean {
     );
   }
   if (building) return !hasBuilding(city.buildings, building);
+  if (district) return !districtsOf(state, city).some((d) => d.id === district);
   if (wonder) return !state.wonders[wonder];
   return !!project && !projects.includes(project);
 }
@@ -74,6 +81,7 @@ export function followList(state: GameState, city: City): void {
   if (at < 0) return;
   city.making = ready(state, city, city.queue[at]!);
   city.queue.splice(at, 1);
+  settlePlot(state, city);
 }
 
 /** Stops work that is not possible right now. It goes back to the top of the list, if the city has one. */

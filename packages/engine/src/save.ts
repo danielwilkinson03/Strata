@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -206,6 +206,13 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
   18: (old) => old,
+  // City districts. No city has any yet.
+  19: (old) => ({
+    ...old,
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, plots: {} }]),
+    ),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

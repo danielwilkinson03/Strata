@@ -1,9 +1,12 @@
 /** Map views: what to colour when the player asks to see one thing, worked out only from what they know. */
 import {
   CITY_SPACING,
+  type DistrictId,
   disc,
   distance,
   enemiesOf,
+  hostOf,
+  plotsFor,
   rangeOf,
   resourceDef,
   siteValues,
@@ -36,7 +39,7 @@ export type Shade = keyof typeof SHADES;
 export const SHADE_IDS = Object.keys(SHADES) as Shade[];
 
 export interface Lens {
-  id: LensId;
+  id: LensId | 'district';
   tiles: ReadonlyMap<number, Shade>;
   /** Small signs over tiles. */
   labels: readonly { at: number; text: string }[];
@@ -205,7 +208,23 @@ const LENSES: Record<LensId, { draw: (view: View) => Drawn; key: Lens['key']; em
   },
 };
 
-export function lensOf(view: View, id: LensId): Lens {
+/** Where a city's next district could stand, what each place adds, and the one chosen. */
+export function plotLens(view: View, city: ViewCity, id: DistrictId, chosen: number | undefined): Lens {
+  const plots = plotsFor(view, hostOf(city), id, view.you.techs);
+  const top = Math.max(1, ...plots.map((p) => p.bonus));
+  return {
+    id: 'district',
+    tiles: new Map(
+      plots.map((p) => [p.at, p.at === chosen ? 'best' : p.bonus >= top * 0.6 ? 'good' : 'fair']),
+    ),
+    labels: plots.map((p) => ({ at: p.at, text: `${p.at === chosen ? '★ ' : ''}+${p.bonus}` })),
+    lines: [],
+    key: [],
+    empty: '',
+  };
+}
+
+export function lensOf(view: View, id: LensId): Lens & { id: LensId } {
   const { draw, key, empty } = LENSES[id];
   return { id, key, empty, labels: [], lines: [], ...draw(view) };
 }

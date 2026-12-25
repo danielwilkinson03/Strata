@@ -16,6 +16,7 @@ import { checkEliminated } from './capture.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
+import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFeats } from './feats.ts';
 import { resolveHealing } from './healing.ts';
@@ -86,6 +87,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const harvest = resolveEconomy(state, rng, new Set(peace.flatMap((a) => [a.from, a.to])));
   resolveHired(state, rng);
   easeDroughts(state);
+  repairDistricts(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

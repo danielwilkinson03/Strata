@@ -1,4 +1,12 @@
-import { type Action, type GameEvent, researchCost, TECHS, UNITS } from '@strata/engine';
+import {
+  type Action,
+  type DistrictId,
+  type GameEvent,
+  researchCost,
+  TECHS,
+  UNITS,
+  type ViewCity,
+} from '@strata/engine';
 import type { MatchUpdate } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMatchSound } from '../audio/useSound.ts';
@@ -7,7 +15,7 @@ import type { Chat } from '../chat/useChat.ts';
 import { buildBook, type EntryId } from '../guide/book.ts';
 import { newEra, newsSince, visit, wondersSince } from '../guide/recap.ts';
 import { learned, readTips, saveTips, tipFor } from '../guide/tips.ts';
-import { type LensId, lensOf } from '../map/lenses.ts';
+import { type LensId, lensOf, plotLens } from '../map/lenses.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
@@ -22,6 +30,7 @@ import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { CampSheet } from './game/Camps.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
+import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { HireSheet } from './game/Hire.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
@@ -80,6 +89,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [lens, setLens] = useState<LensId | null>(null);
   /** The next tap on the map says where a new mark goes. */
   const [placing, setPlacing] = useState(false);
+  /** The district the player is choosing a place for. */
+  const [plotting, setPlotting] = useState<Plotting | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
   const book = useMemo(() => buildBook(view.speed), [view.speed]);
@@ -106,11 +117,26 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     setPrevious(null);
   }, []);
   // Back first puts away what is selected, then leaves the match.
-  useBack(() => (placing ? setPlacing(false) : unit || city || spot !== null ? deselect() : onLeave()));
+  useBack(() =>
+    plotting
+      ? setPlotting(null)
+      : placing
+        ? setPlacing(false)
+        : unit || city || spot !== null
+          ? deselect()
+          : onLeave(),
+  );
 
   // The map keeps one tap handler for its whole life, so it reads the latest state through this.
   const tap = useRef<(tile: number) => void>(() => {});
   tap.current = (tile) => {
+    if (plotting) {
+      if (canPlotAt(view, plotting, tile)) {
+        feel('pick');
+        setPlotting({ ...plotting, at: tile });
+      }
+      return;
+    }
     if (placing) {
       setPlacing(false);
       if (!locked) only({ at: 'pin', tile });
@@ -223,8 +249,13 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   );
   const freshPins = useNewPins(match.id, view.seat, pins, panels.at(-1)?.at === 'map');
   const drawn = useMemo(() => (lens ? lensOf(view, lens) : null), [view, lens]);
+  const plots = useMemo(() => {
+    const c = plotting && view.cities.find((o) => o.id === plotting.city);
+    return c?.own ? plotLens(view, c, plotting!.district, plotting!.at) : null;
+  }, [view, plotting]);
+  const shown = plots ?? drawn;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be told again
-  useEffect(() => map.current?.setLens(drawn), [drawn, match.id, prefs.light]);
+  useEffect(() => map.current?.setLens(shown), [shown, match.id, prefs.light]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be told again
   useEffect(() => map.current?.setPins(pins), [pins, match.id, prefs.light]);
 
@@ -242,11 +273,21 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     [close, focus],
   );
 
+  const plot = useCallback(
+    (c: ViewCity, district: DistrictId, start: boolean) => {
+      close();
+      focus({ city: c.id }, c.at);
+      setPlotting({ city: c.id, district, start, at: firstPlot(view, c, district) });
+    },
+    [close, focus, view],
+  );
+
   // A new turn opens on whatever needs attention, with the news of what happened.
   useEffect(() => {
     if (seenTurn.current === view.turn) return;
     const first = seenTurn.current === 0;
     seenTurn.current = view.turn;
+    setPlotting(null);
     const next = needsOrders(view)[0];
     const home = view.cities.find((c) => c.own) ?? view.units.find((u) => u.owner === view.seat);
     if (next) focus({ unit: next.id }, next.at);
@@ -379,6 +420,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             city={{ ...c, own: c.own }}
             first={panel.tab ?? 'build'}
             canFilm={(id) => map.current?.canFilm([id]) ?? false}
+            onPlot={(district, start) => plot(c, district, start)}
           />
         ) : null;
       }
@@ -578,7 +620,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           <MapButton on={!!lens} fresh={freshPins} onOpen={() => only({ at: 'map' })} />
           {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
         </div>
-        {drawn && <Legend lens={drawn} onOff={() => setLens(null)} />}
+        {drawn && !plots && <Legend lens={drawn} onOff={() => setLens(null)} />}
 
         {nights && match.night?.asked.includes(view.seat) && (
           <section className="news offer" role="status">
@@ -646,6 +688,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       </div>
 
       <footer className="bottom" ref={bottom}>
+        {plotting && (
+          <PlotCard {...{ view, plotting, locked, send, explain }} onClose={() => setPlotting(null)} />
+        )}
         {placing && (
           <section className="card placing" role="status">
             <p>Tap the place on the map for your mark.</p>
@@ -654,7 +699,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             </button>
           </section>
         )}
-        {tip && (
+        {tip && !plotting && (
           <aside className="tip" aria-live="polite">
             <p>{typeof tip.text === 'string' ? tip.text : tip.text(moment)}</p>
             <button type="button" onClick={() => gotIt(tip.id)}>
@@ -671,11 +716,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           <UnitCard key={mine.id} {...{ view, locked, send, explain }} unit={mine} onClose={deselect} />
         )}
         {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} open={only} onClose={deselect} />}
-        {city && (
+        {city && !plotting && (
           <CityCard
             {...{ view, city, locked, send, explain }}
             onOpen={(tab) => only({ at: 'production', city: city.id, tab })}
             onHire={() => only({ at: 'hire', city: city.id })}
+            onPlot={(district) => plot(city, district, false)}
             onClose={deselect}
           />
         )}

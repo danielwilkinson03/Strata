@@ -1,6 +1,7 @@
 /** Works out what stands on each tile: trees, fields, mines, houses and landmarks. */
 import {
   colOf,
+  type DistrictId,
   ERAS,
   neighbourIn,
   riverBetween,
@@ -114,12 +115,22 @@ export const eraByYear = (year: number): number =>
     ERAS.findLastIndex((e) => e.year <= year),
   );
 
+const AGES = [
+  { from: 6, name: 'new' },
+  { from: 4, name: 'steam' },
+  { from: 0, name: 'old' },
+] as const;
+/** Districts are rebuilt as the eras pass. */
+const districtModel = (id: DistrictId, era: number): string =>
+  `districts/${AGES.find((a) => era >= a.from)!.name}/${id}`;
+
 /** What to mark with a sign: a place to dig, or anything that has no model. */
 export function signFor(t: ViewTile): Sign | null {
   if (t.dig) return 'dig';
   if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
   if (t.find && !hasModel('improvements/ruins')) return 'works';
   if ((t.n && !hasModel(`natural/${t.n}`)) || (t.vo && !hasModel('natural/volcano'))) return 'wonder';
+  if (t.q && !hasModel(districtModel(t.q, 0))) return 'works';
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
 
@@ -139,7 +150,7 @@ export function itemsOnTile(view: View, i: number, city: boolean, dug = false): 
   const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
   // What people build never turns its back on the player.
   const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
-  const built = !!t.i || !!t.camp || !!t.find || dug;
+  const built = !!t.i || !!t.q || !!t.camp || !!t.find || dug;
   if (t.n) put(`natural/${t.n}`);
   if (t.vo) put('natural/volcano', 0, 0, front * 0.4);
   const extra = extras.get(i);
@@ -188,6 +199,34 @@ export function itemsOnTile(view: View, i: number, city: boolean, dug = false): 
   }
   if (dug) put('improvements/trenches', 0, 0, sixth);
   if (t.i) place(`improvements/${t.i}`, front);
+  if (t.q) {
+    const by =
+      side === null
+        ? { x: 0, y: 0, scale: 1 }
+        : { x: Math.cos(side) * 2.6, y: -Math.sin(side) * 2.6, scale: 0.72 };
+    const model = districtModel(t.q, t.o === view.seat ? view.you.era : eraByYear(view.year));
+    const colours = coloursOf(view, t.o ?? view.seat).map((c) => new Color(c));
+    // Soot covers the colours of a wrecked one, and builders are at work on it.
+    const [main, trim] = t.qw ? [new Color('#3b3632'), new Color('#57504a')] : colours;
+    if (hasModel(model))
+      out.push({
+        model,
+        copy: copyOf({
+          x: at.x + by.x,
+          y: at.y + by.y,
+          turn: front * 0.4,
+          scale: by.scale,
+          main: main!,
+          trim: trim!,
+        }),
+      });
+    if (t.qw && t.t !== 'coast')
+      for (const [x, y] of [
+        [-3, 2.4],
+        [3.2, -1.6],
+      ] as const)
+        put('improvements/building-site', x, y, 0.4 * x, 1.3);
+  }
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
   if (t.camp) put('improvements/raider-camp', 0, 0, front);
   if (t.find && !t.i && !t.camp) put('improvements/ruins', 0, 0, front);
