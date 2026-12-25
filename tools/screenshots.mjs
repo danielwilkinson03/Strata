@@ -735,6 +735,9 @@ try {
   await page.waitForTimeout(800);
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   const now = await view();
+  // The map may have been left at sea. The country's own land lies around its first city.
+  await page.evaluate((t) => window.strataTest.look(t), now.cities.find((c) => c.own).at);
+  await page.waitForTimeout(800);
   const busy = new Set([...now.units, ...now.cities].map((x) => x.at));
   for (let tile = 0; tile < now.tiles.length; tile++) {
     if (busy.has(tile) || now.tiles[tile]?.o !== now.seat) continue;
