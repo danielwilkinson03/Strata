@@ -5,34 +5,28 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import {
-  createMatch,
-  disc,
-  type GameState,
-  nextStep,
-  ROLE_IDS,
-  runStep,
-  seededRng,
-  serialize,
-  type View,
-} from '@strata/engine';
+import { disc, type GameState, ROLE_IDS, serialize, type View } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
 import { syncVision } from '../packages/engine/src/vision.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
+/** Which map to begin with, to try the check on another one: `npm run towns-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 33);
+
 /** A country in the middle ages, with a capital, a city and enough young settlements for every job. */
-function stage(): GameState {
-  const rng = seededRng(33);
-  const s = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 78) runStep(s, nextStep(s)!, rng);
+function stage(s: GameState): GameState {
   const me = s.players[0]!;
   Object.assign(me, { kind: 'human', name: 'Ann', gold: 900, governors: [], proposals: {} });
   const { grid, tiles } = s;
-  const capital = Object.values(s.cities).find((c) => c.owner === 0 && c.capital)!;
+  const capital = need(
+    Object.values(s.cities).find((c) => c.owner === 0 && c.capital),
+    'a capital',
+  );
   for (const c of Object.values(s.cities)) if (c.owner === 0) Object.assign(c, { small: null });
   const taken = () => new Set(Object.values(s.cities).map((c) => c.at));
   const land = (i: number) =>
@@ -58,14 +52,14 @@ function stage(): GameState {
     delete tiles[at]!.i;
     n += 1;
   }
-  if (n <= ROLE_IDS.length) throw new Error(`There was room for only ${n} settlements`);
+  need(n > ROLE_IDS.length, 'room for more settlements');
   for (const u of Object.values(s.units)) if (u.owner === 0) u.order = { do: 'fortify' };
   me.pins = [];
   syncVision(s);
   return s;
 }
 
-const scene = stage();
+const scene = stageMatch(SEED, () => 78, stage);
 const meta = {
   version: 1,
   id: 'practice',

@@ -7,16 +7,13 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
-  createMatch,
   disc,
   distance,
   type GameState,
   GENERAL_IDS,
   GENERALS,
   makeUnit,
-  nextStep,
-  runStep,
-  seededRng,
+  type Rng,
   serialize,
   TECH_IDS,
   TRENCH_TURNS,
@@ -26,15 +23,16 @@ import {
 } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
-function stage() {
-  const rng = seededRng(21);
-  const s: GameState = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 100) runStep(s, nextStep(s)!, rng);
+/** Which map to begin with, to try the check on another one: `npm run combat-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 21);
+
+function stage(s: GameState, rng: Rng) {
   Object.assign(s.players[0]!, {
     kind: 'human',
     name: 'Ann',
@@ -44,7 +42,10 @@ function stage() {
   });
   // At war with everyone, so that no neighbour at peace is too close to the nuclear launch.
   s.wars = Object.fromEntries([1, 2, 3, 4].map((seat) => [`0-${seat}`, s.turn]));
-  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0),
+    'a city of your own',
+  );
   for (const u of Object.values(s.units)) {
     if (distance(s.grid, u.at, home.at) <= 6) delete s.units[u.id];
     else if (u.owner === 0) u.order = { do: 'fortify' };
@@ -58,41 +59,62 @@ function stage() {
     s.units[u.id] = u;
     return u;
   };
-  const own = land.filter((i) => s.tiles[i]!.o === 0);
-  const tank = place('modern-tank', 0, own[0]!, 12);
-  const beside = land.find((i) => distance(s.grid, i, tank.at) === 1 && i !== own[1])!;
+  // A district adds lines to a unit's card, which would then cover the land around it.
+  const own = land.filter((i) => s.tiles[i]!.o === 0 && !s.tiles[i]!.q);
+  const taken = (i: number) => Object.values(s.units).some((u) => u.at === i);
+  const open = (from: number[], what: string) =>
+    need(
+      from.find((i) => !taken(i)),
+      what,
+    );
+  const tank = place('modern-tank', 0, open(own, 'land of your own'), 12);
+  const beside = open(
+    land.filter((i) => distance(s.grid, i, tank.at) === 1 && i !== own[1]),
+    'land beside the tank',
+  );
   const foe = place('infantry', 1, beside);
-  const archer = place('archer', 0, own.find((i) => i !== beside && i !== tank.at)!);
-  const far = land.filter((i) => distance(s.grid, i, home.at) === 3 && i !== archer.at)[0]!;
+  const archer = place('archer', 0, open(own, 'land for an Archer'));
+  const far = open(
+    land.filter((i) => distance(s.grid, i, home.at) === 3),
+    'land to shell',
+  );
   const prey = place('artillery', 1, far);
-  place('infantry', 1, land.filter((i) => distance(s.grid, i, home.at) === 4)[2]!);
+  place(
+    'infantry',
+    1,
+    open(land.filter((i) => distance(s.grid, i, home.at) === 4).slice(2), 'land further away'),
+  );
   const bomber = place('stealth-bomber', 0, home.at);
   const bomb = place('atomic-bomb', 0, home.at);
   place('jet-fighter', 0, home.at);
   // A friend on another side of the enemy, a fort with a garrison, and a Worker about to build another.
-  const free = own.filter((i) => !Object.values(s.units).some((u) => u.at === i));
+  const free = own.filter((i) => !taken(i));
   const round = land.filter((i) => distance(s.grid, i, foe.at) === 1 && distance(s.grid, i, tank.at) > 1);
-  const friend = place('infantry', 0, round.find((i) => !Object.values(s.units).some((u) => u.at === i))!);
-  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r && !s.tiles[i]!.q);
-  const fort = place('rifleman', 0, plain[0]!);
+  const friend = place('infantry', 0, open(round, 'another side to attack from'));
+  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r);
+  const fort = place('rifleman', 0, need(plain[0], 'land for a fort'));
   s.tiles[fort.at]!.i = 'fort';
   // A player's map shows what they last saw, which is only refreshed as a turn ends.
   Object.assign(s.players[0]!.known[fort.at]!, { i: 'fort' });
-  const worker = place('worker', 0, plain[1]!);
+  const worker = place('worker', 0, need(plain[1], 'land for a second fort'));
   delete s.tiles[worker.at]!.i;
   Object.assign(s.players[0]!.known[worker.at]!, { i: undefined });
   Object.assign(foe, { dug: TRENCH_TURNS, order: { do: 'fortify' } });
+  need(
+    viewFor(s, 0).units.some((u) => u.id === prey.id),
+    'its enemies in sight',
+  );
   return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb, fort, worker };
 }
 
 /** A general with soldiers around, and an enemy a short march away. */
-function muster() {
-  const rng = seededRng(21);
-  const s: GameState = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 60) runStep(s, nextStep(s)!, rng);
+function muster(s: GameState, rng: Rng) {
   Object.assign(s.players[0]!, { kind: 'human', name: 'Ann' });
   s.wars = { '0-1': s.turn };
-  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0),
+    'a city of your own',
+  );
   for (const u of Object.values(s.units)) {
     if (distance(s.grid, u.at, home.at) <= 9) delete s.units[u.id];
     else if (u.owner === 0) u.order = { do: 'fortify' };
@@ -102,10 +124,14 @@ function muster() {
     return !t.water && !t.impassable && !Object.values(s.cities).some((c) => c.at === i);
   };
   // Somewhere with room for everyone.
-  const middle = disc(s.grid, home.at, 3)
-    .filter((i) => i !== home.at && open(i) && s.tiles[i]!.o === 0)
-    .sort((a, b) => disc(s.grid, b, 3).filter(open).length - disc(s.grid, a, 3).filter(open).length)[0]!;
+  const middle = need(
+    disc(s.grid, home.at, 3)
+      .filter((i) => i !== home.at && open(i) && s.tiles[i]!.o === 0)
+      .sort((a, b) => disc(s.grid, b, 3).filter(open).length - disc(s.grid, a, 3).filter(open).length)[0],
+    'open land of your own',
+  );
   const land = disc(s.grid, middle, 2).filter((i) => i !== middle && open(i));
+  need(land.length >= 5, 'room for an army');
   const place = (type: UnitTypeId, owner: number, at: number, xp = 0) => {
     const u = makeUnit(rng, type, owner, at, xp);
     s.units[u.id] = u;
@@ -117,15 +143,13 @@ function muster() {
     place(t, 0, n ? land[n]! : middle),
   );
   const ring = disc(s.grid, middle, 5).filter((i) => distance(s.grid, i, middle) >= 4 && open(i));
-  const foe = place('swordsman', 1, ring[0]!);
+  const foe = place('swordsman', 1, need(ring[0], 'land for an enemy'));
   foe.order = { do: 'fortify' };
   const to = land.sort((a, b) => distance(s.grid, a, foe.at) - distance(s.grid, b, foe.at))[0]!;
   return { state: s, general, soldiers, foe, to };
 }
 
-const scene = stage();
-if (!viewFor(scene.state, 0).units.some((u) => u.id === scene.prey.id))
-  throw new Error('Scene is out of sight');
+const scene = stageMatch(SEED, () => 100, stage);
 const meta = {
   version: 1,
   id: 'practice',
@@ -135,7 +159,7 @@ const meta = {
   active: true,
   idleTurns: 0,
 };
-const army = muster();
+const army = stageMatch(SEED, () => 60, muster);
 const saveOf = (s: GameState) => {
   const seats = [{ uid: 'me', name: 'Ann', civ: s.players[0]!.civ }];
   return JSON.stringify({ meta: JSON.stringify({ ...meta, seats }), state: serialize(s) });
@@ -161,7 +185,21 @@ try {
   };
   const tapTile = async (tile: number) => {
     // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
-    const at = await page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), tile);
+    const spot = () => page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), tile);
+    let at = await spot();
+    // Where a card or button lies on top, the map is moved first, as a player would drag it.
+    const clear = await page.evaluate(
+      ({ x, y }: { x: number; y: number }) =>
+        // biome-ignore lint/suspicious/noExplicitAny: runs in the page
+        !!(globalThis as any).document.elementFromPoint(x, y)?.matches('canvas'),
+      at,
+    );
+    if (!clear) {
+      // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+      await page.evaluate((t: number) => (globalThis as any).strataTest.look(t), tile);
+      await page.waitForTimeout(800);
+      at = await spot();
+    }
     await page.touchscreen.tap(at.x, at.y);
     await page.waitForTimeout(250);
   };
@@ -316,7 +354,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();
