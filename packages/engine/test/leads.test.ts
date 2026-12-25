@@ -556,7 +556,8 @@ describe('saved matches', () => {
       s = deserialize(serialize(s));
     }
     expect(took).toBeGreaterThan(1);
-    expect(s.players[0]!.leads).not.toBeNull();
+    // The last town can still fall on the last turn.
+    expect(!!s.players[0]!.leads).toBe(s.players[0]!.alive);
     expect(viewFor(s, 0).story!.moments.filter((m) => m.what === 'return').length).toBe(took);
     expect(s.ending.winner).not.toBe(0);
   });

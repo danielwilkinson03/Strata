@@ -284,7 +284,7 @@ Daniel can change any of these.
 | Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 | How does power work? | All cities of a country share it. Factories and later buildings give half without it. Clean power is used first, so building it cuts carbon by itself. |
-| How bad does the climate get? | With the bots' habits the sea first rises about three quarters of the way through a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
+| How bad does the climate get? | With the bots' habits the sea first rises in the last quarter of a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
 | Can it be stopped? | Yes. Burning less, taking carbon back out of the air and a tax on carbon by the World Council cool the world, and the sea falls again. Sea Walls keep a city's land dry. |
 | Who sees who is to blame? | Everyone. Each country's share of the carbon is public, under its own name once you have met it. |
 | Can climate change be switched off? | Not for now. A match begun before it stays without. |

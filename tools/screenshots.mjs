@@ -258,6 +258,13 @@ try {
         await close();
         continue;
       }
+      // Reading an offer is enough. Other choices wait behind it.
+      if (next === 'Answer an offer') {
+        await page.locator('.next').tap();
+        await close();
+        if ((await page.locator('.next').textContent()) === next) break;
+        continue;
+      }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const now = await view();
