@@ -14,6 +14,7 @@ import {
   movesOf,
   ownerLook,
   PERKS,
+  perksOf,
   RAIDERS,
   rangeOf,
   roadOf,
@@ -110,6 +111,7 @@ export function RivalUnitCard(props: {
   onClose: () => void;
 }) {
   const { view, unit } = props;
+  const skills = perksOf(unit);
   const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">
@@ -123,7 +125,7 @@ export function RivalUnitCard(props: {
             : 'at peace with you'}
       </p>
       <Numbers unit={unit} />
-      {unit.perks.length > 0 && <p>{unit.perks.map((p) => PERKS[p].name).join(', ')}</p>}
+      {skills.length > 0 && <p>{skills.map((p) => PERKS[p].name).join(', ')}</p>}
       <Shelter unit={unit} tile={view.tiles[unit.at]} />
       {unit.owner === RAIDERS && <CampNote view={view} at={unit.at} open={props.open} />}
     </section>

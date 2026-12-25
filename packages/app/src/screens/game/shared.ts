@@ -21,7 +21,7 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
 /** The parts of the country screen. */
-export type CountryTab = 'cities' | 'units' | 'goals' | 'score';
+export type CountryTab = 'cities' | 'units' | 'strengths' | 'goals' | 'score';
 
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';

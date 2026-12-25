@@ -4,11 +4,13 @@
  * written by hand.
  */
 import {
+  ABILITIES,
   AGES,
   AIM_SCORE,
   AIMS,
   ALLY,
   BELIEFS,
+  BUILDING_IDS,
   BUILDINGS,
   BUY_RATE,
   bargainTurns,
@@ -17,6 +19,7 @@ import {
   CITY_RADIUS,
   CITY_SPACING,
   CIVS,
+  type CivId,
   COLLECTION,
   coalitionTurns,
   DEEDS,
@@ -43,8 +46,10 @@ import {
   IMPROVEMENTS,
   IN_FORT,
   IN_TRENCH,
+  isBuildingOf,
   isSeat,
   isTown,
+  isUnitOf,
   itemCost,
   joinTurns,
   LAWS,
@@ -78,6 +83,7 @@ import {
   PROJECT_IDS,
   PROJECTS,
   PROPOSALS,
+  plainBuilding,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -110,6 +116,7 @@ import {
   techDef,
   terrainDef,
   truceTurns,
+  UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
   VICTORIES,
@@ -136,7 +143,17 @@ import {
   threatText,
 } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
-import { buildingEffects, effectText, projectText, settleText, wonderEffects } from './effects.ts';
+import {
+  abilityText,
+  buildingEffects,
+  effectText,
+  ownBuilding,
+  ownUnit,
+  projectText,
+  settleText,
+  unitEdge,
+  wonderEffects,
+} from './effects.ts';
 
 export const SECTIONS = [
   ['guide', 'How to play', 'book'],
@@ -681,6 +698,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'strengths',
+    'Country strengths',
+    [
+      'Every country has one ability, one unit and one building that no other country has, all from its real history. You can read about them when you choose a country, and later under Country, then Strengths.',
+      'Its own unit and building take the place of ordinary ones. They cost the same and come at the same time, but are better. Your cities offer them by themselves.',
+      'If a city changes hands, a building of its old country’s own becomes the ordinary one.',
+    ],
+  ],
+  [
     'speeds',
     'Match speeds',
     [
@@ -768,8 +794,21 @@ const builds = [
     later: undefined,
   })),
 ];
-/** Everything a technology makes possible. */
-export const unlockedBy = (id: string): EntryId[] => builds.filter((b) => b.tech === id).map((b) => b.id);
+/** Units and buildings that belong to one country, and what that country cannot make because of them. */
+const barred = (civ: CivId): Set<EntryId> =>
+  new Set([
+    ...UNIT_IDS.filter((u) => !isUnitOf(civ, u)).map((u) => `unit:${u}` as const),
+    ...BUILDING_IDS.filter((b) => !isBuildingOf(civ, b)).map((b) => `building:${b}` as const),
+  ]);
+const NATIONAL = new Set<EntryId>([
+  ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
+]);
+/** Everything a technology makes possible, for one country or for all of them. */
+export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+  const out = civ && barred(civ);
+  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+}
 
 /** More about what each promise is about. */
 const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
@@ -801,7 +840,8 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ...(task ? [['Head start', featText(task.feat, task.n)] as const] : []),
       ],
       links: some([
-        ['Unlocks', unlockedBy(id)],
+        ['Unlocks', unlockedBy(id).filter((x) => !NATIONAL.has(x))],
+        ['Unlocks for one country', unlockedBy(id).filter((x) => NATIONAL.has(x))],
         [
           'Improves',
           builds.filter((b) => b.later === id && b.id.startsWith('improvement:')).map((b) => b.id),
@@ -849,10 +889,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Uses', d.population && `${d.population} citizen`],
         ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
         ['Borders', d.crossesBorders && 'May cross them in peacetime'],
+        ['Only for', d.civ && CIVS[d.civ].name],
+        ['Better at', d.civ && unitEdge(id)],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
         ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
+        ['Instead of', d.replaces ? [`unit:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(UNITS)
+            .filter(([, o]) => o.replaces === id)
+            .map(([o]) => `unit:${o}` as const),
+        ],
         ['Outdated by', tech(d.obsolete)],
       ]),
       sources: sources(d),
@@ -870,13 +919,21 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
         ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
+        ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',
           listOf(BUILDINGS)
-            .filter(([, o]) => o.needs === id)
+            .filter(([o, b]) => b.needs === plainBuilding(id) && o !== id)
+            .map(([o]) => `building:${o}` as const),
+        ],
+        ['Instead of', d.replaces ? [`building:${d.replaces}` as const] : []],
+        [
+          'Some countries have their own',
+          listOf(BUILDINGS)
+            .filter(([, o]) => o.replaces === id)
             .map(([o]) => `building:${o}` as const),
         ],
       ]),
@@ -1245,14 +1302,20 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       id: `civ:${id}`,
       name: d.name,
       brief: `Led by ${d.leader}`,
-      body: story(d),
+      body: [...story(d), ...story(ABILITIES[id])],
       facts: [
         ['Leader', d.leader],
+        [ABILITIES[id].name, abilityText(id)],
         ['As a bot', MANNERS[LEADERS[id]].name],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
       ],
-      sources: d.sources,
+      links: [
+        ['Its own unit', [`unit:${ownUnit(id)}`]],
+        ['Its own building', [`building:${ownBuilding(id)}`]],
+        ['How it works', ['guide:strengths']],
+      ],
+      sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
     });
 
   ERAS.forEach((d, i) => {

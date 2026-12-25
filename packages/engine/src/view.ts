@@ -253,7 +253,7 @@ export function viewFor(state: GameState, seat: number): View {
         percent,
         surplus,
         culture: own.culture,
-        cultureNeeded: cultureNeeded(own.claimed, state.speed),
+        cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
         queue: [...own.queue],
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),

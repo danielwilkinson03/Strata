@@ -24,7 +24,7 @@ export function resolveTrade(state: GameState): void {
   for (const p of state.players) {
     const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
     const range = tradeRange(p.techs);
-    let left = routeLimit(p.techs, cities, effectsOf(p.society, state.turn).routes);
+    let left = routeLimit(p.techs, cities, effectsOf(p, state.turn).routes);
     const open = (from: City, to: City | undefined): to is City =>
       !!to &&
       !!state.players[to.owner] &&

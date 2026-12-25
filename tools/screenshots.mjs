@@ -57,6 +57,9 @@ try {
   await page.getByRole('button', { name: /^Quick/ }).tap();
   await page.getByRole('button', { name: /^Egypt/ }).tap();
   await shot('02-new-match');
+  await page.getByText('Egypt: strengths').scrollIntoViewIfNeeded();
+  await page.getByText('instead of the Granary').scrollIntoViewIfNeeded();
+  await shot('02c-country');
   await page.getByRole('button', { name: /^Hard/ }).tap();
   await page.getByText('Computer opponents').scrollIntoViewIfNeeded();
   await shot('02a-opponents');
@@ -189,25 +192,29 @@ try {
       const worker = rows.filter({ hasText: 'Worker' }).first();
       const alone =
         turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
+      // Later on, the screen for citizens' jobs needs a building that has some.
+      const idle = !now.cities.some((c) => c.own && Object.keys(c.own.slots).length);
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' &&
-              !waiting &&
-              city < 3 &&
-              turn > 15 &&
-              turn % 4 === 0 &&
-              (await settler.count())
-            ? settler
-            : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-              ? wonder
-              : next === 'Choose production'
-                ? soldiers < city * 3 && (await soldier.count())
-                  ? soldier
-                  : (await jobs.count())
-                    ? jobs
-                    : rows.first()
-                : rows.last();
+          : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
+            ? jobs
+            : next === 'Choose production' &&
+                !waiting &&
+                city < 3 &&
+                turn > 15 &&
+                turn % 4 === 0 &&
+                (await settler.count())
+              ? settler
+              : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
+                ? wonder
+                : next === 'Choose production'
+                  ? soldiers < city * 3 && (await soldier.count())
+                    ? soldier
+                    : (await jobs.count())
+                      ? jobs
+                      : rows.first()
+                  : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     }
@@ -351,6 +358,11 @@ try {
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
   await shot('14-units');
+  await page.getByRole('tab', { name: 'Strengths' }).tap();
+  await shot('14a-strengths');
+  await button('About Monument Builders').tap();
+  await shot('14b-country-page');
+  await button('Back').last().tap();
   await page.getByRole('tab', { name: /^Goals/ }).tap();
   await shot('52-goals-later');
   await page.getByRole('tab', { name: /^Score/ }).tap();
