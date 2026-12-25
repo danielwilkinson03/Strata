@@ -145,7 +145,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, percent, plural, strengthText, threatText } from '../text.ts';
+import { capital, featName, featText, listed, percent, plural, strengthText, threatText } from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import {
   abilityText,
@@ -378,8 +378,8 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'companies',
     'Companies and monopolies',
     [
-      `Once ${COMPANY_SOURCES} sources of the same luxury are in use on your own land, you can found a company that trades in it. Open Country, then Companies. ${COMPANY_TECHS.map((t) => techDef(t).name).join(', ')} each make room for one. The first costs ${COMPANY_COST} gold at standard speed, and each one after that costs more.`,
-      `Each turn it brings its city 1 gold for every source, and as much again for each size it has. It also brings something of its own, such as science for tea. It grows with time: after ${COMPANY_GROWTH.slice(1).join(', ')} turns of business at standard speed.`,
+      `Once ${COMPANY_SOURCES} sources of the same luxury are in use on your own land, you can found a company that trades in it. Open Country, then Companies. ${listed(COMPANY_TECHS.map((t) => techDef(t).name))} each make room for one. The first costs ${COMPANY_COST} gold at standard speed, and each one after that costs more.`,
+      `Each turn it brings its city 1 gold for every source, and as much again for each size it has. It also brings something of its own, such as science for tea. It grows with time: after ${listed(COMPANY_GROWTH.slice(1).map(String))} turns of business at standard speed.`,
       `Every country that gets this luxury from you in a deal adds ${BUYER_GOLD} gold. A working Market Quarter in its city adds ${MARKET_GOLD} gold for each size. The city’s banks and markets then raise all of it, so choose the city well. You can move a company at any time.`,
       `If you use more than half of all the sources in the world, you hold a monopoly, and the company earns ${MONOPOLY} times as much. Sources that nobody uses count too. So settle near more of them, or take them.`,
       'With too few sources, a company earns nothing until you have enough again, but it keeps its size. If its city falls or is handed over, it moves to another city and loses a size.',

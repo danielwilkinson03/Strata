@@ -178,7 +178,9 @@ function Running({
         {[
           c.sole
             ? 'You hold more than half of all there is, so it earns double.'
-            : `A monopoly takes ${toRule(c.world)} sources.`,
+            : working && isMonopoly(c.sources, c.world)
+              ? 'It becomes a monopoly when this turn ends.'
+              : `A monopoly takes ${toRule(c.world)} sources.`,
           c.next !== null && working ? `Grows in ${plural(c.next, 'turn')}.` : '',
           c.buyers
             ? `${plural(c.buyers, 'country buys', 'countries buy')} ${luxury} from you.`
