@@ -2,6 +2,7 @@
  * How a country is run: its government, policies, beliefs, great people and treasures. These rules only read
  * the match, so the server, the bots and the app all get the same answers.
  */
+import { ageEffects, type CountryAge, newAge } from './ages.ts';
 import { type AimId, aimReward } from './content/aims.ts';
 import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
@@ -60,6 +61,8 @@ export interface Society {
   boons: Boon[];
   /** Who the player wants to follow. Nobody else is told. */
   heir: RulerId | null;
+  /** The age the country is in. */
+  age: CountryAge;
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -90,6 +93,7 @@ export const newSociety = (): Society => ({
   reigns: [],
   boons: [],
   heir: null,
+  age: newAge(),
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -124,7 +128,10 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 /** What decides how a country is run. */
 export interface Run {
   civ: CivId;
-  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'boons'>;
+  society: Pick<
+    Society,
+    'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'age' | 'boons'
+  >;
 }
 
 /** Everything at work in a country on this turn. */
@@ -141,6 +148,7 @@ export function effectsOf(
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
     ...s.reigns.slice(-1).map(reignEffects),
+    ...ageEffects(s.age),
     ...boonsOn(s.boons, turn).map(boonEffects),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
@@ -156,6 +164,7 @@ export function defenceOf({ society: s, civ }: Run, turn: number, allies: readon
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;
   for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
   for (const r of s.reigns.slice(-1)) sum += reignEffects(r).defence ?? 0;
+  for (const e of ageEffects(s.age)) sum += e.defence ?? 0;
   for (const b of boonsOn(s.boons, turn)) sum += boonEffects(b).defence ?? 0;
   return sum;
 }

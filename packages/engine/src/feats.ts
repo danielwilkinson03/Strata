@@ -150,7 +150,8 @@ export function useHeadStarts(p: Player, speed: SpeedId): void {
 // ---- Personal goals ----
 
 /** The last turn before the calendar reaches an era. */
-const lastBefore = (era: number, turnLimit: number): number => Math.ceil((era * turnLimit) / ERAS.length);
+export const lastBefore = (era: number, turnLimit: number): number =>
+  Math.ceil((era * turnLimit) / ERAS.length);
 /** The last turn that counts for goals of a stage. */
 export const stageEnd = (stage: number, turnLimit: number): number =>
   lastBefore(STAGES[stage]!.to, turnLimit);

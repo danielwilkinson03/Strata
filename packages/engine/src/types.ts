@@ -1,6 +1,8 @@
+import type { Ages, Glory } from './ages.ts';
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
 import type { Coalition } from './coalitions.ts';
+import type { AgeKind, FocusId, GloryId } from './content/ages.ts';
 import type { AimId } from './content/aims.ts';
 import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
@@ -361,7 +363,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'government'; government: GovernmentId }
   | { type: 'person'; person: PersonId }
   | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
-  | { type: 'treasure'; treasure: TreasureId; city?: string; at?: number }
+  /** `traded` is set if it came from another country in a deal. */
+  | { type: 'treasure'; treasure: TreasureId; traded?: true; city?: string; at?: number }
   /** Deals. `seat` is always the other country. */
   | { type: 'deal-offer'; seat: number }
   | { type: 'deal'; seat: number }
@@ -448,6 +451,10 @@ export type GameEvent = { turn: number } & (
   | ({ type: 'dilemma-back'; dilemma: DilemmaId; answer: string; era: number; twice?: true } & Occasion)
   | { type: 'aim-reached'; aim: AimId; stage: number }
   | { type: 'aim-missed'; aim: AimId }
+  /** Great deeds, and the fame they brought. */
+  | { type: 'glory'; glories: Omit<Glory, 'turn'>[] }
+  /** A new age began. Rivals who have met the country hear of it too, unless it is a steady one. */
+  | { type: 'age'; seat: number; kind: AgeKind; era: number }
   /** What the World Council votes on next, and on which turn. */
   | { type: 'agenda'; laws: LawId[]; on: number }
   /** `repeal` is set if the vote was on ending a law. */
@@ -540,6 +547,7 @@ export interface Player {
   /** The Mars expedition on its way: the city that guides it, and the turn whose end it lands on. */
   ship: { city: string; lands: number } | null;
   feats: Feats;
+  ages: Ages;
   /** Moments from history that asked it for a decision. */
   fate: Fate;
   /** Marks on the map. Nothing in the rules reads them. */
@@ -666,6 +674,8 @@ export type Action =
   | { type: 'aim'; aim: AimId | null }
   /** Choose who leads the country next. */
   | { type: 'heir'; ruler: RulerId }
+  /** Choose a strength for this age, or put it back. It is settled when the turn ends. */
+  | { type: 'focus'; focus: FocusId; on: boolean }
   /** Answer the dilemma that is open, or take the answer back. */
   | { type: 'answer'; dilemma: DilemmaId; answer: string | null }
   /** Name a place this country found first, or null to leave its name as it is. */
@@ -810,6 +820,7 @@ export interface ViewPlayer {
   /** Only for players you have met, and yourself. */
   score?: number;
   government?: GovernmentId;
+  age?: AgeKind;
   /** Only for players you have met: whom they are allied or at war with, among those you have met. */
   allies?: number[];
   wars?: number[];
@@ -882,6 +893,24 @@ export interface ViewFeats {
   ends: number;
   /** The turn on which goals are offered next, if there is one to come. */
   next: number | null;
+}
+/** A player's own fame in this era, and what it will bring. */
+export interface ViewAges {
+  /** Fame so far. Below `low` a dark age follows, and from `high` on a golden one. */
+  fame: number;
+  low: number;
+  high: number;
+  /** The last turn that counts, or null in the last era, when no other age follows. */
+  ends: number | null;
+  /** Great deeds of this era, oldest first. */
+  glories: Glory[];
+  /** Kinds of great deeds done at least once in the match. */
+  done: GloryId[];
+  /** Strengths that can be chosen now, how many, and those chosen this turn. */
+  options: FocusId[];
+  open: number;
+  picks: FocusId[];
+  past: AgeKind[];
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -1008,6 +1037,7 @@ export interface View {
       storage: TreasureId[];
     };
     feats: ViewFeats;
+    ages: ViewAges;
     fate: ViewFate;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;

@@ -1,5 +1,6 @@
 import {
   AIMS,
+  ageDef,
   answerDef,
   autoTask,
   BELIEFS,
@@ -18,6 +19,9 @@ import {
   type Feat,
   type Gain,
   type GameEvent,
+  GLORIES,
+  type Glory,
+  type GloryId,
   GOVERNMENTS,
   GUARD_NEAR,
   gainOf,
@@ -35,6 +39,7 @@ import {
   MISSIONS,
   type MissionId,
   NATURAL_WONDERS,
+  type NamedKind,
   type Occasion,
   type Order,
   ownerLook,
@@ -56,6 +61,7 @@ import {
   RULERS,
   resourceDef,
   type SpeedId,
+  stepAt,
   TECHS,
   type TechId,
   TOWNS,
@@ -140,7 +146,7 @@ export function featName(feat: Feat): string {
   if (kind === 'building') return BUILDINGS[id as keyof typeof BUILDINGS].name;
   return kind === 'unit' ? UNITS[id as UnitTypeId].name : PLAIN_FEATS[feat as PlainFeat].short;
 }
-const article = (name: string): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+const article = (name: string): string => `${/^[AEIOU]/i.test(name) ? 'an' : 'a'} ${name}`;
 /** "Build 2 libraries: 1 of 2", for a technology whose feat is still to be done. */
 export function taskText(view: View, tech: TechId): string | null {
   const have = view.you.feats.tasks[tech];
@@ -148,6 +154,68 @@ export function taskText(view: View, tech: TechId): string | null {
   return task && have !== undefined
     ? `${featText(task.feat, task.n, view.players[view.seat]!.civ)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
     : null;
+}
+
+/** What counts as a great deed, as an instruction: "Have 3, 6 or 9 cities". */
+export function gloryRule(id: GloryId, speed: SpeedId): string {
+  const { text, many, steps } = GLORIES[id];
+  if (!steps) return text;
+  const counts = [...new Set(steps.at.map((_, i) => stepAt(id, i, speed)))].map(String);
+  return many!.replace(
+    '#',
+    counts.length < 2 ? counts[0]! : `${counts.slice(0, -1).join(', ')} or ${counts.at(-1)}`,
+  );
+}
+/** A great deed that was done: "World wonder: the Colossus". */
+export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): string {
+  const { steps, many } = GLORIES[id];
+  if (steps) return many!.replace('#', `${stepAt(id, Number(of), view.speed)}`);
+  const seat = (s: string) => {
+    const p = view.players[Number(s)]!;
+    return p.kind === 'bot' ? landOf(p.civ) : p.name;
+  };
+  switch (id) {
+    case 'wonder':
+      return `World wonder: ${WONDERS[of as keyof typeof WONDERS].name}`;
+    case 'project':
+      return `Space project: ${PROJECTS[of as keyof typeof PROJECTS].name}`;
+    case 'goal':
+      return `Goal reached: ${AIMS[of as keyof typeof AIMS].name}`;
+    case 'conquest':
+      return `Captured ${of}`;
+    case 'landmark':
+      return `Found ${NATURAL_WONDERS[of as keyof typeof NATURAL_WONDERS].name}`;
+    case 'person':
+      return `Great person: ${PEOPLE[of as keyof typeof PEOPLE].name}`;
+    case 'era':
+      return `Entered the ${ERAS[Number(of)]!.name}`;
+    case 'ally':
+      return `Allied with ${TOWNS[of as keyof typeof TOWNS].name}`;
+    case 'favourite':
+      return `Favourite culture in ${seat(of)}`;
+    case 'treasure':
+      return `Treasure: ${TREASURES[of as keyof typeof TREASURES].name}`;
+    case 'pact': {
+      const [pact, other] = of.split(':');
+      return `${PACTS[pact as keyof typeof PACTS].name} with ${seat(other!)}`;
+    }
+    case 'mission':
+      return `Spy mission: ${MISSIONS[of as MissionId].name}`;
+    case 'place': {
+      const place = view.places.find((p) => p.id === of);
+      return `Found ${place?.name ? `the ${placeTitle({ kind: place.kind as NamedKind, name: place.name })}` : 'a new place'}`;
+    }
+    case 'voyage':
+      return 'Explored all the way round the world';
+    case 'leader':
+      return 'Elected leader of the World Council';
+    case 'coalition':
+      return `Coalition against ${seat(of)}`;
+    case 'everyone':
+      return 'Met every country';
+    default:
+      return 'Cleared a raider camp';
+  }
 }
 
 export function orderText(order: Order | null | undefined): string {
@@ -686,6 +754,7 @@ function newsOf(e: GameEvent, view: View): News | null {
     }
     case 'treasure': {
       const { name, kind } = TREASURES[e.treasure];
+      if (e.traded) return { text: `A treasure came to you in a deal: ${name}.`, tone: 'good' };
       return {
         text: `${kind === 'artifact' ? 'You dug up a treasure' : 'You have a new masterpiece'}: ${name}. ${e.city ? `It is on display in ${e.city}.` : 'It is in storage until a city has room for it.'}`,
         tone: 'good',
@@ -882,6 +951,26 @@ function newsOf(e: GameEvent, view: View): News | null {
       return { text: `You reached your goal: ${AIMS[e.aim].name}!`, tone: 'good' };
     case 'aim-missed':
       return { text: `Time ran out for your goal: ${AIMS[e.aim].name}.`, tone: 'bad' };
+    case 'glory': {
+      const fame = e.glories.reduce((sum, g) => sum + g.fame, 0);
+      return {
+        text: `Your people will remember this. ${listText(e.glories.map((g) => gloryText(g, view)))}: +${fame} fame.`,
+        tone: 'good',
+      };
+    }
+    case 'age': {
+      const { name } = ageDef(e.kind);
+      const era = ERAS[e.era]!.name;
+      if (e.seat !== view.seat)
+        return {
+          text: `${who(e.seat)} ${e.kind === 'dark' ? 'has fallen into' : 'has entered'} ${article(name.toLowerCase())}.`,
+          tone: 'plain',
+        };
+      return {
+        text: `The ${era} begins as ${article(name.toLowerCase())} for your country.${e.kind === 'steady' ? '' : ' Choose its focus under Country, Age.'}`,
+        tone: e.kind === 'dark' ? 'bad' : e.kind === 'steady' ? 'plain' : 'good',
+      };
+    }
     case 'agenda':
       return {
         text: `The World Council will vote on turn ${e.on}: ${listText(e.laws.map((l) => lowerFirst(LAWS[l].name)))}. Open Rivals, then Council, to read more.`,

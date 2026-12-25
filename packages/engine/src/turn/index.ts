@@ -11,6 +11,7 @@ import { resolveFinds } from '../world/finds.ts';
 import { findPlaces, settleNames } from '../world/places.ts';
 import { planRaiders, resolveCamps } from '../world/raiders.ts';
 import { deliverGifts, resolveTowns } from '../world/towns.ts';
+import { resolveAges } from './ages.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
@@ -115,6 +116,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
     harvest.map((h) => h.culture),
   );
   resolveFeats(state, rng);
+  resolveAges(state);
   resolveDilemmas(state, rng);
   state.history.push(state.players.map((p) => scoreOf(state, p)));
   recordStory(state);

@@ -9,6 +9,7 @@ import {
   DILEMMAS,
   deserialize,
   disc,
+  FOCUSES,
   type GameState,
   GOVERNMENTS,
   IMPROVEMENTS,
@@ -71,6 +72,7 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
       { type: 'goal', tech: maybe(key(TECHS)) },
+      { type: 'focus', focus: key(FOCUSES), on },
       { type: 'aim', aim: maybe(key(AIMS)) },
       {
         type: 'answer',
