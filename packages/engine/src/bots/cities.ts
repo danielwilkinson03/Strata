@@ -1,6 +1,8 @@
 /** How bots run their cities: what is worth building, who works where, trade, and when to spend gold. */
 import { type Jobs, routeYields, tradePartners } from '../cities.ts';
-import { BUILDINGS } from '../content/buildings.ts';
+import { type Grids, lowAt, runsAt } from '../climate.ts';
+import { BUILDINGS, type BuildingId } from '../content/buildings.ts';
+import { FUELS, SEA_STEPS, UNPOWERED } from '../content/climate.ts';
 import type { DisasterKind } from '../content/disasters.ts';
 import { addGains, type DistrictId, districtDef, type Gains, noGains } from '../content/districts.ts';
 import { SPECIALIST_IDS, type SpecialistId } from '../content/specialists.ts';
@@ -77,6 +79,68 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   return cityWorth(m, city, gains, defence) - lost - upkeep * 1.1;
 }
 
+/** What a building gives in this city when it has all the power it needs. */
+const outputWorth = (m: Mind, city: ViewCity, id: BuildingId): number =>
+  worth(m, BUILDINGS[id].yields) + worth(m, percentOf(city, BUILDINGS[id].percent));
+
+/** What a bot would give up for each point of carbon it no longer gives off. */
+const CONSCIENCE = 0.5;
+
+/** Power the country could make, counting stations whose fuel is not needed now. */
+const powerMade = ({ clean, fuel }: Grids): number => clean + fuel.coal + fuel.oil;
+/** Power stations that its cities are making already. */
+const powerToCome = (m: Mind, city: ViewCity): number =>
+  m.myCities.reduce((sum, c) => {
+    const { building } = parseItem(c.own!.making ?? ('' as Item));
+    return sum + (building && c !== city ? (BUILDINGS[building].power ?? 0) : 0);
+  }, 0);
+
+/** What more power is worth to the whole country: factories that run better, and less coal and oil burnt. */
+function powerWorth(m: Mind, city: ViewCity, id: BuildingId): number {
+  const { view } = m;
+  const { power = 0, fuel, captures = 0 } = BUILDINGS[id];
+  // Less carbon matters more as the world warms, and hardly at all before it does.
+  const care = view.climate ? CONSCIENCE * Math.min(1.5, 0.3 + view.climate.warmth * 0.5) : 0;
+  let v = captures * care;
+  if (!power || !view.climate || (fuel && !(view.you.sources[fuel] ?? 0))) return v;
+  const { need, burnt } = view.you.grid;
+  const made = powerMade(view.you.grid) + powerToCome(m, city);
+  // A little ahead of the need, because more factories will come.
+  const used = Math.min(power, Math.max(0, need * 1.15 + 2 - made));
+  if (need) {
+    const atStake = m.myCities.reduce(
+      (sum, c) =>
+        sum +
+        c.own!.buildings.reduce((n, b) => n + (BUILDINGS[b].uses ? outputWorth(m, c, b) : 0), 0) *
+          (1 - UNPOWERED),
+      0,
+    );
+    v += (atStake / need) * used;
+  }
+  if (fuel) v -= used * FUELS[fuel].carbon * care;
+  else v += Math.min(power - used, burnt.coal + burnt.oil) * 0.9 * care;
+  return v;
+}
+
+/** What Sea Walls would save: the land that the sea has taken, or is about to take. */
+function wallWorth(m: Mind, city: ViewCity): number {
+  const { view } = m;
+  if (!view.climate) return 0;
+  const { warmth, sea, rises } = view.climate;
+  let v = 0;
+  for (const i of disc(view.grid, city.at, CITY_RADIUS)) {
+    const t = view.tiles[i];
+    if (t?.c !== city.id || i === city.at) continue;
+    const step = lowAt(view, i);
+    if (!step) continue;
+    const near =
+      step <= sea ? 1 : step === sea + 1 && (rises || warmth > SEA_STEPS[step - 1]! - 0.4) ? 0.7 : 0;
+    v += near * (t.q ? 8 : t.i || t.fl ? 4 : 2);
+  }
+  // Nobody works all of the land, so not every tile that is lost is missed.
+  return v * 0.6;
+}
+
 /** Rough value per turn of a building, district or wonder in this city. */
 export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
   const { building, district, wonder } = parseItem(item);
@@ -94,9 +158,16 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
       const helps = buildings.some((x) => x === (b.replaces ?? building));
       return helps ? sum + cityWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
     }, 0);
+    // More factories on the same power means less for each.
+    const { grid } = m.view.you;
+    const runs =
+      b.uses && m.view.climate
+        ? runsAt(building, Math.min(1, (powerMade(grid) + powerToCome(m, city)) / (grid.need + b.uses)))
+        : 1;
     return (
-      worth(m, b.yields) +
-      worth(m, percentOf(city, b.percent)) +
+      outputWorth(m, city, building) * runs +
+      powerWorth(m, city, building) +
+      (b.seawall ? wallWorth(m, city) : 0) +
       (b.happiness ?? 0) * happinessWorth(city) +
       (b.faith ?? 0) * faithWorth(m) +
       (b.displays ?? 0) * (m.view.you.society.storage.length ? 5 : 1.2) +

@@ -26,6 +26,11 @@ const VIEWS: Record<LensId, { name: string; about: string; icon: IconName }> = {
     about: 'Your routes, and cities that could send one. Numbers show what the best route brings',
     icon: 'gold',
   },
+  sea: {
+    name: 'Rising sea',
+    about: 'Low land, and how warm the world has to get before it floods',
+    icon: 'storm',
+  },
 };
 
 /** Real players allied with this one. Bots cannot read marks. */
@@ -154,7 +159,7 @@ export function MapViews({
       }
     >
       <h4>Show on the map</h4>
-      {LENS_IDS.map((id) => (
+      {LENS_IDS.filter((id) => id !== 'sea' || view.climate).map((id) => (
         <button
           type="button"
           key={id}

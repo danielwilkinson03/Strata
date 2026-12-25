@@ -55,6 +55,7 @@ import {
   FOCUSES,
   FORTIFIED,
   FRIEND,
+  FUELS,
   fairTurns,
   featureDef,
   flightTurns,
@@ -142,6 +143,8 @@ import {
   resourceDef,
   roleDef,
   rulersOf,
+  SEA_NOTICE,
+  SEA_STEPS,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
@@ -171,6 +174,7 @@ import {
   UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
+  UNPOWERED,
   VICTORIES,
   type View,
   VOLCANOES,
@@ -822,6 +826,30 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'power',
+    'Power',
+    [
+      `Factories and many later buildings need power. Without any they give ${UNPOWERED * 100}% of what they could, and the more power they have, the more they give. All your cities share one supply, so a power station helps everywhere, whichever city builds it.`,
+      'Coal and oil power stations are the cheapest way to begin. They need a mine on coal or oil somewhere in your country, or a trade that brings it, and stand idle without. They also warm the world.',
+      'Dams, wind farms, solar farms and nuclear, fusion and orbital power are clean. Most cost more to build. Clean power is always used first, so every clean station burns less coal and oil by itself. You never have to tear anything down.',
+      'Factories without power run on steam engines of their own, which burn coal as well. Country, then Power and climate, shows what you need, what you make, and what you burn.',
+    ],
+  ],
+  [
+    'climate',
+    'The climate',
+    [
+      'Burning coal and oil gives off carbon, and so do tanks, aircraft and ships that run on them. The carbon of all countries together warms the world, whoever it came from. Everyone can see who gives off how much.',
+      `At ${SEA_STEPS.map((n) => `+${n}`).join(', ')} °C the sea rises a step, and you are warned ${plural(SEA_NOTICE, 'turn')} ahead at standard speed. Flat land beside the sea then floods: first where water is on three or more sides, then on two, then on one. The city itself, hills and roads stay above the water.`,
+      'Flooded land gives only 1 food. Its farm or mine is lost, and a district there stops working until the land is dry. Sea Walls keep all the land of a city dry, and drain what has already flooded.',
+      'With each degree, floods, droughts, sandstorms and above all hurricanes come more often, if the match has natural disasters.',
+      'Nature slowly undoes the warming. If countries burn less and build Carbon Capture Plants, the world cools and the sea falls again. The World Council can also vote for a tax on carbon.',
+      'Between 1901 and 2018 the sea really rose by 15 to 25 centimetres. Most of the rise since 1993 came from melting ice, and from water that takes up more room as it warms.',
+      'A match that began before power and climate change were added goes on without them.',
+    ],
+    wiki('Sea_level_rise'),
+  ],
+  [
     'winning',
     'Winning the match',
     [
@@ -1023,10 +1051,19 @@ const NATIONAL = new Set<EntryId>([
   ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
   ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
 ]);
+/** What a match from before power and climate change does not have. */
+const CLIMATE_ONLY: ReadonlySet<EntryId> = new Set<EntryId>([
+  'guide:power',
+  'guide:climate',
+  'law:carbon-tax',
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].climate).map((b) => `building:${b}` as const),
+]);
 /** Everything a technology makes possible, for one country or for all of them. */
-export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+export function unlockedBy(id: string, civ?: CivId, climate = true): EntryId[] {
   const out = civ && barred(civ);
-  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+  return builds
+    .filter((b) => b.tech === id && !out?.has(b.id) && (climate || !CLIMATE_ONLY.has(b.id)))
+    .map((b) => b.id);
 }
 
 /** More about what each promise is about. */
@@ -1038,7 +1075,7 @@ const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
   elect: ['guide:council'],
 };
 
-export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
+export function buildBook(speed: SpeedId = 'standard', climate = true): Map<EntryId, Entry> {
   const entries: Entry[] = [];
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
@@ -1144,7 +1181,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
-    const effect = buildingEffects(id);
+    const effect = buildingEffects(id, climate);
     add({
       id: `building:${id}`,
       name: d.name,
@@ -1154,10 +1191,29 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Gives', effect],
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
-        ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
+        [
+          'Where',
+          d.coastal
+            ? 'Cities beside water'
+            : d.seawall
+              ? 'Cities with low land beside the sea'
+              : d.river && 'Cities beside a river',
+        ],
+        [
+          'Carbon',
+          climate &&
+            d.power &&
+            d.fuel &&
+            `Up to ${Math.round(d.power * FUELS[d.fuel].carbon * 10) / 10} a turn`,
+        ],
         ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
+        [
+          'How it works',
+          d.power || d.uses ? ['guide:power'] : d.seawall || d.captures ? ['guide:climate'] : [],
+        ],
+        ['Uses', d.fuel ? [`resource:${d.fuel}` as const] : []],
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',
@@ -1718,7 +1774,14 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       sources: sources(d),
     });
   });
-  return new Map(entries.map((e) => [e.id, e]));
+  const shown = climate ? entries : entries.filter((e) => !CLIMATE_ONLY.has(e.id));
+  const ids = new Set(shown.map((e) => e.id));
+  // Nothing may lead to a page that this match does not have.
+  const linked = (e: Entry): Entry => ({
+    ...e,
+    links: some(e.links.map(([label, to]) => [label, to.filter((id) => ids.has(id))] as const)),
+  });
+  return new Map(shown.map((e) => [e.id, climate ? e : linked(e)]));
 }
 
 /** The page about whoever owns a unit, a city or land. */

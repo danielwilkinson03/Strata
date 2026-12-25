@@ -50,6 +50,8 @@ export type Panel =
   | { at: 'moments' }
   /** World's Fairs and Olympic Games. */
   | { at: 'fair' }
+  /** Power, carbon and the sea. */
+  | { at: 'climate' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */

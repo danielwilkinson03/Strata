@@ -35,6 +35,7 @@ import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { AgeMoment } from './game/Ages.tsx';
 import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
+import { ClimateSheet } from './game/Climate.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
@@ -109,7 +110,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [plotting, setPlotting] = useState<Plotting | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
-  const book = useMemo(() => buildBook(view.speed), [view.speed]);
+  const warming = !!view.climate;
+  const book = useMemo(() => buildBook(view.speed, warming), [view.speed, warming]);
   const { alive } = view.players[view.seat]!;
   /** Their country has just fallen, and everyone waits for them to choose a town to lead. */
   const choosing = !alive && !!you.lead && !you.confirmed;
@@ -607,6 +609,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <Moments key={key} {...rest} view={view} />;
       case 'fair':
         return <FairSheet key={key} {...rest} {...{ view, locked, send }} />;
+      case 'climate':
+        return (
+          <ClimateSheet
+            key={key}
+            {...rest}
+            view={view}
+            onMap={() => {
+              setLens('sea');
+              close();
+            }}
+          />
+        );
       case 'places':
         return <Places key={key} {...rest} view={view} />;
       case 'place':

@@ -5,10 +5,13 @@ import {
   disc,
   distance,
   enemiesOf,
+  holdsSea,
   hostOf,
+  lowAt,
   plotsFor,
   rangeOf,
   resourceDef,
+  SEA_STEPS,
   siteValues,
   tradePartners,
   UNITS,
@@ -18,7 +21,7 @@ import {
 } from '@strata/engine';
 import { paidCamps, threatened } from './reach.ts';
 
-export const LENS_IDS = ['resources', 'sites', 'danger', 'trade'] as const;
+export const LENS_IDS = ['resources', 'sites', 'danger', 'trade', 'sea'] as const;
 export type LensId = (typeof LENS_IDS)[number];
 /** Each colour on the map. The lightness differs too, and signs repeat what matters most. */
 export const SHADES = {
@@ -34,6 +37,7 @@ export const SHADES = {
   route: '#ffd44a',
   open: '#4fc3ff',
   partner: '#8ee06a',
+  water: '#3f7bff',
 } as const;
 export type Shade = keyof typeof SHADES;
 export const SHADE_IDS = Object.keys(SHADES) as Shade[];
@@ -171,6 +175,26 @@ function trade(view: View): Drawn {
   return { tiles, lines, labels: [...labels].map(([at, text]) => ({ at, text })) };
 }
 
+/** Low land by the step of the sea that takes it. Whether Sea Walls protect it is only known at home. */
+function sea(view: View): Drawn {
+  const tiles = new Map<number, Shade>();
+  if (!view.climate) return { tiles };
+  const walled = new Set(view.cities.flatMap((c) => (c.own && holdsSea(c.own) ? [c.id] : [])));
+  const centres = new Set(view.cities.map((c) => c.at));
+  const labels: { at: number; text: string }[] = [];
+  view.tiles.forEach((t, at) => {
+    if (!t || centres.has(at)) return;
+    if (t.fl) tiles.set(at, 'water');
+    else {
+      const step = lowAt(view, at);
+      if (!step) return;
+      if (t.c && walled.has(t.c)) labels.push({ at, text: '✓' });
+      else tiles.set(at, step === 1 ? 'deadly' : step === 2 ? 'peril' : 'risk');
+    }
+  });
+  return { tiles, labels };
+}
+
 const LENSES: Record<LensId, { draw: (view: View) => Drawn; key: Lens['key']; empty: string }> = {
   resources: {
     draw: resources,
@@ -207,6 +231,16 @@ const LENSES: Record<LensId, { draw: (view: View) => Drawn; key: Lens['key']; em
       { shade: 'partner', name: 'Partner' },
     ],
     empty: 'None of your cities can send a trade route now.',
+  },
+  sea: {
+    draw: sea,
+    key: [
+      { shade: 'water', name: 'Flooded' },
+      { shade: 'deadly', name: `+${SEA_STEPS[0]} °C` },
+      { shade: 'peril', name: `+${SEA_STEPS[1]} °C` },
+      { shade: 'risk', name: `+${SEA_STEPS[2]} °C` },
+    ],
+    empty: 'You know of no low land beside the sea.',
   },
 };
 

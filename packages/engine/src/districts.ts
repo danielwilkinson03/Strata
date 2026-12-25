@@ -37,8 +37,8 @@ export const hostOf = (c: ViewCity): Host => ({
 });
 
 const isLand = (t: AnyTile): boolean => !terrainDef(t.t).water && !terrainDef(t.t).impassable;
-/** Whether it is not in ruins, nor covered in fallout. */
-export const isRunning = (t: AnyTile): boolean => !!t.q && !t.qw && !t.x;
+/** Whether it is not in ruins, under water, nor covered in fallout. */
+export const isRunning = (t: AnyTile): boolean => !!t.q && !t.qw && !t.x && !t.fl;
 /** Whether soldiers could wreck something here, apart from a road. */
 export const isWreckable = (t: AnyTile): boolean => !!t.i || (!!t.q && !t.qw);
 
@@ -64,7 +64,7 @@ export const districtRoom = (size: number): number => 1 + Math.floor(size / CITI
  */
 function fits(land: Land, at: number, id: DistrictId): boolean {
   const t = land.tiles[at];
-  if (!t || t.q || t.n || t.x || t.f === 'oasis') return false;
+  if (!t || t.q || t.n || t.x || t.fl || t.f === 'oasis') return false;
   if (!districtDef(id).water) return isLand(t);
   return t.t === 'coast' && neighbours(land.grid, at).some((n) => land.tiles[n] && isLand(land.tiles[n]!));
 }

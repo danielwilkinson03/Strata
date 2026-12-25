@@ -51,6 +51,7 @@ describe('hidden information', () => {
         t.rd = 2;
         t.q = 'market';
         t.qw = 3;
+        t.fl = 1;
         delete t.o;
         delete t.w;
       }

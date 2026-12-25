@@ -194,7 +194,7 @@ Daniel can change any of these.
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
 | When does the World Council vote on rules? | Six times, at 50, 58, 66, 74, 82 and 90% of the match, in every match. Two proposals are drawn by chance and announced at least 3 turns ahead. More votes for than against passes, and a tie changes nothing. A rule in force can come up again to be ended. |
-| Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science and a ban on nuclear weapons. Numbers are in `content/laws.ts`. |
+| Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science, a ban on nuclear weapons and a tax on carbon. Numbers are in `content/laws.ts`. |
 | How do you bargain for votes? | A vote on a rule, or for a leader, can be promised in a deal. The promise votes for whoever does not vote. Voting the other way breaks it. |
 | When can others join forces? | When someone takes a capital or uses a nuclear weapon. Everyone who has met those involved has 4 turns to sign up at standard speed. With two or more members, all go to war together at no cost in trust. |
 | How much does a general help? | Soldiers of the same country within 2 tiles are 10% stronger in attack and defence. Two generals do not add up. It is a bonus worth having, but numbers, ground and flanking still matter more. |
@@ -270,6 +270,11 @@ Daniel can change any of these.
 | How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
 | Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
+| How does power work? | All cities of a country share it. Factories and later buildings give half without it. Clean power is used first, so building it cuts carbon by itself. |
+| How bad does the climate get? | With the bots' habits the sea first rises in the last quarter of a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
+| Can it be stopped? | Yes. Burning less, taking carbon back out of the air and a tax on carbon by the World Council cool the world, and the sea falls again. Sea Walls keep a city's land dry. |
+| Who sees who is to blame? | Everyone. Each country's share of the carbon is public, under its own name once you have met it. |
+| Can climate change be switched off? | Not for now. A match begun before it stays without. |
 
 ### Wave 4: can start now, side by side
 
@@ -312,7 +317,7 @@ Daniel can change any of these.
 | 41 ✓ | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
-| 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
+| 44 ✓ | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
 | 46 ✓ | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/leads.ts`, `Lead` | 21, 32 |
 | 47 ✓ | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |

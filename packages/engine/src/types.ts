@@ -1,6 +1,7 @@
 import type { Ages, Glory } from './ages.ts';
 import type { Difficulty } from './bots/skill.ts';
 import type { Happiness, Jobs } from './cities.ts';
+import type { Carbon, Climate, Grids, ViewClimate } from './climate.ts';
 import type { Coalition } from './coalitions.ts';
 import type { AgeKind, FocusId, GloryId } from './content/ages.ts';
 import type { AimId } from './content/aims.ts';
@@ -8,6 +9,7 @@ import type { BeliefId } from './content/beliefs.ts';
 import type { BuildingId } from './content/buildings.ts';
 import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
+import type { SeaLevel } from './content/climate.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DilemmaId } from './content/dilemmas.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
@@ -91,6 +93,8 @@ export interface Tile {
   q?: DistrictId;
   /** The district is in ruins, and the turns until it works again */
   qw?: number;
+  /** Low land under water since the sea rose */
+  fl?: 1;
 }
 
 /** An improvement or road being built, and the turns of work left. */
@@ -113,6 +117,7 @@ export interface TileMemory {
   q?: DistrictId;
   /** The district lay in ruins */
   qw?: 1;
+  fl?: 1;
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
@@ -487,6 +492,11 @@ export type GameEvent = { turn: number } & (
       soil: number;
       cities: string[];
     }
+  /** The sea will rise when this turn ends. Everyone hears of it, and of what follows. */
+  | { type: 'sea-warning'; on: number }
+  | { type: 'sea'; level: SeaLevel; up: boolean }
+  /** Land of this country's own that the sea took, or gave back. */
+  | { type: 'flooded'; tiles: number[]; dry: boolean; at: number }
   /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
   /** The next rulers take over as turn `on` ends. */
@@ -676,6 +686,8 @@ export interface GameState {
   finds: Find[];
   /** Disasters on their way, and where the last ones were. Null in a match without them. */
   disasters: { coming: Coming[]; past: { at: number; turn: number }[] } | null;
+  /** Power, carbon and the sea. Null in a match begun before they existed, which stays without them. */
+  climate: Climate | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
   wars: Record<string, number>;
   /** Ways to win early, chosen with the match. */
@@ -819,6 +831,8 @@ export interface ViewTile {
   q?: DistrictId;
   /** The district lies in ruins. On own tiles, the turns until it works again. */
   qw?: number;
+  /** Under water */
+  fl?: 1;
   camp?: 1;
   /** An abandoned settlement, which rewards the first to get here. */
   find?: 1;
@@ -1134,6 +1148,8 @@ export interface View {
    * without them.
    */
   disasters: Omit<Coming, 'at'>[] | null;
+  /** Null in a match without climate change. */
+  climate: ViewClimate | null;
   you: {
     confirmed: boolean;
     gold: number;
@@ -1165,6 +1181,9 @@ export interface View {
     renown: number;
     /** Strategic resources: units they can support, and units that use them. */
     supply: Partial<Record<ResourceId, { have: number; used: number }>>;
+    /** The power its cities share, and the carbon it gives off. */
+    grid: Grids;
+    carbon: Carbon;
     society: Society & {
       /** What the next policy, belief and great person take, and what comes in each turn. */
       policyCost: number;

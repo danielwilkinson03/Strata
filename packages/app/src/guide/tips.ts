@@ -395,6 +395,18 @@ export const TIPS: readonly Tip[] = [
     when: (m) => !!m.view.disasters?.length,
   },
   {
+    id: 'power',
+    text: 'Factories need power, and give only half without it. Any city can build a power station, and all your cities share what it makes. Open Country, then Power and climate, to see how much you need.',
+    hint: 'country',
+    when: (m) => !!m.view.climate && m.view.you.grid.share < 1,
+  },
+  {
+    id: 'sea',
+    text: 'The world is warming, because of the coal and oil that countries burn. Once it is warm enough, the sea rises and floods low land. Open Map, then Rising sea, to see where. Sea Walls keep a city’s land dry.',
+    hint: 'map',
+    when: (m) => !!m.view.climate && (m.view.climate.warmth >= 0.6 || m.view.climate.rises !== null),
+  },
+  {
     id: 'worker',
     text: 'Workers improve land inside your borders. Send this one to a tile near your city, then choose what to build.',
     when: (m) => can(m, 'improve') && !m.unit!.order && cities(m).length > 0,
