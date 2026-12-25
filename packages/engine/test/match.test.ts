@@ -58,7 +58,9 @@ describe('a match that can be won early', () => {
   it.each(['blitz', 'quick'] as const)('has countries dealing, spying and racing at %s speed', (speed) => {
     const happened = new Set<string>();
     const governed: Record<string, number> = {};
-    for (const seed of [1, 2]) {
+    const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
+    // A match won early says little about the last two eras, so then more are played.
+    for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
       const rng = seededRng(seed * 7919);
       const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
       for (let step = nextStep(s); step; step = nextStep(s)) {
@@ -76,9 +78,8 @@ describe('a match that can be won early', () => {
     for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
       expect([...happened]).toContain(type);
     // No government is the only sensible one.
-    const turns = Object.values(governed);
-    expect(turns.length).toBeGreaterThan(0);
-    expect(Math.max(...turns) / turns.reduce((a, b) => a + b, 0)).toBeLessThan(0.85);
+    expect(sampled()).toBeGreaterThanOrEqual(100);
+    expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
   });
 });
 
