@@ -1,4 +1,6 @@
 import { StrictMode } from 'react';
+import '@fontsource-variable/libre-franklin/index.css';
+import '@fontsource-variable/rokkitt/index.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { applySettings } from './settings.ts';

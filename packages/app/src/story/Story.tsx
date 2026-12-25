@@ -260,6 +260,8 @@ function Pictures({
     let gone = false;
     const urls: string[] = [];
     void (async () => {
+      // A picture is drawn once, so the game's lettering has to be there first.
+      await document.fonts.ready;
       const painter = new Painter(film, board);
       const pictures: (Picture & { url: string })[] = [];
       const times = all ? pictureTimes(board) : [now];

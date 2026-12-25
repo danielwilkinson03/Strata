@@ -10,10 +10,10 @@ struct Board: View {
     /// Off for the picture, because a Mac cannot draw links into one.
     var links = true
 
-    static let background = Color(red: 0x14 / 255, green: 0x20 / 255, blue: 0x2B / 255)
-    static let gold = Color(red: 1, green: 0xCF / 255, blue: 0x5C / 255)
-    static let text = Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE6 / 255)
-    static let quiet = Color(red: 0xB4 / 255, green: 0xC0 / 255, blue: 0xC9 / 255)
+    static let background = Color(red: 0x24 / 255, green: 0x1B / 255, blue: 0x1E / 255)
+    static let gold = Color(red: 0xF0 / 255, green: 0xB2 / 255, blue: 0x4A / 255)
+    static let text = Color(red: 0xFB / 255, green: 0xF0 / 255, blue: 0xDE / 255)
+    static let quiet = Color(red: 0xD6 / 255, green: 0xC4 / 255, blue: 0xB6 / 255)
 
     var body: some View {
         if !connected {
