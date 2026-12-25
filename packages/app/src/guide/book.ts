@@ -17,6 +17,7 @@ import {
   BUILDING_IDS,
   BUILDINGS,
   BUY_RATE,
+  BUYER_GOLD,
   bargainTurns,
   CALLS,
   CITIZENS_PER_DISTRICT,
@@ -26,8 +27,13 @@ import {
   CIVS,
   type CivId,
   COLLECTION,
+  COMPANY_COST,
+  COMPANY_GROWTH,
+  COMPANY_SOURCES,
+  COMPANY_TECHS,
   COUNTRY_AGAIN,
   coalitionTurns,
+  companyDef,
   DARK_FAME,
   DEEDS,
   DIFFICULTIES,
@@ -63,6 +69,7 @@ import {
   GATHER_REACH,
   GENERAL_IDS,
   GENERALS,
+  GOOD_IDS,
   GOVERNMENTS,
   GOVERNOR_IDS,
   GUARD_ODDS,
@@ -91,8 +98,10 @@ import {
   LIST_LIMIT,
   lawTurns,
   MANNERS,
+  MARKET_GOLD,
   MEDALS,
   MISSIONS,
+  MONOPOLY,
   MOST_BELIEFS,
   MOST_CEDED,
   MOST_FLANKS,
@@ -200,6 +209,7 @@ import {
   capital,
   featName,
   featText,
+  listed,
   lowerFirst,
   percent,
   plural,
@@ -238,6 +248,7 @@ export const SECTIONS = [
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
   ['resource', 'Resources', 'gold'],
+  ['company', 'Companies', 'gold'],
   ['land', 'Land and sea', 'land'],
   ['natural', 'Natural wonders', 'land'],
   ['volcano', 'Volcanoes', 'land'],
@@ -493,6 +504,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'Each city can send one trade route to a city you know, up to a limit for your country. Technologies such as Currency raise the limit, and so do some buildings and wonders.',
       `Trade with another country brings gold and science, and gives them ${HOST_GOLD} gold a turn. Trade between your own cities brings food and production. Traders also tell you what is happening in the city they visit.`,
       'Traders on land leave a road behind, and earn more once it is complete. Routes start and stop when the turn ends. War and embargoes end every route between the two sides.',
+    ],
+  ],
+  [
+    'companies',
+    'Companies and monopolies',
+    [
+      `Once ${COMPANY_SOURCES} sources of the same luxury are in use on your own land, you can found a company that trades in it. Open Country, then Companies. ${listed(COMPANY_TECHS.map((t) => techDef(t).name))} each make room for one. The first costs ${COMPANY_COST} gold at standard speed, and each one after that costs more.`,
+      `Each turn it brings its city 1 gold for every source, and as much again for each size it has. It also brings something of its own, such as science for tea. It grows with time: after ${listed(COMPANY_GROWTH.slice(1).map(String))} turns of business at standard speed.`,
+      `Every country that gets this luxury from you in a deal adds ${BUYER_GOLD} gold. A working Market Quarter in its city adds ${MARKET_GOLD} gold for each size. The city’s banks and markets then raise all of it, so choose the city well. You can move a company at any time.`,
+      `If you use more than half of all the sources in the world, you hold a monopoly, and the company earns ${MONOPOLY} times as much. Sources that nobody uses count too. So settle near more of them, or take them.`,
+      'With too few sources, a company earns nothing until you have enough again, but it keeps its size. If its city falls or is handed over, it moves to another city and loses a size.',
+      'Everyone who has met you hears of your companies and monopolies, but not what they earn or where they are run from.',
     ],
   ],
   [
@@ -1420,7 +1443,28 @@ export function buildBook(
       links: some([
         ['Revealed by', tech(d.revealedBy)],
         ['Improved with', d.improvement ? [`improvement:${d.improvement}`] : []],
+        ['Company', GOOD_IDS.filter((g) => g === id).map((g) => `company:${g}` as const)],
       ]),
+    });
+  }
+
+  for (const id of GOOD_IDS) {
+    const d = companyDef(id);
+    const extra = `${yieldText(d.extra)} for each size`;
+    add({
+      id: `company:${id}`,
+      name: d.name,
+      brief: `Trades in ${resourceDef(id).name.toLowerCase()}: ${extra}`,
+      body: [d.story],
+      facts: [
+        ['Gives', `Gold for every source, and ${extra}`],
+        ['Takes', `${COMPANY_SOURCES} sources of ${resourceDef(id).name.toLowerCase()} in use on your land`],
+      ],
+      links: [
+        ['Needs', [...tech(COMPANY_TECHS[0]), `resource:${id}`]],
+        ['How it works', ['guide:companies']],
+      ],
+      sources: d.sources,
     });
   }
 

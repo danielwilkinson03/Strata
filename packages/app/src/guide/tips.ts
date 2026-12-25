@@ -3,11 +3,13 @@ import {
   autoTask,
   bestRoad,
   CIVS,
+  COMPANY_SOURCES,
   canServe,
   DISASTERS,
   digsTrenches,
   distance,
   GATHER_REACH,
+  type GoodId,
   heirNeeded,
   heldTiles,
   hostile,
@@ -18,6 +20,7 @@ import {
   missingLinks,
   pilgrimGoals,
   RAIDERS,
+  RESOURCES,
   rescueInTime,
   terrainDef,
   tradePartners,
@@ -63,6 +66,12 @@ const openGround = (view: View, at: number) => {
     !!tile && !isWalled(tile, view.seat) && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at)
   );
 };
+
+/** A luxury the player could found a company for now. */
+const foundable = ({ you }: View): GoodId | undefined =>
+  you.companies.used < you.companies.room
+    ? you.companies.open.find((o) => o.sources >= COMPANY_SOURCES)?.good
+    : undefined;
 
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
 export const TIPS: readonly Tip[] = [
@@ -216,6 +225,14 @@ export const TIPS: readonly Tip[] = [
       view.you.routes.used < view.you.routes.limit &&
       view.cities.some((c) => c.own && !c.own.trade && tradePartners(view, c).length > 0),
     done: (m) => m.view.you.routes.used > 0,
+  },
+  {
+    id: 'company',
+    text: ({ view }) =>
+      `You have enough ${RESOURCES[foundable(view)!].name.toLowerCase()} to found a company. It earns more the longer it lasts. Open Country, then Companies.`,
+    hint: 'country',
+    when: ({ view }) => !!foundable(view) && view.you.gold >= view.you.companies.cost,
+    done: ({ view }) => view.you.companies.own.length > 0 || Object.keys(view.you.plan.companies).length > 0,
   },
   {
     id: 'war',

@@ -176,6 +176,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     council: { leader: null, last: null },
     laws: noLaws(),
     coalitions: [],
+    companies: [],
     fairs: noFairs(),
     history: [],
     story: newStory(rules.era),

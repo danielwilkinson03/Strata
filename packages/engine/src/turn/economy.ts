@@ -152,6 +152,7 @@ export function cityReport(
   const post = postIn(state, city);
   addYields(total, post.gains);
   addYields(total, empire.everywhere);
+  addYields(total, empire.companies.get(city.id));
   total.culture += HOST_CULTURE * sharedIn(city).length;
   const percent = addYields(addYields(noYields(), empire.everywherePercent), post.percent);
   for (const b of city.buildings) {

@@ -59,6 +59,9 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'raid-refused':
     case 'hire-failed':
     case 'unpaid':
+    case 'company-failed':
+    case 'company-idle':
+    case 'company-fled':
     case 'disaster-coming':
     case 'sea-warning':
       return 'warning';
@@ -119,7 +122,12 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'raid-deal':
       return 'peace';
     case 'hired':
+    case 'company-grew':
       return 'built';
+    case 'company':
+      return e.seat === seat ? 'built' : null;
+    case 'monopoly':
+      return e.seat !== seat ? null : e.on ? 'triumph' : 'warning';
     case 'ally-war':
       return 'war';
     case 'ceded':

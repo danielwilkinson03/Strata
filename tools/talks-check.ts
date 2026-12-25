@@ -2,7 +2,7 @@
  * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
  * between countries by tapping: answering a deal, taking a city for peace, condemning a rival, an embargo,
  * offering one, ending a treaty, lending a town what it asks for, sending a spy, joining a coalition, voting on rules and for a leader in the
- * World Council, asking for a vote, paying raiders, hiring a soldier and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
+ * World Council, asking for a vote, paying raiders, hiring a soldier, founding a company and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,7 +37,13 @@ function stage(s: GameState): GameState {
     GameState['players'][0],
     GameState['players'][0],
   ];
-  Object.assign(me, { kind: 'human', name: 'Ann', gold: 900, techs: [...TECH_IDS], projects: ['satellite'] });
+  Object.assign(me, {
+    kind: 'human',
+    name: 'Ann',
+    gold: 1500,
+    techs: [...TECH_IDS],
+    projects: ['satellite'],
+  });
   s.wars = {};
   for (const p of s.players) {
     p.met = s.players.map((o) => o.seat).filter((o) => o !== p.seat);
@@ -77,6 +83,20 @@ function stage(s: GameState): GameState {
     Object.values(s.cities).find((c) => c.owner === 0),
     'a city of your own',
   );
+  // One company runs, and three more sources of another luxury wait for one.
+  const land = s.tiles.flatMap((t, i) =>
+    t.o === 0 && !['coast', 'ocean', 'mountain'].includes(t.t) ? [i] : [],
+  );
+  const farms = land
+    .filter((i) => !Object.values(s.cities).some((c) => c.at === i) && !s.tiles[i]!.w && !s.tiles[i]!.q)
+    .slice(0, 7);
+  need(farms.length === 7, 'land for seven sources');
+  for (const [k, i] of farms.entries())
+    Object.assign(s.tiles[i]!, { r: k < 4 ? 'tea' : 'silk', i: 'plantation' });
+  s.companies = [
+    ...s.companies.filter((c) => c.by !== 0),
+    { by: 0, good: 'tea', city: home.id, since: s.turn - 30, grown: 20 },
+  ];
   const wet = (i: number) => s.tiles[i]!.t === 'coast' && !Object.values(s.units).some((u) => u.at === i);
   const shore = need(
     s.tiles
@@ -369,6 +389,32 @@ try {
   await shot('59c-pilgrims');
   await close();
 
+  // A second company, and another city to run it from.
+  await button('Country').tap();
+  await tab('Companies');
+  await shot('59d-companies');
+  await button(/^Found for/)
+    .first()
+    .tap();
+  await until('founding a company', (you) => you.plan.companies.silk?.do === 'found');
+  const planned = (await view()).you.plan.companies.silk;
+  const first = planned?.do === 'found' ? planned.city : '';
+  await page.getByText(/^Opens in /).waitFor();
+  const silk = page.locator('.sheet .rival').filter({ hasText: 'Silk Company' });
+  await silk.getByRole('button', { name: 'Choose its city' }).tap();
+  await shot('59e-company-city');
+  await silk.locator('button.row[aria-pressed=false]').first().tap();
+  await until('choosing its city', (you) => {
+    const plan = you.plan.companies.silk;
+    return plan?.do === 'found' && plan.city !== first;
+  });
+  await scroll(1);
+  await shot('59f-company-planned');
+  await button('How companies work').tap();
+  await shot('59g-company-help');
+  await close();
+  if (await page.locator('.sheet').first().isVisible()) await close();
+
   const home = before.cities.find((c) => c.own && !c.own.small)!;
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
@@ -415,6 +461,8 @@ try {
   if (!soldier) throw new Error('The hired soldier never came');
   if (!after.you.events.some((e: { type: string; arrived?: boolean }) => e.type === 'pilgrims' && e.arrived))
     throw new Error('The pilgrims never arrived');
+  if (!after.you.companies.own.some((c: { good: string }) => c.good === 'silk'))
+    throw new Error('The company never opened');
   await shot('61-news');
   // A wonder finished this turn opens its story first.
   if (await page.locator('.sheet').first().isVisible()) await close();
@@ -507,6 +555,6 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'Deals, treaties, raiders, hired soldiers, spies, pilgrims, council votes, a coalition and space projects all worked. Pictures are in shots/.',
+  'Deals, treaties, raiders, hired soldiers, spies, pilgrims, council votes, a coalition, companies and space projects all worked. Pictures are in shots/.',
 );
 process.exit(0);
