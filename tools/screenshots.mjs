@@ -2,14 +2,17 @@
  * Opens the built app at the Pixel 9 Pro's screen size, plays the start of a practice match by tapping the
  * way a person would, and saves pictures to shots/. Fails if the app reports an error or a step is stuck.
  * Usage: npm run build && npm run shots
+ * To try it on another map, `npm run shots -- 12` saves its pictures to shots/map-12/.
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { canPlot, DISTRICT_IDS, disc, districtDef, hostOf, itemCost, plotOf } from '@strata/engine';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = fileURLToPath(new URL('../shots/', import.meta.url));
+const other = process.argv[2];
+const out = fileURLToPath(new URL(other ? `../shots/map-${Number(other)}/` : '../shots/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const server = await preview({
@@ -50,7 +53,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=3`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=${Number(other ?? 11)}`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -84,9 +87,9 @@ try {
   await tip('Everything starts with a city');
   await shot('03-tip');
 
-  // Music must be coming out of the mixer, and it must be the music of the first era.
+  // Music must be coming out of the mixer, and it must be the music of the first era or the country's own.
   const heard = () => page.evaluate(() => window.strataSound());
-  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => /first-fires|river-valley|egypt-1/.test(window.strataSound().track ?? ''));
   await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
   console.log(`Playing "${(await heard()).track}"`);
 
@@ -131,6 +134,33 @@ try {
   await page.waitForFunction(() => window.strataTest?.view().turn === 2);
   if (JSON.stringify(await view()) !== before) throw new Error('Reopening the app changed the match');
 
+  /** Closes the app, changes this phone's own save, and carries on with the match. */
+  const reopen = async (change, ...given) => {
+    await page.evaluate(change, ...given);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  };
+  // This player hardly defends itself, and which bot would conquer it changes with nearly every rule. A truce for
+  // the whole match keeps every rival from declaring war on it, by the game's own rules. Bots still fight each other.
+  // Some work already done lets it finish a wonder and a district in time on poor land too.
+  const begun = ['stonehenge', 'hanging-gardens', 'parthenon', 'great-library']
+    .map((id) => `wonder:${id}`)
+    .concat(['campus', 'port', 'sanctuary', 'garrison'].map((id) => `district:${id}`))
+    .map((item) => [item, Math.round(itemCost(item, 'quick') * 0.8)]);
+  await reopen((stock) => {
+    const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+    const state = JSON.parse(save.state);
+    for (const { seat } of state.players.slice(1))
+      state.pacts.push({ kind: 'truce', pair: [0, seat], since: 1, until: state.turnLimit + 1 });
+    Object.assign(Object.values(state.cities).find((c) => c.owner === 0).stock, Object.fromEntries(stock));
+    localStorage.setItem(
+      'strata.practice.practice',
+      JSON.stringify({ ...save, state: JSON.stringify(state) }),
+    );
+  }, begun);
+  await turnIs(2);
+  await page.waitForFunction(() => window.strataTest?.view().turn === 2);
+
   // Play on, choosing whatever is offered first, to see a developed country.
   const slow = [];
   let eras = 0;
@@ -138,6 +168,7 @@ try {
   let policies = 0;
   let goals = 0;
   let districts = 0;
+  let compared = 0;
   /** Districts ask where they should stand, so other things are quicker to choose. */
   const PLAIN = '.sheet button.row:not([data-kind=district])';
   const buildHere = page.getByRole('button', { name: /^Build here/ });
@@ -148,20 +179,35 @@ try {
   let events = 0;
   let fairs = 0;
   const close = () => button('Close').last().tap();
-  /** Taps around the city to look for a better place, and sees what each would bring. */
+  /** Taps other places for a district, which must move it there. Returns what to check once work begins. */
   const comparePlaces = async () => {
-    await shot('61-place-a-district');
+    if (!compared) await shot('61-place-a-district');
     const v = await view();
-    const { at } = v.cities.find((c) => c.own);
-    const { width } = v.grid;
-    const card = page.locator('.card', { has: buildHere });
-    const seen = new Set([await card.innerText()]);
-    for (const d of [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1]) {
-      await tapTile(at + d);
-      seen.add(await card.innerText());
+    const [, name, town] = /^(.+) of (.+)$/.exec(await page.locator('.card h3').last().innerText());
+    const id = DISTRICT_IDS.find((d) => districtDef(d).name === name);
+    const city = v.cities.find((c) => c.own && c.name === town);
+    const { techs } = v.you;
+    const best = plotOf(v, { ...hostOf(city), plots: city.own.plots }, id, techs);
+    let tapped = 0;
+    for (const tile of disc(v.grid, city.at, 3)) {
+      if (tapped === 8) break;
+      if (tile === best || !canPlot(v, hostOf(city), id, tile, techs)) continue;
+      const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
+      if (await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.matches('canvas'), at))
+        continue;
+      await tapTile(tile);
+      tapped++;
     }
-    if (seen.size < 2) throw new Error('Tapping another place for a district changed nothing');
-    await shot('63-compare-places');
+    if (tapped && !compared++) await shot('63-compare-places');
+    return async () => {
+      await page.waitForFunction(
+        ([c, d]) => window.strataTest.view().cities.find((o) => o.id === c).own?.plots[d] !== undefined,
+        [city.id, id],
+      );
+      const { own } = (await view()).cities.find((c) => c.id === city.id);
+      if (tapped && own.plots[id] === best)
+        throw new Error('Tapping another place for a district did nothing');
+    };
   };
   // A new era, a new age, a ruler's words and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
@@ -258,13 +304,6 @@ try {
         await close();
         continue;
       }
-      // Reading an offer is enough. Other choices wait behind it.
-      if (next === 'Answer an offer') {
-        await page.locator('.next').tap();
-        await close();
-        if ((await page.locator('.next').textContent()) === next) break;
-        continue;
-      }
       if (next !== 'Choose research' && next !== 'Choose production') break;
       await page.locator('.next').tap();
       const now = await view();
@@ -290,10 +329,14 @@ try {
         turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       // Later on, the screen for citizens' jobs needs a building that has some.
       const idle = !now.cities.some((c) => c.own && Object.keys(c.own.slots).length);
+      const quarters = now.tiles.filter((t) => t?.q && t.o === now.seat).length;
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 20 && districts < 2 && (await quarter.count())
+          : next === 'Choose production' &&
+              turn > 20 &&
+              (districts < 2 || !quarters) &&
+              (await quarter.count())
             ? quarter.first()
             : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
               ? jobs
@@ -322,9 +365,11 @@ try {
       await page.locator('.sheet').waitFor({ state: 'detached' });
       if (await buildHere.isVisible()) {
         // This player needs its soldiers more than a third district.
-        if (!districts++) await comparePlaces();
+        const moved = !compared && (await comparePlaces());
+        districts++;
         await buildHere.tap();
         await buildHere.waitFor({ state: 'detached' });
+        if (moved) await moved();
         await page.waitForTimeout(150);
       }
     }
@@ -387,6 +432,7 @@ try {
   if (!fairs) throw new Error('No fair or Games ever began');
   if (!goals) throw new Error('No goal was ever offered');
   if (!districts) throw new Error('No district was ever built');
+  if (!compared) throw new Error('No district ever had a second place to choose');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
@@ -464,10 +510,30 @@ try {
   // Where one stands, its card tells what it does.
   if (await button('Close news').isVisible()) await button('Close news').tap();
   const seen = await view();
-  const quarterAt = seen.tiles.findIndex(
-    (t, i) => t?.q && t.v && t.o === seen.seat && !seen.units.some((u) => u.at === i),
-  );
-  if (quarterAt < 0) throw new Error('No district stands on the map');
+  const standing = (tile) => seen.units.filter((u) => u.at === tile);
+  const [quarterAt] = seen.tiles
+    .flatMap((t, i) => (t?.q && t.v && t.o === seen.seat ? [i] : []))
+    // The one Scout or Worker is needed further on.
+    .filter((i) => standing(i).every((u) => u.owner === seen.seat && !['scout', 'worker'].includes(u.type)))
+    .sort((a, b) => standing(a).length - standing(b).length);
+  if (quarterAt === undefined) throw new Error('No district of your own can be looked at');
+  // A tap finds whoever stands there first, so soldiers who all stand on one are taken off this phone's own save.
+  const crowd = standing(quarterAt).map((u) => u.id);
+  if (crowd.length) {
+    await reopen((ids) => {
+      const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+      const state = JSON.parse(save.state);
+      for (const id of ids) delete state.units[id];
+      localStorage.setItem(
+        'strata.practice.practice',
+        JSON.stringify({ ...save, state: JSON.stringify(state) }),
+      );
+    }, crowd);
+    await page.waitForFunction(() => window.strataTest?.view());
+    await page.waitForTimeout(600);
+    await celebrate();
+    if (await button('Close news').isVisible()) await button('Close news').tap();
+  }
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   await page.evaluate((t) => window.strataTest.look(t), quarterAt);
   await page.waitForTimeout(800);
@@ -546,6 +612,17 @@ try {
   await page.locator('.sheet button.row', { hasText: 'Petra' }).first().tap();
   await shot('35-wonder-entry');
   await page.keyboard.press('Escape');
+  // A country's page plays its tune, and leaving the page brings back the music of the match.
+  await page.getByLabel('Search the encyclopedia').fill('Japan');
+  await page.locator('.sheet button.row', { hasText: 'Japan' }).first().tap();
+  await button('Atomic').scrollIntoViewIfNeeded();
+  await button('Medieval').tap();
+  await button('Atomic').tap();
+  await page.waitForFunction(() => window.strataSound().track === 'japan-4');
+  await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
+  await shot('35a-country-music');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.strataSound().track !== 'japan-4');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
@@ -575,11 +652,6 @@ try {
   await page.getByText('Turn ').first().waitFor();
 
   // Coming back after a few missed turns, and then the end of the match, by editing this phone's own save.
-  const reopen = async (change) => {
-    await page.evaluate(change);
-    await page.reload();
-    await page.getByRole('button', { name: /^Continue practice/ }).tap();
-  };
   await reopen(() => {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
@@ -608,9 +680,7 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    // This player defends itself so little that it may have lost its capital by now.
-    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
-    const home = mine.find((c) => c.capital) ?? mine[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
     home.buildings.push('museum');
     me.techs = [...new Set([...me.techs, 'philosophy', 'currency', 'scientific-method'])];
     me.society.policies = ['corvee', 'scribes', 'coinage'];
@@ -683,9 +753,7 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    // This player defends itself so little that it may have lost its capital by now.
-    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
-    const home = mine.find((c) => c.capital) ?? mine[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
     home.wonders = [...new Set([...home.wonders, 'taj-mahal'])];
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
@@ -777,7 +845,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${out}stuck.png` });
+    ?.screenshot({ path: `${out}stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();

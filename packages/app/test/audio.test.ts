@@ -1,8 +1,18 @@
-import { ERAS, type GameEvent, viewFor } from '@strata/engine';
-import { describe, expect, it } from 'vitest';
+import { CIV_IDS, ERAS, type GameEvent, viewFor } from '@strata/engine';
+import { describe, expect, it, vi } from 'vitest';
 import { act, newMatch, playTo } from '../../engine/test/helpers.ts';
 import { CUES, cuesFor } from '../src/audio/cues.ts';
-import { firstTrack, fits, nextTrack, playlistFor, TITLE, WONDER_PIECE } from '../src/audio/tracks.ts';
+import { hasGrown, OLD_TUNES, themeOf, VERSIONS, versionIn, versionName } from '../src/audio/themes.ts';
+import {
+  firstTrack,
+  fits,
+  grown,
+  metBy,
+  nextTrack,
+  playlistFor,
+  TITLE,
+  WONDER_PIECE,
+} from '../src/audio/tracks.ts';
 
 const files = Object.keys(import.meta.glob('../public/audio/*/*.mp3'));
 const names = (folder: string) =>
@@ -10,27 +20,70 @@ const names = (folder: string) =>
 
 describe('music', () => {
   const used = new Set(
-    ERAS.flatMap((_, era) => [...playlistFor(era, false).pieces, ...playlistFor(era, true).pieces]).concat(
-      TITLE.pieces,
-      WONDER_PIECE,
-    ),
+    ERAS.flatMap((_, era) =>
+      [false, true].flatMap((atWar) => playlistFor(era, atWar, 'egypt', CIV_IDS).pieces),
+    ).concat(TITLE.pieces, WONDER_PIECE),
   );
   it('has a recording for every piece and effect, and no unused files', () => {
     expect(names('music').sort()).toEqual([...used].sort());
     expect(names('effects').sort()).toEqual([...CUES].sort());
   });
   it('gives each era its own music and moves through all of it', () => {
-    expect(new Set(ERAS.map((_, era) => playlistFor(era, false).pieces.join())).size).toBe(ERAS.length);
-    const war = playlistFor(0, true);
+    expect(new Set(ERAS.map((_, era) => playlistFor(era, false, 'egypt', []).pieces.join())).size).toBe(
+      ERAS.length,
+    );
+    const war = playlistFor(0, true, 'egypt', []);
     const heard = [firstTrack(war)];
-    while (heard.length < 4) heard.push(nextTrack(war, heard.at(-1)!));
-    expect(heard).toEqual(['drums-of-war', 'first-fires', 'river-valley', 'drums-of-war']);
+    while (heard.length < 5) heard.push(nextTrack(war, heard.at(-1)!));
+    expect(heard).toEqual(['drums-of-war', 'egypt-1', 'first-fires', 'river-valley', 'drums-of-war']);
   });
   it('changes for a new war, but lets a piece finish when it still suits', () => {
-    expect(fits(playlistFor(0, true), 'first-fires')).toBe(false);
-    expect(fits(playlistFor(0, false), 'drums-of-war')).toBe(false);
-    expect(fits(playlistFor(0, false), 'first-fires')).toBe(true);
-    expect(fits(playlistFor(1, false), 'first-fires')).toBe(false);
+    const list = (era: number, atWar: boolean) => playlistFor(era, atWar, 'egypt', []);
+    expect(fits(list(0, true), 'first-fires')).toBe(false);
+    expect(fits(list(0, false), 'drums-of-war')).toBe(false);
+    expect(fits(list(0, false), 'first-fires')).toBe(true);
+    expect(fits(list(1, false), 'first-fires')).toBe(false);
+    // The country's tune is the same in both eras.
+    expect(fits(list(1, false), 'egypt-1')).toBe(true);
+  });
+  it('lets a country’s tune grow through the eras, and starts with it when it has', () => {
+    const versions = ERAS.map((_, era) => versionIn(era));
+    expect(versions).toEqual(versions.toSorted());
+    expect(new Set(versions).size).toBe(VERSIONS);
+    expect(versionName(2)).toBe('Medieval');
+    const medieval = playlistFor(2, false, 'japan', []);
+    expect(medieval.pieces).toContain('japan-2');
+    expect(firstTrack(grown(medieval, 2, 'japan'))).toBe('japan-2');
+    expect(firstTrack(grown(playlistFor(6, true, 'japan', []), 6, 'japan'))).toBe('japan-4');
+  });
+  it('notices growth that happened while the app was closed, once for each match', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    expect(hasGrown('one', 2)).toBe(false);
+    expect(hasGrown('two', 1)).toBe(false);
+    expect(hasGrown('one', 3)).toBe(true);
+    expect(hasGrown('one', 3)).toBe(false);
+    // A new practice match starts over.
+    expect(hasGrown('one', 1)).toBe(false);
+    expect(hasGrown('one', 2)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+  it('plays the tunes of countries the player has met, and of nobody else', () => {
+    const state = newMatch(5);
+    const own = state.players[0]!.civ;
+    const heard = () => playlistFor(0, false, own, metBy(viewFor(state, 0))).pieces;
+    expect(heard()).toHaveLength(3);
+    state.players[0]!.met.push(2);
+    state.players[2]!.met.push(0);
+    expect(heard()).toHaveLength(4);
+    expect(heard()).toContain(themeOf(state.players[2]!.civ, 1));
+    expect(new Set(heard()).size).toBe(4);
+  });
+  it('gives a source for every tune that is older than the game', () => {
+    for (const tune of Object.values(OLD_TUNES)) expect(tune.source).toMatch(/^https:/);
   });
 });
 
