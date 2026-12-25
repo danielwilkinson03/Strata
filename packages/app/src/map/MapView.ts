@@ -283,6 +283,15 @@ export class MapView {
       this.scene.environment = skyLight(r);
       this.wake();
     });
+    // Words drawn before the game's lettering arrived are drawn again, and names measured again.
+    void document.fonts.load(`600 16px ${FONT}`).then(
+      () => {
+        if (this.destroyed) return;
+        for (const l of this.placeNames) delete l.long;
+        this.wake();
+      },
+      () => {},
+    );
     void this.land.load().then(() => {
       if (this.destroyed) return;
       this.ready = true;

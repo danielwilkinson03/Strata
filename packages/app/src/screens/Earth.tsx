@@ -19,15 +19,17 @@ export const Skyline = () => (
     {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
       <path key={n} d={HILLS} transform={`translate(${n * 427} 234)`} fill="#2f6f70" opacity="0.75" />
     ))}
-    <g className="rocket">
-      <path d="M352,248C352,168 348,98 346,50L356,50C356,98 360,168 366,248Z" fill="url(#trail)" />
-      <path
-        d="M351,14q9,14 9,30v14l7,10h-32l7,-10v-14q0,-16 9,-30z"
-        fill="#fff3dc"
-        stroke="#123c4a"
-        strokeWidth="1"
-      />
-      <circle cx="351" cy="40" r="3.4" fill="#b4472a" />
+    <g className="path">
+      <g className="rocket">
+        <path d="M352,248C352,168 348,98 346,50L356,50C356,98 360,168 366,248Z" fill="url(#trail)" />
+        <path
+          d="M351,14q9,14 9,30v14l7,10h-32l7,-10v-14q0,-16 9,-30z"
+          fill="#fff3dc"
+          stroke="#123c4a"
+          strokeWidth="1"
+        />
+        <circle cx="351" cy="40" r="3.4" fill="#b4472a" />
+      </g>
     </g>
     <g transform="translate(0 234)">
       <path d={TOWN} fill="#143c42" />

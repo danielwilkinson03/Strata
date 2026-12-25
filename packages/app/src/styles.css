@@ -513,6 +513,9 @@ input {
   --text: #ffffff;
   --soft: #f3e9e1;
 }
+:root[data-contrast] :is(.card, .news, .sheet > section) {
+  outline: 1px solid var(--line);
+}
 h1,
 h2,
 h3,
@@ -1293,12 +1296,12 @@ dd {
   gap: 14px;
   padding: var(--top) 28px calc(var(--bottom) + 32px);
   text-align: center;
-  background: var(--ground), radial-gradient(circle at 50% 40%, #1f5659, #123c4a 80%);
+  background: var(--ground), radial-gradient(circle at 50% 40%, #1b5054, #123c4a 80%);
   animation: rise 0.3s ease-out;
 }
 .moment[data-kind="golden"],
 .moment[data-kind="renewal"] {
-  background: var(--ground), radial-gradient(circle at 50% 35%, #8f5f17, #4a2f12 50%, var(--ink) 90%);
+  background: var(--ground), radial-gradient(circle at 50% 35%, #5f3f10, #3d2810 50%, var(--ink) 90%);
 }
 .moment[data-kind="dark"] {
   background: var(--ground), radial-gradient(circle at 50% 40%, #2a2024, #0c0708 70%);
@@ -1931,7 +1934,7 @@ blockquote {
   overflow-y: auto;
   text-align: center;
   outline: none;
-  background: var(--ground), radial-gradient(circle at 50% 34%, #1f5659, #123c4a 80%);
+  background: var(--ground), radial-gradient(circle at 50% 34%, #1b5054, #123c4a 80%);
   animation: rise 0.3s ease-out;
 }
 .audience[data-mood="angry"] {

@@ -49,8 +49,8 @@
   animation: launch 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @media (max-height: 760px) {
-  .rocket {
-    translate: 0 72px;
+  .path {
+    transform: translateY(72px);
   }
 }
 @keyframes launch {
