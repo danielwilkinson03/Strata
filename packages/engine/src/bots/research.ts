@@ -1,5 +1,6 @@
 /** What to study next: what a discovery opens up for this country, and where it leads. */
 import { BUILDING_IDS, BUILDINGS, isBuildingOf } from '../content/buildings.ts';
+import { DISTRICT_IDS, districtDef } from '../content/districts.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS } from '../content/governments.ts';
 import { POLICIES, POLICY_IDS } from '../content/policies.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
@@ -50,6 +51,18 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
         b.upkeep) *
       share *
       cities;
+  }
+  for (const id of DISTRICT_IDS) {
+    const d = districtDef(id);
+    if (d.tech !== tech) continue;
+    const g = d.gains;
+    // A usual place adds a point or two, and buildings add more later on.
+    const place = d.main === 'faith' || d.main === 'defence' ? 1 : worth(m, { [d.main]: 1.5 });
+    v +=
+      (worth(m, g) + place + (g.happiness ?? 0) * 5 + (g.faith ?? 0) - d.upkeep) *
+      (d.water ? 0.5 : 1) *
+      cities *
+      0.7;
   }
   for (const id of WONDER_IDS) if (WONDERS[id].tech === tech) v += 7 * manner.wonders * scale;
   const best = Math.max(0, ...SOLDIERS.filter((u) => isUnitOf(civ, u) && known(m, UNITS[u].tech)).map(punch));

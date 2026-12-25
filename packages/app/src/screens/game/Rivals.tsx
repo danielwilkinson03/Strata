@@ -1,6 +1,10 @@
-import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
+import { reignText } from '../../guide/effects.ts';
+import { lineOf } from '../../portraits/lines.ts';
+import { momentOf, moodOf } from '../../portraits/mood.ts';
+import { Portrait } from '../../portraits/Portrait.tsx';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -17,11 +21,13 @@ export function Rivals({
   locked,
   send,
   first,
+  go,
   ...place
-}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab }) {
+}: Place & { view: View; locked: boolean; send: Send; first: RivalsTab; go: (at: number) => void }) {
   const [tab, setTab] = useState(first);
   const about = (id: EntryId) => place.open({ at: 'entry', id });
   const idle = view.you.spies.filter(isIdle).length;
+  const asked = view.ending ? 0 : view.towns.filter((t) => t.ask && !t.ask.done).length;
   return (
     <Sheet
       {...place}
@@ -34,7 +40,7 @@ export function Rivals({
           onPick={setTab}
           tabs={[
             ['countries', 'Countries'],
-            ['towns', 'Others'],
+            ['towns', asked ? `Others ${asked}` : 'Others'],
             ['spies', idle ? `Spies ${idle}` : 'Spies'],
             ['council', toDecide(view) ? `Council ${toDecide(view)}` : 'Council'],
             ['winning', 'Winning'],
@@ -46,7 +52,7 @@ export function Rivals({
       {tab === 'towns' && (
         <>
           {view.towns.length ? (
-            <Towns view={view} locked={locked} send={send} explain={about} />
+            <Towns view={view} locked={locked} send={send} explain={about} go={go} />
           ) : (
             <p className="note">You have not met any independent towns. Exploring may turn some up.</p>
           )}
@@ -113,7 +119,7 @@ function Countries({
                 <strong>{p.name}</strong>
                 <span>
                   {civ.name}
-                  {p.kind === 'bot' && ` · bot, ${MANNERS[LEADERS[p.civ]].name.toLowerCase()}`}
+                  {p.kind === 'bot' && ` · bot, ${MANNERS[RULERS[p.reign!.ruler].manner].name.toLowerCase()}`}
                 </span>
               </div>
               <em data-war={p.atWar || undefined}>
@@ -135,7 +141,26 @@ function Countries({
             {p.trust !== undefined && p.alive && (
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
+            {p.reign && p.alive && (
+              <div className="ruled">
+                <Portrait ruler={p.reign.ruler} mood={moodOf(view, p.seat)} />
+                <div>
+                  {p.kind === 'human' && <strong>{RULERS[p.reign.ruler].name}</strong>}
+                  <p className="note">
+                    {`${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
+                  </p>
+                  {!you && p.met && !view.ending && (
+                    <blockquote>“{lineOf(p.reign.ruler, momentOf(view, p.seat))}”</blockquote>
+                  )}
+                </div>
+              </div>
+            )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

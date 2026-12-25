@@ -5,6 +5,7 @@
 import { tell, unitStrength } from '../combat.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS, type UnitTypeId } from '../content/units.ts';
+import { isWreckable, wreckDistrict } from '../districts.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { unitsAt } from '../rules.ts';
@@ -66,11 +67,13 @@ function tradeOf(state: GameState, fair: Fair): { from: City; to: City }[] {
   });
 }
 
-/** Farms and mines that can be reached from a ship here, with no soldier on them. */
+/** Farms, mines and districts that can be reached from a ship here, with no soldier on them. */
 const shoreFrom = (state: GameState, at: number, fair: Fair): number[] =>
   neighbours(state.grid, at).filter((i) => {
     const t = state.tiles[i]!;
-    return !!t.i && t.o !== undefined && fair(t.o) && !unitsAt(state, i).some((u) => u.owner === t.o);
+    return (
+      isWreckable(t) && t.o !== undefined && fair(t.o) && !unitsAt(state, i).some((u) => u.owner === t.o)
+    );
   });
 
 /**
@@ -148,8 +151,9 @@ export function plunder(state: GameState, fairTo: (u: Unit) => Fair, rng: Rng): 
       tell(state, owner.seat, { type: 'plundered', city: from.name, to: to.name, gold, at } as never);
     } else if (shore !== undefined) {
       const tile = state.tiles[shore]!;
-      tell(state, tile.o!, { type: 'pillaged', what: tile.i, at: shore, sea: true } as never);
-      delete tile.i;
+      tell(state, tile.o!, { type: 'pillaged', what: tile.i ?? tile.q, at: shore, sea: true } as never);
+      if (tile.i) delete tile.i;
+      else wreckDistrict(state, tile);
       delete tile.w;
     } else continue;
     if (rng() < CONTENT) delete state.units[u.id];

@@ -46,6 +46,7 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       claimed: 0,
       making: null,
       queue: [],
+      plots: {},
       stock: {},
       buildings: founding?.building ? [founding.building] : [],
       wonders: [],
@@ -66,6 +67,9 @@ export function resolveFounding(state: GameState, rng: Rng): void {
     state.tiles[u.at]!.c = id;
     delete state.tiles[u.at]!.f;
     delete state.tiles[u.at]!.i;
+    // Left over from a country that is gone.
+    delete state.tiles[u.at]!.q;
+    delete state.tiles[u.at]!.qw;
     // A city founded beside a road is joined to it at once.
     const grade = Math.max(0, ...neighbours(state.grid, u.at).map((n) => state.tiles[n]!.rd ?? 0));
     if (grade > (state.tiles[u.at]!.rd ?? 0)) state.tiles[u.at]!.rd = grade as RoadGrade;

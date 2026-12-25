@@ -6,16 +6,25 @@ import {
   type BuildingId,
   type CivId,
   DISASTERS,
+  type DistrictId,
+  districtDef,
   type Effects,
+  type Gains,
+  giftOf,
   type Item,
   type LandKind,
+  NEARBY_KINDS,
   PERKS,
   PERSON_KINDS,
   type PersonKind,
+  type PlacePart,
+  type PlaceRule,
   PROJECT_IDS,
   type ProjectId,
+  type Prowess,
   parseItem,
   type personGift,
+  type RulerId,
   resourceDef,
   SPECIALIST_IDS,
   SPECIALISTS,
@@ -29,13 +38,13 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { capital, plural, strengthText } from '../text.ts';
+import { capital, lowerFirst, plural, signed, strengthText } from '../text.ts';
 
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
     .filter(([, n]) => n)
-    .map(([k, n]) => `+${n}${mark} ${k}`);
-const plus = (n: number | undefined, what: string): string[] => (n ? [`+${n} ${what}`] : []);
+    .map(([k, n]) => `${signed(n)}${mark} ${k}`);
+const plus = (n: number | undefined, what: string): string[] => (n ? [`${signed(n)} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
 export function buildingEffects(id: BuildingId): string {
@@ -53,6 +62,36 @@ export function buildingEffects(id: BuildingId): string {
     ...SPECIALIST_IDS.flatMap((k) =>
       b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
     ),
+  ].join(', ');
+}
+
+const GAIN_NAMES: Partial<Record<keyof Gains, string>> = { xp: 'experience for new units' };
+/** "+3 science, +1 happiness" */
+export const gainsText = (g: Partial<Gains>): string =>
+  (Object.entries(g) as [keyof Gains, number][]).flatMap(([k, n]) => plus(n, GAIN_NAMES[k] ?? k)).join(', ');
+
+/** One thing that makes a place good for a district. */
+export function placeText({ by, each, most }: PlaceRule, id: DistrictId): string {
+  const kind = NEARBY_KINDS[by];
+  const gain = `+${each} ${districtDef(id).main}`;
+  if ('where' in kind) return `${gain} ${kind.where}`;
+  if (by === 'wonders')
+    return `${gain} for each ${kind.one} of the city, up to ${most}, if it is beside the centre`;
+  return `${gain} for each ${kind.one} next to it${most ? `, up to ${most}` : ''}`;
+}
+/** "2 mountains +2" */
+export function partText({ by, n, gain }: PlacePart): string {
+  const kind = NEARBY_KINDS[by];
+  return `${'where' in kind ? capital(kind.where) : plural(n, kind.one, kind.many)} +${gain}`;
+}
+
+/** What a district gives wherever it stands. */
+export function districtEffects(id: DistrictId): string {
+  const { gains, upkeep, extra } = districtDef(id);
+  return [
+    gainsText(gains),
+    ...(upkeep ? [`costs ${upkeep} gold a turn`] : []),
+    ...(extra ? [lowerFirst(extra)] : []),
   ].join(', ');
 }
 
@@ -84,7 +123,7 @@ const LAND_NAMES: Record<LandKind, string> = {
   'river-farms': 'a farm beside a river',
 };
 
-/** What a government, policy, belief or a country's ability does. */
+/** What a government, policy, belief, allied town or country's ability does. */
 export function effectText(e: Effects): string {
   const everywhere = [
     ...bonus(e.everywhere),
@@ -116,19 +155,28 @@ export function effectText(e: Effects): string {
   return parts.join('. ');
 }
 
+const prowessText = (prowess: Prowess | undefined) => [
+  prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
+  prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
+  prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+];
+const sentences = (parts: readonly unknown[]): string => parts.filter(Boolean).join('. ');
+
 /** What a country's ability does. */
 export function abilityText(civ: CivId): string {
   const { effects, prowess, founding } = ABILITIES[civ];
-  return [
+  return sentences([
     effectText(effects),
-    prowess?.attack && `Soldiers and ships are ${prowess.attack}% stronger when attacking`,
-    prowess?.defend && `Soldiers and ships are ${prowess.defend}% stronger when defending`,
-    prowess?.home && `Soldiers and ships are ${prowess.home}% stronger on your own land`,
+    ...prowessText(prowess),
     founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
     founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
-  ]
-    .filter(Boolean)
-    .join('. ');
+  ]);
+}
+
+/** What a ruler does in one quarter of the match. */
+export function reignText(ruler: RulerId, stage: number): string {
+  const { effects, prowess } = giftOf(ruler);
+  return sentences([effectText(effects[stage]!), ...prowessText(prowess?.[stage])]);
 }
 
 export const ownUnit = (civ: CivId): UnitTypeId => UNIT_IDS.find((u) => UNITS[u].civ === civ)!;
@@ -183,11 +231,12 @@ export const projectText = (id: ProjectId): string =>
 
 /** One line on what an item does, for the list of things to make. */
 export function itemBlurb(item: Item): string {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
   const plain = unit ? UNITS[unit].replaces : building && BUILDINGS[building].replaces;
   // Only a player of that country is ever offered one.
   const mine = plain ? `Only yours. ` : '';
   if (project) return projectText(project);
+  if (district) return districtEffects(district);
   if (wonder) return wonderEffects(wonder);
   if (building) {
     const { upkeep } = BUILDINGS[building];
