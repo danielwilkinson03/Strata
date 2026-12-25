@@ -217,6 +217,11 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
+### The advisor
+- `adviseFor` in `bots/advisor.ts` is a bot that explains itself instead of acting. It gets the player's `View` and nothing else, runs in the app and sends nothing, so it cannot give anything away. Following its advice is an ordinary action that the server checks.
+- It weighs things with the same code as the bots: `assess` (what the country needs), `rankProjects` (buildings, districts and wonders) and `rankResearch`. To give a new building or technology effect a reason, name it in `Use` in `bots/cities.ts` or `TechUse` in `bots/research.ts`. The words are in `packages/app/src/guide/advice.ts`, and the types check that none is missing.
+- New systems that can hurt a player deserve a `Danger`: add it in `lookOut`, with its words in `warningText` and where a tap leads in `whereTo` (`Advisor.tsx`).
+
 ## Country strengths
 - Each country has an ability, a unit and a building of its own. Abilities are in `content/strengths.ts`: mostly the same `Effects` that governments and policies use, so `effectsOf` adds them up and nothing else has to know about countries.
 - An own unit or building is an ordinary entry in `content/units.ts` or `content/buildings.ts` with `civ` and `replaces`. It must keep the cost, technology, role, upgrade and needs of what it replaces, which a test checks, because work already done on one counts for the other.
