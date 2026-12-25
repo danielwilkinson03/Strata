@@ -164,7 +164,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'New Arrivals',
     story:
       'Almost two million immigrants reached Brazil between 1877 and 1903. Over a century, most came from Portugal, Italy and Spain, and others from Japan and Germany.',
-    effects: { growth: 15 },
+    effects: { growth: 12 },
     sources: wiki('Immigration_to_Brazil'),
   },
   america: {
