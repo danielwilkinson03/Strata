@@ -503,3 +503,23 @@ it('leaves the crisis of a fallen country to whoever holds its cities', () => {
   expect(now.tally[0]).toEqual(newTally());
   expect(now.tally[1]!.all).toBe(3);
 });
+
+it('nobody falls ill so late that it is over before anyone could help', () => {
+  const { state: s, now } = crisis('plague');
+  put(s, 'sick', 0, HERE, { ill: ill(0, 20) });
+  const near = put(s, 'near', 1, HERE + 4);
+  now.ends = s.turn + 1;
+  resolveCrises(s, always);
+  expect(near.ill).toBeUndefined();
+  expect(now.tally[1]!.all).toBe(0);
+});
+
+it('makes a people the concern of whoever takes the city they are heading for', () => {
+  const { state: s, now } = crisis('peoples');
+  const c = put(s, 'x', 0, HERE);
+  const u = people(s, HERE + 4, 'x');
+  c.owner = 1;
+  resolveCrises(s, never);
+  expect(u.folk!.seat).toBe(1);
+  expect(now.tally.map((t) => t.all)).toEqual([0, 1, 0, 0, 0]);
+});

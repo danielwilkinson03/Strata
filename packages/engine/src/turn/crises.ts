@@ -138,8 +138,10 @@ function spread(state: GameState, now: Crisis, rng: Rng): void {
   // The same chance over the whole crisis, however few turns it has.
   const pace = CRISIS_TURNS[0] / spell(CRISIS_TURNS, state.speed);
   const caught: [City, 'trade' | 'near'][] = [];
+  // Nobody falls ill so late that it is over before anyone could help, or fail to.
+  const late = state.turn > now.ends - ALONE_TURNS;
   for (const c of cities) {
-    if (c.ill || c.closed || !isSeat(c.owner)) continue;
+    if (late || c.ill || c.closed || !isSeat(c.owner)) continue;
     const risk = riskOf(c) * pace;
     let by: 'trade' | 'near' | null = null;
     for (const from of open) {
@@ -238,14 +240,25 @@ function sendFolk(state: GameState, seat: number, city: City, rng: Rng): boolean
   return true;
 }
 
+/** A people is the concern of whoever holds the city it is heading for, also after that has changed hands. */
+function followCities(state: GameState, now: Crisis): void {
+  for (const { folk } of Object.values(state.units)) {
+    const holder = folk && state.cities[folk.to]?.owner;
+    if (!folk || holder === undefined || holder === folk.seat || !isSeat(holder)) continue;
+    now.tally[folk.seat]!.all -= 1;
+    now.tally[holder]!.all += 1;
+    folk.seat = holder;
+  }
+}
+
 function wander(state: GameState, now: Crisis, rng: Rng): void {
+  followCities(state, now);
   welcome(state, now, rng);
   const folk = Object.values(state.units).filter((u) => u.folk);
   for (const u of shuffle(rng, folk)) {
     const f = u.folk!;
     if (guide(state, now, u, rng)) continue;
-    // A city that fell is no goal any more, but the people go on to whoever is nearest there.
-    const goal = state.cities[f.to] ?? citiesOf(state, f.seat)[0];
+    const goal = state.cities[f.to];
     if (!goal || !isSeat(goal.owner)) {
       leave(state, now, u);
       continue;
