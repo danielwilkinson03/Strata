@@ -28,6 +28,7 @@ import {
   type SpeedId,
   serialize,
   TURN_LIMIT_MS,
+  takesTurn,
   VICTORY_IDS,
   type VictoryId,
   type View,
@@ -468,7 +469,7 @@ export class Room {
     this.catchUp();
     const { game } = this;
     if (game?.ending) return no('match-over');
-    if (game && !game.players[seat]!.alive) return no('eliminated');
+    if (game && !takesTurn(game.players[seat]!)) return no('eliminated');
     if (game && this.isAbsent(seat)) return no('away');
     const { night } = meta;
     if (change.do === 'propose') {
@@ -517,7 +518,20 @@ export class Room {
   /** The real players taking part at the moment. Before the match starts, that is everyone in the lobby. */
   private present(): number[] {
     if (!this.game) return this.meta!.seats.map((_, i) => i);
-    return this.meta!.seats.flatMap((_, i) => (this.isAbsent(i) || !this.game!.players[i]!.alive ? [] : [i]));
+    return this.meta!.seats.flatMap((_, i) =>
+      this.isAbsent(i) || !takesTurn(this.game!.players[i]!) ? [] : [i],
+    );
+  }
+  /**
+   * Whether the match has someone to go on for: a player taking part, or one without a country who has chosen
+   * a town and gets it as soon as this turn ends.
+   */
+  private anyone(): boolean {
+    const { players } = this.game!;
+    return (
+      this.present().length > 0 ||
+      this.meta!.seats.some((_, i) => !this.isAbsent(i) && players[i]!.plan.lead !== null)
+    );
   }
   /** How long a turn lasts now. */
   private limit(): number | null {
@@ -553,7 +567,7 @@ export class Room {
     this.coverAway();
     if (
       meta.deadline === null &&
-      this.present().length > 0 &&
+      this.anyone() &&
       meta.idleTurns < IDLE_TURNS_BEFORE_PAUSE &&
       this.limitMs !== null &&
       !nextStep(game)
@@ -564,7 +578,7 @@ export class Room {
   private coverAway(): void {
     const game = this.game!;
     if (game.ending) return;
-    if (this.present().length === 0) {
+    if (!this.anyone()) {
       this.meta!.deadline = null;
       return;
     }
@@ -648,6 +662,8 @@ export class Room {
       if (meta.night) delete meta.night.missed[uid];
       const limit = this.limit();
       if (meta.deadline === null && limit !== null) meta.deadline = this.now() + limit;
+      // Someone back in the match may find nobody else here, and then bots play for the others.
+      if (action.type === 'lead-town') this.arrange();
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });
@@ -678,7 +694,7 @@ export class Room {
     const over = meta.seats.some((s) => s.holiday && this.now() >= s.holiday.to);
     const begun = meta.seats.some((_, i) => {
       const p = game.players[i]!;
-      return this.onHoliday(i) && p.alive && !p.confirmed;
+      return this.onHoliday(i) && takesTurn(p) && !p.confirmed;
     });
     // With nobody here the clock is stopped and nothing is covered, so there is nothing left to do.
     if (!over && !(begun && (this.present().length > 0 || meta.deadline !== null))) return;
@@ -749,7 +765,7 @@ export class Room {
     if (game) {
       if (meta.deadline !== null) moments.push(meta.deadline);
       meta.seats.forEach(({ holiday }, i) => {
-        if (holiday && game.players[i]!.alive)
+        if (holiday && takesTurn(game.players[i]!))
           moments.push(this.now() < holiday.from ? holiday.from : holiday.to);
       });
     }
@@ -773,7 +789,7 @@ export class Room {
   /** The seats of real players who still have to confirm this turn. */
   private unconfirmed(): number[] {
     const players = this.game?.players ?? [];
-    return players.filter((p) => p.kind === 'human' && p.alive && !p.confirmed).map((p) => p.seat);
+    return players.filter((p) => p.kind === 'human' && takesTurn(p) && !p.confirmed).map((p) => p.seat);
   }
 
   /** Everything one player's app is allowed to know, or null if they are not in this match. */
@@ -821,7 +837,7 @@ export class Room {
       players: meta.seats.map((s) => s.name),
       turn: game?.turn ?? 0,
       turnLimit: SPEEDS[meta.speed].turns,
-      yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !this.isAbsent(seat),
+      yourMove: !!me && takesTurn(me) && !me.confirmed && !game?.ending && !this.isAbsent(seat),
       waitingFor: game?.ending
         ? []
         : this.unconfirmed()

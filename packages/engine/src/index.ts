@@ -18,6 +18,7 @@ export * from './content/effects.ts';
 export * from './content/eras.ts';
 export * from './content/fairs.ts';
 export * from './content/feats.ts';
+export * from './content/generals.ts';
 export * from './content/governments.ts';
 export * from './content/laws.ts';
 export * from './content/maps.ts';
@@ -46,6 +47,7 @@ export * from './diplomacy.ts';
 export * from './districts.ts';
 export * from './fairs.ts';
 export * from './feats.ts';
+export * from './generals.ts';
 export * from './hex.ts';
 export * from './laws.ts';
 export * from './match.ts';
@@ -80,6 +82,7 @@ export {
   type Wish,
 } from './world/asks.ts';
 export { bargainTurns, JOB_RANGE, raiderPrice } from './world/bargains.ts';
+export { takesTurn } from './world/leads.ts';
 export * from './world/owners.ts';
 export { TRADE_REACH } from './world/pirates.ts';
 export { placeTitle } from './world/places.ts';

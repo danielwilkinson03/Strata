@@ -9,6 +9,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ARMY_ROOM,
   ASK_THANKS,
   BELIEFS,
   BUILDING_IDS,
@@ -23,6 +24,7 @@ import {
   CIVS,
   type CivId,
   COLLECTION,
+  COUNTRY_AGAIN,
   coalitionTurns,
   DARK_FAME,
   DEEDS,
@@ -43,6 +45,7 @@ import {
   FAIRS,
   FEATURES,
   FIERY_WONDERS,
+  FIT_TO_LEAD,
   FLANK,
   FOCUSES,
   FORTIFIED,
@@ -51,6 +54,9 @@ import {
   featureDef,
   flightTurns,
   foundersOf,
+  GATHER_REACH,
+  GENERAL_IDS,
+  GENERALS,
   GOVERNMENTS,
   GUARD_ODDS,
   HEAD_START,
@@ -63,12 +69,15 @@ import {
   IN_FORT,
   IN_TRENCH,
   isBuildingOf,
+  isGeneral,
   isSeat,
   isTown,
   isUnitOf,
   itemCost,
   joinTurns,
   LAWS,
+  LEAD_REACH,
+  LEADERSHIP,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
@@ -92,6 +101,8 @@ import {
   PACTS,
   type PactDef,
   PEOPLE,
+  PERK_IDS,
+  PERKS,
   PERSON_KINDS,
   PILGRIM_SHARE,
   POLICIES,
@@ -152,6 +163,7 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
+import { OLD_TUNES } from '../audio/themes.ts';
 import {
   capital,
   featName,
@@ -183,6 +195,7 @@ export const SECTIONS = [
   ['guide', 'How to play', 'book'],
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
+  ['general', 'Famous generals', 'shield'],
   ['building', 'Buildings', 'city'],
   ['district', 'Districts', 'land'],
   ['wonder', 'World wonders', 'wonder'],
@@ -244,6 +257,7 @@ const sources = (def: object): readonly string[] =>
 const ROLE_NAMES = {
   city: 'cities',
   civilian: 'civilians',
+  general: 'generals',
   recon: 'scouts',
   melee: 'foot soldiers',
   spear: 'spears and pikes',
@@ -428,6 +442,22 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `Digging in: Fortify gives ${percent(FORTIFIED)} defence at once. Keep a unit on foot or a gun dug in for ${TRENCH_TURNS} turns and it has trenches, which give ${percent(IN_TRENCH)} instead and last until it moves, even while it shoots. Everyone who sees the unit can see its trenches.`,
       `Forts: with ${techDef(IMPROVEMENTS.fort.tech!).name}, Workers can build a fort on your own land or on land nobody owns, where there is no resource. Any land soldier inside has ${percent(IN_FORT)} defence at once and cannot be flanked. That goes for an enemy who gets in first, so keep someone there. Enemies can wreck an empty fort.`,
       'Only the best of these three counts. Hills and forests help on top of it.',
+    ],
+  ],
+  [
+    'generals',
+    'Generals and armies',
+    [
+      `With ${techDef('bronze-working').name}, your cities can train a General. Each one is a real person from your country's history. You can have one at a time, two from the ${ERAS[2]!.name} and three from the ${ERAS[4]!.name}.`,
+      `Help in battle: your soldiers on land within ${LEAD_REACH} tiles of a general fight ${LEADERSHIP}% stronger, in attack and defence. Two generals do not add up: the better one counts. The attack preview says when a general helps, on either side.`,
+      `An army: select a general and tap Form an army to gather up to ${ARMY_ROOM} soldiers from ${GATHER_REACH} tiles around. From then on one tap sends everyone. They march at the speed of the slowest and keep around their general, with shooters behind. Tap an enemy to attack together: archers and guns shoot, and the others strike. You can still give any soldier an order of its own.`,
+      `Skills: a general learns from the fights of soldiers nearby, and chooses a skill at each new level. ${PERK_IDS.filter(
+        (p) => (PERKS[p].roles as readonly string[]).includes('general'),
+      )
+        .map((p) => PERKS[p].name)
+        .join(', ')} are all there is to learn.`,
+      `Danger: a general has no weapons. If an enemy walks in or shoots while no soldier stands guard on the same tile, the general flees to your nearest city, badly wounded, and the army has no leader. Below ${FIT_TO_LEAD} health a general helps nobody, so rest first. With no city left to flee to, the general is lost.`,
+      "Everyone who sees a general can see who it is and what they have learned. Which soldiers belong to an army is their player's secret.",
     ],
   ],
   [
@@ -685,6 +715,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'fallen',
+    'After a defeat',
+    [
+      'A country without a city or a settler has fallen, but its player can stay in the match by taking over an independent town. Everyone else waits for that choice once, for one turn. Whoever only watches can still choose a town later, as long as one is left.',
+      'You take over with the town’s land and soldiers, a Worker and some gold. You keep what your people know, and learn what the town knows. Your old wars and treaties are over, but countries remember what you did. If the town was at war with a country, that war is now yours.',
+      'A town led by a player follows the same rules as a country, with two exceptions. It cannot make Settlers, and it cannot win.',
+      `With ${COUNTRY_AGAIN} cities, taken in war or won in a peace deal, a town counts as a country again and both limits are gone.`,
+      'A town can stand by one country, which gets everything the town’s ally used to get, for as long as you hold the town. Open Rivals, then Your town, to choose, and change your mind on any turn. Between countries at war it stops.',
+      'Bots that have fallen do not come back. If two players want the same town, chance decides.',
+    ],
+  ],
+  [
     'rivers',
     'Rivers and natural wonders',
     [
@@ -771,6 +813,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'music',
+    'Music',
+    [
+      'Every country has a tune of its own. It starts with a single player, and becomes a small band in the Medieval Era, an orchestra in the Industrial Era, and a full orchestra with a choir in the Atomic Era.',
+      'In a match you hear your own tune, the music of your era, and in peace the tunes of countries you have met. They are always played in the style of your own era, so they give nothing away about a rival.',
+      'To listen to any of them, open a country in this encyclopedia. Some are real old songs, and its page says which. Settings has a volume for the music.',
+    ],
+  ],
+  [
     'rulers',
     'Rulers',
     [
@@ -779,6 +830,8 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
       'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
       'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+      'A ruler’s face shows how things stand between your two countries: war, a treaty, an offer, an embargo or a broken promise. It only shows what you already know, and never what a bot or a friend is planning.',
+      'The portraits were drawn for this game. They loosely follow statues, coins and paintings where those are well known, and are imagined otherwise. What rulers say was written for this game too, and nobody really said it.',
     ],
   ],
   [
@@ -946,7 +999,9 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ? 'Founds new cities'
         : d.can?.includes('improve')
           ? 'Improves the land'
-          : capital(strengthText(id)),
+          : isGeneral({ type: id })
+            ? 'Leads an army and helps it fight'
+            : capital(strengthText(id)),
       body: story(d),
       facts: known([
         ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
@@ -983,8 +1038,23 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
             .map(([o]) => `unit:${o}` as const),
         ],
         ['Outdated by', tech(d.obsolete)],
+        ['How it works', isGeneral({ type: id }) ? ['guide:generals'] : []],
+        ['Who they were', isGeneral({ type: id }) ? GENERAL_IDS.map((g) => `general:${g}` as const) : []],
       ]),
       sources: sources(d),
+    });
+
+  for (const [id, d] of listOf(GENERALS))
+    add({
+      id: `general:${id}`,
+      name: d.name,
+      brief: `Led armies of ${CIVS[d.civ].name}`,
+      body: [d.story],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:generals']],
+      ],
+      sources: d.sources,
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
@@ -1455,14 +1525,21 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         [ABILITIES[id].name, abilityText(id)],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
+        ['Music', OLD_TUNES[id]?.about ?? 'Written for Strata'],
       ],
       links: [
         ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
-        ['How it works', ['guide:strengths']],
+        ['How it works', ['guide:strengths', 'guide:music']],
       ],
-      sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
+      sources: [
+        ...new Set([
+          ...d.sources,
+          ...ABILITIES[id].sources,
+          ...(OLD_TUNES[id] ? [OLD_TUNES[id].source] : []),
+        ]),
+      ],
     });
 
   for (const [id, d] of listOf(RULERS))

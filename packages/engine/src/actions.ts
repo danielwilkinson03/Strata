@@ -67,6 +67,7 @@ import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
+import { leadArmy, setArmy } from './turn/generals.ts';
 import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
@@ -88,7 +89,8 @@ import { seesUnit, visibleTo } from './vision.ts';
 import { planAid } from './world/asks.ts';
 import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { allyEffects, isTown, townOf } from './world/owners.ts';
+import { planFriend, planLead } from './world/leads.ts';
+import { allyEffects, inRace, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 import { inTruce, isPaidCamp } from './world/truces.ts';
@@ -157,6 +159,8 @@ function parseTerms(v: unknown): Terms | null {
   return { gold, income, resources: goods, treasures: works, cities: [...cities], vows: [...vows] };
 }
 const MOST_VOWS = 12;
+/** More soldiers than any general can lead. */
+const MOST_LED = 12;
 const isVow = (v: unknown): v is VowKey =>
   v === 'no-war' ||
   v === 'no-spies' ||
@@ -203,6 +207,19 @@ export function parseAction(a: unknown): Action | null {
     }
     case 'automate':
       return isId(a.unit) && typeof a.on === 'boolean' ? { type: 'automate', unit: a.unit, on: a.on } : null;
+    case 'army': {
+      const { general, units } = a;
+      if (!isId(general) || !isSet(units, MOST_LED, isId)) return null;
+      return { type: 'army', general, units: [...units] };
+    }
+    case 'lead': {
+      if (!isId(a.general)) return null;
+      if (a.order === null) return { type: 'lead', general: a.general, order: null };
+      const order = isRecord(a.order) ? parseOrder(a.order) : null;
+      return order?.do === 'move' || order?.do === 'fortify'
+        ? { type: 'lead', general: a.general, order }
+        : null;
+    }
     case 'promote':
       if (!isId(a.unit) || !(a.perk === null || isKey(PERKS, a.perk))) return null;
       return { type: 'promote', unit: a.unit, perk: a.perk as PerkId | null };
@@ -226,6 +243,12 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'lead-town': {
+      const { town } = a;
+      return town === null || town === 'any' || isCount(town) ? { type: 'lead-town', town } : null;
+    }
+    case 'befriend':
+      return a.seat === null || isCount(a.seat) ? { type: 'befriend', seat: a.seat } : null;
     case 'aid':
       return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
@@ -345,8 +368,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
   const p = state.players[seat];
   if (!p) return no('bad-request');
   if (state.ending) return no('match-over');
-  if (!p.alive) return no('eliminated');
   if (turn !== state.turn) return no('wrong-turn');
+  if (!p.alive) return applyFallen(state, p, action);
   if (p.confirmed) return no('already-confirmed');
 
   switch (action.type) {
@@ -488,10 +511,21 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (unit.auto) return OK;
       const { order } = unit;
       unit.auto = true;
-      if (!orderAuto(state, seat, [unit]).length) return OK;
+      if (!orderAuto(state, seat, [unit]).length) {
+        delete unit.army;
+        return OK;
+      }
       delete unit.auto;
       unit.order = order;
       return no('all-explored');
+    }
+    case 'army': {
+      const error = setArmy(state, seat, action.general, action.units);
+      return error ? no(error) : OK;
+    }
+    case 'lead': {
+      const error = leadArmy(state, seat, action.general, action.order);
+      return error ? no(error) : OK;
     }
     case 'promote': {
       const unit = state.units[action.unit];
@@ -538,6 +572,12 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = setPin(state, seat, action.at, action.pin);
       return error ? no(error) : OK;
     }
+    case 'lead-town':
+      return no('not-allowed');
+    case 'befriend': {
+      const error = planFriend(state, p, action);
+      return error ? no(error) : OK;
+    }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
     case 'aid': {
@@ -564,6 +604,23 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       return OK;
     }
   }
+}
+
+/**
+ * Without a country, a player can only choose a town to lead. The match waits for that once, right after the
+ * fall. Later they may still choose, until everyone else has ended the turn.
+ */
+function applyFallen(state: GameState, p: Player, action: Action): ActionResult {
+  if (action.type === 'confirm') {
+    if (!p.choosing) return no('eliminated');
+    if (p.confirmed) return no('already-confirmed');
+    p.confirmed = true;
+    return OK;
+  }
+  if (action.type !== 'lead-town') return no('eliminated');
+  if (p.choosing && p.confirmed) return no('already-confirmed');
+  const error = planLead(state, p, action.town);
+  return error ? no(error) : OK;
 }
 
 type TalkAction = Extract<
@@ -641,7 +698,7 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
       const { seat } = action;
       if (seat !== null) {
         const known = seat === p.seat || p.met.includes(seat);
-        if (nextCouncil(state) !== state.turn || !known || !state.players[seat]!.alive) return 'not-allowed';
+        if (nextCouncil(state) !== state.turn || !known || !inRace(state, seat)) return 'not-allowed';
       }
       plan.vote = seat;
       return null;
@@ -858,7 +915,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
     case 'nuke':
       return checkNuke(state, u, order.to);
     case 'fortify':
-      return def.kind === 'military' ? null : 'not-allowed';
+      return def.kind === 'military' || def.role === 'general' ? null : 'not-allowed';
     case 'patrol':
       return isAircraft(u) && def.guardsAir ? null : 'not-allowed';
     case 'pillage':

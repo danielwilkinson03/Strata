@@ -67,6 +67,18 @@ function close(state: GameState, open: OpenFair, rng: Rng): void {
 const ableToMake = (state: GameState, city: City): number =>
   Math.max(...[city, { ...city, specialists: {} }].map((c) => cityReport(state, c).yields.production));
 
+/** What an event expects of a country, going by what its cities could make in a turn. */
+const baseFor = (able: number): number => Math.max(LEAST_BASE, round1(able));
+
+/** Whoever comes back with a town while an event is open starts afresh, and is measured by that town. */
+export function rejoinFair(state: GameState, seat: number, city: City): void {
+  state.players[seat]!.giving = 0;
+  const { open } = state.fairs;
+  if (!open) return;
+  open.base[seat] = baseFor(ableToMake(state, city));
+  open.work[seat] = 0;
+}
+
 function begin(state: GameState): void {
   const next = nextFair(state);
   if (next?.since !== state.turn + 1) return;
@@ -75,7 +87,7 @@ function begin(state: GameState): void {
     if (state.players[c.owner]) base[c.owner]! += ableToMake(state, c);
   state.fairs.open = {
     ...next,
-    base: base.map((n) => Math.max(LEAST_BASE, round1(n))),
+    base: base.map(baseFor),
     work: base.map(() => 0),
   };
   for (const p of state.players)

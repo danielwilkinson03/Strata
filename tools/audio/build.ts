@@ -14,6 +14,7 @@ import { seededRng } from '../../packages/engine/src/index.ts';
 import { EFFECTS, RATE } from './effects.ts';
 import { MUSIC } from './music.ts';
 import type { Piece } from './score.ts';
+import { THEMES } from './themes.ts';
 
 const INSTRUMENTS = process.env.SOUNDFONT ?? '/usr/share/sounds/sf3/MuseScore_General.sf3';
 const OUT = fileURLToPath(new URL('../../packages/app/public/audio/', import.meta.url));
@@ -103,6 +104,11 @@ async function finish(
 /** All music is equally loud, so moving between eras never makes a player reach for the volume. */
 const MUSIC_LOUDNESS = -19;
 
+/** A country's tune grows louder with its orchestra, but only a little. */
+const THEME_LOUDNESS = [-20.5, -20, -19.5, -19];
+
+const THEME_SIZE = ['-ar', '32000', '-b:a', '64k'];
+
 const only = process.argv.slice(2);
 const wanted = (name: string) => !only.length || only.includes(name);
 const jobs: [string, () => Promise<void>][] = [
@@ -114,6 +120,15 @@ const jobs: [string, () => Promise<void>][] = [
         '-b:a',
         '96k',
       ]);
+    },
+  ]),
+  ...Object.entries(THEMES).map(([name, compose]): [string, () => Promise<void>] => [
+    name,
+    async () => {
+      const loudness = THEME_LOUDNESS[Number(name.at(-1)) - 1]!;
+      const gain = (l: Record<string, string>) => loudness - Number(l.input_i);
+      // There are 80 of these, so they take a third less room than the other pieces.
+      await finish(await play(name, compose()), join(OUT, 'music', `${name}.mp3`), 0.3, gain, THEME_SIZE);
     },
   ]),
   ...Object.entries(EFFECTS).map(([name, design]): [string, () => Promise<void>] => [

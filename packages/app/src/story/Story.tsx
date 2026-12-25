@@ -27,6 +27,7 @@ const CUE: Partial<Record<Beat['moments'][number]['what'], Cue>> = {
   capital: 'founded',
   took: 'battle-steel',
   fallen: 'loss',
+  return: 'triumph',
   war: 'war',
   peace: 'peace',
   era: 'era',

@@ -24,6 +24,7 @@ import { WONDERS, type WonderId } from '../content/wonders.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
 import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
+import { isGeneral } from '../generals.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { lawDues, lawOn, lawScience } from '../laws.ts';
 import { followList, setAside } from '../queue.ts';
@@ -62,6 +63,7 @@ import { allyEffects, isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
+import { nameGeneral } from './generals.ts';
 import { heldByEnemy } from './siege.ts';
 import { type Harvest, noHarvest } from './society.ts';
 import { resolveProjects } from './victory.ts';
@@ -334,6 +336,7 @@ function build(
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
     const made = makeUnit(rng, unit, city.owner, at, trainingOf(state, city, unit, society.training));
+    if (isGeneral(made)) made.who = nameGeneral(state, city.owner, rng);
     state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else if (district) {

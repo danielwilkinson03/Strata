@@ -241,22 +241,24 @@ function Leader({ view, locked, send, about }: Shared) {
       {votesNow(view) ? (
         <>
           <p data-tone="good">The council votes when this turn ends. Who should lead it?</p>
-          {voters.map((p) => (
-            <button
-              key={p.seat}
-              type="button"
-              className="row"
-              aria-pressed={vote === p.seat}
-              disabled={locked}
-              onClick={() => send({ type: 'vote', seat: vote === p.seat ? null : p.seat })}
-            >
-              <strong>{title(view, p)}</strong>
-              <span>{CIVS[p.civ].name}</span>
-              {p.seat === council.leader && (
-                <em>Leads now. Electing {p.seat === view.seat ? 'you' : 'them'} again ends the match.</em>
-              )}
-            </button>
-          ))}
+          {voters
+            .filter((p) => !p.outOfRace)
+            .map((p) => (
+              <button
+                key={p.seat}
+                type="button"
+                className="row"
+                aria-pressed={vote === p.seat}
+                disabled={locked}
+                onClick={() => send({ type: 'vote', seat: vote === p.seat ? null : p.seat })}
+              >
+                <strong>{title(view, p)}</strong>
+                <span>{CIVS[p.civ].name}</span>
+                {p.seat === council.leader && (
+                  <em>Leads now. Electing {p.seat === view.seat ? 'you' : 'them'} again ends the match.</em>
+                )}
+              </button>
+            ))}
         </>
       ) : (
         <p className="note">

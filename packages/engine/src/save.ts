@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 27;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -279,6 +279,18 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       ...p,
       society: { ...p.society, medals: [] },
       giving: 0,
+    })),
+  }),
+  // Generals and armies. Nobody has any yet: cities can train a general from now on.
+  25: (old) => old,
+  // Players whose country has fallen can lead a town. Whoever fell before is not waited for, but may choose one.
+  26: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      leads: null,
+      choosing: false,
+      plan: { ...p.plan, lead: null },
     })),
   }),
 };

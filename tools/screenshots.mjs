@@ -87,9 +87,9 @@ try {
   await tip('Everything starts with a city');
   await shot('03-tip');
 
-  // Music must be coming out of the mixer, and it must be the music of the first era.
+  // Music must be coming out of the mixer, and it must be the music of the first era or the country's own.
   const heard = () => page.evaluate(() => window.strataSound());
-  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => /first-fires|river-valley|egypt-1/.test(window.strataSound().track ?? ''));
   await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
   console.log(`Playing "${(await heard()).track}"`);
 
@@ -173,6 +173,7 @@ try {
   const PLAIN = '.sheet button.row:not([data-kind=district])';
   const buildHere = page.getByRole('button', { name: /^Build here/ });
   let rulers = 0;
+  let rulersMet = 0;
   let focuses = 0;
   const ages = new Set();
   let fairs = 0;
@@ -207,12 +208,12 @@ try {
         throw new Error('Tapping another place for a district did nothing');
     };
   };
-  // A new era, a new age and a finished wonder each open a panel at the start of a turn.
+  // A new era, a new age, a ruler's words and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
     // Several can open at once, and the last one lies on top.
     const moment = page.locator('.moment').last();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       if (await moment.isVisible()) {
         const age = await moment.getAttribute('data-kind');
         if (age) {
@@ -221,6 +222,9 @@ try {
         } else if (!eras++) await shot('08-new-era');
         // An age can also be left with a choice still to make.
         await moment.locator('button').last().tap();
+      } else if (await page.locator('.audience').isVisible()) {
+        if (!rulersMet++) await shot('60-audience');
+        await button('Continue').tap();
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
         await story.getByRole('button', { name: 'Close' }).tap();
@@ -396,6 +400,7 @@ try {
   await shot('09-turn-90');
   if (!eras) throw new Error('Reaching a new era was never celebrated');
   await celebrate();
+  if (!rulersMet) throw new Error('No ruler ever stepped forward');
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!focuses) throw new Error('No age ever had a focus to choose');
@@ -582,6 +587,17 @@ try {
   await page.locator('.sheet button.row', { hasText: 'Petra' }).first().tap();
   await shot('35-wonder-entry');
   await page.keyboard.press('Escape');
+  // A country's page plays its tune, and leaving the page brings back the music of the match.
+  await page.getByLabel('Search the encyclopedia').fill('Japan');
+  await page.locator('.sheet button.row', { hasText: 'Japan' }).first().tap();
+  await button('Atomic').scrollIntoViewIfNeeded();
+  await button('Medieval').tap();
+  await button('Atomic').tap();
+  await page.waitForFunction(() => window.strataSound().track === 'japan-4');
+  await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
+  await shot('35a-country-music');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.strataSound().track !== 'japan-4');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
@@ -611,14 +627,19 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  // A new era or a wonder finished in those turns is announced first, on top.
+  // A new era, a wonder or a ruler with something to say in those turns comes first, on top.
   const away = page.getByText('While you were away');
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment').last();
+  const era = page.locator('.moment, .audience').last();
+  // An age ends with its choice, and a ruler with an offer to talk.
+  const skip = async (on) => {
+    const go = on.getByRole('button', { name: 'Continue' });
+    await ((await go.isVisible()) ? go : on.locator('button').last()).tap();
+  };
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
-    if (await era.isVisible()) await page.locator('.moment button').last().tap();
+    if (await era.isVisible()) await skip(era);
     else await button('Close').last().tap();
     await page.waitForTimeout(600);
   }

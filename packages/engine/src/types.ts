@@ -12,6 +12,7 @@ import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
 import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
+import type { GeneralId } from './content/generals.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
@@ -128,7 +129,8 @@ export interface CityGlimpse {
 }
 
 export type Order =
-  | { do: 'move'; to: number }
+  /** `march` is set for soldiers who move as one army, at the speed of the slowest. */
+  | { do: 'move'; to: number; march?: true }
   /** Shoot from a distance. For aircraft, fly out, strike and return. */
   | { do: 'shoot'; to: number }
   /** Launch a nuclear weapon. */
@@ -168,6 +170,10 @@ export interface Unit {
   until?: number;
   /** Raiders only: the camp they belong to, by its tile. */
   camp?: number;
+  /** Generals only: who this is. */
+  who?: GeneralId;
+  /** The general whose army this soldier belongs to, by unit id. */
+  army?: string;
 }
 
 export type Item =
@@ -307,7 +313,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'captured'; unit: UnitTypeId; at: number }
   | { type: 'lost-unit'; unit: UnitTypeId; at: number }
   | { type: 'found-failed'; at: number }
-  | { type: 'war'; seat: number; byMe: boolean }
+  /** `town` is set when the war came along with a town that one of the two has just taken over. */
+  | { type: 'war'; seat: number; byMe: boolean; town?: TownId }
   | { type: 'peace'; seat: number }
   | { type: 'peace-offer'; seat: number }
   | { type: 'covered' }
@@ -317,7 +324,10 @@ export type GameEvent = { turn: number } & (
   /** A unit exploring alone has nowhere left to go, and asks for orders again. */
   | { type: 'explored'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
-  | { type: 'level'; unit: UnitTypeId; at: number }
+  | { type: 'level'; unit: UnitTypeId; at: number; who?: GeneralId }
+  /** A general was caught without guards and got away to a city, wounded. `who` is one's own, or `seat` another's. */
+  | { type: 'routed'; who?: GeneralId; at: number; city: string }
+  | { type: 'drove-off'; who?: GeneralId; at: number; seat: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
   /** `seat` is left out for a fort on land nobody owns. */
@@ -364,6 +374,12 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
+  /** A player whose country had fallen leads this town now. `at` is left out for whoever does not know it. */
+  | { type: 'town-lead'; seat: number; town: TownId; at?: number }
+  /** The town chosen fell, or someone else got there first. */
+  | { type: 'lead-failed' }
+  /** The town led by `seat` stands by this country now, or no longer does. */
+  | { type: 'town-friend'; seat: number; town: TownId; on: boolean }
   | { type: 'town-asks'; town: TownId; wish: Wish; at: number }
   | { type: 'town-thanks'; town: TownId; amount: number; at: number }
   /** The luxury meant for a town went elsewhere, or was lost. */
@@ -521,6 +537,10 @@ export interface Plan {
   stay: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
+  /** Without a country: the town to take over, or any at all for someone who knows none. */
+  lead: number | 'any' | null;
+  /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
+  friend?: number | null;
 }
 
 export interface Player {
@@ -562,6 +582,10 @@ export interface Player {
   ages: Ages;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
+  /** The town this player took over once their country had fallen, and the country it stands by. */
+  leads: { town: TownId; city: string; friend: number | null } | null;
+  /** Their country has just fallen, and the match waits while they choose a town. */
+  choosing: boolean;
   /** The part of its production it gives to the event that is open, in percent. Secret like any other plan. */
   giving: FairShare;
   events: GameEvent[];
@@ -656,6 +680,10 @@ export type Action =
   /** Everything the city should make after its current item. */
   | { type: 'queue'; city: string; items: Item[] }
   | { type: 'order'; unit: string; order: Order | null }
+  /** Choose everyone in a general's army. An empty list sends them all their own way. */
+  | { type: 'army'; general: string; units: string[] }
+  /** Give a general and the whole army orders at once: march or attack, dig in, or forget their orders. */
+  | { type: 'lead'; general: string; order: { do: 'move'; to: number } | { do: 'fortify' } | null }
   /** Let a unit work alone, or call it back. */
   | { type: 'automate'; unit: string; on: boolean }
   | { type: 'promote'; unit: string; perk: PerkId | null }
@@ -667,6 +695,10 @@ export type Action =
   | { type: 'gift'; town: number; gold: number }
   /** Lend a town the luxury it asks for. */
   | { type: 'aid'; town: number; on: boolean }
+  /** Without a country: take over a town as the turn ends, by its owner number, or null to think again. */
+  | { type: 'lead-town'; town: number | 'any' | null }
+  /** Leading a town: the country to stand by, or null for none. */
+  | { type: 'befriend'; seat: number | null }
   /** Offer a deal, or take back one that was chosen this turn. */
   | { type: 'propose'; seat: number; deal: Deal | null }
   | { type: 'accept'; seat: number; on: boolean }
@@ -777,6 +809,10 @@ export interface ViewUnit {
   /** Turns spent digging in. For others' units, only once the trenches are there to see. */
   dug?: number;
   until?: number;
+  /** Generals only: who this is. Everyone who sees them can tell. */
+  who?: GeneralId;
+  /** Own units only: the general whose army it belongs to. */
+  army?: string;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;
@@ -837,6 +873,12 @@ export interface ViewPlayer {
   /** Who leads the country now. */
   reign?: Reign;
   alive: boolean;
+  /** The town they lead since their country fell. Everyone hears of it. */
+  leads?: TownId;
+  /** The country that town stands by, if that is this player or one they have met. */
+  friend?: number;
+  /** Set for those this player has met who lead a town and cannot win. */
+  outOfRace?: true;
   met: boolean;
   atWar: boolean;
   /** Has offered you peace and is waiting for an answer. */
@@ -917,6 +959,15 @@ export interface ViewFeats {
   ends: number;
   /** The turn on which goals are offered next, if there is one to come. */
   next: number | null;
+}
+/** What a player without a country can choose from. */
+export interface ViewLead {
+  /** Owner numbers of the towns they know that still rule themselves. */
+  towns: number[];
+  /** They know none, so they can only ask for any town at all. */
+  any: boolean;
+  /** False once they have ended the turn in which the match waited for their choice. */
+  open: boolean;
 }
 /** A player's own fame in this era, and what it will bring. */
 export interface ViewAges {
@@ -1082,6 +1133,10 @@ export interface View {
       storage: TreasureId[];
     };
     feats: ViewFeats;
+    /** Null while they have a country or a town, and when there is no town left. */
+    lead: ViewLead | null;
+    /** Whether they lead a town and still hold it, so that it can stand by someone. */
+    holdsTown: boolean;
     ages: ViewAges;
     /** Percentage added to production of each kind of thing. */
     making: Record<'unit' | 'building' | 'wonder', number>;

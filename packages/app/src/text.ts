@@ -18,6 +18,8 @@ import {
   FAIRS,
   type Feat,
   type GameEvent,
+  GENERALS,
+  type GeneralId,
   GLORIES,
   type Glory,
   type GloryId,
@@ -103,6 +105,11 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const generalTitle = (who?: GeneralId): string => (who ? GENERALS[who].name : 'the general');
+/** A unit's name on its card and in lists. Generals are real people with names of their own. */
+export const unitName = (u: Pick<ViewUnit, 'type' | 'who'>): string =>
+  u.who ? GENERALS[u.who].name : UNITS[u.type].name;
 
 /** What a town asks for, and how to do it. Names a country’s own version of things. */
 export function wishText(wish: Wish, speed: SpeedId, civ?: CivId): string {
@@ -222,7 +229,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
     case 'move':
-      return 'Moving when the turn ends';
+      return order.march ? 'Marching with the army' : 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
     case 'nuke':
@@ -423,6 +430,15 @@ function newsOf(e: GameEvent, view: View): News | null {
     case 'found-failed':
       return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
     case 'war':
+      if (e.town) {
+        const { name } = TOWNS[e.town];
+        return {
+          text: e.byMe
+            ? `${name} was at war with ${who(e.seat)}, so now you are.`
+            : `${who(e.seat)} took over ${name}, so your war with the town is now with them.`,
+          tone: 'bad',
+        };
+      }
       return e.byMe
         ? { text: `You are now at war with ${who(e.seat)}.`, tone: 'plain' }
         : { text: `${who(e.seat)} declared war on you. They can attack when this turn ends.`, tone: 'bad' };
@@ -457,7 +473,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     case 'level':
-      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+      return {
+        text: `${e.who ? generalTitle(e.who) : `Your ${UNITS[e.unit].name}`} has earned a promotion.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'routed':
+      return {
+        text: `Enemies caught ${generalTitle(e.who)} without guards. The general got away to ${e.city}, badly wounded, and the army has no leader.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'drove-off':
+      return {
+        text: `You caught ${generalTitle(e.who)} of ${who(e.seat)} without guards. The general fled, badly wounded.`,
+        tone: 'good',
+        at: e.at,
+      };
     case 'upgraded':
       return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
     case 'upgrade-failed':
@@ -636,6 +668,26 @@ function newsOf(e: GameEvent, view: View): News | null {
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'town-lead': {
+      const { name } = TOWNS[e.town];
+      const back = e.seat === view.seat;
+      return {
+        text: back
+          ? `You now lead ${name}.`
+          : `${view.players[e.seat]!.name} is back, and now leads the town of ${name}.`,
+        tone: back ? 'good' : 'plain',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'lead-failed':
+      return { text: 'You could not take over that town. You can choose another one.', tone: 'bad' };
+    case 'town-friend': {
+      const { name } = TOWNS[e.town];
+      const { name: leader } = view.players[e.seat]!;
+      return e.on
+        ? { text: `${name}, led by ${leader}, stands by you now.`, tone: 'good' }
+        : { text: `${name}, led by ${leader}, no longer stands by you.`, tone: 'bad' };
+    }
     case 'town-asks':
       return {
         text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed, view.players[view.seat]!.civ)}`,
@@ -1004,7 +1056,7 @@ export const ERRORS: Record<ClientError, string> = {
   'wrong-turn': 'The turn had already ended, so that was not used.',
   'already-confirmed': 'You have already ended this turn.',
   'match-over': 'This match is over.',
-  eliminated: 'Your country is out of this match.',
+  eliminated: 'Your country has fallen. You can only choose a town to lead.',
   'not-yours': 'That is no longer yours.',
   'not-allowed': 'You cannot do that there.',
   'cannot-reach': 'There is no way to get there.',

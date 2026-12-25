@@ -157,7 +157,7 @@ export function happinessOf(city: City, empire: Empire, districts = 0): Happines
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
 export function cityDefence(
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'wars'>,
   city: City,
 ): number {
   const player = state.players[city.owner];
@@ -295,7 +295,10 @@ export function tradePartners(
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; road: RoadGrade | 0; yields: Partial<Yields> }[] {
   const range = tradeRange(view.you.techs);
-  const allies = view.towns.filter((t) => t.ally === view.seat).map((t) => TOWNS[t.id].ally.effects);
+  const allies = [
+    ...view.towns.flatMap((t) => (t.ally === view.seat ? [t.id] : [])),
+    ...view.players.flatMap((p) => (p.leads && p.friend === view.seat && !p.atWar ? [p.leads] : [])),
+  ].map((id) => TOWNS[id].ally.effects);
   const run = { civ: view.players[view.seat]!.civ, society: view.you.society };
   const { abroad } = effectsOf(run, view.turn, allies);
   const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST) * lawTrade(view);

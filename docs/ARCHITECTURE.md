@@ -112,12 +112,16 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `world/pirates.ts` moves the ships of camps by the sea. `turn/hire.ts` handles soldiers for rent, which are ordinary units with an `until` turn. All of it is a plan until the turn ends.
 - `world/finds.ts` places the abandoned settlements: the same three around every start, and a few halfway between two countries. What one holds is never sent before it is searched, and a chart from one shows the land only, not what people have done there.
 - `world/asks.ts` holds what towns ask for. A town picks from the land around it and the calendar, never from what a country owns, and each player is told only whether they did it themselves. Luxuries on loan are `flows` whose receiver is a town, so check `isSeat(flow.to)` before treating one as a deal between countries. To add a kind of request, add it to `Wish`, `wishes` and `fulfilled`, to `wishText` in the app, and to `bots/towns.ts`.
+- `world/leads.ts` lets a real player whose country has fallen take over a town. The town then stops being one: its city, land and units go to the player’s seat, `Player.leads` remembers which town it was, and every rule for countries applies. So a new system needs little extra for it: ask `inRace`, not `alive`, about anything to do with winning, and count `ledFriends` wherever allied towns count. They join an open fair and the current era afresh, measured by the town.
+- `takesTurn` says whether the match waits for a seat: everyone with a country, and once, someone who has just lost theirs (`choosing`). Someone who only watches counts as confirmed and can do nothing but choose a town, which is settled as the turn ends like any plan.
 - What an allied town gives (`TOWNS[id].ally`) goes through `effectsOf` like a policy. Pass `allyEffects` wherever a country's effects are added up.
 - Raiders choose their moves before any order is carried out and never read players' orders. Their weapons, and the towns', follow the calendar and not the players, so they reveal nothing about a hidden rival.
 - `turn/disasters.ts` lets nature strike. `brewDisasters` picks the next disaster at the very end of a turn, so everyone gets the warning with the new turn, and `strikeDisasters` carries it out after all movement. Never let the choice of kind or place depend on who owns the land. Kinds, harm and pace are in `content/disasters.ts`, and `world/volcanoes.ts` turns a few mountains into volcanoes. `state.disasters` is null in a match without them.
 - A player hears only of disasters on tiles they can see, only about those tiles, and only of their own losses.
 - Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
 - `engine/src/tactics.ts` holds flanking and holding the line. The rules use every soldier, while the app and bots only use those they can see, so a hidden enemy can stop a march that looked free. The person learns that as the turn ends, never before.
+- `engine/src/generals.ts` says whom a general helps and how fast an army marches. `turn/generals.ts` turns a general's order into ordinary orders for the army, using only what its player can see. Their orders are marked `march`, which only the server can set: it makes them walk at one speed and let each other pass.
+- A general stands on a tile beside a soldier and a civilian (`slotOf`), and has no weapons. Anything that would capture or kill one calls `rout` instead, except nuclear weapons.
 - `turn/trenches.ts` counts how long soldiers have dug in, after all movement of the turn. A fort is an improvement like a farm, but it may also stand on nobody's land.
 - Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
@@ -134,6 +138,9 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
 - `film.ts`: the film of a finished wonder as a function of time: the camera's circle, how much stands and the hour. `MapView.ts` draws it over the same land, and models named `wonders/` and `film/` can be drawn half built. `screens/game/WonderFilm.tsx` adds the story and keeps the music in time. It only ever films the player's own city.
 
+## Music
+Each country's tune and chords are in `tools/audio/countries.ts`, with the instruments and drums that suit it. `themes.ts` beside it plays every tune in four ways, from one player to a full orchestra with a choir, and saves them as `egypt-1` to `egypt-4`. In the app, `audio/themes.ts` says which eras use which version, and `audio/tracks.ts` what may play: the player's own tune, the music of the era, and in peace the tunes of countries they have met. All play in the version of the player's own era, so music never gives away how far a rival is. When a version changes, the new one plays first.
+
 ## Vibration
 `packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 
@@ -148,6 +155,7 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
 - Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
+- `bots/generals.ts` comes after every soldier has orders, and puts each general where most of them will stand.
 - `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
@@ -165,6 +173,12 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `society.reigns` keeps everyone who has led the country, and `society.heir` the player's choice. Only the present reign is public. The choice never leaves the server until the turn ends.
 - A bot goes by the name of its ruler, so its name changes with it. Use the seat, never the name, to tell countries apart.
 - To add a ruler, add an entry with sources. To have more or fewer in a match, change `REIGNS`, the lists in `GIFTS`, and check that every country has one ruler more than that.
+
+### Portraits
+- `packages/app/src/portraits` paints every ruler as a picture made of shapes (SVG), on the phone, in a few milliseconds. There are no picture files. `looks.ts` lists what each ruler looks like, put together from `face.ts`, `hair.ts`, `hats.ts`, `clothes.ts` and `scenes.ts`. `lines.ts` holds what they say.
+- `mood.ts` picks the face and the line from what the player already sees in their `View`. It must never use anything else, or a face would give a secret away. Nothing about portraits is saved or sent.
+- A ruler steps forward (`Audience.tsx`) when a turn brought a first meeting, a war or a peace. At most three do so in one turn.
+- A new ruler needs a look and four lines, or the types and tests fail. To see all of them, run `npm run dev:app` and open `/portraits.html`.
 
 ## Balance
 `npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.

@@ -1,6 +1,7 @@
 import {
   type Action,
   FAIR_SHARES,
+  followsGeneral,
   heirNeeded,
   type LawId,
   parseVow,
@@ -12,6 +13,7 @@ import {
   type WonderId,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
+import type { Audience } from '../../portraits/mood.ts';
 import { plural } from '../../text.ts';
 
 export type Send = (action: Action) => Promise<boolean>;
@@ -35,7 +37,8 @@ export type Panel =
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country'; tab?: CountryTab }
   | { at: 'rivals'; tab?: RivalsTab }
-  | { at: 'talk'; seat: number }
+  /** `extra` is for one opened on top of news that has not been read yet, which closing it must leave. */
+  | { at: 'talk'; seat: number; extra?: boolean }
   | { at: 'standing'; seat: number }
   /** `to` is a seat. Left out, it opens on whatever is new. */
   | { at: 'chat'; to?: number }
@@ -57,6 +60,8 @@ export type Panel =
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
+  /** Rulers with something to say, one after another. */
+  | { at: 'audience'; all: Audience[] }
   | { at: 'age' }
   | { at: 'book' }
   | { at: 'entry'; id: EntryId }
@@ -64,7 +69,8 @@ export type Panel =
   | { at: 'end' }
   | { at: 'ending' }
   | { at: 'story' }
-  | { at: 'fallen' };
+  /** For a player whose country fell: choosing a town, and later, whom it stands by. */
+  | { at: 'lead' };
 
 /** What every panel is given, so it can close, go back and open others. */
 export interface Place {
@@ -75,7 +81,7 @@ export interface Place {
 }
 
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
+  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto && !followsGeneral(view, u));
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;

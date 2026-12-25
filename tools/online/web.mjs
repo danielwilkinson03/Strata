@@ -42,6 +42,8 @@ export function headersFor(server) {
     { glob: '/index.html', headers: page },
     { glob: '/@(sw.js|files.json|app.webmanifest)', headers: { 'Cache-Control': 'no-cache' } },
     { glob: '/assets/**', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+    // Music is large and hardly ever changes, so a phone on mobile data should not fetch it again each day.
+    { glob: '/audio/**', headers: { 'Cache-Control': 'public, max-age=2592000' } },
   ];
 }
 

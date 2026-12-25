@@ -13,7 +13,9 @@ const SCALES = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
   lydian: [0, 2, 4, 6, 7, 9, 11],
   hijaz: [0, 1, 4, 5, 7, 8, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
 };
+export type Scale = keyof typeof SCALES;
 const TICKS = 480;
 const DRUMS = 9;
 
@@ -24,7 +26,7 @@ interface Setup {
   beats: number;
   /** MIDI number of the home note. 60 is middle C. */
   home: number;
-  scale: keyof typeof SCALES;
+  scale: Scale;
 }
 interface Voice {
   /** General MIDI instrument number, from 0. */
@@ -80,6 +82,12 @@ export class Piece {
     this.add(0, 1, [0xb0 | channel, 7, volume]);
     this.add(0, 1, [0xb0 | channel, 10, Math.round(64 + pan * 60)]);
     return new Part(this, channel);
+  }
+
+  /** Moves everything written after this up or down by some semitones. */
+  shift(semitones: number): this {
+    this.setup.home += semitones;
+    return this;
   }
 
   /** One note. Timing and loudness vary very slightly, as they would when played by a person. */
@@ -248,6 +256,23 @@ export class Part {
     return this;
   }
 
+  /** One slow line through the chords, going to the nearest note each time, as the inner voices of a choir do. */
+  guide(bar: number, text: string, { around = 57, loud = 58, hold = 0.98 }: Harmony = {}): this {
+    let beat = this.start(bar);
+    let last = around;
+    for (const chord of this.piece.chords(text)) {
+      const choices = near(chord.notes, last).filter((n) => Math.abs(n - around) <= 9);
+      // Moving a step is more of a tune than staying, and the third says most about a chord.
+      const effort = (n: number) =>
+        (n === last ? 2.5 : Math.abs(n - last)) - ((n - chord.notes[1]!) % 12 === 0 ? 1.5 : 0);
+      last = choices.sort((a, b) => effort(a) - effort(b))[0] ?? near(chord.notes, around)[0]!;
+      this.shape(beat, chord.beats);
+      this.piece.note(this.channel, beat, chord.beats * hold, last, loud);
+      beat += chord.beats;
+    }
+    return this;
+  }
+
   /**
    * Broken chords. `pattern` picks notes of the chord, counting up from 0 and carrying on into the next octave,
    * and "." is a silence. It starts again with each chord.
@@ -282,7 +307,10 @@ export class Part {
     return this;
   }
 
-  /** The lowest line. `pattern` has one letter a step: "o" the bass note, "5" the fifth above, "8" the octave. */
+  /**
+   * The lowest line. `pattern` has one letter a step: "o" the bass note, "5" the fifth above, "8" the octave. It starts
+   * again with each chord, and no note is held into the next one.
+   */
   bass(
     bar: number,
     text: string,
@@ -294,7 +322,7 @@ export class Part {
     for (const chord of this.piece.chords(text)) {
       const low = near([chord.bass], around)[0]!;
       const fifth = chord.notes.find((n) => (n - chord.notes[0]! + 12) % 12 === 7) ?? chord.bass;
-      const count = Math.round(chord.beats / step);
+      const count = Math.ceil(chord.beats / step - 0.001);
       for (let i = 0; i < count; i++) {
         const letter = pattern[i % pattern.length]!;
         if (letter === '.') continue;
@@ -302,7 +330,8 @@ export class Part {
         while (i + length < count && pattern[(i + length) % pattern.length] === '.') length++;
         const pitch =
           letter === '8' ? low + 12 : letter === '5' ? low + ((((fifth - low) % 12) + 12) % 12) : low;
-        this.piece.note(this.channel, beat + i * step, step * length * hold, pitch, loud);
+        const beats = Math.min(step * length, chord.beats - i * step);
+        this.piece.note(this.channel, beat + i * step, beats * hold, pitch, loud);
       }
       beat += chord.beats;
     }

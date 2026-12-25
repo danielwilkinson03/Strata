@@ -1,5 +1,8 @@
+import { type CivId, RULERS, type RulerId } from '@strata/engine';
 import { type ReactNode, useState } from 'react';
+import { Themes } from '../audio/Themes.tsx';
 import { type Entry, type EntryId, SECTIONS, search, sectionOf } from '../guide/book.ts';
+import { Portrait } from '../portraits/Portrait.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
 
@@ -81,6 +84,7 @@ export function BookPage(props: {
 }) {
   const e = props.book.get(props.id);
   if (!e) return null;
+  const ruler = props.id.startsWith('ruler:') && props.id.slice('ruler:'.length);
   return (
     <Sheet
       title={e.name}
@@ -91,6 +95,7 @@ export function BookPage(props: {
       foot={props.foot}
     >
       <article className="page">
+        {ruler && Object.hasOwn(RULERS, ruler) && <Portrait ruler={ruler as RulerId} live />}
         {props.extra}
         {e.body?.map((p) => (
           <p key={p}>{p}</p>
@@ -105,6 +110,7 @@ export function BookPage(props: {
             ))}
           </dl>
         )}
+        {sectionOf(e.id) === 'civ' && <Themes civ={e.id.slice('civ:'.length) as CivId} />}
         {e.links.map(([label, to]) => (
           <section key={label}>
             <h4>{label}</h4>

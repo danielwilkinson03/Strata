@@ -25,6 +25,7 @@ import { isUnitOf, UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } 
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { hasPlaceFor, reachesSea } from './districts.ts';
+import { generalsAllowed, isGeneral } from './generals.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
@@ -32,7 +33,7 @@ import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { canStartProject } from './victory.ts';
-import { isTown, RAIDERS } from './world/owners.ts';
+import { inRace, isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
@@ -143,8 +144,11 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     const def = UNITS[unit];
     if (!isUnitOf(civ, unit)) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
+    // A town keeps to itself. Only a country founds new cities.
+    if (def.can?.includes('found') && !inRace(state, city.owner)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
+    if (def.role === 'general' && !generalWanted(state, city)) return false;
     if (def.domain === 'sea' && !coastal()) return false;
     if (!def.resource && !def.upgrade) return true;
     const have = supply ?? supplyOf(state, city.owner);
@@ -164,6 +168,14 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
   }
   return !!project && canStartProject(state, city.owner, project);
+}
+/** Whether a country has room for another general, counting those its other cities are training. */
+function generalWanted(state: GameState, city: City): boolean {
+  const serving = Object.values(state.units).filter((u) => u.owner === city.owner && isGeneral(u)).length;
+  const coming = Object.values(state.cities).filter(
+    (c) => c.owner === city.owner && c.id !== city.id && c.making === 'unit:general',
+  ).length;
+  return serving + coming < generalsAllowed(eraOf(state.players[city.owner]!.techs));
 }
 export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
   return [
@@ -402,14 +414,18 @@ export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number 
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'wars'>,
   city: City,
 ): number => 100 + 3 * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
-export type Slot = 'civilian' | 'land' | 'sea' | 'air';
+export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';
 export const slotOf = (u: Pick<Unit, 'type'>): Slot =>
-  UNITS[u.type].kind === 'civilian' ? 'civilian' : UNITS[u.type].domain;
+  UNITS[u.type].role === 'general'
+    ? 'general'
+    : UNITS[u.type].kind === 'civilian'
+      ? 'civilian'
+      : UNITS[u.type].domain;
 export const isAircraft = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].domain === 'air';
 
 export const makeUnit = (rng: Rng, type: UnitTypeId, owner: number, at: number, xp = 0): Unit => ({
