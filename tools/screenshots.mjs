@@ -136,15 +136,17 @@ try {
   // A new era, a new age and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
-    for (let i = 0; i < 3; i++) {
-      if (await page.locator('.moment').isVisible()) {
-        const age = await page.locator('.moment').getAttribute('data-kind');
+    // Several can open at once, and the last one lies on top.
+    const moment = page.locator('.moment').last();
+    for (let i = 0; i < 4; i++) {
+      if (await moment.isVisible()) {
+        const age = await moment.getAttribute('data-kind');
         if (age) {
           if (!ages.has(age)) await shot(`57-${age}-age`);
           ages.add(age);
         } else if (!eras++) await shot('08-new-era');
         // An age can also be left with a choice still to make.
-        await page.locator('.moment button').last().tap();
+        await moment.locator('button').last().tap();
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
         await story.getByRole('button', { name: 'Close' }).tap();
@@ -218,7 +220,7 @@ try {
             : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
               ? wonder
               : next === 'Choose production'
-                ? soldiers < city * 3 && (await soldier.count())
+                ? soldiers < city * (turn > 30 ? 6 : 3) && (await soldier.count())
                   ? soldier
                   : (await jobs.count())
                     ? jobs
@@ -452,7 +454,7 @@ try {
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment');
+  const era = page.locator('.moment').last();
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
     if (await era.isVisible()) await page.locator('.moment button').last().tap();
     else await button('Close').last().tap();
