@@ -51,6 +51,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
 - Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
 - `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
+- Who else sees trenches: only once they are finished. While soldiers dig, rivals learn nothing (`dug` in `viewFor`).
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
@@ -82,6 +83,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `turn/disasters.ts` lets nature strike. `brewDisasters` picks the next disaster at the very end of a turn, so everyone gets the warning with the new turn, and `strikeDisasters` carries it out after all movement. Never let the choice of kind or place depend on who owns the land. Kinds, harm and pace are in `content/disasters.ts`, and `world/volcanoes.ts` turns a few mountains into volcanoes. `state.disasters` is null in a match without them.
 - A player hears only of disasters on tiles they can see, only about those tiles, and only of their own losses.
 - Movement is counted in parts, 10 to a move, so that roads can cost less than one. Ask `stepCost` in `rules.ts` for the price of any step: rules, bots and the app all use it. A road helps only if both tiles have one, and never on the land of an enemy.
+- `engine/src/tactics.ts` holds flanking and holding the line. The rules use every soldier, while the app and bots only use those they can see, so a hidden enemy can stop a march that looked free. The person learns that as the turn ends, never before.
+- `turn/trenches.ts` counts how long soldiers have dug in, after all movement of the turn. A fort is an improvement like a farm, but it may also stand on nobody's land.
 - Roads are a number on the tile (`rd`), and `engine/src/roads.ts` works out which cities they join. Numbers about them are in `content/roads.ts`.
 - A land wonder sits on a mountain tile, so nothing can stand on it.
 
@@ -111,6 +114,7 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `skill.ts` holds the difficulty levels and `leaders.ts` the leaders' manners. Never give a level anything but better judgement.
 - Bots remember nothing between turns. Whatever they need is in the `View`, including the last turns of news.
 - A bot never looks at whether a rival is a person. `bots.test.ts` checks that, and that nothing out of sight changes its plan.
+- `bots/forts.ts` picks the pass or border tile a fort should guard, and `bots/army.ts` sends a garrison and moves soldiers round an enemy's side.
 - Bots lower the health of targets in their own copy of the view as they plan shots, so the rest pick someone else.
 
 ## Balance

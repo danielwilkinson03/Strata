@@ -1,5 +1,6 @@
 import {
   hostile,
+  inTrench,
   isVolcano,
   techDef,
   terrainDef,
@@ -1374,6 +1375,7 @@ export class MapView {
     const cities = new Map(
       [...(this.stage ? this.stage.cities.values() : view.cities)].map((c) => [c.at, c]),
     );
+    const trenches = new Set(view.units.filter((u) => inTrench(u)).map((u) => u.at));
     const lists = new Map<string, Copy[]>();
     const { width, height } = view.grid;
     const half = Math.ceil(((w.right - w.left) / 2 + MARGIN + HEX_W) / HEX_W);
@@ -1388,7 +1390,10 @@ export class MapView {
         let items = this.items.get(i);
         if (!items) {
           const c = cities.get(i);
-          items = [...itemsOnTile(view, i, !!c), ...(c ? itemsInCity(view, c, this.film?.wonder) : [])];
+          items = [
+            ...itemsOnTile(view, i, !!c, trenches.has(i)),
+            ...(c ? itemsInCity(view, c, this.film?.wonder) : []),
+          ];
           this.items.set(i, items);
         }
         items.forEach(({ model, copy }, n) => {

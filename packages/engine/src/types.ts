@@ -145,6 +145,8 @@ export interface Unit {
   pick: PerkId | null;
   /** Works alone until its player gives it an order or calls it back. */
   auto?: true;
+  /** Turns it has spent digging in where it stands, up to `TRENCH_TURNS`. */
+  dug?: number;
   /** A hired soldier, and the turn after which it leaves. */
   until?: number;
   /** Raiders only: the camp they belong to, by its tile. */
@@ -267,6 +269,8 @@ export type GameEvent = { turn: number } & (
       taken: number;
       won: boolean;
       lost: boolean;
+      /** The attacker had friends on other sides of its target. */
+      flank?: true;
     }
   | { type: 'took-city'; city: string; from: number; at: number }
   | { type: 'lost-city'; city: string; to: number; at: number }
@@ -286,7 +290,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'level'; unit: UnitTypeId; at: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
-  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat: number; gold: number }
+  /** `seat` is left out for a fort on land nobody owns. */
+  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat?: number; gold: number }
   | { type: 'lost-land'; what: ImprovementId | RoadId; at: number; seat: number }
   | { type: 'no-supply'; city: string; item: Item; at: number }
   /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
@@ -697,6 +702,8 @@ export interface ViewUnit {
   xp?: number;
   pick?: PerkId | null;
   auto?: true;
+  /** Turns spent digging in. For others' units, only once the trenches are there to see. */
+  dug?: number;
   until?: number;
 }
 export interface ViewCity extends CityGlimpse {

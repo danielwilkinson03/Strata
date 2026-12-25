@@ -129,6 +129,10 @@ Each piece mostly owns its own files, so they rarely collide.
 
 Workers build a road or railway to any of their own cities, tile by tile, and trade routes slowly pave their own way. Roads halve the time land units need, bridges included, and railways cut it to a fifth. Trade that can follow a road the whole way brings in more. Enemies can tear roads up. Bots join their cities by themselves.
 
+## Done: piece 30, tactics and forts
+
+Attacking an enemy with friends on its other sides makes the blow stronger. Soldiers stop anyone who tries to walk past them. Foot soldiers and guns who stay put dig trenches, and Workers can build forts. The app says what helps or hinders before an attack. Bots use all of it.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -164,6 +168,10 @@ Daniel can change any of these.
 | Who may use a road? | Everyone, except on the land of a country they are at war with. An invader gets no help from its victim's roads. |
 | Where can a road go? | On a country's own land or on nobody's. Traders may also pave land of others that they pass through in peace. |
 | What do roads cost? | Only a Worker's time: 2 turns a tile for a road and 3 for a railway, at standard speed. There is no upkeep. |
+| How much does flanking help? | 15% more strength for each friend on another side of the enemy, at most 30%. It counts for hand-to-hand attacks on land, not against cities, forts or for shooting. |
+| Who holds the line? | Every land soldier except Scouts. An enemy who steps next to one stops there for the turn, but may always take one step, or attack. Scouts, helicopters and ships slip past. |
+| How do trenches work? | Foot soldiers and guns who fortify for 2 turns defend at +50% instead of +25%, until they move. |
+| How do forts work? | A Worker needs Masonry and 5 turns at standard speed. Whoever stands in one defends at +60% and cannot be flanked, so an enemy can use it too. It can stand on nobody's land, to guard a pass. Workers on automatic never build one. |
 | When can a city change hands in a deal? | Only in a deal that ends a war, at most 3 from each side, and never a capital or a last city. So nobody can hand their country to a friend in peacetime. |
 | What does reputation do? | Trust runs from 0 to 100 and starts at 50. It changes what foreign trade pays by up to a quarter, how fast goodwill in towns fades, and how bots deal. |
 | When does the World Council vote on rules? | Six times, at 50, 58, 66, 74, 82 and 90% of the match, in every match. Two proposals are drawn by chance and announced at least 3 turns ahead. More votes for than against passes, and a tie changes nothing. A rule in force can come up again to be ended. |
@@ -221,7 +229,7 @@ Daniel can change any of these.
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
 | 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
-| 30 | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
+| 30 ✓ | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 ✓ | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
 | 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
 | 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
