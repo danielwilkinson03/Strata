@@ -31,7 +31,7 @@ const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
 function stage(): GameState {
-  const rng = seededRng(34);
+  const rng = seededRng(33);
   const s = createMatch({ speed: 'quick', seats: [] }, rng);
   const vote = councilTurns(s.turnLimit)[1]!;
   while (s.turn < vote) runStep(s, nextStep(s)!, rng);
