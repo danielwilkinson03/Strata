@@ -807,6 +807,8 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
       'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
       'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+      'A ruler’s face shows how things stand between your two countries: war, a treaty, an offer, an embargo or a broken promise. It only shows what you already know, and never what a bot or a friend is planning.',
+      'The portraits were drawn for this game. They loosely follow statues, coins and paintings where those are well known, and are imagined otherwise. What rulers say was written for this game too, and nobody really said it.',
     ],
   ],
   [

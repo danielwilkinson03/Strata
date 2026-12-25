@@ -35,6 +35,6 @@ The names of rivers, mountain ranges and deserts, and where the real ones lie on
 The names and stories of the generals are Strata's own words, from the Wikipedia pages listed beside each in `packages/engine/src/content/generals.ts`.
 
 ## Pictures and models
-Every 3D model and ground surface in `packages/app/src/map/models` is made for Strata by the Blender files in `art/blender`. Flags and signs are drawn by the app's own code. Nothing was copied or downloaded. Blender itself (GPL) is only a tool here and is not part of the app.
+Every 3D model and ground surface in `packages/app/src/map/models` is made for Strata by the Blender files in `art/blender`. Flags and signs are drawn by the app's own code, and so are the portraits of the rulers, in `packages/app/src/portraits`. They loosely follow well-known statues, coins and paintings, but no picture was copied or traced. What the rulers say was written for Strata and quotes nobody. Nothing was copied or downloaded. Blender itself (GPL) is only a tool here and is not part of the app.
 
 The map is drawn with [Three.js](https://github.com/mrdoob/three.js), MIT licence, copyright 2010-2026 Three.js authors.

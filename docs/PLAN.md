@@ -167,6 +167,9 @@ Daniel can change any of these.
 | When do rulers change? | Three times: after each quarter of the match, on the same turn for everyone, so luck gives nobody an edge. Successors are real people. |
 | Who comes next? | You choose between two, up to the turn it happens. Whoever you pass over is offered again. Nobody sees your choice, and without one the first of the two follows. |
 | What do rulers bring? | Each country has five, all good at something else, such as science, trade or defence. It helps the whole country while they lead it, and is worth more later in a match. |
+| How are rulers drawn? | The app paints them itself from shapes, so they are sharp at any size and need no download. They loosely follow well-known statues, coins and paintings, and are imagined where there are none. |
+| When does a ruler speak? | When you meet, when a war or peace between you begins, and on the Rivals and trade screens. In writing only, because free voices do not sound good enough. |
+| What does a face give away? | Nothing new. Moods follow what you can already see, such as a war, a treaty or an embargo. |
 | Which rulers are there? | Only people who ruled before 1914, as with the first leaders. Their order in a match is not their real one. |
 | What about matches that already began? | They go on under the leader they had, and join in at the next change. |
 | How does a match night start and end? | Every real player still in the match has to agree. Any of them can end it, and the next turn then has 12 hours again. Running out of time works as it does now: a bot finishes the turn. A proposal lapses after an hour. The night also ends when someone misses 3 turns in a row or comes back without having agreed, or when fewer than two players are left. |
@@ -284,7 +287,7 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
-| 38 | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | new `portraits`, `Talk`, `Rivals` | 20, 27 |
+| 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
 | 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |

@@ -20,6 +20,7 @@ import { type LensId, lensOf, plotLens } from '../map/lenses.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
+import { audiences } from '../portraits/mood.ts';
 import { settings, useSettings } from '../settings.ts';
 import { finished } from '../story/board.ts';
 import { StoryFilm } from '../story/Story.tsx';
@@ -31,6 +32,7 @@ import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { AgeMoment } from './game/Ages.tsx';
+import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
@@ -321,6 +323,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
+      const rulers = audiences(view, since);
+      if (rulers.length) opening.push({ at: 'audience', all: rulers });
       if (newAge(view, since)) opening.push({ at: 'age' });
       // Last, because the era screen covers everything else until it is closed.
       if (era !== null) opening.push({ at: 'era', era });
@@ -502,7 +506,15 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           />
         );
       case 'talk':
-        return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
+        return (
+          <Talk
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            seat={panel.seat}
+            onClose={panel.extra ? () => setPanels((p) => p.slice(0, i)) : close}
+          />
+        );
       case 'standing':
         return <Standing key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'chat':
@@ -581,6 +593,22 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       case 'era':
         return (
           <EraMoment key={key} era={panel.era} book={book} onClose={() => setPanels((p) => p.slice(0, i))} />
+        );
+      case 'audience':
+        return (
+          <AudienceMoment
+            key={key}
+            view={view}
+            all={panel.all}
+            covered={rest.covered}
+            onNext={(talk) =>
+              setPanels((p) => [
+                ...p.slice(0, i),
+                ...(panel.all.length > 1 ? [{ at: 'audience' as const, all: panel.all.slice(1) }] : []),
+                ...(talk ? [{ at: 'talk' as const, seat: panel.all[0]!.seat, extra: true }] : []),
+              ])
+            }
+          />
         );
       case 'age':
         return (

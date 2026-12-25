@@ -169,6 +169,12 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - A bot goes by the name of its ruler, so its name changes with it. Use the seat, never the name, to tell countries apart.
 - To add a ruler, add an entry with sources. To have more or fewer in a match, change `REIGNS`, the lists in `GIFTS`, and check that every country has one ruler more than that.
 
+### Portraits
+- `packages/app/src/portraits` paints every ruler as a picture made of shapes (SVG), on the phone, in a few milliseconds. There are no picture files. `looks.ts` lists what each ruler looks like, put together from `face.ts`, `hair.ts`, `hats.ts`, `clothes.ts` and `scenes.ts`. `lines.ts` holds what they say.
+- `mood.ts` picks the face and the line from what the player already sees in their `View`. It must never use anything else, or a face would give a secret away. Nothing about portraits is saved or sent.
+- A ruler steps forward (`Audience.tsx`) when a turn brought a first meeting, a war or a peace. At most three do so in one turn.
+- A new ruler needs a look and four lines, or the types and tests fail. To see all of them, run `npm run dev:app` and open `/portraits.html`.
+
 ## Balance
 `npm run balance` plays many bot matches side by side and lists who won, by seat, country, rulers, their manners and what they are good at and kind of start, and which governments and policies were used. Chance alone gives everyone 20%. `z` says how surprising a number is: up to about 2.5 is normal luck. One change needs a few hundred matches to judge, and scores show a difference sooner than wins do.
 

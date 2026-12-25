@@ -9,6 +9,7 @@ import {
   type View,
 } from '@strata/engine';
 import { reignText } from '../../guide/effects.ts';
+import { Portrait } from '../../portraits/Portrait.tsx';
 import { plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import type { Place, Send } from './shared.ts';
@@ -30,6 +31,7 @@ export function RulerRow(props: {
       disabled={props.disabled}
       onClick={props.onPick}
     >
+      <Portrait ruler={props.ruler} silent />
       <strong>{name}</strong>
       <span>{years}</span>
       <em>
@@ -66,7 +68,7 @@ export function Rulers({
     <>
       <h4>Your ruler</h4>
       <article className="row now">
-        <Icon name="people" />
+        <Portrait ruler={now.ruler} mood="pleased" silent />
         <div>
           <strong>{RULERS[now.ruler].name}</strong>
           <span>{RULERS[now.ruler].title}</span>

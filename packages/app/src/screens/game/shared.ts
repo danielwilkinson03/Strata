@@ -13,6 +13,7 @@ import {
   type WonderId,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
+import type { Audience } from '../../portraits/mood.ts';
 import { plural } from '../../text.ts';
 
 export type Send = (action: Action) => Promise<boolean>;
@@ -36,7 +37,8 @@ export type Panel =
   | { at: 'wonder'; ids: WonderId[] }
   | { at: 'country'; tab?: CountryTab }
   | { at: 'rivals'; tab?: RivalsTab }
-  | { at: 'talk'; seat: number }
+  /** `extra` is for one opened on top of news that has not been read yet, which closing it must leave. */
+  | { at: 'talk'; seat: number; extra?: boolean }
   | { at: 'standing'; seat: number }
   /** `to` is a seat. Left out, it opens on whatever is new. */
   | { at: 'chat'; to?: number }
@@ -58,6 +60,8 @@ export type Panel =
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
+  /** Rulers with something to say, one after another. */
+  | { at: 'audience'; all: Audience[] }
   | { at: 'age' }
   | { at: 'book' }
   | { at: 'entry'; id: EntryId }

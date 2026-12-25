@@ -23,6 +23,7 @@ Needs Node 24 (22 works for everything except the Android step).
 ## Layout
 - `packages/engine` (rules, bots, content), `packages/match` (one match, saving, turn limit), `packages/server` (Cloudflare), `packages/app` (React, Three.js, Capacitor), `art` (the Blender files that make every 3D model), `tools` (`tools/online` sets up and updates the live server).
 - `art/README.md`: how models are made. Read before adding or changing anything drawn on the map.
+- `packages/app/src/portraits`: the rulers' portraits, painted by code, and what they say. See all of them with `npm run dev:app` and `/portraits.html`.
 - `docs/ARCHITECTURE.md`: how a turn works and what keeps it fair. Read before changing the engine, match or server.
 - `docs/PLAN.md`: the remaining pieces, their order and the choices made. Tick a piece off in the pull request that finishes it.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
