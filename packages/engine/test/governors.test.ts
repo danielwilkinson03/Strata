@@ -11,6 +11,7 @@ import {
   OFFICE_ERAS,
   officesIn,
   parseAction,
+  previewFight,
   rankAt,
   rankOf,
   seededRng,
@@ -23,7 +24,7 @@ import { captureCity } from '../src/turn/capture.ts';
 import { cityReport } from '../src/turn/economy.ts';
 import { resolveTurn } from '../src/turn/index.ts';
 import { syncVision } from '../src/vision.ts';
-import { act, arena, city, newMatch, playTo } from './helpers.ts';
+import { act, arena, city, newMatch, playTo, war } from './helpers.ts';
 
 const [A, B] = [1000, 1012];
 /** Two cities of a country that has reached an era. */
@@ -224,6 +225,25 @@ describe('fair play', () => {
     appoint(s, 'judge', 'a');
     serving(s, 'scholar', 'b');
     expect(JSON.stringify(viewFor(s, 1))).toBe(before);
+  });
+
+  it('a rival who attacks is warned that there may be one', () => {
+    const s = country(2, [{ type: 'warrior', owner: 1, at: A + 1 }]);
+    war(s, 0, 1);
+    syncVision(s);
+    const seen = () => {
+      const v = viewFor(s, 1);
+      return previewFight(v, v.units.find((u) => u.id === 'u0')!, A)!;
+    };
+    const plain = seen();
+    // A small town never has a governor, so less is uncertain there.
+    s.cities.a!.small = { role: 'farming', from: 1 };
+    syncVision(s);
+    expect(plain.dealt[0]).toBeLessThan(seen().dealt[0]);
+    s.cities.a!.small = null;
+    serving(s, 'defender', 'a');
+    syncVision(s);
+    expect(seen()).toEqual(plain);
   });
 
   it('nobody else sees them in the health of a city, but its owner does', () => {
