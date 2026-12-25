@@ -4,6 +4,7 @@ import {
   type DistrictId,
   ERAS,
   neighbourIn,
+  type RoleId,
   riverBetween,
   rowOf,
   type View,
@@ -259,6 +260,19 @@ function landmarks(all: readonly WonderId[], star: WonderId | undefined): Wonder
   return shown;
 }
 
+/** What stands in the middle of a small town. A fort town has a hall inside its walls. */
+function heartOf(role: RoleId, era: number): string | null {
+  const at = {
+    farming: 'improvements/farm',
+    mining: 'improvements/mine',
+    trade: districtModel('market', era),
+    college: districtModel('campus', era),
+    holy: districtModel('sanctuary', era),
+    fort: null,
+  }[role];
+  return at && hasModel(at) ? at : null;
+}
+
 /** Streets fill from the middle outwards as a city grows. Each era builds in its own way. */
 export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
   const out: Item[] = [];
@@ -279,8 +293,13 @@ export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
     hasModel(model) ? put(model, x, y, 0, scale) : put(`${style}/house-b`, x, y, 0, scale);
   const random = chance(c.at * 17 + 3);
   put('cities/square', 0, 0, 0);
-  // The seat of government makes room for landmarks.
-  if (c.wonders?.length) put(`${style}/grand`, 0, -0.25, 0, 0.88);
+  if (c.small) {
+    // A small town gathers round whatever it lives from.
+    const heart = heartOf(c.small, era);
+    if (heart) put(heart, 0, 0, 0, heart.startsWith('districts/') ? 0.62 : 0.7);
+    else put(`${style}/grand`, 0, -0.6, 0, 0.8);
+  } // The seat of government makes room for landmarks.
+  else if (c.wonders?.length) put(`${style}/grand`, 0, -0.25, 0, 0.88);
   else put(`${style}/grand`, 0, -0.6, 0, Math.min(1.12, 0.86 + c.size * 0.02));
   const wonders = c.wonders ?? [];
   const spots: { x: number; y: number }[] = [];
@@ -290,7 +309,8 @@ export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
       spots.push({ x: Math.cos(angle) * r * 1.02, y: Math.sin(angle) * r * 0.98 });
     }
   };
-  ring(8, 4.5, 0.3);
+  // Houses keep clear of the workplace in the middle of a small town.
+  if (!c.small || c.small === 'fort') ring(8, 4.5, 0.3);
   ring(14, 7.0, 0.1);
   ring(18, 9.1, 0.2);
   // Landmarks stand close round the middle, inside the town walls. The first takes the front, where nothing hides it.
@@ -304,9 +324,9 @@ export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
     put(hasModel(`wonders/${w}`) ? `wonders/${w}` : `${style}/grand`, place.x, place.y, 0, 0.85);
     return place;
   });
-  const walls = !!c.own?.buildings.some((x) => /wall|castle|ostrog/.test(x));
+  const walls = c.small === 'fort' || !!c.own?.buildings.some((x) => /wall|castle|ostrog/.test(x));
   if (walls && era < 5) put('cities/walls', 0, 0, 0);
-  const count = Math.min(spots.length, 5 + Math.round(c.size * 1.9));
+  const count = Math.min(spots.length, 5 + Math.round(c.size * (c.small ? 1 : 1.9)));
   spots.slice(0, count).forEach((s, i) => {
     if (kept.some((k) => Math.abs(k.x - s.x) < 3.6 && Math.abs(k.y - s.y) < 3.5)) return;
     if (walls && era < 5 && Math.hypot(s.x, s.y) > 8.2) return;

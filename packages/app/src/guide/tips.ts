@@ -16,14 +16,18 @@ import {
   tradePartners,
   UNITS,
   type View,
+  type ViewCity,
   type ViewUnit,
 } from '@strata/engine';
+import { isIdleCity } from '../screens/game/shared.ts';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
   view: View;
   /** The player's own unit that is selected. */
   unit?: ViewUnit | undefined;
+  /** The city that is selected. */
+  city?: ViewCity | undefined;
   /** Nothing is left to do but end the turn. */
   ready: boolean;
 }
@@ -38,7 +42,7 @@ export interface Tip {
 }
 
 const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
-const cities = (m: Moment) => m.view.cities.filter((c) => c.own);
+const cities = (m: Pick<Moment, 'view'>) => m.view.cities.filter((c) => c.own);
 const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
 const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
 
@@ -102,7 +106,7 @@ export const TIPS: readonly Tip[] = [
     id: 'produce',
     text: 'Your city is waiting to be told what to make. A Warrior keeps it safe, and a Worker improves the land.',
     hint: 'next',
-    when: (m) => cities(m).some((c) => !c.own!.making),
+    when: (m) => cities(m).some((c) => isIdleCity(m.view, c)),
     done: (m) => cities(m).some((c) => c.own!.making),
   },
   {
@@ -235,6 +239,25 @@ export const TIPS: readonly Tip[] = [
     done: (m) =>
       m.view.tiles.some((t) => !!t?.q && t.o === m.view.seat) ||
       cities(m).some((c) => c.own!.making?.startsWith('district:')),
+  },
+  {
+    id: 'small-towns',
+    text: 'This settlement can stay a small town. It then does one job, such as farming or mining, and never asks for anything. That keeps a large country quick to play.',
+    hint: 'role',
+    when: ({ view, city }) =>
+      !!city?.own &&
+      cities({ view }).length > 3 &&
+      !city.own.obstacles.length &&
+      !city.own.making &&
+      !city.own.small,
+    done: ({ view }) => cities({ view }).some((c) => c.own!.small),
+  },
+  {
+    id: 'governors',
+    text: 'You can put a governor in charge of a city. Each is good at one thing and gets better with time. Open Country and tap Governors.',
+    hint: 'country',
+    when: ({ view }) => view.you.offices > view.you.governors.length && cities({ view }).length > 0,
+    done: ({ view }) => view.you.governors.length > 0 || Object.keys(view.you.plan.governors).length > 0,
   },
   {
     id: 'met',

@@ -70,6 +70,10 @@ describe('hidden information', () => {
         // What this player offered them stays, because it is this player's to know.
         const own = p.proposals[0];
         Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
+        // How they run their settlements.
+        const theirs = Object.values(s.cities).find((c) => c.owner === p.seat)!.id;
+        Object.assign(p.plan, { roles: { [theirs]: { to: 'fort', gold: 0 } }, governors: { judge: theirs } });
+        p.governors = [{ id: 'scholar', city: theirs, from: 0, served: 50 }];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         if (own) p.proposals[0] = own;
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;

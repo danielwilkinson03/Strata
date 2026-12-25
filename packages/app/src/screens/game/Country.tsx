@@ -1,4 +1,4 @@
-import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
+import { CIVS, MOODS, roleDef, type ScoreParts, UNITS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
 import { itemName, plural, signed, unitText } from '../../text.ts';
@@ -6,6 +6,7 @@ import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Goals } from './Goals.tsx';
 import { aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
+import { governorNeeds, officesText } from './Towns.tsx';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -81,6 +82,12 @@ export function Country({
         </>
       }
     >
+      {tab === 'cities' && cities.length > 0 && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'governors' })}>
+          <strong>Governors{governorNeeds(view) && ' !'}</strong>
+          <span>{you.offices ? officesText(view) : 'From the Classical era on'}</span>
+        </button>
+      )}
       {tab === 'cities' &&
         (cities.length ? (
           cities.map((c) => (
@@ -92,7 +99,11 @@ export function Country({
               <span>
                 Size {c.size} · {MOODS[c.own!.happiness.mood].name.toLowerCase()} ·{' '}
                 {c.hp < c.maxHp && `${c.hp}/${c.maxHp} health · `}
-                {c.own!.making ? `making ${itemName(c.own!.making)}` : 'making nothing'}
+                {c.own!.small
+                  ? roleDef(c.own!.small.role).name.toLowerCase()
+                  : c.own!.making
+                    ? `making ${itemName(c.own!.making)}`
+                    : 'making nothing'}
               </span>
             </button>
           ))
