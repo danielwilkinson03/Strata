@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=13`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=3`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -256,6 +256,13 @@ try {
           .tap();
         await page.waitForFunction(() => Object.keys(window.strataTest.view().you.plan.governors).length);
         await close();
+        continue;
+      }
+      // Reading an offer is enough. Other choices wait behind it.
+      if (next === 'Answer an offer') {
+        await page.locator('.next').tap();
+        await close();
+        if ((await page.locator('.next').textContent()) === next) break;
         continue;
       }
       if (next !== 'Choose research' && next !== 'Choose production') break;
