@@ -6,39 +6,40 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import {
-  CRISES,
-  CRISIS_KINDS,
-  type CrisisKind,
-  createMatch,
-  crisisDates,
-  nextStep,
-  runStep,
-  seededRng,
-  serialize,
-  type viewFor,
-} from '@strata/engine';
+import { CRISES, CRISIS_KINDS, type CrisisKind, crisisDates, serialize, type viewFor } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
 const SPEED = 'quick';
-/** Halfway through a match against bots, on the turn before the second crisis is announced. */
-const rng = seededRng(23);
-const s = createMatch({ speed: SPEED, seats: [], bots: 'easy' }, rng);
-const dates = crisisDates(3, s.turnLimit, SPEED);
-while (s.turn < dates.omen - 1) runStep(s, nextStep(s)!, rng);
+/** The crisis of the Renaissance, long after countries have cities to lose and gold to give. */
+const ERA = 3;
+/** The turn before it is announced. */
+const s = stageMatch(
+  23,
+  (m) => crisisDates(ERA, m.turnLimit, SPEED).omen - 1,
+  (m) => {
+    need(
+      Object.values(m.cities).filter((c) => c.owner === 0).length > 2 || null,
+      'a player with three cities',
+    );
+    return m;
+  },
+);
+const dates = crisisDates(ERA, s.turnLimit, SPEED);
 const me = s.players[0]!;
 Object.assign(me, { kind: 'human', name: 'Ann', gold: 600 });
 
 /** The match, in which this kind of crisis is the only one left to come. */
 const savedFor = (kind: CrisisKind): string => {
-  s.crises!.past = [
-    { kind: kind === 'plague' ? 'peoples' : 'plague', era: 1, grades: s.players.map(() => 'fair') },
-  ];
+  s.crises = {
+    now: null,
+    past: [{ kind: kind === 'plague' ? 'peoples' : 'plague', era: 1, grades: s.players.map(() => 'fair') }],
+  };
   const meta = {
     version: 1,
     id: 'practice',
@@ -56,7 +57,7 @@ const server = await preview({ root: path('packages/app'), preview: { port: 4199
 const browser = await chromium.launch();
 const problems: string[] = [];
 async function play(kind: CrisisKind) {
-  const { name } = CRISES[kind][3];
+  const { name } = CRISES[kind][ERA];
   const page = await browser.newPage({
     viewport: { width: 427, height: 952 },
     deviceScaleFactor: 3,

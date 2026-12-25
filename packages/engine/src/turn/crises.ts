@@ -97,8 +97,11 @@ function begin(state: GameState, now: Crisis, rng: Rng): void {
       const open = shuffle(rng, mine).sort((a, b) => Number(trades(b)) - Number(trades(a)));
       const first = open.slice(0, shareOf(mine.length, FIRST_ILL));
       for (const c of first) infect(state, now, c, 'start');
-      for (let n = shareOf(mine.length, HEALERS_PER, MOST_HEALERS); n > 0; n--)
-        if (sendHealers(state, [...first, ...open], p.seat, rng)) healers++;
+      for (let n = 0; n < shareOf(mine.length, HEALERS_PER, MOST_HEALERS); n++) {
+        // Each group to another city that is ill, as long as there are any.
+        const from = n % first.length;
+        if (sendHealers(state, [...first.slice(from), ...open], p.seat, rng)) healers++;
+      }
     } else
       for (let n = shareOf(mine.length, FOLK_PER, MOST_FOLK); n > 0; n--)
         if (sendFolk(state, p.seat, mine[randomInt(rng, mine.length)]!, rng)) now.tally[p.seat]!.all += 1;

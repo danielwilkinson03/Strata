@@ -6,17 +6,26 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { createMatch, nextStep, runStep, seededRng, serialize, type viewFor } from '@strata/engine';
+import { serialize, type viewFor } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
-const rng = seededRng(21);
-const s = createMatch({ speed: 'quick', seats: [] }, rng);
-while (s.turn < 85) runStep(s, nextStep(s)!, rng);
+/** Which map to begin with, to try the check on another one: `npm run lead-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 21);
+
+const s = stageMatch(
+  SEED,
+  () => 85,
+  (match) => {
+    need(match.towns.length > 1, 'towns to take over');
+    return match;
+  },
+);
 const me = s.players[0]!;
 Object.assign(me, { kind: 'human', name: 'Ann' });
 // Another country has just taken all that Ann had.
