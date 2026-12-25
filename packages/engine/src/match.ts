@@ -96,6 +96,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         projects: [],
         ship: null,
         feats: newFeats(),
+        pins: [],
         events: [],
       };
     }),

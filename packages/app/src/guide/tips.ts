@@ -290,6 +290,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.feats.starts.length > 3,
   },
   {
+    id: 'map-views',
+    text: 'The map can show more. Tap here to colour it by resources, good places for cities, danger or trade, or to put a mark on it for later.',
+    hint: 'map',
+    when: (m) => m.view.turn > 6 && cities(m).length > 0,
+    done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
+  },
+  {
     id: 'hurt',
     text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
     when: (m) => !!m.unit && m.unit.hp < 60,
