@@ -6,6 +6,7 @@ import { eraEnds, fameIn, focusOptions, lastAge, picksOpen } from './ages.ts';
 import { buyPrice, chosenJobs, empireOf, makingIn, routeLimit, slotsOf } from './cities.ts';
 import { carbonOf, climateFor } from './climate.ts';
 import { coalitionsFor } from './coalitions.ts';
+import { companiesOf, companyCount, companyRoom, companySize, openGoods, reportOf } from './companies.ts';
 import { AIMS } from './content/aims.ts';
 import { yearOf } from './content/eras.ts';
 import { TASKS } from './content/feats.ts';
@@ -167,6 +168,13 @@ function standingOf(state: GameState, seat: number, other: number): Partial<View
       .map((e) => e.on),
   };
 }
+
+const companiesSeen = (state: GameState, seat: number): NonNullable<ViewPlayer['companies']> =>
+  companiesOf(state, seat).map(({ good, grown, sole }) => ({
+    good,
+    size: companySize(grown, state.speed),
+    sole: !!sole,
+  }));
 
 /** Whom the town that a player leads stands by. The one it helps always knows. */
 function friendOf(state: GameState, seat: number, leader: number): { friend?: number } {
@@ -460,7 +468,13 @@ export function viewFor(state: GameState, seat: number): View {
           ? { score: scoreOf(state, o), government: o.society.government, age: o.society.age.kind }
           : {}),
         ...(o.seat !== seat && p.met.includes(o.seat) ? relations(state, seat, o.seat) : {}),
-        ...(met ? { race: raceOf(state, seat, o.seat), ...standingOf(state, seat, o.seat) } : {}),
+        ...(met
+          ? {
+              race: raceOf(state, seat, o.seat),
+              ...standingOf(state, seat, o.seat),
+              companies: companiesSeen(state, o.seat),
+            }
+          : {}),
       };
     }),
     towns: townsFor(state, seat),
@@ -501,6 +515,12 @@ export function viewFor(state: GameState, seat: number): View {
       wonders: [...p.wonders],
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
+      companies: {
+        own: companiesOf(state, seat).map((c) => reportOf(state, c)),
+        open: openGoods(state, seat),
+        room: companyRoom(p.techs),
+        ...companyCount(state, seat, p.plan.companies),
+      },
       spies: p.spies.map(({ report: _, ...spy }) => {
         const place = spy.city ?? spy.held?.city;
         const at = place ? p.known.findIndex((k) => k && k.city?.id === place) : -1;

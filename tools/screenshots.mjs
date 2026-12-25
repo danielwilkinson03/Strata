@@ -729,7 +729,10 @@ try {
   await close();
   while (await button('Close').first().isVisible()) await button('Close').first().tap();
   await shot('44-dig-site');
-  // Tapping land with nothing on it explains it.
+  // Tapping land with nothing on it explains it. The player's own land has to be in view for that.
+  const own = (await view()).cities.find((c) => c.own);
+  await page.evaluate((t) => window.strataTest.look(t), own.at);
+  await page.waitForTimeout(800);
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   const now = await view();
   // The map may have been left at sea. The country's own land lies around its first city.

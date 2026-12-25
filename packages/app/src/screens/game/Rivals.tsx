@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
 import { Camps } from './Camps.tsx';
+import { companyLine } from './Companies.tsx';
 import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
@@ -165,6 +166,7 @@ function Countries({
                 {p.outOfRace && ' It cannot win the match.'}
               </p>
             )}
+            {p.alive && !!p.companies?.length && <p className="note">{companyLine(p.companies)}</p>}
             {you && p.leads && p.alive && (
               <div className="actions">
                 <button type="button" onClick={() => open({ at: 'lead' })}>

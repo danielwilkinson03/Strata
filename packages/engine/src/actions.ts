@@ -10,6 +10,7 @@ import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { COMPANIES } from './content/companies.ts';
 import { DILEMMAS, type DilemmaId } from './content/dilemmas.ts';
 import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
@@ -70,6 +71,7 @@ import { rangeOf } from './strength.ts';
 import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
+import { planCompany } from './turn/companies.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
 import { leadArmy, setArmy } from './turn/generals.ts';
 import { planHire, planStay } from './turn/hire.ts';
@@ -361,6 +363,16 @@ export function parseAction(a: unknown): Action | null {
       return isId(a.unit) && typeof a.on === 'boolean'
         ? { type: 'keep-hired', unit: a.unit, on: a.on }
         : null;
+    case 'company': {
+      const { good, want } = a;
+      if (!isKey(COMPANIES, good)) return null;
+      if (want === null) return { type: 'company', good, want };
+      if (!isRecord(want)) return null;
+      if (want.do === 'close') return { type: 'company', good, want: { do: 'close' } };
+      return (want.do === 'found' || want.do === 'move') && isId(want.city)
+        ? { type: 'company', good, want: { do: want.do, city: want.city } }
+        : null;
+    }
     case 'pin': {
       if (!isCount(a.at)) return null;
       if (a.pin === null) return { type: 'pin', at: a.at, pin: null };
@@ -602,6 +614,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     }
     case 'keep-hired': {
       const error = planStay(state, seat, action.unit, action.on);
+      return error ? no(error) : OK;
+    }
+    case 'company': {
+      const error = planCompany(state, seat, action.good, action.want);
       return error ? no(error) : OK;
     }
     case 'pin': {
