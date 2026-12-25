@@ -121,7 +121,11 @@ export function Country({
           <p className="note empty">You have no units. Your cities can make some.</p>
         ))}
       {tab === 'strengths' && (
-        <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+        <Strengths
+          climate={!!view.climate}
+          civ={view.players[view.seat]!.civ}
+          about={(id) => place.open({ at: 'entry', id })}
+        />
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
       {tab === 'score' && (

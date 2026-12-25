@@ -825,10 +825,19 @@ const NATIONAL = new Set<EntryId>([
   ...UNIT_IDS.filter((u) => UNITS[u].civ).map((u) => `unit:${u}` as const),
   ...BUILDING_IDS.filter((b) => BUILDINGS[b].civ).map((b) => `building:${b}` as const),
 ]);
+/** What a match from before power and climate change does not have. */
+const CLIMATE_ONLY: ReadonlySet<EntryId> = new Set<EntryId>([
+  'guide:power',
+  'guide:climate',
+  'law:carbon-tax',
+  ...BUILDING_IDS.filter((b) => BUILDINGS[b].climate).map((b) => `building:${b}` as const),
+]);
 /** Everything a technology makes possible, for one country or for all of them. */
-export function unlockedBy(id: string, civ?: CivId): EntryId[] {
+export function unlockedBy(id: string, civ?: CivId, climate = true): EntryId[] {
   const out = civ && barred(civ);
-  return builds.filter((b) => b.tech === id && !out?.has(b.id)).map((b) => b.id);
+  return builds
+    .filter((b) => b.tech === id && !out?.has(b.id) && (climate || !CLIMATE_ONLY.has(b.id)))
+    .map((b) => b.id);
 }
 
 /** More about what each promise is about. */
@@ -840,7 +849,7 @@ const VOW_GUIDES: Record<VowKind, readonly EntryId[]> = {
   elect: ['guide:council'],
 };
 
-export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
+export function buildBook(speed: SpeedId = 'standard', climate = true): Map<EntryId, Entry> {
   const entries: Entry[] = [];
   const add = (e: Omit<Entry, 'facts' | 'links' | 'sources'> & Partial<Entry>) =>
     entries.push({ facts: [], links: [], sources: [], ...e });
@@ -929,7 +938,7 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {
-    const effect = buildingEffects(id);
+    const effect = buildingEffects(id, climate);
     add({
       id: `building:${id}`,
       name: d.name,
@@ -949,7 +958,10 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ],
         [
           'Carbon',
-          d.power && d.fuel && `Up to ${Math.round(d.power * FUELS[d.fuel].carbon * 10) / 10} a turn`,
+          climate &&
+            d.power &&
+            d.fuel &&
+            `Up to ${Math.round(d.power * FUELS[d.fuel].carbon * 10) / 10} a turn`,
         ],
         ['Only for', d.civ && CIVS[d.civ].name],
       ]),
@@ -1403,7 +1415,14 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       sources: sources(d),
     });
   });
-  return new Map(entries.map((e) => [e.id, e]));
+  const shown = climate ? entries : entries.filter((e) => !CLIMATE_ONLY.has(e.id));
+  const ids = new Set(shown.map((e) => e.id));
+  // Nothing may lead to a page that this match does not have.
+  const linked = (e: Entry): Entry => ({
+    ...e,
+    links: some(e.links.map(([label, to]) => [label, to.filter((id) => ids.has(id))] as const)),
+  });
+  return new Map(shown.map((e) => [e.id, climate ? e : linked(e)]));
 }
 
 /** The page about whoever owns a unit, a city or land. */

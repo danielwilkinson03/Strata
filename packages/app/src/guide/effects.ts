@@ -45,7 +45,8 @@ export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
 const plus = (n: number | undefined, what: string): string[] => (n ? [`+${n} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
-export function buildingEffects(id: BuildingId): string {
+/** `climate` is false in a match from before power and climate change, where buildings need no power. */
+export function buildingEffects(id: BuildingId, climate = true): string {
   const b = BUILDINGS[id];
   return [
     ...bonus(b.yields),
@@ -56,11 +57,11 @@ export function buildingEffects(id: BuildingId): string {
     ...(b.displays ? [`room for ${plural(b.displays, 'treasure')}`] : []),
     ...plus(b.xp, 'experience for new units'),
     ...routes(b.routes),
-    ...(b.power
+    ...(climate && b.power
       ? [b.fuel ? `${b.power} power from ${FUELS[b.fuel].name.toLowerCase()}` : `${b.power} clean power`]
       : []),
-    ...(b.uses ? [`needs ${b.uses} power`] : []),
-    ...(b.captures ? [`takes ${b.captures} carbon out of the air`] : []),
+    ...(climate && b.uses ? [`needs ${b.uses} power`] : []),
+    ...(climate && b.captures ? [`takes ${b.captures} carbon out of the air`] : []),
     ...(b.seawall ? ['keeps the sea off the land of the city'] : []),
     ...(b.guards ? [`safe from ${DISASTERS[b.guards].name.toLowerCase()}s`] : []),
     ...SPECIALIST_IDS.flatMap((k) =>
@@ -225,7 +226,7 @@ export const projectText = (id: ProjectId): string =>
     : `Step ${PROJECT_IDS.indexOf(id) + 1} of ${PROJECT_IDS.length} to a science victory`;
 
 /** One line on what an item does, for the list of things to make. */
-export function itemBlurb(item: Item): string {
+export function itemBlurb(item: Item, climate = true): string {
   const { unit, building, district, wonder, project } = parseItem(item);
   const plain = unit ? UNITS[unit].replaces : building && BUILDINGS[building].replaces;
   // Only a player of that country is ever offered one.
@@ -235,7 +236,10 @@ export function itemBlurb(item: Item): string {
   if (wonder) return wonderEffects(wonder);
   if (building) {
     const { upkeep } = BUILDINGS[building];
-    return mine + [buildingEffects(building), ...(upkeep ? [`costs ${upkeep} gold a turn`] : [])].join(', ');
+    return (
+      mine +
+      [buildingEffects(building, climate), ...(upkeep ? [`costs ${upkeep} gold a turn`] : [])].join(', ')
+    );
   }
   const u = UNITS[unit!];
   if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';

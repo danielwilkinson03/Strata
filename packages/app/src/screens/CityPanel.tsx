@@ -328,7 +328,7 @@ function Build(props: {
                     paceOf(own.yields.production, item, view.you.making),
                   )}
                 </span>
-                <em>{itemBlurb(item)}</em>
+                <em>{itemBlurb(item, !!view.climate)}</em>
               </div>
               {add(item)}
             </div>
@@ -373,7 +373,7 @@ function Build(props: {
                       paceOf(own.yields.production, item, view.you.making),
                     )}
                   </span>
-                  <em>{districtHere(view, city, item) ?? itemBlurb(item)}</em>
+                  <em>{districtHere(view, city, item) ?? itemBlurb(item, !!view.climate)}</em>
                 </button>
                 {add(item)}
                 <button
@@ -708,7 +708,7 @@ function About({
         <div key={b} className="row">
           <strong>{BUILDINGS[b].name}</strong>
           <em>
-            {itemBlurb(`building:${b}`)}
+            {itemBlurb(`building:${b}`, !!view.climate)}
             {BUILDINGS[b].uses && view.you.grid.share < 1 && (
               <>. Works at {Math.round(runsAt(b, view.you.grid.share) * 100)}% for lack of power</>
             )}

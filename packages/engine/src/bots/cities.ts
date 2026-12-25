@@ -1,6 +1,6 @@
 /** How bots run their cities: what is worth building, who works where, trade, and when to spend gold. */
 import { type Jobs, routeYields, tradePartners } from '../cities.ts';
-import { lowAt, runsAt } from '../climate.ts';
+import { type Grids, lowAt, runsAt } from '../climate.ts';
 import { BUILDINGS, type BuildingId } from '../content/buildings.ts';
 import { FUELS, SEA_STEPS, UNPOWERED } from '../content/climate.ts';
 import type { DisasterKind } from '../content/disasters.ts';
@@ -84,6 +84,8 @@ const outputWorth = (m: Mind, city: ViewCity, id: BuildingId): number =>
 /** What a bot would give up for each point of carbon it no longer gives off. */
 const CONSCIENCE = 0.5;
 
+/** Power the country could make, counting stations whose fuel is not needed now. */
+const powerMade = ({ clean, fuel }: Grids): number => clean + fuel.coal + fuel.oil;
 /** Power stations that its cities are making already. */
 const powerToCome = (m: Mind, city: ViewCity): number =>
   m.myCities.reduce((sum, c) => {
@@ -99,10 +101,10 @@ function powerWorth(m: Mind, city: ViewCity, id: BuildingId): number {
   const care = view.climate ? CONSCIENCE * Math.min(1.5, 0.3 + view.climate.warmth * 0.5) : 0;
   let v = captures * care;
   if (!power || !view.climate || (fuel && !(view.you.sources[fuel] ?? 0))) return v;
-  const { need, clean, burnt } = view.you.grid;
-  const met = clean + burnt.coal + burnt.oil + powerToCome(m, city);
+  const { need, burnt } = view.you.grid;
+  const made = powerMade(view.you.grid) + powerToCome(m, city);
   // A little ahead of the need, because more factories will come.
-  const used = Math.min(power, Math.max(0, need * 1.15 + 2 - met));
+  const used = Math.min(power, Math.max(0, need * 1.15 + 2 - made));
   if (need) {
     const atStake = m.myCities.reduce(
       (sum, c) =>
@@ -155,8 +157,11 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
       return helps ? sum + gainsWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
     }, 0);
     // More factories on the same power means less for each.
-    const { need, share } = m.view.you.grid;
-    const runs = b.uses ? runsAt(building, share < 1 ? (share * need) / (need + b.uses) : 1) : 1;
+    const { grid } = m.view.you;
+    const runs =
+      b.uses && m.view.climate
+        ? runsAt(building, Math.min(1, (powerMade(grid) + powerToCome(m, city)) / (grid.need + b.uses)))
+        : 1;
     return (
       outputWorth(m, city, building) * runs +
       powerWorth(m, city, building) +

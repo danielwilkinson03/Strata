@@ -104,6 +104,19 @@ describe('the encyclopedia', () => {
         for (const id of to) expect(book.has(id), `${e.id} ${label} ${id}`).toBe(true);
     }
   });
+  it('says nothing of power in a match from before power and climate change', () => {
+    const old = buildBook('standard', false);
+    for (const id of ['building:wind-farm', 'building:sea-walls', 'guide:power', 'law:carbon-tax'] as const) {
+      expect(book.has(id)).toBe(true);
+      expect(old.has(id)).toBe(false);
+    }
+    expect(book.get('building:factory')!.brief).toContain('needs 3 power');
+    for (const e of old.values()) {
+      if (e.id.startsWith('building:')) expect(e.brief, e.id).not.toMatch(/ power|carbon/);
+      for (const [label, to] of e.links)
+        for (const id of to) expect(old.has(id), `${e.id} ${label} ${id}`).toBe(true);
+    }
+  });
   it('says what is special about every country, and where that is known from', () => {
     for (const id of CIV_IDS) {
       const e = book.get(`civ:${id}`)!;

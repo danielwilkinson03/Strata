@@ -94,7 +94,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [plotting, setPlotting] = useState<Plotting | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
-  const book = useMemo(() => buildBook(view.speed), [view.speed]);
+  const warming = !!view.climate;
+  const book = useMemo(() => buildBook(view.speed, warming), [view.speed, warming]);
   const locked = you.confirmed || !!view.ending || busy;
 
   const open = useCallback((panel: Panel) => setPanels((p) => [...p, panel]), []);

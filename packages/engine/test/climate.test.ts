@@ -21,6 +21,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { carbonDues, lawDues } from '../src/laws.ts';
+import { isWalled } from '../src/strength.ts';
 import { resolveClimate } from '../src/turn/climate.ts';
 import { cityReport } from '../src/turn/economy.ts';
 import { syncVision } from '../src/vision.ts';
@@ -171,6 +172,12 @@ describe('the climate', () => {
     resolveClimate(walled.s);
     expect(walled.s.tiles[walled.at]!.fl).toBeUndefined();
     expect(walled.s.climate!.sea).toBe(1);
+  });
+
+  it('stops a flooded garrison from sheltering anyone', () => {
+    const tile = { t: 'grassland', q: 'garrison', o: 0 } as const;
+    expect(isWalled(tile, 0)).toBe(true);
+    expect(isWalled({ ...tile, fl: 1 }, 0)).toBe(false);
   });
 
   it('offers Sea Walls only to a city with low land', () => {
