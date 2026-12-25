@@ -355,7 +355,17 @@ class Sound {
   }
   private rest(): void {
     clearTimeout(this.timer);
-    this.answered();
+    // The old piece ended while it was making way for the one the player asked for.
+    if (this.asked && this.asked !== this.track) {
+      this.start(this.asked);
+      return;
+    }
+    if (this.asked) {
+      // Whatever became due in the meantime, such as the music of a new war, comes first now.
+      this.answered();
+      this.timer = setTimeout(() => this.playlist && this.start(firstTrack(this.playlist)), REST * 1000);
+      return;
+    }
     this.timer = setTimeout(() => this.start(nextTrack(this.playlist!, this.track!)), REST * 1000);
   }
 

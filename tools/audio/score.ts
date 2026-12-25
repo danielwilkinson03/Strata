@@ -307,7 +307,10 @@ export class Part {
     return this;
   }
 
-  /** The lowest line. `pattern` has one letter a step: "o" the bass note, "5" the fifth above, "8" the octave. */
+  /**
+   * The lowest line. `pattern` has one letter a step: "o" the bass note, "5" the fifth above, "8" the octave. It starts
+   * again with each chord, and no note is held into the next one.
+   */
   bass(
     bar: number,
     text: string,
@@ -319,7 +322,7 @@ export class Part {
     for (const chord of this.piece.chords(text)) {
       const low = near([chord.bass], around)[0]!;
       const fifth = chord.notes.find((n) => (n - chord.notes[0]! + 12) % 12 === 7) ?? chord.bass;
-      const count = Math.round(chord.beats / step);
+      const count = Math.ceil(chord.beats / step - 0.001);
       for (let i = 0; i < count; i++) {
         const letter = pattern[i % pattern.length]!;
         if (letter === '.') continue;
@@ -327,7 +330,8 @@ export class Part {
         while (i + length < count && pattern[(i + length) % pattern.length] === '.') length++;
         const pitch =
           letter === '8' ? low + 12 : letter === '5' ? low + ((((fifth - low) % 12) + 12) % 12) : low;
-        this.piece.note(this.channel, beat + i * step, step * length * hold, pitch, loud);
+        const beats = Math.min(step * length, chord.beats - i * step);
+        this.piece.note(this.channel, beat + i * step, beats * hold, pitch, loud);
       }
       beat += chord.beats;
     }
