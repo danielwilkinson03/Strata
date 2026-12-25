@@ -80,9 +80,9 @@ try {
   await tip('Everything starts with a city');
   await shot('03-tip');
 
-  // Music must be coming out of the mixer, and it must be the music of the first era.
+  // Music must be coming out of the mixer, and it must be the music of the first era or the country's own.
   const heard = () => page.evaluate(() => window.strataSound());
-  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => /first-fires|river-valley|egypt-1/.test(window.strataSound().track ?? ''));
   await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
   console.log(`Playing "${(await heard()).track}"`);
 

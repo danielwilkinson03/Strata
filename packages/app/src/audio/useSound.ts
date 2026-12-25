@@ -1,9 +1,10 @@
-import type { View } from '@strata/engine';
+import type { CivId, View } from '@strata/engine';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { feelCues } from '../touch.ts';
 import { cuesFor } from './cues.ts';
 import { sound, type Volumes } from './sound.ts';
-import { playlistFor, TITLE } from './tracks.ts';
+import { versionIn } from './themes.ts';
+import { grown, metBy, playlistFor, TITLE } from './tracks.ts';
 
 /** Plays the title music while the start screens are open. */
 export function useTitleMusic(playing: boolean): void {
@@ -31,7 +32,16 @@ export function useMatchSound(view: View, shows: () => { battles: boolean; wonde
   useEffect(() => () => sound.hush(), []);
   const { era } = view.you;
   const atWar = !view.ending && view.players.some((p) => p.atWar && p.alive);
-  useEffect(() => sound.setMusic(playlistFor(era, atWar)), [era, atWar]);
+  const { civ } = view.players[view.seat]!;
+  // Only in peace, so that meeting someone during a war does not start the war music again.
+  const met = atWar ? '' : metBy(view).join();
+  const heard = useRef(versionIn(era));
+  useEffect(() => {
+    const playlist = playlistFor(era, atWar, civ, met ? (met.split(',') as CivId[]) : []);
+    const version = versionIn(era);
+    sound.setMusic(version > heard.current ? grown(playlist, era, civ) : playlist);
+    heard.current = version;
+  }, [era, atWar, civ, met]);
 }
 
 export const useVolumes = (): Volumes => useSyncExternalStore(sound.subscribe, sound.getVolumes);
