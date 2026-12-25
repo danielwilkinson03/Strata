@@ -61,7 +61,7 @@ import {
   treasuresIn,
 } from '../society.ts';
 import type { City, GameState, Item, Player, Unit } from '../types.ts';
-import { isSeat } from '../world/owners.ts';
+import { allyEffects, isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
 import { hasAirRoom } from './air.ts';
@@ -244,7 +244,9 @@ const paidArmy = (state: GameState, seat: number): Unit[] =>
 
 /** How many soldiers a country feeds without paying for them. */
 const freeUnits = (state: GameState, seat: number): number =>
-  FREE_UNITS + effectsOf(state.players[seat]!, state.turn).freeUnits + fedByForts(state, { seat });
+  FREE_UNITS +
+  effectsOf(state.players[seat]!, state.turn, allyEffects(state, seat)).freeUnits +
+  fedByForts(state, { seat });
 
 export function upkeep(state: GameState, seat: number): number {
   const army = paidArmy(state, seat);

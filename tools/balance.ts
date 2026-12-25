@@ -14,10 +14,11 @@ import {
   eraOf,
   type GameState,
   type GovernmentId,
-  LEADERS,
   MAP_TYPES,
   type MapTypeId,
   nextStep,
+  RULERS,
+  type RulerId,
   runStep,
   SPEEDS,
   type SpeedId,
@@ -48,9 +49,11 @@ interface SeatResult {
   /** Turns spent under each government, by era. */
   ruled: Record<string, number>;
   policies: string[];
+  rulers: RulerId[];
   gold: number;
   /** Place by score, 1 to 5, halfway through. */
   halfway: number;
+  ages: string[];
 }
 interface Result extends Job {
   turns: number;
@@ -120,7 +123,9 @@ function play(job: Job): Result {
       ...starts[p.seat]!,
       ruled: ruled[p.seat]!,
       policies: p.society.active,
+      rulers: p.society.reigns.map((r) => r.ruler),
       gold: Math.round(p.gold),
+      ages: p.ages.past,
       halfway: half.length ? place(half, p.seat) : 3,
     })),
   };
@@ -131,9 +136,9 @@ function play(job: Job): Result {
 type Row = { r: Result; s: SeatResult; won: boolean };
 
 /** Wins out of matches played, next to the fifth that chance alone would give. `z` beyond 2.5 is suspicious. */
-function table(title: string, rows: readonly Row[], key: (row: Row) => string): void {
+function table<R extends Row>(title: string, rows: readonly R[], key: (row: R) => string): void {
   const groups = Map.groupBy(rows, key);
-  const mean = (list: readonly Row[], f: (row: Row) => number) =>
+  const mean = (list: readonly R[], f: (row: R) => number) =>
     list.reduce((n, row) => n + f(row), 0) / list.length;
   console.log(`\n${title}`);
   for (const [name, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
@@ -175,8 +180,22 @@ function report(results: readonly Result[]): void {
       `\n  technologies ${avg((r) => r.seats.reduce((n, s) => n + s.techs, 0) / 5)}, gold left ${avg((r) => r.seats.reduce((n, s) => n + s.gold, 0) / 5)}`,
     );
   }
+  const ages = results.flatMap((r) => r.seats.flatMap((s) => s.ages));
+  const share = (kind: string) => ((100 * ages.filter((k) => k === kind).length) / ages.length).toFixed(0);
+  console.log(
+    `\nAges: golden ${share('golden')}%, renewal ${share('renewal')}%, dark ${share('dark')}%, steady ${share('steady')}%`,
+  );
   table('Seat', rows, (x) => `seat ${x.r.seats.indexOf(x.s)}`);
-  table('Manner of the leader', rows, (x) => LEADERS[x.s.civ]);
+  // A country has several rulers in a match, so it counts once for each of them.
+  const reigns = rows.flatMap((row) => row.s.rulers.map((id, n) => ({ ...row, id, n })));
+  table(
+    'Who ruled first',
+    reigns.filter((x) => x.n === 0),
+    (x) => `${x.s.civ} ${x.id}`,
+  );
+  table('Manner of a ruler', reigns, (x) => RULERS[x.id].manner);
+  table('What a ruler is good at', reigns, (x) => RULERS[x.id].gift);
+  table('The same, by quarter', reigns, (x) => `${x.n + 1} ${RULERS[x.id].gift}`);
   table('Country', rows, (x) => x.s.civ);
   table(
     'Land at the start',

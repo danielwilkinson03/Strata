@@ -4,6 +4,7 @@ import {
   CIVS,
   DISASTERS,
   digsTrenches,
+  heirNeeded,
   heldTiles,
   hostile,
   isIdleCity,
@@ -266,6 +267,13 @@ export const TIPS: readonly Tip[] = [
     when: (m) => rivals(m).some((p) => p.met),
   },
   {
+    id: 'town-asks',
+    text: 'An independent town asks for help. Open Rivals, then Others, to see what it wants. Towns you help become friends, and send you something every turn.',
+    hint: 'rivals',
+    when: (m) => m.view.towns.some((t) => t.ask && !t.ask.done),
+    done: (m) => m.view.towns.some((t) => t.ask?.done || t.grateful),
+  },
+  {
     id: 'chat',
     text: 'You are playing with friends. Tap here to write to everyone, or to one of them in private.',
     hint: 'chat',
@@ -384,11 +392,31 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.goal !== null,
   },
   {
+    id: 'heir',
+    text: 'Your country will soon get a new ruler. Open Country, then Strengths, to choose between two. Each brings something else, so think about what comes next.',
+    hint: 'country',
+    when: (m) => heirNeeded(m.view),
+    done: (m) => !!m.view.you.society.heir,
+  },
+  {
     id: 'aim',
     text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
     hint: 'country',
     when: (m) => m.view.you.feats.offer.length > 0,
     done: (m) => !!m.view.you.feats.aim,
+  },
+  {
+    id: 'fame',
+    text: 'Great deeds bring fame. How much you earn in an era decides whether a golden or a dark age comes next. Open Country, then Age, to see how you are doing.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.glories.length > 0,
+  },
+  {
+    id: 'age-focus',
+    text: 'This age has a focus for you to choose. Open Country, then Age.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.options.length > 0 && !m.view.you.ages.picks.length,
+    done: (m) => m.view.you.society.age.focus.length > 0,
   },
   {
     id: 'head-start',

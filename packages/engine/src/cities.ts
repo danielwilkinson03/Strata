@@ -11,6 +11,7 @@ import { ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPECIALIST_IDS, type SpecialistId } from './content/specialists.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type ResourceId, resourceDef, type Yields } from './content/terrain.ts';
+import { TOWNS } from './content/towns.ts';
 import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
 import { districtGains, districtsOf } from './districts.ts';
@@ -24,6 +25,7 @@ import { defenceOf, effectsOf, residentDefence } from './society.ts';
 import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
 import { sourcesOf } from './supply.ts';
 import type { City, GameState, Item, View, ViewCity } from './types.ts';
+import { allyEffects, hostile, isTown } from './world/owners.ts';
 
 // ---- Happiness ----
 
@@ -75,7 +77,7 @@ export interface Empire {
   everywhere: Yields;
   everywherePercent: Yields;
   growth: number;
-  /** Everything its government, policies and beliefs do. */
+  /** Everything its government, policies, beliefs and allied towns do. */
   society: Totals;
   /** Happiness from laws of the World Council. */
   laws: number;
@@ -91,7 +93,7 @@ export interface Empire {
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
-  const society = player ? effectsOf(player, state.turn) : sumEffects([]);
+  const society = player ? effectsOf(player, state.turn, allyEffects(state, seat)) : sumEffects([]);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -162,11 +164,13 @@ export function happinessOf(city: City, empire: Empire, districts = 0, governor 
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
 export function cityDefence(
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'speed'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'speed'>,
   city: City,
 ): number {
   const player = state.players[city.owner];
-  let sum = residentDefence(city.people) + (player ? defenceOf(player, state.turn) : 0);
+  let sum =
+    residentDefence(city.people) +
+    (player ? defenceOf(player, state.turn, allyEffects(state, city.owner)) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
   sum += postIn(state, city).gains?.defence ?? 0;
   const role = roleNow(city, state.turn);
@@ -256,7 +260,7 @@ export const tradeRange = (techs: readonly TechId[]): number =>
 export const routeLimit = (
   techs: readonly TechId[],
   cities: readonly Pick<City, 'buildings' | 'wonders'>[],
-  /** From the country's ability, government, policies and beliefs. */
+  /** From the country's ability, government, policies, beliefs and allied towns. */
   extra: number,
 ): number =>
   extra +
@@ -299,20 +303,22 @@ export const HOST_GOLD = 2;
 
 /** Every city this one could trade with, from what the player knows. */
 export function tradePartners(
-  view: Pick<View, 'cities' | 'players' | 'you' | 'grid' | 'seat' | 'tiles' | 'turn' | 'laws'>,
+  view: Pick<View, 'cities' | 'players' | 'towns' | 'you' | 'grid' | 'seat' | 'tiles' | 'turn' | 'laws'>,
   from: ViewCity,
 ): { city: ViewCity; foreign: boolean; road: RoadGrade | 0; yields: Partial<Yields> }[] {
   if (from.small) return [];
   const range = tradeRange(view.you.techs);
-  const { abroad } = effectsOf({ civ: view.players[view.seat]!.civ, society: view.you.society }, view.turn);
+  const allies = view.towns.filter((t) => t.ally === view.seat).map((t) => TOWNS[t.id].ally.effects);
+  const run = { civ: view.players[view.seat]!.civ, society: view.you.society };
+  const { abroad } = effectsOf(run, view.turn, allies);
   const merchants = merchantRate(view.players[view.seat]!.trust ?? START_TRUST) * lawTrade(view);
   return view.cities
     .filter(
       (c) =>
         c.id !== from.id &&
-        view.players[c.owner] &&
+        (view.players[c.owner] || (isTown(c.owner) && view.towns.some((t) => t.owner === c.owner))) &&
         inRange(view.grid, from.at, c.at, range) &&
-        !view.players[c.owner]!.atWar &&
+        !hostile(view, c.owner) &&
         tradeOpenIn(view, view.seat, c.owner),
     )
     .map((city) => {

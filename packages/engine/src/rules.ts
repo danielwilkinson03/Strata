@@ -405,7 +405,7 @@ export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number 
 /** Health each point of defence adds to a city. */
 export const CITY_HP_PER_DEFENCE = 3;
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'speed'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'speed'>,
   city: City,
 ): number => 100 + CITY_HP_PER_DEFENCE * cityDefence(state, city);
 

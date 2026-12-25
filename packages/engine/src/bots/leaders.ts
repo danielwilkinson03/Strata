@@ -1,9 +1,8 @@
 /**
- * What each leader is like when a bot plays them. The choice follows the story told in content/civs.ts. A
- * manner only changes what a bot prefers. It gives no bonus, and nothing changes for a person who picks the
- * same country.
+ * What rulers are like when a bot plays them. Which of these each one has is in content/rulers.ts and follows
+ * the story told there. A manner only changes what a bot prefers. It gives no bonus, and nothing changes for a
+ * person with the same ruler.
  */
-import type { CivId } from '../content/civs.ts';
 import type { Yields } from '../content/terrain.ts';
 
 export interface Manner {
@@ -77,27 +76,5 @@ export const MANNERS = {
 
 export type MannerId = keyof typeof MANNERS;
 
-export const LEADERS: Record<CivId, MannerId> = {
-  egypt: 'trader',
-  rome: 'settler',
-  mali: 'trader',
-  japan: 'guardian',
-  inca: 'conqueror',
-  england: 'guardian',
-  persia: 'conqueror',
-  maurya: 'builder',
-  greece: 'builder',
-  china: 'scholar',
-  ethiopia: 'guardian',
-  ottomans: 'conqueror',
-  france: 'scholar',
-  khmer: 'builder',
-  maya: 'builder',
-  aztec: 'conqueror',
-  korea: 'scholar',
-  russia: 'settler',
-  brazil: 'scholar',
-  america: 'settler',
-};
 /** For a bot standing in for a person, whose own taste nobody knows. */
 export const NEUTRAL: Manner = { ...EVEN, name: '', blurb: '' };

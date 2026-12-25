@@ -44,6 +44,10 @@ describe('news to react to', () => {
     expect(topic(0, { type: 'wonder-built', wonder: 'pyramids', seat: 2 })).toBe(
       topic(1, { type: 'wonder-built', wonder: 'pyramids', seat: null }),
     );
+    expect(topic(0, { type: 'age', seat: 2, kind: 'golden', era: 3 })).toBe(
+      topic(2, { type: 'age', seat: 2, kind: 'golden', era: 3 }),
+    );
+    expect(topic(2, { type: 'age', seat: 2, kind: 'steady', era: 3 })).toBeNull();
     expect(topic(0, { type: 'learned', tech: 'writing' })).toBeNull();
   });
 });

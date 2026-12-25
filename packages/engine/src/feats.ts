@@ -116,7 +116,8 @@ export function featCounter(state: GameState, seat: number): (feat: Feat) => num
 }
 
 /** How many of something it takes at this speed. */
-const scaledCount = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].feats));
+export const scaledCount = (n: number, speed: SpeedId): number =>
+  Math.max(1, Math.round(n * SPEEDS[speed].feats));
 
 // ---- Head starts ----
 
@@ -149,7 +150,8 @@ export function useHeadStarts(p: Player, speed: SpeedId): void {
 // ---- Personal goals ----
 
 /** The last turn before the calendar reaches an era. */
-const lastBefore = (era: number, turnLimit: number): number => Math.ceil((era * turnLimit) / ERAS.length);
+export const lastBefore = (era: number, turnLimit: number): number =>
+  Math.ceil((era * turnLimit) / ERAS.length);
 /** The last turn that counts for goals of a stage. */
 export const stageEnd = (stage: number, turnLimit: number): number =>
   lastBefore(STAGES[stage]!.to, turnLimit);

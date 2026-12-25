@@ -80,6 +80,32 @@ describe('lobby', () => {
     expect(view(restored, 'a').bots).toBe('normal');
   });
 
+  it('starts under the chosen ruler, who goes when the country changes', () => {
+    const store = new MemoryStore();
+    const room = new Room(store, seededRng(1), () => T0);
+    room.create('m', { uid: 'a', name: 'A', civ: 'rome', ruler: 'trajan' }, 'blitz');
+    room.join({ uid: 'b', name: 'B', civ: 'mali', ruler: 'sundiata' });
+    expect(room.updateFor('a')).toMatchObject({ kind: 'lobby', seats: [{ ruler: 'trajan' }, {}] });
+    room.join({ uid: 'b', name: 'B', civ: 'egypt' });
+    expect(room.updateFor('b')).toMatchObject({ kind: 'lobby', seats: [{}, { ruler: null }] });
+
+    const old = JSON.parse(store.read('meta')!);
+    for (const s of old.seats) delete s.ruler;
+    room.start('a');
+    const ruling = (r: Room) =>
+      view(r, 'a')
+        .players.slice(0, 2)
+        .map((p) => p.reign?.ruler);
+    expect(ruling(room)).toEqual(['trajan', 'hatshepsut']);
+    expect(view(room, 'a').players[0]!.name).toBe('A');
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 7 }));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.start('a').ok).toBe(true);
+    expect(ruling(restored)).toEqual(['augustus', 'hatshepsut']);
+  });
+
   it('allows only the chosen ways to win, and gives a lobby saved before that choice all of them', () => {
     const store = new MemoryStore();
     const open = () => new Room(store, seededRng(1), () => T0);
