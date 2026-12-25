@@ -179,7 +179,7 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   // Natural disasters. A match begun without them stays without.
   14: (old) => ({ ...old, disasters: null }),
   // The story of the match. It starts when the next turn ends, with the world as it is by then.
-  15: (old) => ({ ...old, story: { frames: [], moments: [] } }),
+  15: (old) => ({ ...old, story: { frames: [], moments: [], era: null } }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

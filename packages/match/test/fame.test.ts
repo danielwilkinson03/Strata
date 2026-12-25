@@ -109,7 +109,8 @@ describe('the hall of fame', () => {
 
 describe('the result of a match', () => {
   it('is there once the match is over, and leaving afterwards does not change it', () => {
-    const room = new Room(new MemoryStore(), seededRng(1), () => 1_000_000);
+    const store = new MemoryStore();
+    const room = new Room(store, seededRng(1), () => 1_000_000);
     room.create('match', { uid: 'uid-ann', name: 'Ann', civ: 'egypt' }, 'blitz');
     expect(room.result()).toBeNull();
     room.join({ uid: 'uid-ben', name: 'Ben', civ: null });
@@ -128,8 +129,23 @@ describe('the result of a match', () => {
         .map((p) => p.name)
         .sort(),
     ).toEqual(['Ann', 'Ben']);
+    expect(room.endedAt).toBe(1_000_000);
     expect(room.leave('uid-ann')).toEqual({ ok: true });
-    expect(room.leave('uid-eve')).toEqual({ ok: false, error: 'not-a-member' });
+    // Someone who left hears nothing more, but keeps what they earned.
+    expect(room.people()!.find((p) => p.uid === 'uid-ann')).toMatchObject({ away: true });
     expect(room.result()).toEqual(ended);
+
+    // A match that ended before that was written down. Coming back does not turn a bot's win into theirs.
+    const { end: _, ...old } = JSON.parse(store.read('meta')!);
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 7 }));
+    before.write('state', store.read('state')!);
+    const later = new Room(before, seededRng(1), () => 2_000_000);
+    expect(later.endedAt).toBeNull();
+    const left = () => later.result()!.players.flatMap((p) => (p.left ? [p.name] : []));
+    expect(left()).toEqual(['Ann']);
+    expect(later.join({ uid: 'uid-ann', name: 'Ann', civ: null })).toEqual({ ok: true });
+    expect(left()).toEqual(['Ann']);
+    expect(new Room(before, seededRng(1), () => 3_000_000).result()).toEqual(later.result());
   });
 });

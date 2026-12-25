@@ -10,7 +10,7 @@ import {
   scoresAt,
   turnAt,
 } from '../src/story/board.ts';
-import { flight, lookAt, nearer, wholeWorld } from '../src/story/camera.ts';
+import { flight, homesOn, lookAt, nearer, placeOf, wholeWorld } from '../src/story/camera.ts';
 import { beatText, endingText, momentText } from '../src/story/words.ts';
 
 let film: Finished;
@@ -95,6 +95,20 @@ describe('the film of a match', () => {
       expect(Math.abs(b.x - a.x)).toBeLessThan(film.grid.width / 6);
       expect(b.zoom / a.zoom).toBeLessThan(1.3);
     }
+  });
+
+  it('points at a city the country still has', () => {
+    const story = {
+      frames: [
+        { t: 1, c: [10, 0, 3, 20, 0, 2, 30, 0, 5] },
+        { t: 5, c: [10, 1, 2] },
+      ],
+      moments: [{ turn: 1, seat: 0, what: 'capital' as const, city: 'Rome', at: 10 }],
+    };
+    expect(homesOn(4, story).get(0)).toBe(10);
+    expect(homesOn(5, story).get(0)).toBe(30);
+    expect(placeOf({ turn: 5, seat: 0, what: 'leader' }, story)).toBe(30);
+    expect(placeOf({ turn: 5, seat: 3, what: 'leader' }, story)).toBeNull();
   });
 
   it('picks different moments for the pictures, in order, with the end last', () => {

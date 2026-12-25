@@ -47,7 +47,7 @@ export function momentText(m: Moment, cast: Cast): string {
     case 'took':
       return `${who} captures ${m.city} from ${nameIn(cast, m.from)}`;
     case 'given':
-      return `${m.city} passes from ${nameIn(cast, m.from)} to ${who} in a peace deal`;
+      return `${m.city} passes from ${nameIn(cast, m.from)} to ${who}`;
     case 'fallen':
       return `${CIVS[cast.players[m.seat]!.civ].name} falls, and ${who} is out of the match`;
     case 'war':

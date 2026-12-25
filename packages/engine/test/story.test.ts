@@ -17,9 +17,12 @@ import {
   StoryWorld,
   seededRng,
   serialize,
+  TECH_IDS,
+  TECHS,
   terrainIn,
   viewFor,
 } from '../src/index.ts';
+import { recordStory } from '../src/story.ts';
 import { arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 /** A whole match between bots, once for all tests that only read it. */
@@ -75,6 +78,26 @@ describe('the story of a match', () => {
     expect(what(s, 'peace')).toMatchObject([{ seat: 0, with: 1, turn: 3 }]);
   });
 
+  it('names only the first country into an era, also while the leader moves on', () => {
+    const { state: s } = arena([]);
+    const learn = (seat: number, era: number) => {
+      const tech = TECH_IDS.find((t) => TECHS[t].era === era)!;
+      s.players[seat]!.techs.push(tech);
+      s.players[seat]!.events.push({ turn: s.turn, type: 'era', era });
+    };
+    learn(0, 1);
+    recordStory(s);
+    s.turn++;
+    // In one turn the leader reaches the next era and another country the one before it.
+    learn(0, 2);
+    learn(1, 1);
+    recordStory(s);
+    expect(what(s, 'era').map((m) => [m.seat, m.era])).toEqual([
+      [0, 1],
+      [0, 2],
+    ]);
+  });
+
   it('is told in full by a whole match, and saves and loads unchanged', () => {
     const s = match();
     expect(what(s, 'capital').length).toBeGreaterThanOrEqual(5);
@@ -90,7 +113,7 @@ describe('the story of a match', () => {
   it('starts late in a match from before stories were kept', () => {
     const file = new URL('./fixtures/match-v15.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
-    expect(s.story).toEqual({ frames: [], moments: [] });
+    expect(s.story).toEqual({ frames: [], moments: [], era: null });
     const { turn } = s;
     endTurn(s);
     expect(s.story.frames[0]!.t).toBe(turn);
@@ -100,7 +123,22 @@ describe('the story of a match', () => {
     last(s);
     // What only a whole story can tell earns no medal.
     const { medals } = viewFor(s, 0);
-    expect(medals!.some((m) => ['peace', 'pioneer', 'thunder', 'phoenix'].includes(m.medal))).toBe(false);
+    expect(
+      medals!.some(
+        (m) =>
+          ![
+            'builder',
+            'metropolis',
+            'pathfinder',
+            'patron',
+            'curator',
+            'trusted',
+            'driven',
+            'comeback',
+            'finish',
+          ].includes(m.medal),
+      ),
+    ).toBe(false);
   });
 
   it('stays secret until the match is over, and then everyone gets the same', () => {

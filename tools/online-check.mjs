@@ -387,8 +387,14 @@ try {
   await fame.tap();
   await ann.getByText('Nobody has finished a match yet').waitFor();
   await ann.getByRole('button', { name: 'Back' }).tap();
-  await ann.route('**/api/fame?*', (route) => route.fulfill({ json: { hall: EXAMPLE_HALL } }));
+  // Without a connection it says so, and works again afterwards.
+  await ann.route('**/api/fame?*', (route) => route.abort());
   await fame.tap();
+  const again = ann.getByRole('button', { name: 'Try again' });
+  await again.waitFor();
+  await ann.unroute('**/api/fame?*');
+  await ann.route('**/api/fame?*', (route) => route.fulfill({ json: { hall: EXAMPLE_HALL } }));
+  await again.tap();
   await ann.getByText('Longest peace').waitFor();
   await ann.locator('.result summary').first().tap();
   await ann.screenshot({ path: path('shots/57-hall-of-fame.png'), fullPage: true });

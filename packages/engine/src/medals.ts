@@ -37,6 +37,9 @@ export function marksOf(state: GameState): Marks {
   /** Counts moments. Half a story would say too little about a country, so then there is no answer. */
   const moments = (is: (m: Moment, seat: number) => boolean) =>
     each((seat) => (isWhole(story) ? story.moments.filter((m) => is(m, seat)).length : null));
+  /** A match from before stories may also have begun before these were counted, and half a count is no count. */
+  const tallied = (feat: Parameters<(typeof counts)[number]>[0]) =>
+    each((seat) => (isWhole(story) ? counts[seat]!(feat) : null));
   const peace = longestPeace(state);
   const places = placesOf(state);
 
@@ -57,8 +60,8 @@ export function marksOf(state: GameState): Marks {
   };
 
   return {
-    conqueror: each((s) => counts[s]!('conquests')),
-    veteran: each((s) => counts[s]!('battles')),
+    conqueror: tallied('conquests'),
+    veteran: tallied('battles'),
     peace: each((s) => (peace && players[s]!.alive ? peace[s]! : null)),
     builder: each((s) => Object.values(state.wonders).filter((w) => w.seat === s).length),
     metropolis: each((s) => counts[s]!('metropolis')),
@@ -66,10 +69,10 @@ export function marksOf(state: GameState): Marks {
     pioneer: moments((m, s) => m.what === 'era' && m.seat === s),
     patron: each((s) => counts[s]!('people')),
     curator: each((s) => counts[s]!('treasures')),
-    dealmaker: each((s) => counts[s]!('deals')),
+    dealmaker: tallied('deals'),
     trusted: each((s) => (players[s]!.alive ? trustOf(state, s) : null)),
-    spymaster: each((s) => counts[s]!('missions')),
-    hunter: each((s) => counts[s]!('camps')),
+    spymaster: tallied('missions'),
+    hunter: tallied('camps'),
     driven: each((s) => players[s]!.society.honours.length),
     thunder: moments((m, s) => m.what === 'nuke' && m.seat === s),
     comeback: each((s) => (s === ending.winner ? lastAsLast() : null)),

@@ -50,7 +50,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - The story covers the whole world, so `viewFor` sends it, the land and the medals only once the match is over.
 - The film is planned in `story/board.ts` from the story alone: up to a minute, with about 20 stops. `story/draw.ts` can draw any moment by itself, on screen or as a picture. It uses a flat canvas and not the 3D map, so it works on every phone.
 - `content/medals.ts` names the medals and what is too little for one, and `medals.ts` measures them. They only read a finished match.
-- `FameObject` on the server keeps one result for each finished match. A match reports its own, and opening the hall asks the player's matches for any that are missing. So it needs no backup and also covers matches from before it existed. `hallFor` in `packages/match/src/fame.ts` turns the results into what a friend sees, without accounts or match codes.
+- `FameObject` on the server keeps one result for each finished match. A match reports its own, and opening the hall asks the player's matches for any that are missing. So it needs no backup and also covers matches from before it existed. Who had left is noted when a match ends (`end` in the match's own notes), so leaving or coming back later changes no result. `hallFor` in `packages/match/src/fame.ts` turns the results into what a friend sees, without accounts or match codes.
 - Pictures are saved in `story/save.ts`: on Android into the folder Pictures/Strata, which needs no permission on Android 11 and newer, on an iPhone through the share menu, and in a browser as downloads.
 
 ## Rules that keep it fair

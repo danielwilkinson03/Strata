@@ -16,10 +16,10 @@ import { type Beat, type Board, beatAt, type Finished, scoresAt, turnAt } from '
 import {
   flight,
   heightOf,
+  homesOn,
   type Look,
   lookAt,
   nearer,
-  placeOf,
   type Spot,
   spotOf,
   wholeWorld,
@@ -269,6 +269,12 @@ export class Painter {
     return all;
   }
 
+  private known: { turn: number; homes: Map<number, number> } | null = null;
+  private homes(turn: number): Map<number, number> {
+    if (this.known?.turn !== turn) this.known = { turn, homes: homesOn(turn, this.film.story) };
+    return this.known.homes;
+  }
+
   /** Points at the moments the film has stopped for. */
   private mark(
     ctx: CanvasRenderingContext2D,
@@ -284,9 +290,10 @@ export class Painter {
     const [first] = moments;
     ctx.globalAlpha = Math.max(0, Math.min(1, since / 250, (to + 700 - ms) / 700));
     const seen = new Set<number>();
+    const homes = this.homes(first!.turn);
     const where = (m: Moment, seat = m.seat): Spot | null => {
-      const tile = seat === m.seat ? placeOf(m, film.story) : (this.capitals(m.turn).get(seat) ?? null);
-      return tile === null ? null : at(spotOf(film.grid, tile));
+      const tile = seat === m.seat ? (m.at ?? homes.get(seat)) : homes.get(seat);
+      return tile === undefined ? null : at(spotOf(film.grid, tile));
     };
     for (const m of moments.filter((o) => o.what === first!.what)) {
       const spot = where(m);

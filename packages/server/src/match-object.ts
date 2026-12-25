@@ -103,6 +103,11 @@ class SqlStore implements Store {
     if (!this.ready) return [];
     return this.storage.sql.exec<SavedAction>('SELECT * FROM actions WHERE turn = ?', turn).toArray();
   }
+  /** When a player last did anything that was accepted. */
+  lastActionAt(): number | null {
+    if (!this.ready) return null;
+    return this.storage.sql.exec<{ at: number | null }>('SELECT max(at) AS at FROM actions').one().at;
+  }
   /** Moves a damaged match out of the way without throwing it away. */
   setAside(): void {
     if (!this.ready) return;
@@ -251,9 +256,8 @@ export class MatchObject extends DurableObject<Env> {
   async outcome(): Promise<{ at: number; result: MatchResult } | null> {
     const result = this.room.exists ? this.room.result() : null;
     if (!result) return null;
-    // The last thing anyone did. If everyone ran out of time instead, it is near enough to now.
-    const last = this.store.actionsOf(result.turn).map((a) => a.at);
-    return { at: last.length ? Math.max(...last) : Date.now(), result };
+    // Nobody wrote down when older matches ended. The last thing anyone did in them comes close.
+    return { at: this.room.endedAt ?? this.store.lastActionAt() ?? Date.now(), result };
   }
 
   /**

@@ -45,8 +45,13 @@ export type Moment = { turn: number; seat: number; at?: number } & (
 export interface Story {
   frames: Frame[];
   moments: Moment[];
+  /**
+   * The furthest era any country had reached when the last turn ended, or null before the first turn that was
+   * written down in a match that began without a story.
+   */
+  era: number | null;
 }
-export const newStory = (): Story => ({ frames: [], moments: [] });
+export const newStory = (): Story => ({ frames: [], moments: [], era: 0 });
 
 /** Whether a story covers its match from the first turn. One that began before stories were kept does not. */
 export const isWhole = (story: Story): boolean => story.frames[0]?.t === 1;
@@ -141,19 +146,15 @@ function recordMoments(state: GameState): void {
       });
     }
 
-  /** Whether a country was already in this era, or past it, when the turn began. */
-  const wasIn = (era: number) =>
-    players.some(
-      (p) => eraOf(p.techs) >= era && !news[p.seat]!.some((e) => e.type === 'era' && e.era >= era),
-    );
   const capitals = new Set(Object.values(state.cities).flatMap((c) => (c.capital ? [c.at] : [])));
   for (const { seat } of players)
     for (const e of news[seat]!) {
       if (e.type === 'founded' && !capitals.has(e.at)) continue;
-      if (e.type === 'era' && wasIn(e.era)) continue;
+      if (e.type === 'era' && (story.era === null || e.era <= story.era)) continue;
       const m = momentIn(e, seat);
       if (m) add({ turn, seat, ...m } as Moment);
     }
+  story.era = Math.max(story.era ?? 0, ...players.map((p) => eraOf(p.techs)));
 }
 
 type Told<T> = T extends unknown ? Omit<T, 'turn' | 'seat'> : never;

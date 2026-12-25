@@ -1,5 +1,14 @@
 /** Where the film looks. Places are in tiles' widths, and x may run past the edge, because the world is round. */
-import { colOf, type Grid, type Moment, rowOf, terrainDef, terrainIn, type ViewStory } from '@strata/engine';
+import {
+  colOf,
+  type Grid,
+  type Moment,
+  rowOf,
+  StoryWorld,
+  terrainDef,
+  terrainIn,
+  type ViewStory,
+} from '@strata/engine';
 import type { Beat, Board } from './board.ts';
 
 export const ROW = Math.sqrt(3) / 2;
@@ -35,12 +44,23 @@ export function wholeWorld(g: Grid, story: Pick<ViewStory, 'terrain'>): Look {
   return { x: cut + 0.5 + g.width / 2, y: heightOf(g) / 2, zoom: 1 };
 }
 
-/** The tile a moment is about, or the capital of its country at the time. */
-export function placeOf(m: Moment, story: Pick<ViewStory, 'moments'>): number | null {
-  if (m.at !== undefined) return m.at;
-  const home = story.moments.findLast((o) => o.what === 'capital' && o.seat === m.seat && o.turn <= m.turn);
-  return home?.at ?? null;
+/** Where each country can be pointed at on a turn: its first city while it still has it, or else its largest. */
+export function homesOn(turn: number, story: Pick<ViewStory, 'frames' | 'moments'>): Map<number, number> {
+  const world = new StoryWorld();
+  for (const f of story.frames) if (f.t <= turn) world.apply(f);
+  const homes = new Map<number, number>();
+  for (const [at, { owner, size }] of world.cities) {
+    const best = homes.get(owner);
+    if (best === undefined || size > world.cities.get(best)!.size) homes.set(owner, at);
+  }
+  for (const m of story.moments)
+    if (m.what === 'capital' && m.at !== undefined && world.cities.get(m.at)?.owner === m.seat)
+      homes.set(m.seat, m.at);
+  return homes;
 }
+/** The tile a moment is about, or the home of its country at the time. */
+export const placeOf = (m: Moment, story: Pick<ViewStory, 'frames' | 'moments'>): number | null =>
+  m.at ?? homesOn(m.turn, story).get(m.seat) ?? null;
 
 const CLOSE = 2.1;
 const APPROACH = 650;
