@@ -38,6 +38,14 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A unit marked `auto` gets its order from `bots/auto.ts` as a new turn begins, so its player sees the plan and can change it. It is worked out from that player's `View`, like a bot's, and any order from the player ends it. New work for Workers in `bots/settling.ts` reaches these units by itself.
 - Bots use none of this: they choose again every turn.
 
+## City districts
+- `content/districts.ts` lists the districts. For each it says what it needs, what it gives, what each building in the city adds, and which neighbours make a place better. `districts.ts` works all of that out for one tile. The rules, the bots and the app ask the same functions, so the number on the map is the number the city gets.
+- A finished district is `Tile.q`, and `Tile.qw` counts the turns until its ruins are repaired. `City.plots` holds the places a player has chosen but not built on yet. That is a plan, so only the owner's view contains it.
+- `settlePlot` decides where a district goes when it is finished. It uses the chosen place if that is still allowed, and otherwise the best one left. If no tile is left, work waits.
+- A city has room for one district, and one more for every four citizens. A city that shrinks keeps what it has.
+- A district takes the tile's improvement and its farmland, and nobody works the tile. Enemies, raiders, pirates, disasters and nuclear weapons can wreck it. It then gives nothing until `turn/districts.ts` has repaired it. A captured city keeps its districts.
+- To add a district: add it to `content/districts.ts`, make its three models in `art/blender/sets/districts.py`, and choose what gives it in `bots/cities.ts` a value.
+
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
 - `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.

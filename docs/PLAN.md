@@ -133,6 +133,10 @@ Workers build a road or railway to any of their own cities, tile by tile, and tr
 
 Attacking an enemy with friends on its other sides makes the blow stronger. Soldiers stop anyone who tries to walk past them. Foot soldiers and guns who stay put dig trenches, and Workers can build forts. The app says what helps or hinders before an attack. Bots use all of it.
 
+## Done: piece 29, city districts
+
+A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -208,6 +212,11 @@ Daniel can change any of these.
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
 | When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
 | What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
+| Which districts are there? | Eight: Campus, Port, Sacred Precinct, Garrison, Market Quarter, Industrial Quarter, Arts Quarter and Gardens. A city has one of each at most. |
+| How many districts does a city get? | One, and another for every four citizens. A city that shrinks keeps what it has. |
+| What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
+| Do buildings need a district? | No. Buildings stay in the city, and strengthen the district they belong to. So matches that already began lose nothing. |
+| Can a district be lost? | It can be wrecked, and repairs itself in 5 turns at standard speed once no enemy stands on it. A captured city keeps its districts. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -231,7 +240,7 @@ Daniel can change any of these.
 | 26 ✓ | Wonder films and vibration | The camera circles each finished wonder as it rises. Vibration wherever it helps | `Small`, `MapView.ts`, new `touch.ts` | 24 |
 | 27 | Rulers | Two leaders to choose from for each country, and a few successions in a match, each with other abilities | `content/civs.ts`, `Setup`, `bots/leaders.ts` | 17 |
 | 28 ✓ | Learning by doing and personal goals | A record of each country’s deeds. Deeds give a head start on technologies and fulfil chosen goals | `feats.ts`, `turn/feats.ts`, `Research`, `Goals` | 18 |
-| 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
+| 29 ✓ | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 ✓ | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 ✓ | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
 | 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |

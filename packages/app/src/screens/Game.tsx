@@ -322,7 +322,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
 
   const news = useMemo(() => newsSince(view, view.turn - 1).flatMap((t) => t.items), [view]);
   const [read, setRead] = useState(0);
-  const showNews = news.length > 0 && read !== view.turn && !panels.length && !view.ending;
+  const showNews = news.length > 0 && read !== view.turn && !panels.length && !plotting && !view.ending;
 
   const idle = needsOrders(view);
   const idleCity = view.cities.find((c) => c.own && !c.own.making);

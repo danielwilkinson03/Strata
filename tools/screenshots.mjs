@@ -133,6 +133,10 @@ try {
   let wonders = 0;
   let policies = 0;
   let goals = 0;
+  let districts = 0;
+  /** Districts ask where they should stand, so other things are quicker to choose. */
+  const PLAIN = '.sheet button.row:not([data-kind=district])';
+  const buildHere = page.getByRole('button', { name: /^Build here/ });
   const close = () => button('Close').last().tap();
   // A new era and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
@@ -176,7 +180,8 @@ try {
       const city = now.cities.filter((c) => c.own).length;
       // Settlers still looking for land are used before more are made.
       const waiting = now.units.some((u) => u.owner === now.seat && u.type === 'settler');
-      const rows = page.locator('.sheet button.row');
+      const rows = page.locator(PLAIN);
+      const quarter = page.locator('.sheet button.row[data-kind=district]');
       const settler = rows.filter({ hasText: 'Settler' });
       const jobs = rows.filter({ hasText: 'room for' }).first();
       // Enough soldiers that no rival can simply walk in.
@@ -197,26 +202,37 @@ try {
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
-            ? jobs
-            : next === 'Choose production' &&
-                !waiting &&
-                city < 3 &&
-                turn > 15 &&
-                turn % 4 === 0 &&
-                (await settler.count())
-              ? settler
-              : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
-                ? wonder
-                : next === 'Choose production'
-                  ? soldiers < city * 3 && (await soldier.count())
-                    ? soldier
-                    : (await jobs.count())
-                      ? jobs
-                      : rows.first()
-                  : rows.last();
+          : next === 'Choose production' && turn > 20 && turn % 3 === 0 && (await quarter.count())
+            ? quarter.first()
+            : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
+              ? jobs
+              : next === 'Choose production' &&
+                  !waiting &&
+                  city < 3 &&
+                  turn > 15 &&
+                  turn % 4 === 0 &&
+                  (await settler.count())
+                ? settler
+                : next === 'Choose production' &&
+                    turn > 20 &&
+                    (!wonders || turn % 2) &&
+                    (await wonder.count())
+                  ? wonder
+                  : next === 'Choose production'
+                    ? soldiers < city * 3 && (await soldier.count())
+                      ? soldier
+                      : (await jobs.count())
+                        ? jobs
+                        : rows.first()
+                    : rows.last();
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
+      if (await buildHere.isVisible()) {
+        if (!districts++) await shot('54-place-a-district');
+        await buildHere.tap();
+        await buildHere.waitFor({ state: 'detached' });
+        await page.waitForTimeout(150);
+      }
     }
     // Soldiers dig in. Settlers go to the nearest free land, and found a city there.
     await page.evaluate(async () => {
@@ -273,6 +289,7 @@ try {
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!goals) throw new Error('No goal was ever offered');
+  if (!districts) throw new Error('No district was ever built');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
@@ -292,7 +309,7 @@ try {
   await page.evaluate((id) => window.strataTest.open(id), first.id);
   await page.locator('.card').waitFor();
   await page.locator('.card .gold').tap();
-  await page.locator('.sheet button.row').first().tap();
+  await page.locator(PLAIN).first().tap();
   await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot('29-city-card');
   const buy = page.getByRole('button', { name: /^Buy for/ });
@@ -347,6 +364,34 @@ try {
   await page.getByRole('tab', { name: 'Overview' }).tap();
   await shot('34-overview');
   await close();
+  // Look for a better place for a district by tapping around, then change nothing after all.
+  const planner = (await view()).cities.find((c) =>
+    c.own?.options.some((o) => o.item.startsWith('district:') && o.item !== c.own.making),
+  );
+  if (planner) {
+    await page.evaluate((id) => window.strataTest.open(id), planner.id);
+    await page.locator('.card .gold').tap();
+    await page.locator('.sheet button.row[data-kind=district]').first().scrollIntoViewIfNeeded();
+    await shot('55-districts-to-build');
+    await page.locator('.sheet button.row[data-kind=district]').first().tap();
+    await buildHere.waitFor();
+    const { width } = (await view()).grid;
+    for (const d of [2, -2, 2 * width, -2 * width]) await tapTile(planner.at + d);
+    await shot('56-compare-places');
+    await button('Cancel').tap();
+  }
+  // Where one stands, its card tells what it does.
+  const seen = await view();
+  const quarterAt = seen.tiles.findIndex(
+    (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
+  );
+  if (quarterAt < 0) throw new Error('No district stands on the map');
+  await page.evaluate((id) => window.strataTest.open(id), seen.tiles[quarterAt].c);
+  await page.waitForTimeout(400);
+  await tapTile(quarterAt);
+  await page.getByText(/ gains \+|In ruins/).waitFor();
+  await page.waitForTimeout(400);
+  await shot('57-district');
   await button('Rivals').tap();
   await shot('10-rivals');
   await page.getByRole('tab', { name: 'Others' }).tap();

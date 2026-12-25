@@ -43,6 +43,8 @@ export interface Lens {
   tiles: ReadonlyMap<number, Shade>;
   /** Small signs over tiles. */
   labels: readonly { at: number; text: string }[];
+  /** A city whose name would cover them. */
+  unnamed?: string;
   /** Ways from one tile to another: running, or only a suggestion. */
   lines: readonly { from: number; to: number; running: boolean }[];
   /** What each colour in this view means. */
@@ -217,7 +219,11 @@ export function plotLens(view: View, city: ViewCity, id: DistrictId, chosen: num
     tiles: new Map(
       plots.map((p) => [p.at, p.at === chosen ? 'best' : p.bonus >= top * 0.6 ? 'good' : 'fair']),
     ),
-    labels: plots.map((p) => ({ at: p.at, text: `${p.at === chosen ? '★ ' : ''}+${p.bonus}` })),
+    labels: plots.map((p) => ({
+      at: p.at,
+      text: `${p.at === chosen ? '★ ' : ''}${p.bonus ? '+' : ''}${p.bonus}`,
+    })),
+    unnamed: city.id,
     lines: [],
     key: [],
     empty: '',

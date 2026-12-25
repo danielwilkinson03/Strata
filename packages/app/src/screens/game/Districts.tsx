@@ -87,7 +87,11 @@ export function PlotCard({
   };
   return (
     <section className="card" aria-live="polite">
-      <CardHead title={`Place the ${def.name}`} about={`district:${district}`} {...{ explain, onClose }} />
+      <CardHead
+        title={`${def.name} of ${city.name}`}
+        about={`district:${district}`}
+        {...{ explain, onClose }}
+      />
       {tile && at !== undefined ? (
         <>
           <p>
@@ -96,7 +100,9 @@ export function PlotCard({
           <p className="status">
             {[
               ...parts.map(partText),
-              ...(helpers ? [`${plural(helpers, 'building')} of ${city.name} that belong to it`] : []),
+              ...(helpers
+                ? [`${plural(helpers, 'building')} ${helpers === 1 ? 'belongs' : 'belong'} to it`]
+                : []),
             ].join(' · ') || 'Nothing around it helps here.'}
           </p>
           {lost.length > 0 && (
@@ -109,7 +115,7 @@ export function PlotCard({
       ) : (
         <p>There is no free tile for it now.</p>
       )}
-      <p className="note">Tap a coloured tile to compare. The number is what the place adds.</p>
+      <p className="note">Tap a coloured tile to compare places. The number is what the place adds.</p>
       <div className="actions">
         <button type="button" className="gold" disabled={locked || at === undefined} onClick={confirm}>
           {start

@@ -130,7 +130,8 @@ export function signFor(t: ViewTile): Sign | null {
   if (t.camp && !hasModel('improvements/raider-camp')) return 'camp';
   if (t.find && !hasModel('improvements/ruins')) return 'works';
   if ((t.n && !hasModel(`natural/${t.n}`)) || (t.vo && !hasModel('natural/volcano'))) return 'wonder';
-  if (t.q && !hasModel(districtModel(t.q, 0))) return 'works';
+  // Builders are at work in a wrecked district.
+  if (t.q && (t.qw || !hasModel(districtModel(t.q, 0)))) return 'works';
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
 
