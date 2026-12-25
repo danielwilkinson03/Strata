@@ -55,7 +55,7 @@ export const lawScale = (s: Pick<GameState, 'turn' | 'turnLimit'>): number =>
   1 + 0.4 * calendarEra(s.turn, s.turnLimit);
 
 /** What a country pays into the carbon tax, less its share of what everyone pays. Below zero, it gains. */
-function carbonDues(
+export function carbonDues(
   carbon: readonly number[],
   seat: number,
   { players }: Pick<GameState, 'players'>,

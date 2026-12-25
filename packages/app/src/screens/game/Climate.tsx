@@ -69,11 +69,11 @@ export function ClimateSheet({ view, onMap, ...place }: Place & { view: View; on
             : 'Everything has the power it needs.'}
       </p>
       <dl className="parts">
-        {line('Needed', need)}
         {line('Clean: water, wind, sun, atoms', clean)}
         {FUEL_IDS.filter((f) => fuel[f]).map((f) =>
           line(`${FUELS[f].name}, used only when clean power runs out`, `${tidy(burnt[f])} of ${fuel[f]}`),
         )}
+        {line('Needed', need)}
       </dl>
       {(Object.entries(idle) as [FuelId, number][]).map(([f, n]) => (
         <p key={f} data-tone="bad">
@@ -101,7 +101,7 @@ export function ClimateSheet({ view, onMap, ...place }: Place & { view: View; on
           : next === undefined
             ? 'The sea has risen as far as it can.'
             : `The sea rises ${climate.sea ? 'again ' : ''}at +${next} °C.${
-                soon ? ` At this pace that is ${plural(soon, 'turn')} away.` : ''
+                soon ? ` At this pace that is ${plural(soon, 'turn')} from now.` : ''
               }`}
       </p>
       {climate.sea > 0 && (
@@ -112,9 +112,11 @@ export function ClimateSheet({ view, onMap, ...place }: Place & { view: View; on
       {view.disasters && climate.warmth >= 0.1 && (
         <p>Floods, droughts and hurricanes come more often than they used to.</p>
       )}
-      <button type="button" className="quietlink" onClick={onMap}>
-        Show low land on the map
-      </button>
+      <p>
+        <button type="button" className="quietlink" onClick={onMap}>
+          Show low land on the map
+        </button>
+      </p>
       <button type="button" className="quietlink" onClick={about('guide:climate')}>
         How the climate works
       </button>
