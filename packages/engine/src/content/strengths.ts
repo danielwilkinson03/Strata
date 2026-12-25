@@ -52,7 +52,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Gold and Salt',
     story:
       'The trade in gold and salt across the Sahara went on under the Mali Empire. At the market of Timbuktu, salt changed hands for almost its own weight in gold.',
-    effects: { abroad: { gold: 3 } },
+    effects: { abroad: { gold: 4 } },
     sources: wiki('Trans-Saharan_trade'),
   },
   japan: {
@@ -73,7 +73,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Chartered Companies',
     story:
       'The Muscovy Company, chartered in 1555, was the first major chartered joint-stock company. Businesses of its kind went on to pay for much of England’s trade and exploration.',
-    effects: { routes: 1, abroad: { gold: 2 } },
+    effects: { routes: 1, abroad: { gold: 1 } },
     sources: wiki('Muscovy_Company'),
   },
   persia: {
@@ -87,7 +87,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Edicts of Dhamma',
     story:
       'Ashoka had more than thirty inscriptions cut into pillars, boulders and cave walls. They speak of moral conduct, care for people and animals, and tolerance between religions.',
-    effects: { happiness: 1, everywhere: { culture: 1 } },
+    effects: { happiness: 1, capital: { culture: 2 } },
     sources: wiki('Edicts_of_Ashoka'),
   },
   greece: {
@@ -108,7 +108,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Call to Arms',
     story:
       'In 1896 Menelik II called the whole population to arms and defeated an Italian army at Adwa. By 1900 Ethiopia was the only African country that owed its independence to a military victory.',
-    effects: { freeUnits: 2 },
+    effects: { freeUnits: 2, everywhere: { production: 1 } },
     prowess: { home: 15 },
     sources: wiki('Battle_of_Adwa'),
   },
@@ -152,7 +152,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     name: 'Hall of Worthies',
     story:
       'Sejong remade the Hall of Worthies, a royal research institute, in 1420. Its scholars compiled the book that explained Hangul to the public in 1446.',
-    effects: { jobs: { scholar: { science: 2 } } },
+    effects: { jobs: { scholar: { science: 3 } }, people: 10 },
     sources: wiki('Hall_of_Worthies'),
   },
   russia: {
