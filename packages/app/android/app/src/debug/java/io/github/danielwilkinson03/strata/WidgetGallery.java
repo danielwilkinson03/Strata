@@ -3,6 +3,9 @@ package io.github.danielwilkinson03.strata;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Chronometer;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -43,10 +46,22 @@ public class WidgetGallery extends Activity {
     private void add(LinearLayout list, boolean connected, List<WidgetData.Match> matches, int width, int height) {
         FrameLayout place = new FrameLayout(this);
         long now = System.currentTimeMillis();
-        place.addView(TurnWidget.build(this, connected, matches, now, width, height).apply(this, place));
+        View widget = TurnWidget.build(this, connected, matches, now, width, height).apply(this, place);
+        stopClocks(widget);
+        place.addView(widget);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(width), dp(height));
         size.bottomMargin = dp(8);
         list.addView(place, size);
+    }
+
+    /**
+     * So many clocks, each ticking at its own moment, leave no half second in which nothing moves, and the check can
+     * only read a screen that stands still. It tries a running clock on the home screen instead.
+     */
+    private static void stopClocks(View view) {
+        if (view instanceof Chronometer clock) clock.stop();
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) stopClocks(group.getChildAt(i));
     }
 
     private int dp(int n) {

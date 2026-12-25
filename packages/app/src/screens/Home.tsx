@@ -3,8 +3,13 @@ import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client } from '../client/client.ts';
 import { InstallHint } from '../web/InstallHint.tsx';
+import { Find, Skyline } from './Earth.tsx';
 import { HomeHelp } from './HomeHelp.tsx';
 import { Setup } from './Setup.tsx';
+import './home.css';
+
+/** What lies in each layer of the menu, from the top. The deeper, the older. */
+const BURIED = ['cog', 'column', 'jar'] as const;
 
 interface Props {
   practice: Client;
@@ -30,39 +35,52 @@ export function Home({ practice, onOpen, onOnline }: Props) {
         onBack={() => setSetup(false)}
       />
     );
+  const [match] = saved;
+  const choices: { name: string; about: string; go: (() => void) | null }[] = [
+    {
+      name: 'New practice match',
+      about: 'You against four bots, saved on this phone',
+      go: () => setSetup(true),
+    },
+    {
+      name: 'Play with friends',
+      about: onOnline ? 'Online matches, saved on the game server' : 'Opens once the game server is set up',
+      go: onOnline,
+    },
+  ];
+  if (match)
+    choices.unshift({
+      name: 'Continue practice',
+      about: `${SPEEDS[match.speed].name}, turn ${match.turn} of ${match.turnLimit}`,
+      go: () => onOpen(match.id),
+    });
   return (
-    <main className="home">
+    <main className="earth">
       <header>
+        <Skyline />
         <h1>Strata</h1>
         <p>Lead a country from its first city to the stars.</p>
       </header>
-      {saved[0] && (
-        <button type="button" className="big" onClick={() => onOpen(saved[0]!.id)}>
-          Continue practice
-          <small>
-            {SPEEDS[saved[0].speed].name}, turn {saved[0].turn} of {saved[0].turnLimit}
-          </small>
+      {choices.map((c, i) => (
+        <button
+          type="button"
+          key={c.name}
+          className="layer"
+          data-layer={i}
+          disabled={!c.go}
+          onClick={() => c.go?.()}
+        >
+          <span>
+            {c.name}
+            <small>{c.about}</small>
+          </span>
+          <Find of={BURIED[i]!} />
         </button>
-      )}
-      <button type="button" className={saved[0] ? 'big quiet' : 'big'} onClick={() => setSetup(true)}>
-        New practice match
-        <small>You against four bots, saved on this phone</small>
-      </button>
-      <button
-        type="button"
-        className="big quiet"
-        disabled={!onOnline}
-        onClick={() => {
-          onOnline?.();
-        }}
-      >
-        Play with friends
-        <small>
-          {onOnline ? 'Online matches, saved on the game server' : 'Opens once the game server is set up'}
-        </small>
-      </button>
-      <InstallHint />
-      <HomeHelp />
+      ))}
+      <div className="layer bedrock">
+        <HomeHelp />
+        <InstallHint />
+      </div>
     </main>
   );
 }

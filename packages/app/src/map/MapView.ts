@@ -91,7 +91,9 @@ const PLACE_ZOOM = 0.42;
 const PLACE_COLOURS = { river: '#c3e6ff', range: '#f3ead7', desert: '#ffe0a6', wonder: '#ffe28a' } as const;
 /** The longest a playback waits for models to load. */
 const MOMENT_MS = 2500;
-const INK = '#101a23';
+const INK = '#1d1518';
+/** The game's own lettering. The first words may be drawn in the phone's own, until it has loaded. */
+const FONT = '"Libre Franklin Variable", system-ui, sans-serif';
 const GOLD = '#ffe28a';
 
 export interface Selection {
@@ -281,6 +283,15 @@ export class MapView {
       this.scene.environment = skyLight(r);
       this.wake();
     });
+    // Words drawn before the game's lettering arrived are drawn again, and names measured again.
+    void document.fonts.load(`600 16px ${FONT}`).then(
+      () => {
+        if (this.destroyed) return;
+        for (const l of this.placeNames) delete l.long;
+        this.wake();
+      },
+      () => {},
+    );
     void this.land.load().then(() => {
       if (this.destroyed) return;
       this.ready = true;
@@ -1638,7 +1649,7 @@ export class MapView {
       if (!k.text || k.alpha <= 0) continue;
       pen.globalAlpha = Math.max(0, k.alpha);
       const blow = k.text.startsWith('−');
-      pen.font = `800 ${blow ? 22 : 17}px system-ui, sans-serif`;
+      pen.font = `800 ${blow ? 22 : 17}px ${FONT}`;
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
       pen.lineJoin = 'round';
@@ -1653,7 +1664,7 @@ export class MapView {
   }
   private paintVeil(): void {
     if (!this.veil) return;
-    this.pen.fillStyle = `rgba(8,13,18,${ease(this.veil)})`;
+    this.pen.fillStyle = `rgba(23,16,18,${ease(this.veil)})`;
     this.pen.fillRect(0, 0, this.camera.width, this.camera.height);
   }
 
@@ -1661,7 +1672,7 @@ export class MapView {
   private paintLabel(text: string, x: number, y: number, k: number): void {
     const { pen } = this;
     pen.save();
-    pen.font = `800 ${Math.round(14 * k)}px system-ui, sans-serif`;
+    pen.font = `800 ${Math.round(14 * k)}px ${FONT}`;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     const high = 21 * k;
@@ -1708,13 +1719,13 @@ export class MapView {
     // From far away only the marks themselves show, or the notes would cover the map.
     if (m.note && this.camera.zoom >= FLAG_ZOOM) {
       const note = shorten(m.note);
-      pen.font = '600 12.5px system-ui, sans-serif';
+      pen.font = `600 12.5px ${FONT}`;
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
       const wide = pen.measureText(note).width + 14;
       pen.beginPath();
       pen.roundRect(-wide / 2, 3, wide, 20, 6);
-      pen.fillStyle = 'rgba(16,26,35,0.88)';
+      pen.fillStyle = 'rgba(29,21,24,0.88)';
       pen.fill();
       pen.fillStyle = '#f3ead7';
       pen.fillText(note, 0, 13.6);
@@ -1739,7 +1750,7 @@ export class MapView {
       pen.drawImage(icon, s.x - size / 2, s.y - size / 2, size, size);
       const turns = d.strikes - view.turn + 1;
       if (turns < 2) continue;
-      pen.font = '800 14px system-ui, sans-serif';
+      pen.font = `800 14px ${FONT}`;
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
       pen.lineJoin = 'round';
@@ -1769,7 +1780,7 @@ export class MapView {
     pen.textBaseline = 'middle';
     pen.lineJoin = 'round';
     const size = Math.round(14.5 * Math.min(1, near));
-    pen.font = `italic 600 ${size}px Georgia, 'Noto Serif', serif`;
+    pen.font = `italic 600 ${size}px ${FONT}`;
     for (const l of this.placeNames) {
       const s = lift(l.x, l.y, 2);
       l.long ??= pen.measureText(l.text).width / size;
@@ -1778,7 +1789,7 @@ export class MapView {
       if (taken.some((t) => Math.abs(t.x - s.x) < t.w + wide + 6 && Math.abs(t.y - s.y) < 20)) continue;
       taken.push({ x: s.x, y: s.y, w: wide });
       pen.lineWidth = 3.5;
-      pen.strokeStyle = 'rgba(16,26,35,0.72)';
+      pen.strokeStyle = 'rgba(29,21,24,0.72)';
       pen.strokeText(l.text, s.x, s.y);
       pen.fillStyle = PLACE_COLOURS[l.kind];
       pen.fillText(l.text, s.x, s.y);
@@ -1848,7 +1859,7 @@ export class MapView {
     pen.scale(k, k);
     pen.textAlign = 'left';
     pen.textBaseline = 'middle';
-    pen.font = '700 13.5px system-ui, sans-serif';
+    pen.font = `700 13.5px ${FONT}`;
     const name = `${c.capital ? '★ ' : ''}${c.name}`;
     const long = pen.measureText(name).width;
     const count = `${c.size}`;
