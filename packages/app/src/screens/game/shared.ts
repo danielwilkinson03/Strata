@@ -22,7 +22,7 @@ export type CityTab = 'build' | 'people' | 'trade' | 'about';
 export type SocietyTab = 'rule' | 'beliefs' | 'people' | 'treasures';
 
 /** The parts of the country screen. */
-export type CountryTab = 'cities' | 'units' | 'strengths' | 'goals' | 'score';
+export type CountryTab = 'cities' | 'units' | 'strengths' | 'goals' | 'age' | 'score';
 
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
@@ -54,6 +54,7 @@ export type Panel =
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
+  | { at: 'age' }
   | { at: 'book' }
   | { at: 'entry'; id: EntryId }
   | { at: 'settings' }
@@ -92,6 +93,11 @@ export const aimNeeds = (view: View): boolean =>
 /** Whether it is time to choose the next ruler. */
 export const heirNeeds = (view: View): boolean =>
   heirNeeded(view) && !view.ending && view.players[view.seat]!.alive;
+/** Whether this age still has a focus to choose. */
+export const ageNeeds = (view: View): boolean => {
+  const { options, open, picks } = view.you.ages;
+  return Math.min(open, options.length) > picks.length && view.players[view.seat]!.alive;
+};
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;
 /** Rules it votes on as this turn ends. */

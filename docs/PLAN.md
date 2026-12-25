@@ -211,6 +211,11 @@ Daniel can change any of these.
 | How much is a deed worth? | 30% of the technology it belongs to. All technologies cost a little more in return, so matches last as long as before. |
 | How do goals work? | At four moments in a match you choose one of three. Reaching it in time earns a lasting strength and 15 points. Missing it costs nothing. A bot that plays for someone who is away never chooses for them. |
 | Can rivals see your goal? | No, only your score. |
+| What brings a golden or a dark age? | Great deeds in the era before, such as a wonder or a voyage round the world. Each counts once. Golden ages come in about a third of all cases and dark ones in about a sixth. |
+| What does an age do? | A golden one makes cities happier and brings a focus you choose, such as learning or trade, not the same as last time. A dark one takes 1 happiness and 5% of gold and culture, and lets you choose how to get through it. |
+| What is the way back? | In a dark age every great deed brings 1 fame more, and less is expected of you. Going straight to a golden age makes it an age of renewal, with two focuses. |
+| Is it easier for whoever leads? | Large countries need more fame, and after a great era people expect more. It is settled as an era begins, so you can plan for it. |
+| Who sees which age you are in? | Everyone who has met you. How much fame you have stays yours. |
 | Which news can be reacted to? | News that another real player heard too, such as a finished wonder, or a war or peace between the two. |
 | What does the film of a match show? | A flat map of the whole world from the first turn to the last, with stops at about 20 great moments, some of every country, and the scores. It takes up to a minute. Nobody can see it before the match is over. |
 | What are medals for? | Fun. There are 18, for unusual feats, and they add nothing to a score. If more than two countries did equally well, nobody gets that medal. |
@@ -257,7 +262,7 @@ Daniel can change any of these.
 | --- | --- | --- | --- | --- |
 | 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
 | 38 | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | new `portraits`, `Talk`, `Rivals` | 20, 27 |
-| 39 | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | new `turn/ages.ts` | 28 |
+| 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
 | 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |

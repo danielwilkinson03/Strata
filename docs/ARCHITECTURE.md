@@ -45,6 +45,13 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `turn/feats.ts` settles all of it as the turn ends, after everything a feat could come from.
 - To add a feat: name it in `content/feats.ts` and count it in `featCounter`. If only news tells of it, count it in `featIn` in `turn/feats.ts`.
 
+## Golden and dark ages
+- `Player.ages` is a country's record of great deeds and the fame they brought. The code calls them glories, to keep them apart from feats and from what countries remember of each other. `content/ages.ts` lists what counts, the focuses to choose from and how much fame an age takes.
+- `turn/ages.ts` notes glories as the turn ends, from the news of the turn and from what the country has. Each one is kept with the thing it was about (`of`), so the same one never counts twice in a match. When the calendar reaches an era, the fame of the last one decides the new age.
+- The age itself is `society.age`, and `effectsOf` reads its focuses like those of a policy. It is public to those who have met the country. Fame, great deeds and focuses are not.
+- What an age takes is settled as the era begins, only from the country's own size, last age and last era's fame. Never compare it with rivals: the player could tell how a hidden country is doing.
+- To add a great deed: name it in `content/ages.ts`, recognise it in `gloryIn`, or give it `steps` of a feat, and say it in `gloryText` in the app. Then check that golden ages still come in about a third of all cases and dark ages in about one in six, which `npm run balance` shows.
+
 ## The story, medals and hall of fame
 - `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
 - A match from before save version 20 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
@@ -65,6 +72,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
+- Which age a country is in is known to those who have met it, and its fame to nobody else.
 - Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
 - A finished wonder is announced to everyone, but its builder is named only to players who have met them. Nobody is told that a wonder is being built.
 - A trade route shows its owner the partner city, and the partner sees only how many routes arrive. Changing a route is a plan, so neither side's view moves until the turn ends.

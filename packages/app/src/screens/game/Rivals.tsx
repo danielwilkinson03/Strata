@@ -1,4 +1,4 @@
-import { CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { reignText } from '../../guide/effects.ts';
@@ -144,6 +144,11 @@ function Countries({
               </p>
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

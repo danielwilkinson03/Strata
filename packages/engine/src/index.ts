@@ -1,9 +1,11 @@
 export * from './actions.ts';
+export * from './ages.ts';
 export { MANNERS, type Manner, type MannerId } from './bots/leaders.ts';
 export { siteValues } from './bots/settling.ts';
 export * from './bots/skill.ts';
 export * from './cities.ts';
 export * from './coalitions.ts';
+export * from './content/ages.ts';
 export * from './content/aims.ts';
 export * from './content/beliefs.ts';
 export * from './content/buildings.ts';

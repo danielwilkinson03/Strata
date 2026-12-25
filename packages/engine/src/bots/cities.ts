@@ -10,6 +10,7 @@ import { WONDERS, type WonderDef } from '../content/wonders.ts';
 import { distance } from '../hex.ts';
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
+import { gloryWorth } from './ages.ts';
 import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
 import { asking, favour, wantsBuilding } from './towns.ts';
@@ -116,7 +117,8 @@ export function bestProject(
     // Counting a few turns of waiting on top keeps bots from only ever building the cheapest thing.
     const asked = building && !allow.taken.has(item) && wantsBuilding(m, building) ? favour(m) : 0;
     // A feat pays once, however late in the match it is.
-    const feat = feats(building ? `building:${building}` : 'wonders');
+    const feat =
+      feats(building ? `building:${building}` : 'wonders') + (wonder ? gloryWorth(m, 'wonder') : 0);
     const gain =
       itemWorth(m, city, item) * use +
       feat +

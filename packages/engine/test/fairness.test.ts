@@ -160,6 +160,7 @@ describe('hidden information', () => {
               ![
                 'score',
                 'government',
+                'age',
                 'race',
                 'allies',
                 'wars',

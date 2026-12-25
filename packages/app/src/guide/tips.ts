@@ -372,6 +372,19 @@ export const TIPS: readonly Tip[] = [
     done: (m) => !!m.view.you.feats.aim,
   },
   {
+    id: 'fame',
+    text: 'Great deeds bring fame. How much you earn in an era decides whether a golden or a dark age comes next. Open Country, then Age, to see how you are doing.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.glories.length > 0,
+  },
+  {
+    id: 'age-focus',
+    text: 'This age has a focus for you to choose. Open Country, then Age.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.options.length > 0 && !m.view.you.ages.picks.length,
+    done: (m) => m.view.you.society.age.focus.length > 0,
+  },
+  {
     id: 'head-start',
     text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
     hint: 'research',

@@ -4,9 +4,10 @@ import type { Selection } from '../../map/MapView.ts';
 import { itemName, plural, signed, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
+import { Ages } from './Ages.tsx';
 import { Goals } from './Goals.tsx';
 import { Rulers } from './Rulers.tsx';
-import { aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
+import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
 
 const PARTS: Record<keyof ScoreParts, string> = {
   technologies: 'Technologies',
@@ -75,6 +76,7 @@ export function Country({
               ['cities', `Cities ${cities.length}`],
               ['units', `Units ${units.length}`],
               ['goals', aimNeeds(view) ? 'Goals !' : 'Goals'],
+              ['age', ageNeeds(view) ? 'Age !' : 'Age'],
               ['strengths', heirNeeds(view) ? 'Strengths !' : 'Strengths'],
               ['score', 'Score'],
             ]}
@@ -122,6 +124,7 @@ export function Country({
         </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}
+      {tab === 'age' && <Ages {...{ view, locked, send }} />}
       {tab === 'score' && (
         <>
           <ScoreTable parts={you.score} />
