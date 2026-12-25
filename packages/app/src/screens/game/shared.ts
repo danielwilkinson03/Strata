@@ -4,6 +4,7 @@ import {
   parseVow,
   type View,
   type ViewCoalition,
+  type ViewSpy,
   type ViewUnit,
   type VowKey,
   type WonderId,
@@ -73,6 +74,8 @@ export function societyNeeds(view: View): { text: string; tab: SocietyTab } | nu
     return { text: 'Choose a belief', tab: 'beliefs' };
   return null;
 }
+/** A spy at home with nothing to do. */
+export const isIdle = (s: ViewSpy): boolean => !s.city && !s.next && !s.held;
 /** Whether there are goals to choose from. Leaving them for now is a choice too, so it is asked once a turn. */
 export const aimNeeds = (view: View): boolean =>
   view.you.feats.offer.length > 0 && !view.you.feats.aim && view.players[view.seat]!.alive;
@@ -137,7 +140,7 @@ export function rivalNeeds(
   for (const c of callsOpen(view))
     if (!seen.includes(`call:${c.against}`))
       return { text: 'Answer a call', key: `call:${c.against}`, panel: council };
-  if (spies.some((s) => !s.city && !s.next) && !seen.includes('spies'))
+  if (spies.some(isIdle) && !seen.includes('spies'))
     return { text: 'Send your spy', key: 'spies', panel: { at: 'rivals', tab: 'spies' } };
   return null;
 }

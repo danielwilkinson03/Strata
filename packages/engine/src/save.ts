@@ -8,7 +8,7 @@
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -178,6 +178,21 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Natural disasters. A match begun without them stays without.
   14: (old) => ({ ...old, disasters: null }),
+  // Beliefs that travel, and spies who know which treasures a city shows. Nobody follows foreign beliefs yet.
+  15: (old) => {
+    type OldPlayer = { plan: object; spies: { report: object | null }[] };
+    return {
+      ...old,
+      cities: Object.fromEntries(
+        Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, followers: {} }]),
+      ),
+      players: (old.players as OldPlayer[]).map((p) => ({
+        ...p,
+        plan: { ...p.plan, pilgrims: null },
+        spies: p.spies.map((s) => ({ ...s, report: s.report && { ...s.report, treasures: [] } })),
+      })),
+    };
+  },
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

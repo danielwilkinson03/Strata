@@ -16,6 +16,7 @@ import { takeShelter } from './disasters.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { createMind } from './mind.ts';
+import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
 import { commandScouts } from './scouting.ts';
@@ -45,6 +46,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     manageCities(m, started);
     runCountry(m, started);
+    sendPilgrims(m);
     chooseAim(m);
   }
 

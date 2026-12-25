@@ -174,6 +174,8 @@ export interface City {
   route: string | null;
   /** Great people who settled here. They stay, whoever rules the city. */
   people: PersonId[];
+  /** People in a hundred who follow the beliefs of each other country, by seat. They stay so, whoever rules. */
+  followers: Partial<Record<number, number>>;
   /** Gold already paid to finish the current item when this turn ends. */
   paid?: number;
   capital?: true;
@@ -305,6 +307,10 @@ export type GameEvent = { turn: number } & (
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
   | { type: 'policy'; policy: PolicyId }
   | { type: 'belief'; belief: BeliefId }
+  /** A city took up the beliefs of `by`, or gave them up. Told to both. `by` is null for a country not met. */
+  | { type: 'sharing'; by: number | null; city: string; at: number; on: boolean }
+  /** Pilgrims reached a city, or never set out because the way had closed. */
+  | { type: 'pilgrims'; city: string; at?: number; arrived: boolean }
   | { type: 'government'; government: GovernmentId }
   | { type: 'person'; person: PersonId }
   | { type: 'person-used'; person: PersonId; settled: boolean; city?: string; at?: number }
@@ -332,6 +338,10 @@ export type GameEvent = { turn: number } & (
   | { type: 'statement'; by: number; on: number; say: Say }
   | { type: 'spy-new' }
   | { type: 'spy-home'; city: string }
+  /** A spy held in this city came home without help: the city fell, or its country became an ally. */
+  | { type: 'spy-free'; city: string }
+  /** Someone spread word that `seat` cheats its partners. Told to all who have met it, except itself. */
+  | { type: 'rumour'; seat: number }
   | {
       type: 'spy-done';
       mission: MissionId;
@@ -340,6 +350,7 @@ export type GameEvent = { turn: number } & (
       tech?: TechId;
       amount?: number;
       item?: Item;
+      treasure?: TreasureId;
     }
   | { type: 'spy-failed'; mission: MissionId; city: string; at: number; caught: boolean }
   /** A foreign spy was at work here. `seat` is left out unless the spy was caught. */
@@ -353,6 +364,7 @@ export type GameEvent = { turn: number } & (
       tech?: TechId;
       amount?: number;
       item?: Item;
+      treasure?: TreasureId;
     }
   /** Everyone hears of space projects. `seat` is null for a country not met yet. */
   | { type: 'project'; project: ProjectId; seat: number | null; lands?: number; city?: string; at?: number }
@@ -423,6 +435,8 @@ export interface Plan {
   vote: number | null;
   /** New names for places this country found first, by place. */
   names: Record<string, string>;
+  /** The city that pilgrims set out for. */
+  pilgrims: string | null;
 }
 
 export interface Player {
@@ -571,6 +585,8 @@ export type Action =
   /** The policies to have in force. */
   | { type: 'policies'; active: PolicyId[] }
   | { type: 'belief'; belief: BeliefId }
+  /** Send pilgrims to a city abroad, or keep them at home. */
+  | { type: 'pilgrims'; city: string | null }
   | { type: 'person'; person: PersonId; use: PersonUse | null }
   | { type: 'display'; treasure: TreasureId; city: string | null }
   /** Take on one of the goals on offer, or put it back. It is settled when the turn ends. */
@@ -643,6 +659,11 @@ export interface ViewCity extends CityGlimpse {
   at: number;
   /** Rival cities where one of your spies is at work. */
   spied?: SpyReport;
+  /**
+   * People in a hundred who follow the beliefs of other countries. In a city abroad, only those who follow
+   * yours. `seat` is null for a country not met yet. Left out when there are none.
+   */
+  followers?: { seat: number | null; share: number }[];
   /** Own cities only. */
   own?: {
     food: number;
@@ -850,6 +871,10 @@ export interface View {
       beliefCost: number;
       personCost: number;
       faithIncome: number;
+      /** Faith it takes to send pilgrims. */
+      pilgrimCost: number;
+      /** Cities abroad that share its beliefs and bring something for it. */
+      sharedBy: number;
       pointsIncome: Record<PersonKind, number>;
       /** What could be chosen now. */
       governments: GovernmentId[];
