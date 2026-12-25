@@ -54,7 +54,7 @@ export function visibleTarget(
   const city = view.cities.find((c) => c.at === at && enemies.has(c.owner));
   if (city) return { city };
   const best = view.units
-    .filter((u) => u.at === at && enemies.has(u.owner) && UNITS[u.type].domain !== 'air')
+    .filter((u) => u.at === at && enemies.has(u.owner) && !u.truce && UNITS[u.type].domain !== 'air')
     .map((unit) => ({ unit, s: powerOf(unit, sceneOf(view, unit), 'defend') }))
     .sort((a, b) => b.s - a.s)[0];
   return best ? { unit: best.unit } : null;
@@ -67,7 +67,7 @@ const sceneOf = (view: View, u: ViewUnit) => {
   return {
     tile: view.tiles[u.at] ?? { t: 'grassland' as const },
     era: view.you.era,
-    short: !!s && s.used > s.have,
+    short: !!s && u.until === undefined && s.used > s.have,
   };
 };
 

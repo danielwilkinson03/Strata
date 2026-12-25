@@ -111,7 +111,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     });
   const cityAt = new Map(view.cities.map((c) => [c.at, c]));
   const occupied = new Set(view.units.filter((u) => u.owner !== me).map((u) => u.at));
-  const foes = view.units.filter((u) => enemies.has(u.owner));
+  const foes = view.units.filter((u) => u.owner !== me && enemies.has(u.owner) && !u.truce);
   /** Where enemy soldiers in sight stop whoever comes by. */
   const held = heldTiles(grid, (i) => tiles[i], foes);
   const foeAt = (i: number) => foes.some((f) => f.at === i) || enemies.has(cityAt.get(i)?.owner ?? view.seat);
@@ -122,6 +122,8 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       movesOf(u),
       (n) => !!lineFor(u, held, false) && held.has(path[n - 1]!) && !foeAt(path[n]!),
     );
+  // Camps it has paid are closed to it for as long as that lasts.
+  for (const c of view.camps) if (c.truce !== undefined || c.job) occupied.add(c.at);
   const plan: Action[] = [];
   const busy = new Set<string>();
   const claimed = new Set(
@@ -255,10 +257,16 @@ function perils(view: View, enemies: Enemies, fallout: boolean): Set<number> {
     for (const i of disc(view.grid, at, steps)) out.add(i);
   };
   for (const u of view.units)
-    if (enemies.has(u.owner) && UNITS[u.type].kind === 'military' && UNITS[u.type].domain !== 'air')
+    if (
+      enemies.has(u.owner) &&
+      !u.truce &&
+      UNITS[u.type].kind === 'military' &&
+      UNITS[u.type].domain !== 'air'
+    )
       near(u.at, Math.max(2, rangeOf(u)));
+  const paid = new Set(view.camps.filter((c) => c.truce !== undefined || c.job).map((c) => c.at));
   view.tiles.forEach((t, i) => {
-    if (t?.camp) near(i, 3);
+    if (t?.camp && !paid.has(i)) near(i, 3);
     if (fallout && t?.x) out.add(i);
   });
   for (const e of view.you.events)

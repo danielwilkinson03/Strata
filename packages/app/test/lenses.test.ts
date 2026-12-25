@@ -1,6 +1,7 @@
 import {
   createMatch,
   distance,
+  RAIDERS,
   seededRng,
   type View,
   type ViewCity,
@@ -88,6 +89,17 @@ describe('map views', () => {
     expect([...one.tiles.keys()].every((at) => distance(view.grid, at, START) <= 2)).toBe(true);
     view.units.push(unit('warrior', 1, START + 2));
     expect(lensOf(view, 'danger').tiles.get(START + 1)).toBe('peril');
+  });
+
+  it('leaves out raiders who were paid to stay away', () => {
+    const view = plain();
+    const raider = unit('warrior', RAIDERS, START);
+    view.units = [raider];
+    view.tiles[START]!.camp = 1;
+    expect(lensOf(view, 'danger').tiles.size).toBeGreaterThan(0);
+    view.camps = [{ at: START, targets: [], truce: 9 }];
+    raider.truce = true;
+    expect(lensOf(view, 'danger').tiles.size).toBe(0);
   });
 
   it('lets an enemy cross the ocean they are seen on, whatever the player knows', () => {

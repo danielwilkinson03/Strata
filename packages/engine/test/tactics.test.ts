@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
 import { unitStrength } from '../src/combat.ts';
 import {
+  type Camp,
   disc,
   FLANK,
   findPath,
@@ -10,6 +11,7 @@ import {
   IN_FORT,
   IN_TRENCH,
   inTrench,
+  isHeld,
   MOVE_PARTS,
   neighbours,
   type Order,
@@ -140,6 +142,21 @@ describe('holding the line', () => {
     const calm = pass('horseman', 'warrior', false);
     endTurn(calm.state);
     expect(calm.u.at).toBe(MID + UNITS.horseman.moves);
+  });
+  it('is not held by raiders it has paid, while others still are', () => {
+    const past = (paid: boolean) => {
+      const { state, u } = pass('horseman', 'warrior', false);
+      const guard = Object.values(state.units).find((x) => x.id === 'u1')!;
+      const camp: Camp = { at: 5, ready: 99, ...(paid ? { truces: { 0: state.turn + 9 } } : {}) };
+      state.camps = [camp];
+      Object.assign(guard, { owner: RAIDERS, camp: camp.at });
+      syncVision(state);
+      expect(isHeld(state, { ...u, at: MID + 2 })).toBe(!paid);
+      endTurn(state);
+      return u.at;
+    };
+    expect(past(true)).toBe(MID + UNITS.horseman.moves);
+    expect(past(false)).toBeLessThan(MID + UNITS.horseman.moves);
   });
   it('is not held by Scouts or Workers', () => {
     for (const guard of ['scout', 'worker'] as const) {

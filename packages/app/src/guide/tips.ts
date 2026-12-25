@@ -9,6 +9,7 @@ import {
   knowsPact,
   missingLinks,
   pilgrimGoals,
+  RAIDERS,
   rescueInTime,
   terrainDef,
   tradePartners,
@@ -128,6 +129,31 @@ export const TIPS: readonly Tip[] = [
     done: (m) => Object.keys(m.view.you.plan.names).length > 0,
   },
   {
+    id: 'pirates',
+    text: 'Pirates are at sea near you. They rob trade and wreck farms by the water. A warship can sink them, or you can pay the camp they come from under Rivals, Others.',
+    hint: 'rivals',
+    when: ({ view }) =>
+      view.units.some((u) => u.owner === RAIDERS && !u.truce && UNITS[u.type].domain === 'sea'),
+  },
+  {
+    id: 'pay-raiders',
+    text: 'Raiders are hurting you. Clear their camp with a soldier, or pay them to leave you alone. Open Rivals, then Others.',
+    hint: 'rivals',
+    when: ({ view }) =>
+      view.camps.length > 0 && view.you.events.some((e) => e.type === 'pillaged' || e.type === 'sacked'),
+    done: (m) => Object.keys(m.view.you.plan.camps).length > 0,
+  },
+  {
+    id: 'hire',
+    text: 'You can hire soldiers for a while. Select one of your cities and tap Hire soldiers. They come as soon as this turn ends.',
+    hint: 'hire',
+    when: (m) =>
+      rivals(m).some((p) => p.atWar) &&
+      m.view.you.hire.options.some((o) => o.cost <= m.view.you.gold) &&
+      m.view.you.hire.used === 0,
+    done: (m) => m.view.you.hire.used > 0,
+  },
+  {
     id: 'person',
     text: 'A great person from history has come to you. Open Culture to decide how they help.',
     hint: 'society',
@@ -164,7 +190,7 @@ export const TIPS: readonly Tip[] = [
       heldTiles(
         view.grid,
         (i) => view.tiles[i],
-        view.units.filter((u) => hostile(view, u.owner)),
+        view.units.filter((u) => hostile(view, u.owner) && !u.truce),
       ).has(unit.at),
     done: (m) => m.view.you.events.some((e) => e.type === 'fight' && e.flank),
   },

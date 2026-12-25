@@ -7,6 +7,7 @@ import { damageAt, powerOf, type Stance } from './strength.ts';
 import { isShort } from './supply.ts';
 import type { City, GameEvent, GameState, Unit } from './types.ts';
 import { isSeat, techsOf } from './world/owners.ts';
+import { inTruce } from './world/truces.ts';
 
 /** Experience for each kind of fight. */
 export const XP = { attack: 5, defend: 4, shoot: 3, kill: 3 } as const;
@@ -45,6 +46,7 @@ export function targetAt(
   if (city) return { city };
   const best = unitsAt(state, at)
     .filter((u) => atWar(state, seat, u.owner) && !isAircraft(u) && (!seen || seen(u)))
+    .filter((u) => !inTruce(state, u, seat))
     .map((u) => ({ u, s: unitStrength(state, u, 'defend') }))
     .sort((a, b) => b.s - a.s)[0];
   return best ? { unit: best.u } : null;

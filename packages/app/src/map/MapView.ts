@@ -77,8 +77,6 @@ const REST_MS = 25_000;
 /** Milliseconds between frames while nothing but idle figures and waves moves. */
 const CALM_MS = 1000 / 30;
 const FPS = 30;
-/** The longest a film waits for the wonder, and for everything round it. */
-const FILM_MS = 7000;
 const SCAFFOLD = 'film/scaffold';
 /** Until this era people build scaffolds from wood, and later from steel. */
 const TIMBER_ERA = 4;
@@ -417,6 +415,8 @@ export class MapView {
   // ---- The film of a finished wonder ----
 
   private film: Film | null = null;
+  /** The longest a film waits for the map, and then for the wonder. After that the player sees only its page. */
+  filmWait = 7000;
   /** How black the picture is, from 0 to 1. */
   private veil = 0;
 
@@ -436,7 +436,7 @@ export class MapView {
     this.film = film;
     this.wake();
     // A map that cannot draw must not keep the player waiting.
-    const late = setTimeout(() => !this.ready && film === this.film && tell('failed'), FILM_MS);
+    const late = setTimeout(() => !this.ready && film === this.film && tell('failed'), this.filmWait);
     return {
       skip: () => {
         if (this.film !== film) return;
@@ -496,7 +496,7 @@ export class MapView {
       }
       const all = scaffold && this.library.ready;
       if (star && film.stage && (all || held > MOMENT_MS)) film.frames++;
-      if (held > FILM_MS && !film.stage) {
+      if (held > this.filmWait && !film.stage) {
         film.tell('failed');
         return;
       }
@@ -1077,7 +1077,7 @@ export class MapView {
     if (unit && unit.owner === view.seat && !view.you.confirmed) {
       const foes = new Set(
         [...view.units, ...view.cities]
-          .filter((x) => x.owner !== view.seat && hostile(view, x.owner))
+          .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
           .map((x) => x.at),
       );
       for (const t of reachable(view, unit)) (foes.has(t) ? danger : reach).add(t);

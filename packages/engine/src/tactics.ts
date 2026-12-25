@@ -12,6 +12,7 @@ import { atWar, type Line } from './rules.ts';
 import { isAboard, movesOf } from './strength.ts';
 import type { GameState, Tile, Unit, View, ViewTile, ViewUnit } from './types.ts';
 import { RAIDERS } from './world/owners.ts';
+import { inTruce, mayFight } from './world/truces.ts';
 
 /** Percent an attack gains for each friend on another side, and how many of them count. */
 export const FLANK = 15;
@@ -59,7 +60,9 @@ export function flankers(
 export function flankersIn(state: GameState, u: Unit, at: number, foe: number): number {
   const friends = Object.values(state.units).filter(
     (f) =>
-      f !== u && (f.owner === u.owner || (allied(state, f.owner, u.owner) && atWar(state, f.owner, foe))),
+      f !== u &&
+      !inTruce(state, f, foe) &&
+      (f.owner === u.owner || (allied(state, f.owner, u.owner) && atWar(state, f.owner, foe))),
   );
   return flankers(state.grid, u, at, state.tiles, friends);
 }
@@ -84,9 +87,7 @@ export const isHeld = (state: GameState, u: Unit): boolean =>
   !terrainDef(state.tiles[u.at]!.t).water &&
   Object.values(state.units).some(
     (f) =>
-      distance(state.grid, f.at, u.at) === 1 &&
-      atWar(state, f.owner, u.owner) &&
-      holdsGround(f, state.tiles[f.at]),
+      distance(state.grid, f.at, u.at) === 1 && mayFight(state, f, u) && holdsGround(f, state.tiles[f.at]),
   );
 
 /** Every tile where these enemies would stop someone. `tile` gives what is known, and unseen tiles count as land. */
