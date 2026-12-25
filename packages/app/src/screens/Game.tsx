@@ -32,6 +32,7 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { AdvisorButton, AdvisorSheet } from './game/Advisor.tsx';
 import { AgeMoment } from './game/Ages.tsx';
 import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
@@ -187,8 +188,16 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       ...view.cities.filter((c) => c.at === tile).map((c) => ({ city: c.id })),
     ];
     if (here.length > 1 && view.cities.some((c) => c.at === tile)) here.unshift(here.pop()!);
+    // A district or park has a card of its own, which comes after everyone who stands there.
+    const land = view.tiles[tile];
+    const last = here.length > 0 && !!(land?.q || land?.pk) && !view.cities.some((c) => c.at === tile);
     const now = here.findIndex((s) => (s.unit ?? s.city) === (selection.unit ?? selection.city));
     feel('pick');
+    if (last && now === here.length - 1) {
+      deselect();
+      setSpot(tile);
+      return;
+    }
     setPrevious(mine && here.length ? mine.id : null);
     setSelection(here[(now + 1) % here.length] ?? {});
     // A second tap on empty land puts its card away again.
@@ -596,6 +605,17 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <SocietySheet key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'rule'} />;
       case 'more':
         return <More key={key} {...rest} {...{ match, onLeave }} nights={nights} />;
+      case 'advisor':
+        return (
+          <AdvisorSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            about={panel.about}
+            show={goTo}
+            onPlot={(c, district) => plot(c, district, true)}
+          />
+        );
       case 'map':
         return (
           <MapViews
@@ -847,6 +867,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
               <span>{you.choices.length ? 'No research chosen' : 'All research complete'}</span>
             )}
           </button>
+          {alive && !view.ending && <AdvisorButton onOpen={() => only({ at: 'advisor' })} />}
           <MapButton on={!!lens} fresh={freshPins} onOpen={() => only({ at: 'map' })} />
           {chat && <ChatButton {...{ chat, view }} onOpen={() => only({ at: 'chat' })} />}
         </div>

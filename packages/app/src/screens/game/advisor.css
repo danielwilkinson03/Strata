@@ -1,0 +1,7 @@
+/* The advisor's button beside the research bar, and the reasons it gives. */
+.advise + .views {
+  margin-left: 0;
+}
+.row .why {
+  color: var(--text);
+}

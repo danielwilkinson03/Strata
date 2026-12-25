@@ -61,6 +61,14 @@ export function More({
           to({ at: 'night' }),
         )}
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
+      {!view.ending &&
+        view.players[view.seat]!.alive &&
+        row(
+          'advice',
+          'Ask the advisor',
+          'What to build, study and watch out for, and why',
+          to({ at: 'advisor' }),
+        )}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row('wonder', 'Fairs and Games', fairLine(view), to({ at: 'fair' }))}
       {view.crises && row('sick', 'Crises', crisisLine(view), to({ at: 'crises' }))}

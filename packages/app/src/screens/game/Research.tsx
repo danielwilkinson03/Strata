@@ -18,6 +18,7 @@ import { plural, taskText } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Progress, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import type { Book } from '../Book.tsx';
+import { AskAdvisor } from './Advisor.tsx';
 import { type Place, type Send, studyTime } from './shared.ts';
 
 type State = 'known' | 'studying' | 'open' | 'later';
@@ -82,6 +83,9 @@ export function Research({
             <p className="note">
               To plan further ahead, tap a technology in the tree and choose Work towards this.
             </p>
+          )}
+          {you.choices.length > 0 && (
+            <AskAdvisor onAsk={() => place.open({ at: 'advisor', about: 'study' })} />
           )}
           {!you.choices.length && <p className="note empty">Your people have learned everything there is.</p>}
           {you.choices.map((c) => (

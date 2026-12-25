@@ -153,6 +153,10 @@ An unhappy city that lives close to a stronger foreign culture may leave and joi
 
 Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
 
+## Done: piece 52, the advisor
+
+A light bulb on the map opens an advisor. It lists what to watch out for, where a Settler should found a city, what idle cities could make and what to study, each with the reason, and most of it can be followed with one tap. It can also be asked about one city, or about research alone. It only speaks when asked and knows only what the player can see. See "The advisor" in `docs/ARCHITECTURE.md`.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -254,6 +258,7 @@ Daniel can change any of these.
 | How do events fit the match? | Each needs something to be true, such as a war, a wonder being built or a full treasury. What is happening right now is likelier to come up. |
 | Can an answer go wrong? | Not by surprise. Everything it brings is shown before choosing, also what comes many turns later and what would double it. One answer is always free, and happens after five turns at standard speed if nobody chooses. |
 | Who sees what a country decided? | Nobody, until the match is over. Then everyone can read what each country chose. |
+| How does the advisor work? | It thinks like a careful, neutral bot and gives up to three suggestions a city, best first. It is there in every match, for everyone, and never opens by itself. |
 | When do crises come? | Three times: at the end of the Classical, Renaissance and Modern eras, for everyone at once and with a warning. Chance decides only between a plague and peoples on the move, and both come before either comes again. |
 | What does a plague do? | Ill cities make a fifth less, do not grow and lose people. Every country gets Healers for free, who stop the deaths and halve the time. Closing the gates of a city keeps the plague out or in, but costs its trade. |
 | What do peoples on the move do? | They walk to a city. The player gives them a home for gold, and the city grows, or lets a soldier see them on. Whoever nobody helps lives off the land and in the end takes up arms. |
@@ -364,7 +369,7 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 52 | Advisor | Suggestions with reasons for building, research and danger, from what the player can see | new `advisor.ts`, `packages/engine/src/bots` | all of waves 4 to 7 |
+| 52 ✓ | Advisor | Suggestions with reasons for building, research and danger, from what the player can see | `bots/advisor.ts`, `guide/advice.ts`, `Advisor` | all of waves 4 to 7 |
 | 53 | Second balance and release check | Balance, bots, tips, encyclopedia, long matches, speed and battery with everything switched on | everywhere | all others |
 
 ### Extra rules for this round

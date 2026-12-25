@@ -50,6 +50,7 @@ import { bonus, gainsText, itemBlurb, wonderEffects } from '../guide/effects.ts'
 import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
+import { AskAdvisor } from './game/Advisor.tsx';
 import { CityHealth } from './game/Crises.tsx';
 import { districtHere } from './game/Districts.tsx';
 import { CityPark, DriftNote, parkOpen } from './game/Parks.tsx';
@@ -284,6 +285,7 @@ export function CitySheet({
         <Build
           {...{ view, city, own, locked, onPlot }}
           about={(id) => place.open({ at: 'entry', id })}
+          ask={() => place.open({ at: 'advisor', about: { city: city.id } })}
           pick={(item) => {
             void send({ type: 'produce', city: city.id, item });
             (place.onBack ?? place.onClose)();
@@ -354,6 +356,8 @@ function Build(props: {
   pick: (i: Item) => void;
   list: (items: Item[]) => Promise<boolean>;
   about: (id: EntryId) => void;
+  /** Asks the advisor about this city. */
+  ask: () => void;
 }) {
   const { view, city, own, about } = props;
   /** A district first asks where it should stand. */
@@ -399,6 +403,7 @@ function Build(props: {
       ) : (
         <p className="note">Tap an item to make it now, or + to line it up for later.</p>
       )}
+      <AskAdvisor onAsk={props.ask} />
       {full && <p className="note">The list is full.</p>}
       {own.later.length > 0 && (
         <div>

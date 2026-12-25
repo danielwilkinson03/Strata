@@ -57,21 +57,43 @@ export const happinessWorth = (city: ViewCity): number => {
 const faithWorth = (m: Mind): number => (m.view.you.society.beliefChoices.length ? 1.6 : 0.9);
 const trainingWorth = (m: Mind): number => (m.atWar.size ? 0.25 : 0.1) * m.manner.army;
 
+/** What a building, district or wonder does for a city, each with its part in what it is worth. */
+export type Use =
+  | 'output'
+  | 'power'
+  | 'sea'
+  | 'happiness'
+  | 'faith'
+  | 'display'
+  | 'defence'
+  | 'training'
+  | 'district'
+  | 'routes'
+  | 'safety'
+  | 'jobs'
+  | 'growth'
+  | 'cost';
+export type Uses = Partial<Record<Use, number>>;
+const total = (uses: Uses): number => Object.values(uses).reduce((sum, n) => sum + n, 0);
+
+const cityUses = (m: Mind, city: ViewCity, g: Partial<Gains>, defence: number): Uses => ({
+  output: worth(m, g),
+  faith: (g.faith ?? 0) * faithWorth(m),
+  happiness: (g.happiness ?? 0) * happinessWorth(city),
+  defence: (g.defence ?? 0) * defence,
+  training: (g.xp ?? 0) * trainingWorth(m),
+});
 /** What everything a district, a job or a governor brings is worth to this city. */
 export const cityWorth = (m: Mind, city: ViewCity, g: Partial<Gains>, defence: number): number =>
-  worth(m, g) +
-  (g.faith ?? 0) * faithWorth(m) +
-  (g.happiness ?? 0) * happinessWorth(city) +
-  (g.defence ?? 0) * defence +
-  (g.xp ?? 0) * trainingWorth(m);
+  total(cityUses(m, city, g, defence));
 
 /** Rough value per turn of a district here, counting some of the buildings that will come to belong to it. */
-function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number): number {
+function districtUses(m: Mind, city: ViewCity, id: DistrictId, defence: number): Uses {
   const { view } = m;
   const { techs } = view.you;
   const host = hostOf(city);
   const at = plotOf(view, { ...host, plots: city.own!.plots }, id, techs);
-  if (at === undefined) return 0;
+  if (at === undefined) return {};
   const { buildings, perBuilding, upkeep } = districtDef(id);
   const gains = districtGains(view, host, id, at, techs);
   const toCome = Math.min(3, buildings.length - helpersOf(host, id)) * (1 - m.progress);
@@ -81,7 +103,7 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
   if (id === 'market')
     for (const c of view.you.companies.own) if (c.city === city.id) gains.gold += c.size * MARKET_GOLD;
-  return cityWorth(m, city, gains, defence) - lost - upkeep * 1.1;
+  return { ...cityUses(m, city, gains, defence), cost: -lost - upkeep * 1.1 };
 }
 
 /** What a building gives in this city when it has all the power it needs. */
@@ -147,12 +169,16 @@ function wallWorth(m: Mind, city: ViewCity): number {
 }
 
 /** Rough value per turn of a building, district or wonder in this city. */
-export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
+export const itemWorth = (m: Mind, city: ViewCity, item: Item): number =>
+  total(itemUses(m, city, item)) * (item.startsWith('wonder:') ? m.manner.wonders : 1);
+
+/** Where that value comes from. */
+export function itemUses(m: Mind, city: ViewCity, item: Item): Uses {
   const { building, district, wonder } = parseItem(item);
   const own = m.myCities.length;
   const near = m.foes.some((f) => distance(m.view.grid, f.at, city.at) <= 6);
   const defence = (near ? 0.6 : m.atWar.size ? 0.3 : 0.1) * m.manner.defence;
-  if (district) return districtWorth(m, city, district, defence);
+  if (district) return districtUses(m, city, district, defence);
   if (building) {
     const b = BUILDINGS[building];
     const slots = SPECIALIST_IDS.reduce((sum, k) => sum + (b.slots?.[k] ?? 0), 0);
@@ -169,48 +195,59 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
       b.uses && m.view.climate
         ? runsAt(building, Math.min(1, (powerMade(grid) + powerToCome(m, city)) / (grid.need + b.uses)))
         : 1;
-    return (
-      outputWorth(m, city, building) * runs +
-      powerWorth(m, city, building) +
-      (b.seawall ? wallWorth(m, city) : 0) +
-      (b.happiness ?? 0) * happinessWorth(city) +
-      (b.faith ?? 0) * faithWorth(m) +
-      (b.displays ?? 0) * (m.view.you.society.storage.length ? 5 : 1.2) +
-      (b.defence ?? 0) * defence +
-      (b.xp ?? 0) * trainingWorth(m) +
-      helped +
-      (b.routes ?? 0) * route +
-      (b.guards && m.view.disasters ? (SAFETY[b.guards] ?? 0) : 0) +
-      slots * (city.size > 6 ? 2 : 0.5) -
-      b.upkeep * 1.1
-    );
+    return {
+      output: outputWorth(m, city, building) * runs,
+      power: powerWorth(m, city, building),
+      sea: b.seawall ? wallWorth(m, city) : 0,
+      happiness: (b.happiness ?? 0) * happinessWorth(city),
+      faith: (b.faith ?? 0) * faithWorth(m),
+      display: (b.displays ?? 0) * (m.view.you.society.storage.length ? 5 : 1.2),
+      defence: (b.defence ?? 0) * defence,
+      training: (b.xp ?? 0) * trainingWorth(m),
+      district: helped,
+      routes: (b.routes ?? 0) * route,
+      safety: b.guards && m.view.disasters ? (SAFETY[b.guards] ?? 0) : 0,
+      jobs: slots * (city.size > 6 ? 2 : 0.5),
+      cost: -b.upkeep * 1.1,
+    };
   }
-  if (!wonder) return 0;
+  if (!wonder) return {};
   const w: WonderDef = WONDERS[wonder];
-  return (
-    (worth(m, w.yields) +
+  return {
+    output:
+      worth(m, w.yields) +
       worth(m, percentOf(city, w.percent)) +
       worth(m, w.everywhere) * own +
-      worth(m, percentOf(city, w.everywherePercent)) * own * 0.8 +
+      worth(m, percentOf(city, w.everywherePercent)) * own * 0.8,
+    happiness:
       (w.happiness ?? 0) * happinessWorth(city) +
-      (w.happinessEverywhere ?? 0) * happinessWorth(city) * own * 0.7 +
-      (w.defence ?? 0) * defence +
-      (w.defenceEverywhere ?? 0) * defence * own +
-      (w.routes ?? 0) * 7 * m.manner.trade +
-      ((w.growth ?? 0) / 10) * own * 1.5) *
-    m.manner.wonders
-  );
+      (w.happinessEverywhere ?? 0) * happinessWorth(city) * own * 0.7,
+    defence: (w.defence ?? 0) * defence + (w.defenceEverywhere ?? 0) * defence * own,
+    routes: (w.routes ?? 0) * 7 * m.manner.trade,
+    growth: ((w.growth ?? 0) / 10) * own * 1.5,
+  };
 }
 
 /** Points the finished item adds to the final score. */
 const pointsOf = (item: Item): number => (item.startsWith('wonder:') ? 12 : 2);
 
-/** The best building or wonder to start here, or null if nothing pays for itself. */
-export function bestProject(
+/** The best building, district or wonder to start here, or undefined if nothing pays for itself. */
+export const bestProject = (...ask: Parameters<typeof rankProjects>): Project | undefined =>
+  rankProjects(...ask)[0];
+
+export interface Project {
+  item: Item;
+  value: number;
+  /** What its part in a head start, a goal or a great deed is worth, and in what a town asks for. */
+  feat: number;
+  asked: number;
+}
+/** Everything worth starting here, best first. */
+export function rankProjects(
   m: Mind,
   city: ViewCity,
   allow: { wonders: boolean; upkeep: boolean; taken: ReadonlySet<Item | null> },
-): { item: Item; value: number } | null {
+): Project[] {
   const { view } = m;
   const speed = Math.max(1, city.own!.yields.production);
   const left = view.turnLimit - view.turn;
@@ -219,7 +256,7 @@ export function bestProject(
   /** Nobody counts on more than this many turns of use. */
   const horizon = view.turnLimit * 0.22;
   const feats = featWorth(m);
-  let best: { item: Item; value: number } | null = null;
+  const out: Project[] = [];
   for (const { item, cost } of city.own!.options) {
     const { building, district, wonder } = parseItem(item);
     if (!building && !district && !wonder) continue;
@@ -249,9 +286,9 @@ export function bestProject(
       asked +
       ((pointsOf(item) * POINT) / 9) * (wonder ? 1 : 1.5 - use);
     const value = m.guess(gain) / (turns + 3 * Math.max(0.5, m.pace));
-    if (value > 0 && (!best || value > best.value)) best = { item, value };
+    if (value > 0) out.push({ item, value, feat, asked });
   }
-  return best;
+  return out.sort((a, b) => b.value - a.value);
 }
 
 const same = (a: Jobs, b: Jobs): boolean => SPECIALIST_IDS.every((k) => (a[k] ?? 0) === (b[k] ?? 0));

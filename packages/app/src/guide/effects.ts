@@ -14,7 +14,10 @@ import {
   type Gains,
   giftOf,
   type Item,
+  isGeneral,
   type LandKind,
+  LEAD_REACH,
+  LEADERSHIP,
   type Might,
   NEARBY_KINDS,
   PERKS,
@@ -300,5 +303,7 @@ export function itemBlurb(item: Item, climate = true): string {
   const u = UNITS[unit!];
   if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';
   if (u.can?.includes('improve')) return 'Improves the land around your cities.';
+  if (isGeneral({ type: unit! }))
+    return `Soldiers within ${LEAD_REACH} tiles fight ${LEADERSHIP}% stronger, ${plural(u.moves, 'move')}`;
   return `${mine}${capital(strengthText(unit!))}${u.moves ? `, ${plural(u.moves, 'move')}` : ''}`;
 }

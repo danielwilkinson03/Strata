@@ -10,7 +10,7 @@ type Asking<K extends AskKind> = ViewTown & { ask: Extract<NonNullable<ViewTown[
 
 /** Towns that still wait for this bot to do one kind of thing. A stand-in leaves that choice to the player. */
 export const asking = <K extends AskKind>(m: Mind, kind: K): Asking<K>[] =>
-  m.mode === 'play'
+  m.mode === 'play' || m.mode === 'advise'
     ? m.view.towns.filter((t): t is Asking<K> => t.ask?.kind === kind && !t.ask.done && !t.atWar)
     : [];
 

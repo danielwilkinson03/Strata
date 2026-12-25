@@ -408,6 +408,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'advisor',
+    'Your advisor',
+    [
+      'New to the game, or back after a while? Tap the light bulb above the map. Your advisor says what to watch out for, what your cities could make and what to study next, each with the reason. You can also ask about one city where you choose what it makes, or about research on its own screen.',
+      'Tap a suggestion to follow it, or a warning to go to the place it is about. Nothing happens unless you choose it, and nobody else learns that you asked.',
+      'The advisor sees only what you see, so it cannot warn you of an army nobody has spotted. It plays safe and does not know your plans. A technology you work towards always comes first.',
+    ],
+  ],
+  [
     'together',
     'Match nights and days away',
     [

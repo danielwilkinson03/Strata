@@ -28,8 +28,35 @@ export function wantedArmy(m: Mind): number {
   return calm * manner.army * late * (m.atWar.size ? 1.7 : 1);
 }
 
-export function chooseProduction(m: Mind, sites: readonly Site[], idle: number): Map<string, Item> {
-  const { view, myCities, rng, skill, manner, progress, atWar, foes } = m;
+/** What the country has and still needs, and what each city should see to first. */
+export interface Needs {
+  count: Record<
+    'settlers' | 'workers' | 'soldiers' | 'siege' | 'navy' | 'wings' | 'carriers' | 'nukes' | 'generals',
+    number
+  >;
+  /** Counts a unit that a city begins, or with -1 one it will not make after all. */
+  tally(type: UnitTypeId, n?: number): void;
+  armyGoal: number;
+  /** Too little gold for anything that costs upkeep. */
+  poor: boolean;
+  /** Tiles that wait for a Worker. */
+  jobs: number;
+  /** How many wonders may be under way at once. */
+  wonderRoom: number;
+  /** The strength of enemies near a city, and of soldiers near enough to defend it. */
+  threat(city: ViewCity): number;
+  guard(city: ViewCity): number;
+  exposed(city: ViewCity): boolean;
+  soldier(city: ViewCity): Item | null;
+  wantsSettler(city: ViewCity): boolean;
+  wantsGeneral(city: ViewCity): boolean;
+  wantsWorker(city: ViewCity): boolean;
+  /** Whether the city is strong and safe enough to take on a wonder. */
+  mayWonder(city: ViewCity): boolean;
+}
+
+export function assess(m: Mind, sites: readonly Site[], idle: number): Needs {
+  const { view, myCities, skill, manner, progress, atWar, foes } = m;
   const { grid } = view;
   const count = {
     settlers: 0,
@@ -66,40 +93,10 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
   const settlersAtOnce = idle ? 0 : skill.teamwork ? 1 + Math.floor((myCities.length * skill.growth) / 3) : 1;
   // Settlers already on their way have a place of their own, so only new ones need one of these.
   const places = count.settlers + separateSites(m, sites, settlersAtOnce).length;
-  const armyGoal = wantedArmy(m);
   const poor = view.you.income.gold < 1 && view.you.gold < 150;
   const jobs = jobsLeft(m).length;
-  // One wonder at a time for each few cities, where it can be finished soonest.
-  const wonderRoom = Math.max(1, Math.round((myCities.length / 5) * m.manner.wonders));
-  /** What its cities are making now. The same wonder is never begun twice. */
-  const underWay = new Set(myCities.map((c) => c.own!.making));
-  let wonders = myCities.filter((c) => c.own!.making?.startsWith('wonder:')).length;
   const strongest = Math.max(0, ...myCities.map((c) => c.own!.yields.production));
-  const started = new Map<string, Item>();
-
-  const space = m.mode === 'play' && !poor ? projectSite(m) : null;
-
-  for (const city of myCities) {
-    const { making } = city.own!;
-    // The strongest city drops everything for the way to Mars. Its other work is kept for later.
-    if (city === space?.city && !exposed(city)) {
-      started.set(city.id, space.item);
-      m.add({ type: 'produce', city: city.id, item: space.item });
-      continue;
-    }
-    // Whatever a city is making is dropped only when enemies are at the gate.
-    if (making && !(m.mode === 'play' && skill.teamwork && exposed(city) && !making.startsWith('unit:')))
-      continue;
-    const item = choose(city);
-    if (!item || item === making) continue;
-    const { unit } = parseItem(item);
-    if (unit) tally(unit);
-    if (item.startsWith('wonder:')) wonders++;
-    started.set(city.id, item);
-    underWay.add(item);
-    m.add({ type: 'produce', city: city.id, item });
-  }
-  return started;
+  const can = (city: ViewCity, i: Item) => city.own!.options.some((o) => o.item === i);
 
   function threat(city: ViewCity): number {
     return foes
@@ -114,42 +111,6 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
   function exposed(city: ViewCity): boolean {
     const t = threat(city);
     return t > 0 && t > guard(city) * 1.2;
-  }
-
-  function choose(city: ViewCity): Item | null {
-    const { options } = city.own!;
-    const can = (i: Item) => options.some((o) => o.item === i);
-    const soldier = bestSoldier(city);
-    if (soldier && (exposed(city) || (guard(city) === 0 && count.soldiers < myCities.length))) return soldier;
-    if (
-      can('unit:settler') &&
-      count.settlers < Math.min(settlersAtOnce, places) &&
-      myCities.length + count.settlers < wantCities &&
-      progress < 0.75 &&
-      city.own!.happiness.total >= -1
-    )
-      return 'unit:settler';
-    const enough = Math.min(Math.ceil(myCities.length * 0.8), Math.ceil(jobs / 3));
-    // A general is worth it once there is an army to lead. Whoever likes war trains one sooner.
-    if (
-      can('unit:general') &&
-      count.generals < generalsAllowed(view.you.era) &&
-      !exposed(city) &&
-      !poor &&
-      count.soldiers >= (atWar.size ? 4 : 6 / manner.war)
-    )
-      return 'unit:general';
-    if (can('unit:worker') && count.workers < enough && progress < 0.92) return 'unit:worker';
-    if (soldier && count.soldiers < armyGoal && !(poor && !atWar.size) && rng() < 0.6) return soldier;
-    const special = poor ? null : chooseSpecial(city);
-    if (special) return special;
-    const project = bestProject(m, city, {
-      wonders: wonders < wonderRoom && !exposed(city) && city.own!.yields.production >= strongest * 0.7,
-      upkeep: !poor,
-      taken: underWay,
-    });
-    if (project) return project.item;
-    return soldier && count.soldiers < armyGoal * 1.5 && !poor ? soldier : null;
   }
 
   /** Mostly front-line soldiers, some siege weapons to open cities, and a few crews once planes fly. */
@@ -177,6 +138,91 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
         })
         .sort((a, b) => b.v - a.v)[0]?.item ?? null
     );
+  }
+
+  return {
+    count,
+    tally,
+    armyGoal: wantedArmy(m),
+    poor,
+    jobs,
+    // One wonder at a time for each few cities, where it can be finished soonest.
+    wonderRoom: Math.max(1, Math.round((myCities.length / 5) * manner.wonders)),
+    threat,
+    guard,
+    exposed,
+    soldier: bestSoldier,
+    wantsSettler: (city) =>
+      can(city, 'unit:settler') &&
+      count.settlers < Math.min(settlersAtOnce, places) &&
+      myCities.length + count.settlers < wantCities &&
+      progress < 0.75 &&
+      city.own!.happiness.total >= -1,
+    // A general is worth it once there is an army to lead. Whoever likes war trains one sooner.
+    wantsGeneral: (city) =>
+      can(city, 'unit:general') &&
+      count.generals < generalsAllowed(view.you.era) &&
+      !exposed(city) &&
+      !poor &&
+      count.soldiers >= (atWar.size ? 4 : 6 / manner.war),
+    wantsWorker: (city) =>
+      can(city, 'unit:worker') &&
+      count.workers < Math.min(Math.ceil(myCities.length * 0.8), Math.ceil(jobs / 3)) &&
+      progress < 0.92,
+    mayWonder: (city) => !exposed(city) && city.own!.yields.production >= strongest * 0.7,
+  };
+}
+
+export function chooseProduction(m: Mind, sites: readonly Site[], idle: number): Map<string, Item> {
+  const { view, myCities, rng, skill, atWar, foes } = m;
+  const { grid } = view;
+  const needs = assess(m, sites, idle);
+  const { count, tally, armyGoal, poor, wonderRoom, exposed, guard } = needs;
+  /** What its cities are making now. The same wonder is never begun twice. */
+  const underWay = new Set(myCities.map((c) => c.own!.making));
+  let wonders = myCities.filter((c) => c.own!.making?.startsWith('wonder:')).length;
+  const started = new Map<string, Item>();
+
+  const space = m.mode === 'play' && !poor ? projectSite(m) : null;
+
+  for (const city of myCities) {
+    const { making } = city.own!;
+    // The strongest city drops everything for the way to Mars. Its other work is kept for later.
+    if (city === space?.city && !exposed(city)) {
+      started.set(city.id, space.item);
+      m.add({ type: 'produce', city: city.id, item: space.item });
+      continue;
+    }
+    // Whatever a city is making is dropped only when enemies are at the gate.
+    if (making && !(m.mode === 'play' && skill.teamwork && exposed(city) && !making.startsWith('unit:')))
+      continue;
+    const item = choose(city);
+    if (!item || item === making) continue;
+    const { unit } = parseItem(item);
+    if (unit) tally(unit);
+    if (item.startsWith('wonder:')) wonders++;
+    started.set(city.id, item);
+    underWay.add(item);
+    m.add({ type: 'produce', city: city.id, item });
+  }
+  return started;
+
+  function choose(city: ViewCity): Item | null {
+    const soldier = needs.soldier(city);
+    if (soldier && (exposed(city) || (guard(city) === 0 && count.soldiers < myCities.length))) return soldier;
+    if (needs.wantsSettler(city)) return 'unit:settler';
+    if (needs.wantsGeneral(city)) return 'unit:general';
+    if (needs.wantsWorker(city)) return 'unit:worker';
+    if (soldier && count.soldiers < armyGoal && !(poor && !atWar.size) && rng() < 0.6) return soldier;
+    const special = poor ? null : chooseSpecial(city);
+    if (special) return special;
+    const project = bestProject(m, city, {
+      wonders: wonders < wonderRoom && needs.mayWonder(city),
+      upkeep: !poor,
+      taken: underWay,
+    });
+    if (project) return project.item;
+    return soldier && count.soldiers < armyGoal * 1.5 && !poor ? soldier : null;
   }
 
   /** Ships, aircraft, carriers and nuclear weapons, once the army at home is in order. */
