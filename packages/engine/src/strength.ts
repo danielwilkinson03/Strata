@@ -47,6 +47,14 @@ export interface Scene {
   /** The era of the country that owns it, which decides how well its transports are armed. */
   era: number;
   short?: boolean;
+  /** What a general nearby adds. */
+  led?: Lead | undefined;
+}
+/** Multiplies strength in attack, in defence, and once more against cities. See `generals.ts`. */
+export interface Lead {
+  attack: number;
+  defend: number;
+  city: number;
 }
 export type Stance = 'attack' | 'shoot' | 'defend' | 'defend-shot';
 
@@ -76,7 +84,12 @@ export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role
   s *= health(u.hp);
   if (scene.short) s *= SHORT_OF_SUPPLY;
   if (against) s *= def.against?.[against] ?? 1;
-  if (!defending) return s * multiply(u, 'attack') * (against === 'city' ? multiply(u, 'city') : 1);
+  const led = aboard ? undefined : scene.led;
+  if (!defending) {
+    if (led) s *= led.attack * (against === 'city' ? led.city : 1);
+    return s * multiply(u, 'attack') * (against === 'city' ? multiply(u, 'city') : 1);
+  }
+  if (led) s *= led.defend;
   s *= multiply(u, 'defend');
   if (stance === 'defend-shot') s *= multiply(u, 'cover');
   if (def.domain === 'land' && !aboard) {

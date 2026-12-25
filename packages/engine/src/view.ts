@@ -309,6 +309,7 @@ export function viewFor(state: GameState, seat: number): View {
         at: u.at,
         hp: u.hp,
         perks: [...u.perks],
+        ...(u.who ? { who: u.who } : {}),
         // Trenches are there for all to see. Someone who has only begun to dig in gives nothing away.
         ...(u.dug && (u.owner === seat || inTrench(u)) ? { dug: u.dug } : {}),
         ...(u.owner === seat
@@ -318,6 +319,7 @@ export function viewFor(state: GameState, seat: number): View {
               pick: u.pick,
               ...(u.auto ? { auto: true as const } : {}),
               ...(u.until === undefined ? {} : { until: u.until }),
+              ...(u.army ? { army: u.army } : {}),
             }
           : inTruce(state, u, seat)
             ? { truce: true as const }

@@ -106,7 +106,11 @@ describe('hidden information', () => {
     playTo(s, 120);
     const v = viewFor(s, 0);
     for (const u of v.units)
-      if (u.owner !== 0) expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type']);
+      if (u.owner !== 0) {
+        // A general's name is on the map for everyone. Which soldiers belong to an army is not.
+        const name = u.type === 'general' ? ['who'] : [];
+        expect(Object.keys(u).sort()).toEqual(['at', 'hp', 'id', 'owner', 'perks', 'type', ...name]);
+      }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
       if (!p.met) {

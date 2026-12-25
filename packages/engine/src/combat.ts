@@ -1,6 +1,7 @@
 import { cityDefence } from './cities.ts';
 import { levelOf, MAX_XP } from './content/perks.ts';
 import { type Role, UNITS } from './content/units.ts';
+import { generalsBy, ledBy, lessonsOf } from './generals.ts';
 import type { Rng } from './rng.ts';
 import { atWar, eraOf, isAircraft, isMilitary, unitsAt } from './rules.ts';
 import { damageAt, powerOf, type Stance } from './strength.ts';
@@ -20,7 +21,12 @@ export const roleOf = (u: Unit): Role => UNITS[u.type].role;
 export const unitStrength = (state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number =>
   powerOf(
     u,
-    { tile: state.tiles[u.at]!, era: eraOfOwner(state, u.owner), short: isShort(state, u) },
+    {
+      tile: state.tiles[u.at]!,
+      era: eraOfOwner(state, u.owner),
+      short: isShort(state, u),
+      led: ledBy(state, u),
+    },
     stance,
     against,
   );
@@ -64,12 +70,27 @@ export function bury(state: GameState, u: Unit): void {
   for (const plane of unitsAt(state, u.at)) if (isAircraft(plane)) delete state.units[plane.id];
 }
 
-/** Gives experience, and tells the player when the unit has earned a promotion. */
+/** Generals learn a third of what the soldiers near them do. */
+const TAUGHT = 3;
+
+/** Gives experience for a fight, also to the generals nearby. */
 export function train(state: GameState, u: Unit, xp: number): void {
+  const near = generalsBy(state, u);
+  gainXp(state, u, Math.round(xp * (1 + lessonsOf(near) / 100)));
+  for (const g of near) gainXp(state, g, Math.floor(xp / TAUGHT));
+}
+
+/** Gives experience, and tells the player when the unit has earned a promotion. */
+export function gainXp(state: GameState, u: Unit, xp: number): void {
   const before = levelOf(u.xp);
   u.xp = Math.min(MAX_XP, u.xp + xp);
   if (levelOf(u.xp) > before && u.hp > 0)
-    tell(state, u.owner, { type: 'level', unit: u.type, at: u.at } as never);
+    tell(state, u.owner, {
+      type: 'level',
+      unit: u.type,
+      at: u.at,
+      ...(u.who ? { who: u.who } : {}),
+    } as never);
 }
 
 /** Reports one fight to both sides. Each side only learns what it took part in. */

@@ -28,7 +28,7 @@ export function wantedArmy(m: Mind): number {
 }
 
 export function chooseProduction(m: Mind, sites: readonly Site[], idle: number): Map<string, Item> {
-  const { view, myCities, rng, skill, progress, atWar, foes } = m;
+  const { view, myCities, rng, skill, manner, progress, atWar, foes } = m;
   const { grid } = view;
   const count = { settlers: 0, workers: 0, soldiers: 0, siege: 0, navy: 0, wings: 0, carriers: 0, nukes: 0 };
   const tally = (type: UnitTypeId, n = 1) => {
@@ -118,6 +118,9 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     )
       return 'unit:settler';
     const enough = Math.min(Math.ceil(myCities.length * 0.8), Math.ceil(jobs / 3));
+    // A general is worth it once there is an army to lead. Whoever likes war trains one sooner.
+    if (can('unit:general') && !exposed(city) && !poor && count.soldiers >= (atWar.size ? 4 : 6 / manner.war))
+      return 'unit:general';
     if (can('unit:worker') && count.workers < enough && progress < 0.92) return 'unit:worker';
     if (soldier && count.soldiers < armyGoal && !(poor && !atWar.size) && rng() < 0.6) return soldier;
     const special = poor ? null : chooseSpecial(city);

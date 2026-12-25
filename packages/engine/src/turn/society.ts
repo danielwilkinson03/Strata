@@ -1,5 +1,5 @@
 /** Everything about how a country is run that changes as a turn ends. */
-import { tell, train } from '../combat.ts';
+import { gainXp, tell } from '../combat.ts';
 import { GOVERNMENTS } from '../content/governments.ts';
 import { PEOPLE, PERSON_IDS, PERSON_KIND_IDS, type PersonId, type PersonKind } from '../content/people.ts';
 import { TREASURES, type TreasureId } from '../content/treasures.ts';
@@ -82,7 +82,7 @@ function giveAll(state: GameState, p: Player, id: PersonId, city: City | undefin
     for (const u of Object.values(state.units))
       if (u.owner === p.seat && isMilitary(u)) {
         u.hp = MAX_HP;
-        train(state, u, gift.xp ?? 0);
+        gainXp(state, u, gift.xp ?? 0);
       }
   return true;
 }
