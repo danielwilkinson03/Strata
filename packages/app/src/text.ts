@@ -6,6 +6,7 @@ import {
   BUILDINGS,
   type BuildingId,
   buildingFor,
+  CIVS,
   type CivId,
   DISASTERS,
   type DisasterKind,
@@ -43,6 +44,7 @@ import {
   type ResourceId,
   ROADS,
   type RoadId,
+  RULERS,
   resourceDef,
   TECHS,
   type TechId,
@@ -743,6 +745,19 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: `What your people did gives them a head start on ${list}${last ? ` and ${last}` : ''}.`,
         tone: 'good',
+      };
+    }
+    case 'heirs':
+      return {
+        text: `Every country gets a new ruler when turn ${e.on} ends. Choose yours under Country, Strengths.`,
+        tone: 'plain',
+      };
+    case 'ruler': {
+      const country = CIVS[view.players[e.seat]!.civ].name;
+      const gone = e.was ? `The reign of ${RULERS[e.was].name} is over. ` : '';
+      return {
+        text: `${gone}${RULERS[e.ruler].name} now leads ${e.seat === view.seat ? 'your country' : country}.`,
+        tone: e.seat === view.seat ? 'good' : 'plain',
       };
     }
     case 'aim-offer':

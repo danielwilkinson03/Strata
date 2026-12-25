@@ -331,6 +331,7 @@ export function viewFor(state: GameState, seat: number): View {
         kind: o.kind,
         name: o.name,
         civ: o.civ,
+        ...(o.society.reigns.length ? { reign: { ...o.society.reigns.at(-1)! } } : {}),
         // Public to everyone: names, countries and who is still in the match.
         alive: o.alive,
         met,

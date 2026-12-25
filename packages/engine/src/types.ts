@@ -19,6 +19,7 @@ import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
 import type { RoadGrade, RoadId } from './content/roads.ts';
+import type { RulerId } from './content/rulers.ts';
 import type { SpeedId } from './content/speeds.ts';
 import type { TechId } from './content/techs.ts';
 import type { FeatureId, ImprovementId, ResourceId, TerrainId, Yields } from './content/terrain.ts';
@@ -33,6 +34,7 @@ import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
 import type { Pin } from './pins.ts';
+import type { Reign } from './rulers.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Council } from './victory.ts';
@@ -416,6 +418,10 @@ export type GameEvent = { turn: number } & (
     }
   /** Feats that gave a head start on technologies. */
   | { type: 'head-start'; techs: TechId[] }
+  /** The next rulers take over as turn `on` ends. */
+  | { type: 'heirs'; on: number }
+  /** `ruler` now leads the country of `seat`. */
+  | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
   | { type: 'aim-offer' }
   | { type: 'aim-reached'; aim: AimId; stage: number }
   | { type: 'aim-missed'; aim: AimId }
@@ -627,6 +633,8 @@ export type Action =
   | { type: 'display'; treasure: TreasureId; city: string | null }
   /** Take on one of the goals on offer, or put it back. It is settled when the turn ends. */
   | { type: 'aim'; aim: AimId | null }
+  /** Choose who leads the country next. */
+  | { type: 'heir'; ruler: RulerId }
   /** Name a place this country found first, or null to leave its name as it is. */
   | { type: 'name'; place: string; name: string | null }
   /** Pay a raider camp, or take that back. `against` is a rival to bother, or null to be left alone. */
@@ -759,6 +767,8 @@ export interface ViewPlayer {
   kind: 'human' | 'bot';
   name: string;
   civ: CivId;
+  /** Who leads the country now. */
+  reign?: Reign;
   alive: boolean;
   met: boolean;
   atWar: boolean;

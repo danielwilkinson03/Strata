@@ -16,6 +16,7 @@ import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { bestRoad } from './content/roads.ts';
+import { isRuler } from './content/rulers.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
@@ -31,6 +32,7 @@ import { lawOn } from './laws.ts';
 import { cleanText, LONGEST_NOTE, PIN_KINDS, type PinKind, setPin } from './pins.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
+import { heirsOf, nextSuccession } from './rulers.ts';
 import {
   atWar,
   autoTask,
@@ -285,6 +287,8 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'heir':
+      return isRuler(a.ruler) ? { type: 'heir', ruler: a.ruler } : null;
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
@@ -357,6 +361,11 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       };
       return OK;
     }
+    case 'heir':
+      if (nextSuccession(turn, state.turnLimit) === null) return no('not-allowed');
+      if (!heirsOf(p.civ, p.society.reigns).includes(action.ruler)) return no('not-allowed');
+      p.society.heir = action.ruler;
+      return OK;
     case 'produce': {
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');

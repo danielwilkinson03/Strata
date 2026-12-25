@@ -12,8 +12,11 @@ import {
   DISASTERS,
   ERAS,
   firstStep,
+  foundersOf,
   type GameEvent,
   GOVERNMENTS,
+  heirNotice,
+  heirsOf,
   IMPROVEMENTS,
   LAWS,
   type LawId,
@@ -26,9 +29,13 @@ import {
   POLICIES,
   PROJECTS,
   pathTo,
+  REIGNS,
   RESOURCES,
+  RULER_IDS,
+  RULERS,
   runStep,
   seededRng,
+  successionTurns,
   TASKS,
   TECH_IDS,
   TECHS,
@@ -45,11 +52,11 @@ import {
 } from '@strata/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBook, search } from '../src/guide/book.ts';
-import { abilityText, ownBuilding, ownUnit, unitEdge } from '../src/guide/effects.ts';
+import { abilityText, ownBuilding, ownUnit, reignText, unitEdge } from '../src/guide/effects.ts';
 import { newEra, newsSince, visit } from '../src/guide/recap.ts';
 import { learned, readTips, TIPS, tipFor } from '../src/guide/tips.ts';
 import { layoutTree } from '../src/guide/tree.ts';
-import { aimNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
+import { aimNeeds, heirNeeds, lawsOpen, rivalNeeds, timeLeft } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
 import { featText, newsFor } from '../src/text.ts';
@@ -117,6 +124,18 @@ describe('the encyclopedia', () => {
       expect(links).toContain(`unit:${ownUnit(id)}`);
       expect(links).toContain(`building:${ownBuilding(id)}`);
       expect(unitEdge(ownUnit(id)), id).toBeTruthy();
+    }
+  });
+  it('says what every ruler brings in each quarter of the match', () => {
+    for (const id of RULER_IDS) {
+      const e = book.get(`ruler:${id}`)!;
+      for (let n = 0; n < REIGNS; n++) {
+        const said = reignText(id, n);
+        expect(said, id).toMatch(/^[A-Z+].*\d/);
+        expect(said, id).not.toMatch(/undefined|NaN|\.$/);
+      }
+      expect(e.facts.length, id).toBe(foundersOf(RULERS[id].civ).includes(id) ? 6 : 5);
+      expect(book.get(`civ:${RULERS[id].civ}`)!.links.flatMap(([, to]) => to)).toContain(`ruler:${id}`);
     }
   });
   it('finds entries by name first, ignoring capitals and accents', () => {
@@ -240,6 +259,27 @@ describe('feats and goals', () => {
     expect(aimNeeds(viewFor(s, 0))).toBe(true);
     applyAction(s, 0, 1, { type: 'aim', aim: 'laws' });
     expect(aimNeeds(viewFor(s, 0))).toBe(false);
+  });
+});
+
+describe('choosing the next ruler', () => {
+  it('asks only when the succession is near, until someone is chosen', () => {
+    const s = newMatch();
+    const [last] = successionTurns(s.turnLimit);
+    const needs = (turn: number) => {
+      s.turn = turn;
+      return heirNeeds(viewFor(s, 0));
+    };
+    expect(needs(1)).toBe(false);
+    expect(needs(last! - heirNotice(s.speed))).toBe(false);
+    expect(needs(last! - heirNotice(s.speed) + 1)).toBe(true);
+    expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
+    expect(needs(last!)).toBe(true);
+    expect(undecided(viewFor(s, 0)).join()).toContain('next ruler');
+    const ruler = heirsOf(s.players[0]!.civ, s.players[0]!.society.reigns)[1]!;
+    applyAction(s, 0, s.turn, { type: 'heir', ruler });
+    expect(heirNeeds(viewFor(s, 0))).toBe(false);
+    expect(undecided(viewFor(s, 0)).join()).not.toContain('next ruler');
   });
 });
 
@@ -374,6 +414,9 @@ describe('small things', () => {
       { type: 'head-start' as const, techs: ['sailing'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight'] as TechId[] },
       { type: 'head-start' as const, techs: ['sailing', 'mining', 'flight', 'radio'] as TechId[] },
+      { type: 'heirs', on: 75 },
+      { type: 'ruler', seat: 0, ruler: 'trajan', was: 'augustus' },
+      { type: 'ruler', seat, ruler: 'solon' },
       { type: 'aim-offer' },
       { type: 'aim-missed', aim: 'shores' },
       { type: 'agenda', laws: ['free-trade', 'no-nukes'] as LawId[], on: 90 },

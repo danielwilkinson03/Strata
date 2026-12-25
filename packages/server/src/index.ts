@@ -9,7 +9,7 @@ import {
   secureRng,
   VICTORY_IDS,
 } from '@strata/engine';
-import { cleanName, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
+import { canFound, cleanName, isCiv, isSpeed, parseChat, parseHoliday, sameHoliday } from '@strata/match';
 import { isOwner, whoIs } from './auth.ts';
 import { adminToken, sameText } from './backup-key.ts';
 import { backups, type Env } from './env.ts';
@@ -158,6 +158,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const name = cleanName(body.name);
     const civ = body.civ ?? null;
     if (!name || (civ !== null && !isCiv(civ))) return fail('bad-request', 400);
+    // Apps from before there was a choice of ruler do not send one.
+    const ruler = body.ruler ?? null;
+    if (ruler !== null && !canFound(ruler, civ)) return fail('bad-request', 400);
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
@@ -170,8 +173,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, body.speed, world, bots, wins, disasters)
-        : await match.join(uid, name, civ);
+        ? await match.create(matchId, uid, name, civ, ruler, body.speed, world, bots, wins, disasters)
+        : await match.join(uid, name, civ, ruler);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.
       // Coming back to a running match keeps the name already on the friends list.

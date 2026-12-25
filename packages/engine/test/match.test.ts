@@ -12,6 +12,7 @@ import {
   eraOf,
   isMilitary,
   nextStep,
+  RULERS,
   researchable,
   runStep,
   SAVE_VERSION,
@@ -199,8 +200,8 @@ describe('content', () => {
     for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
-  it('tells a sourced story for every technology, country and era', () => {
-    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...Object.values(ABILITIES), ...ERAS];
+  it('tells a sourced story for every technology, ruler, country and era', () => {
+    const all = [...Object.values(TECHS), ...Object.values(RULERS), ...Object.values(ABILITIES), ...ERAS];
     for (const { name, story, sources } of all) {
       expect(story.length, name).toBeGreaterThan(60);
       // Longer than this does not fit a phone card.

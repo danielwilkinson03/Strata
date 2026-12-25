@@ -1,4 +1,4 @@
-import type { Action, CivId, Difficulty, SpeedId, VictoryId, World } from '@strata/engine';
+import type { Action, CivId, Difficulty, RulerId, SpeedId, VictoryId, World } from '@strata/engine';
 import type { ChatNews, ChatRequest, Holiday, NightChange, RoomError, Summary, Update } from '@strata/match';
 
 export type ClientError =
@@ -15,13 +15,14 @@ export interface Client {
     name: string;
     speed: SpeedId;
     civ: CivId | null;
+    ruler: RulerId | null;
     world: World;
     bots: Difficulty;
     wins: VictoryId[];
     /** Whether nature strikes. */
     disasters: boolean;
   }): Promise<Reply>;
-  join(id: string, options: { name: string; civ: CivId | null }): Promise<Reply>;
+  join(id: string, options: { name: string; civ: CivId | null; ruler: RulerId | null }): Promise<Reply>;
   start(id: string): Promise<Reply>;
   act(id: string, turn: number, action: Action): Promise<Reply>;
   /**

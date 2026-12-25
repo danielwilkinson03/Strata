@@ -7,15 +7,14 @@ import { countryValues, runCountry } from '../src/bots/society.ts';
 import {
   type Action,
   applyAction,
-  CIV_IDS,
   createMatch,
   DIFFICULTY_IDS,
   type Difficulty,
   distance,
+  foundersOf,
   type GameState,
   GOVERNMENTS,
   type Item,
-  LEADERS,
   MANNERS,
   nextStep,
   noTerms,
@@ -23,6 +22,8 @@ import {
   PEOPLE,
   PERSON_IDS,
   parseAction,
+  RULER_IDS,
+  RULERS,
   runStep,
   scoreOf,
   seededRng,
@@ -109,8 +110,8 @@ describe('difficulty', () => {
     expect(total.hard).toBeGreaterThan(total.easy * 1.12);
   }, 180_000);
 
-  it('gives every country a manner of its own', () => {
-    for (const c of CIV_IDS) expect(MANNERS).toHaveProperty(LEADERS[c]);
+  it('gives every ruler a manner', () => {
+    for (const r of RULER_IDS) expect(MANNERS).toHaveProperty(RULERS[r].manner);
   });
 });
 
@@ -267,6 +268,7 @@ describe('bots running their country', () => {
     Object.assign(s, { bots: 'hard' });
     const p = s.players[0]!;
     p.civ = civ;
+    p.society.reigns = [{ ruler: foundersOf(civ)[0]!, stage: 1, from: 1 }];
     p.techs = [...TECH_IDS];
     p.society.policies = ['corvee', 'scribes', 'coinage', 'open-fields', 'press-freedom', 'free-trade'];
     // Whatever they chose while playing must not decide what these tests see.

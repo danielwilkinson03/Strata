@@ -70,7 +70,7 @@ const sceneOf = (view: View, u: ViewUnit) => {
     tile,
     era: view.you.era,
     short: !!s && u.until === undefined && s.used > s.have,
-    prowess: prowessOf(view.players, u.owner),
+    prowess: prowessOf(view.players[u.owner]),
     home: 'o' in tile && tile.o === u.owner,
   };
 };

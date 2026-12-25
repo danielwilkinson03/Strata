@@ -1,4 +1,13 @@
-import { CIVS, type CivId, DIFFICULTIES, SEATS, SPEEDS, VICTORIES } from '@strata/engine';
+import {
+  CIVS,
+  type CivId,
+  DIFFICULTIES,
+  RULERS,
+  type RulerId,
+  SEATS,
+  SPEEDS,
+  VICTORIES,
+} from '@strata/engine';
 import type { Lobby as LobbyState } from '@strata/match';
 import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
@@ -11,7 +20,7 @@ export function Lobby(props: {
   lobby: LobbyState;
   onStart: () => void;
   onBack: () => void;
-  onChange: (name: string, civ: CivId | null) => void;
+  onChange: (name: string, civ: CivId | null, ruler: RulerId | null) => void;
   onNight?: SetNight | undefined;
   /** Shown below the seats, such as the offer to turn on notifications. */
   note?: ReactNode;
@@ -29,12 +38,13 @@ export function Lobby(props: {
           <button type="button" className="icon" aria-label="Back" onClick={() => setChoosing(false)}>
             ‹
           </button>
-          <h2>Change country</h2>
+          <h2>Change country or ruler</h2>
         </header>
         <Countries
           chosen={me.civ}
+          ruler={me.ruler}
           taken={lobby.seats.flatMap((s, i) => (s.civ && i !== lobby.you ? [s.civ] : []))}
-          onChoose={(civ) => props.onChange(me.name, civ)}
+          onChoose={(civ, ruler) => props.onChange(me.name, civ, ruler)}
         />
         <button type="button" className="big" onClick={() => setChoosing(false)}>
           Done
@@ -69,12 +79,18 @@ export function Lobby(props: {
               {s ? s.name : 'Empty seat'}
               {i === lobby.you && ' (you)'}
             </strong>
-            <span>{s ? (s.civ ? CIVS[s.civ].name : 'Surprise country') : 'A bot plays if nobody joins'}</span>
+            <span>
+              {s
+                ? s.civ
+                  ? CIVS[s.civ].name + (s.ruler ? `, led by ${RULERS[s.ruler].name}` : '')
+                  : 'Surprise country'
+                : 'A bot plays if nobody joins'}
+            </span>
           </div>
         ))}
       </div>
       <button type="button" className="big quiet" onClick={() => setChoosing(true)}>
-        Change country
+        Change country or ruler
       </button>
       {lobby.host ? (
         <button type="button" className="big" onClick={props.onStart}>

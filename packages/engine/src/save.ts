@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -206,6 +206,40 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Trenches and forts. Nobody has any yet: soldiers who hold their ground start to dig when the turn ends.
   18: (old) => old,
+  // Rulers. Everyone goes on under the leader their country has had all along, until the next succession.
+  19: (old) => {
+    const first: Record<string, string> = {
+      egypt: 'hatshepsut',
+      rome: 'augustus',
+      mali: 'mansa-musa',
+      japan: 'tokugawa-ieyasu',
+      inca: 'pachacuti',
+      england: 'elizabeth-i',
+      persia: 'cyrus',
+      maurya: 'ashoka',
+      greece: 'pericles',
+      china: 'taizong',
+      ethiopia: 'menelik-ii',
+      ottomans: 'suleiman',
+      france: 'louis-xiv',
+      khmer: 'jayavarman-vii',
+      maya: 'pakal',
+      aztec: 'moctezuma-i',
+      korea: 'sejong',
+      russia: 'catherine',
+      brazil: 'pedro-ii',
+      america: 'lincoln',
+    };
+    const [turn, limit] = [old.turn as number, old.turnLimit as number];
+    const stage = [1, 2, 3].filter((n) => Math.round((limit * n) / 4) < turn).length;
+    return {
+      ...old,
+      players: (old.players as { civ: string; society: object }[]).map((p) => ({
+        ...p,
+        society: { ...p.society, reigns: [{ ruler: first[p.civ], stage, from: 1 }], heir: null },
+      })),
+    };
+  },
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

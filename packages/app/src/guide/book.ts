@@ -36,6 +36,7 @@ import {
   FRIEND,
   featureDef,
   flightTurns,
+  foundersOf,
   GOVERNMENTS,
   GUARD_ODDS,
   HEAD_START,
@@ -53,7 +54,6 @@ import {
   itemCost,
   joinTurns,
   LAWS,
-  LEADERS,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
@@ -83,6 +83,7 @@ import {
   PROJECTS,
   PROPOSALS,
   plainBuilding,
+  REIGNS,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -90,9 +91,11 @@ import {
   RESOURCES,
   RICHEST_SOIL,
   ROADS,
+  RULERS,
   reasonTurns,
   researchCost,
   resourceDef,
+  rulersOf,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
@@ -140,6 +143,7 @@ import {
   ownBuilding,
   ownUnit,
   projectText,
+  reignText,
   settleText,
   unitEdge,
   wonderEffects,
@@ -170,6 +174,7 @@ export const SECTIONS = [
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
   ['civ', 'Countries', 'country'],
+  ['ruler', 'Rulers', 'people'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
@@ -697,6 +702,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'rulers',
+    'Rulers',
+    [
+      `Every country has ${REIGNS} rulers in a match, one after another. Each is a real person from its history and is good at something else, which helps the whole country while they lead it.`,
+      'You choose the first of them together with your country. After each quarter of the match a new one follows, in every country on the same turn, so luck plays no part.',
+      'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
+      'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
+      'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+    ],
+  ],
+  [
     'speeds',
     'Match speeds',
     [
@@ -721,7 +737,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     [
       'Bots take the seats nobody else does. They follow the same rules as you and see no more than you would in their place. A harder bot only plays better. It gets no extra gold or help, and it never cares whether a rival is a person or a bot.',
       ...Object.values(DIFFICULTIES).map((d) => `${d.name}: ${d.blurb}`),
-      'Each leader also has a manner of their own. It is shown under Rivals and changes what they prefer, never what they are given.',
+      'Each ruler also has a manner of their own. It is shown under Rivals and changes what a bot prefers, never what it is given. So a rival can change its ways when a new ruler takes over.',
       ...Object.values(MANNERS).map((m) => `${m.name}: ${m.blurb}`),
     ],
   ],
@@ -1269,21 +1285,43 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     add({
       id: `civ:${id}`,
       name: d.name,
-      brief: `Led by ${d.leader}`,
-      body: [...story(d), ...story(ABILITIES[id])],
+      brief: `Rulers: ${rulersOf(id)
+        .map((r) => RULERS[r].name)
+        .join(', ')}`,
+      body: story(ABILITIES[id]),
       facts: [
-        ['Leader', d.leader],
         [ABILITIES[id].name, abilityText(id)],
-        ['As a bot', MANNERS[LEADERS[id]].name],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
       ],
       links: [
+        ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
         ['How it works', ['guide:strengths']],
       ],
       sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
+    });
+
+  for (const [id, d] of listOf(RULERS))
+    add({
+      id: `ruler:${id}`,
+      name: d.name,
+      brief: `${CIVS[d.civ].name}, ${d.years}`,
+      body: story(d),
+      facts: [
+        ['Ruled', d.years],
+        ...Array.from({ length: REIGNS }, (_, n) => {
+          const when = `${d.title}, ${['first', 'second', 'third', 'last'][n]} quarter of the match`;
+          return [when, reignText(id, n)] as const;
+        }).filter((_, n) => n > 0 || foundersOf(d.civ).includes(id)),
+        ['As a bot', MANNERS[d.manner].name],
+      ],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:rulers']],
+      ],
+      sources: d.sources,
     });
 
   ERAS.forEach((d, i) => {

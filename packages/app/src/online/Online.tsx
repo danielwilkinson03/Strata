@@ -83,7 +83,7 @@ export function Online(props: {
   };
   const open = async (match: Summary) => {
     if (match.away) {
-      const back = await client.join(match.id, { name: name || 'Player', civ: null });
+      const back = await client.join(match.id, { name: name || 'Player', civ: null, ruler: null });
       if (!back.ok) return setProblem(ERRORS[back.error]);
     }
     onOpen(match.id);

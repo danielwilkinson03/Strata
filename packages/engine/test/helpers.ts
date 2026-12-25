@@ -45,6 +45,8 @@ export function arena(units: { type: UnitTypeId; owner: number; at: number; orde
   state.units = {};
   for (const p of state.players) {
     p.civ = PLAIN[p.seat]!;
+    // Nor does anyone rule them. Tests about rulers set that up themselves.
+    p.society.reigns = [];
     p.known = state.tiles.map(() => 0);
     p.met = [0, 1, 2, 3, 4].filter((s) => s !== p.seat);
     // Keeps everyone in the match without affecting the middle of the map.

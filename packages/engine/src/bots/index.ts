@@ -20,6 +20,7 @@ import { createMind } from './mind.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
+import { chooseHeir } from './rulers.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
 import { runCountry } from './society.ts';
@@ -50,6 +51,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);
+    chooseHeir(m);
   }
 
   m.target = chooseTarget(m);
