@@ -50,6 +50,8 @@ class Sound {
   private readonly effects = new Map<Cue, Promise<AudioBuffer | null>>();
   private playlist: Playlist | null = null;
   private track: string | null = null;
+  /** A piece the player asked to hear. Until it ends, everything else waits. */
+  private asked: string | null = null;
   /**
    * Something else on the phone, such as a call or the player's own music, took over while the game was open.
    * An app cannot tell what else is playing, so coming back to the game starts its music again. A player who
@@ -83,6 +85,7 @@ class Sound {
   }
 
   readonly getVolumes = (): Volumes => this.volumes;
+  readonly getAsked = (): string | null => this.asked;
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -96,7 +99,7 @@ class Sound {
     } catch {
       // A full phone still gets the new volume until the app closes.
     }
-    for (const listener of this.listeners) listener();
+    this.changed();
     if (!this.context) return;
     this.applyVolumes();
     if (!this.volumes.music) this.stopMusic();
@@ -107,12 +110,32 @@ class Sound {
   setMusic(playlist: Playlist): void {
     const { track } = this;
     this.playlist = playlist;
-    if (!this.context || !this.volumes.music) return;
+    if (this.asked || !this.context || !this.volumes.music) return;
     if (!track) this.start(firstTrack(playlist));
     if (!track || fits(playlist, track)) return;
     clearTimeout(this.timer);
     this.fade(0);
     this.timer = setTimeout(() => this.start(firstTrack(this.playlist!)), FADE * 1000);
+  }
+
+  /** Plays one piece from its start because the player asked for it. Null goes back to the other music. */
+  listen(track: string | null): void {
+    if (track === this.asked) return;
+    this.asked = track;
+    this.changed();
+    if (!this.context || !this.volumes.music) return;
+    clearTimeout(this.timer);
+    const begin = () => {
+      const next = this.asked ?? (this.playlist && firstTrack(this.playlist));
+      if (next) this.start(next);
+      else this.stopMusic();
+    };
+    // Between two pieces there is nothing to fade out.
+    if (!this.track || this.player.ended) begin();
+    else {
+      this.fade(0);
+      this.timer = setTimeout(begin, FADE * 1000);
+    }
   }
 
   /** Plays other music for a while. Calling the returned function brings back what would have played by then. */
@@ -289,6 +312,9 @@ class Sound {
     return context;
   }
 
+  private changed(): void {
+    for (const listener of this.listeners) listener();
+  }
   private applyVolumes(): void {
     const now = this.context!.currentTime;
     this.musicGain.gain.setTargetAtTime(gainOf(this.volumes.music), now, 0.03);
@@ -319,9 +345,17 @@ class Sound {
     clearTimeout(this.timer);
     this.track = null;
     this.player.pause();
+    this.answered();
+  }
+  /** What the player asked for is over. */
+  private answered(): void {
+    if (!this.asked) return;
+    this.asked = null;
+    this.changed();
   }
   private rest(): void {
     clearTimeout(this.timer);
+    this.answered();
     this.timer = setTimeout(() => this.start(nextTrack(this.playlist!, this.track!)), REST * 1000);
   }
 

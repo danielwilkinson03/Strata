@@ -1,4 +1,5 @@
 import { type CivId, ERAS } from '@strata/engine';
+import { recall, remember } from '../ui/storage.ts';
 
 /** Each country's tune is recorded four times. The first is for one player, the last for a full orchestra and choir. */
 export const VERSIONS = 4;
@@ -16,6 +17,21 @@ const BY_ERA: Record<(typeof ERAS)[number]['id'], number> = {
 };
 export const versionIn = (era: number): number => BY_ERA[ERAS[era]!.id];
 export const themeOf = (civ: CivId, version: number): string => `${civ}-${version}`;
+
+const KEPT = 20;
+type Heard = [match: string, version: number][];
+/**
+ * Notes which version a match has reached, and tells whether that is a later one than this phone last played there.
+ * Most turns end while the app is closed, so this has to outlast it.
+ */
+export function hasGrown(match: string, version: number): boolean {
+  const saved = recall<Heard>('tunes', []);
+  const all = Array.isArray(saved) ? saved : [];
+  const last = all.find(([m]) => m === match)?.[1];
+  if (last !== version)
+    remember('tunes', [[match, version], ...all.filter(([m]) => m !== match)].slice(0, KEPT));
+  return last !== undefined && version > last;
+}
 
 /** The first era that uses a version, such as "Medieval". */
 export const versionName = (version: number): string =>

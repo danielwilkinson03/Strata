@@ -1,8 +1,8 @@
 import { CIV_IDS, ERAS, type GameEvent, viewFor } from '@strata/engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, newMatch, playTo } from '../../engine/test/helpers.ts';
 import { CUES, cuesFor } from '../src/audio/cues.ts';
-import { OLD_TUNES, themeOf, VERSIONS, versionIn, versionName } from '../src/audio/themes.ts';
+import { hasGrown, OLD_TUNES, themeOf, VERSIONS, versionIn, versionName } from '../src/audio/themes.ts';
 import {
   firstTrack,
   fits,
@@ -55,6 +55,21 @@ describe('music', () => {
     expect(medieval.pieces).toContain('japan-2');
     expect(firstTrack(grown(medieval, 2, 'japan'))).toBe('japan-2');
     expect(firstTrack(grown(playlistFor(6, true, 'japan', []), 6, 'japan'))).toBe('japan-4');
+  });
+  it('notices growth that happened while the app was closed, once for each match', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    expect(hasGrown('one', 2)).toBe(false);
+    expect(hasGrown('two', 1)).toBe(false);
+    expect(hasGrown('one', 3)).toBe(true);
+    expect(hasGrown('one', 3)).toBe(false);
+    // A new practice match starts over.
+    expect(hasGrown('one', 1)).toBe(false);
+    expect(hasGrown('one', 2)).toBe(true);
+    vi.unstubAllGlobals();
   });
   it('plays the tunes of countries the player has met, and of nobody else', () => {
     const state = newMatch(5);

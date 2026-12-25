@@ -1,31 +1,28 @@
 import type { CivId } from '@strata/engine';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { sound } from './sound.ts';
 import { themeOf, VERSIONS, versionName } from './themes.ts';
-import { useVolumes } from './useSound.ts';
+import { useAsked, useVolumes } from './useSound.ts';
 
 /** Buttons that play a country's tune as it sounds in each part of history. Closing the page brings back the music. */
 export function Themes({ civ }: { civ: CivId }) {
-  const [playing, setPlaying] = useState<number | null>(null);
+  const asked = useAsked();
   const { music } = useVolumes();
-  useEffect(() => {
-    if (playing === null) return;
-    const theme = themeOf(civ, playing);
-    return sound.interlude({ lead: theme, pieces: [theme] });
-  }, [civ, playing]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another country's page stops this one's tune
+  useEffect(() => () => sound.listen(null), [civ]);
   return (
     <section>
       <h4>Hear its music</h4>
       <div className="links">
-        {Array.from({ length: VERSIONS }, (_, i) => i + 1).map((version) => (
+        {Array.from({ length: VERSIONS }, (_, i) => themeOf(civ, i + 1)).map((theme, i) => (
           <button
             type="button"
-            key={version}
+            key={theme}
             disabled={!music}
-            aria-pressed={playing === version}
-            onClick={() => setPlaying(playing === version ? null : version)}
+            aria-pressed={asked === theme}
+            onClick={() => sound.listen(asked === theme ? null : theme)}
           >
-            {versionName(version)}
+            {versionName(i + 1)}
           </button>
         ))}
       </div>
