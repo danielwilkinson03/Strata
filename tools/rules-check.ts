@@ -96,13 +96,17 @@ try {
     if (await anyway.isVisible()) await anyway.tap();
     await page.getByText(`Turn ${turn + 1}/`).waitFor();
     await page.waitForTimeout(300);
-    // A new era or age is celebrated first.
-    const moment = page.locator('.moment').last();
+    // A new era or age is celebrated first, and rulers say a word.
+    const moment = page.locator('.moment, .audience').last();
     while (await moment.isVisible()) {
       await moment.locator('button').last().tap();
       await page.waitForTimeout(200);
     }
-    if (await page.locator('.sheet').isVisible()) await close();
+    // Several can open at once, and the last one lies on top.
+    while (await page.locator('.sheet').count()) {
+      await close();
+      await page.waitForTimeout(200);
+    }
   };
   let told = '';
   for (let n = 0; n < 14 && !told; n++) {
