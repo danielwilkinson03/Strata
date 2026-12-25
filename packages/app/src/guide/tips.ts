@@ -135,6 +135,12 @@ export const TIPS: readonly Tip[] = [
     done: (m) => cities(m).some((c) => c.own!.making),
   },
   {
+    id: 'advisor',
+    text: 'Not sure what to do next? Ask your advisor here at any time. It suggests what to build, what to study and what to watch out for, and says why.',
+    hint: 'advisor',
+    when: (m) => turn(m) >= 2 && cities(m).length > 0,
+  },
+  {
     id: 'strengths',
     text: ({ view }) =>
       `${CIVS[view.players[view.seat]!.civ].name} has an ability, a unit and a building that no other country has. Open Country, then Strengths, to plan around them.`,

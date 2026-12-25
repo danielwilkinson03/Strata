@@ -1,5 +1,6 @@
 export * from './actions.ts';
 export * from './ages.ts';
+export * from './bots/advisor.ts';
 export { MANNERS, type Manner, type MannerId } from './bots/leaders.ts';
 export { siteValues } from './bots/settling.ts';
 export * from './bots/skill.ts';

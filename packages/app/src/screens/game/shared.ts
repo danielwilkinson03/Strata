@@ -30,6 +30,9 @@ export type CountryTab = 'cities' | 'units' | 'companies' | 'strengths' | 'goals
 /** The parts of the rivals screen. */
 export type RivalsTab = 'countries' | 'towns' | 'spies' | 'council' | 'winning';
 
+/** What the advisor is asked about: everything, one city or what to study. */
+export type AdviceOn = 'all' | 'study' | { city: string };
+
 /** The panels that can be open over the map. Opening one from another stacks them. */
 export type Panel =
   | { at: 'research' }
@@ -44,6 +47,7 @@ export type Panel =
   | { at: 'chat'; to?: number }
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
+  | { at: 'advisor'; about?: AdviceOn }
   | { at: 'places' }
   /** The moment from history that waits for an answer, and the list of all the player had. */
   | { at: 'moment' }

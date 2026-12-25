@@ -30,6 +30,7 @@
     "map-check": "node tools/map-check.ts",
     "towns-check": "node tools/towns-check.ts",
     "parks-check": "node tools/parks-check.ts",
+    "advisor-check": "node tools/advisor-check.ts",
     "lead-check": "node tools/lead-check.ts",
     "rules-check": "node tools/rules-check.ts",
     "audio": "node tools/audio/build.ts",
