@@ -1,38 +1,37 @@
 /**
  * Puts a staged match into the built app at the Pixel 9 Pro's size, opens a national park by tapping the map, and
  * lets an unhappy city leave for a stronger culture and another one join. Pictures go to shots/.
- * Usage: npm run build && npm run parks-check
+ * Usage: npm run build && npm run parks-check [seed]
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
-  createMatch,
   disc,
   distance,
   driftNeeded,
   type GameState,
   neighbours,
-  nextStep,
   type Player,
-  runStep,
-  seededRng,
   serialize,
   type View,
 } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { empireOf } from '../packages/engine/src/cities.ts';
+import { lureOf, tiesOf } from '../packages/engine/src/drift.ts';
+import { cityReport } from '../packages/engine/src/turn/economy.ts';
 import { syncVision } from '../packages/engine/src/vision.ts';
+import { need as must, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
+/** Which map to begin with, to try the check on another one: `npm run parks-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 33);
 
 /** Ann has a city by the mountains, an unhappy one that looks to Ben, and a neighbour that would rather be hers. */
-function stage(): GameState {
-  const rng = seededRng(33);
-  const s = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 78) runStep(s, nextStep(s)!, rng);
+function stage(s: GameState): GameState {
   const [me, ben, cat] = s.players as [Player, Player, Player];
   Object.assign(me, { kind: 'human', name: 'Ann', gold: 900, proposals: {} });
   me.techs = [...new Set([...me.techs, 'photography' as const])];
@@ -40,14 +39,19 @@ function stage(): GameState {
   for (const p of s.players) if (p !== me && !p.met.includes(0)) p.met.push(0);
   s.wars = {};
   const { grid, tiles } = s;
-  const capital = Object.values(s.cities).find((c) => c.owner === 0 && c.capital)!;
+  const capital = must(
+    Object.values(s.cities).find((c) => c.owner === 0 && c.capital),
+    'a capital',
+  );
   const land = (i: number) => ['grassland', 'plains', 'desert', 'tundra'].includes(tiles[i]!.t);
   const settle = (id: string, name: string, owner: number, size: number, near: number, gap: number) => {
     const taken = new Set(Object.values(s.cities).map((c) => c.at));
-    const at = disc(grid, near, 24).find(
-      (i) => land(i) && !tiles[i]!.n && !disc(grid, i, gap).some((k) => taken.has(k)),
+    const at = must(
+      disc(grid, near, 24).find(
+        (i) => land(i) && !tiles[i]!.n && !disc(grid, i, gap).some((k) => taken.has(k)),
+      ),
+      `room for ${name}`,
     );
-    if (at === undefined) throw new Error(`There was no room for ${name}`);
     s.cities[id] = {
       ...structuredClone(capital),
       ...{ id, name, owner, at, size, making: null, queue: [], plots: {}, stock: {}, buildings: [] },
@@ -62,17 +66,18 @@ function stage(): GameState {
     return s.cities[id];
   };
   const wild = settle('wild', 'Highgate', 0, 5, capital.at, 4);
-  const [peak] = disc(grid, wild.at, 2).filter(
-    (i) => tiles[i]!.c === 'wild' && distance(grid, i, wild.at) === 2,
+  const peak = must(
+    disc(grid, wild.at, 2).find((i) => tiles[i]!.c === 'wild' && distance(grid, i, wild.at) === 2),
+    'land for a park',
   );
-  tiles[peak!]!.t = 'mountain';
-  for (const i of neighbours(grid, peak!))
+  tiles[peak]!.t = 'mountain';
+  for (const i of neighbours(grid, peak))
     if (tiles[i]!.c === 'wild' && i !== wild.at) Object.assign(tiles[i]!, { t: 'grassland', f: 'forest' });
   // Theirs and mine, side by side: one leaves as this turn ends, the other joins.
   const need = driftNeeded(s.speed);
   const leaver = settle('leaver', 'Eastmere', 0, 20, wild.at, 4);
   settle('ben', 'Northwick', ben.seat, 25, leaver.at, 3);
-  const joiner = settle('joiner', 'Westbrook', cat.seat, 24, wild.at, 4);
+  const joiner = settle('joiner', 'Westbrook', cat.seat, 28, wild.at, 4);
   settle('mine', 'Southfield', 0, 12, joiner.at, 3).wonders = [];
   me.society.total = 4000;
   ben.society.total = 8000;
@@ -90,10 +95,16 @@ function stage(): GameState {
   syncVision(s);
   for (const e of eyes) delete s.units[e.id];
   syncVision(s);
+  for (const city of [leaver, joiner]) {
+    must(tiesOf(s, city)?.to === city.drift!.to, `${city.name} drawn to the right country`);
+    must(lureOf(tiesOf(s, city)), `a stronger culture near ${city.name}`);
+    const { mood } = cityReport(s, city, empireOf(s, city.owner)).happiness;
+    must(mood === 'unhappy' || mood === 'unrest', `unhappy people in ${city.name}`);
+  }
   return s;
 }
 
-const scene = stage();
+const scene = stageMatch(SEED, () => 78, stage);
 const meta = {
   version: 1,
   id: 'practice',
