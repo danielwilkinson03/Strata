@@ -65,7 +65,8 @@ import type {
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { campsFor } from './world/bargains.ts';
-import { calendarEra } from './world/owners.ts';
+import { leadFor } from './world/leads.ts';
+import { calendarEra, inRace, ledTown } from './world/owners.ts';
 import { placesFor } from './world/places.ts';
 import { townsFor } from './world/towns.ts';
 import { inTruce } from './world/truces.ts';
@@ -161,10 +162,18 @@ function standingOf(state: GameState, seat: number, other: number): Partial<View
   };
 }
 
+/** Whom the town that a player leads stands by. The one it helps always knows. */
+function friendOf(state: GameState, seat: number, leader: number): { friend?: number } {
+  const friend = state.players[leader]!.leads?.friend ?? null;
+  const { met } = state.players[seat]!;
+  const knows = (s: number) => s === seat || met.includes(s);
+  return friend !== null && knows(leader) && knows(friend) ? { friend } : {};
+}
+
 /** How close a country is to winning early, as far as those who have met it can tell. */
 function raceOf(state: GameState, seat: number, other: number): Race {
   const [me, them] = [state.players[seat]!, state.players[other]!];
-  const rest = state.players.filter((o) => o.alive && o.seat !== other);
+  const rest = state.players.filter((o) => inRace(state, o.seat) && o.seat !== other);
   return {
     projects: [...them.projects],
     ...(them.ship ? { lands: them.ship.lands } : {}),
@@ -421,6 +430,9 @@ export function viewFor(state: GameState, seat: number): View {
         ...(o.society.reigns.length ? { reign: { ...o.society.reigns.at(-1)! } } : {}),
         // Public to everyone: names, countries and who is still in the match.
         alive: o.alive,
+        ...(o.leads ? { leads: o.leads.town } : {}),
+        ...((met || over) && o.leads && !inRace(state, o.seat) ? { outOfRace: true as const } : {}),
+        ...friendOf(state, seat, o.seat),
         met,
         atWar: atWar(state, seat, o.seat),
         offersPeace: p.offers[o.seat] !== undefined,
@@ -497,6 +509,8 @@ export function viewFor(state: GameState, seat: number): View {
         }),
       },
       feats: featsFor(state, seat),
+      lead: leadFor(state, seat),
+      holdsTown: ledTown(state, state.players[seat]!) !== null,
       ages: agesFor(state, seat),
       making: { ...empire.society.making },
       supply,

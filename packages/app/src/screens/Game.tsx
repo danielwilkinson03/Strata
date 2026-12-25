@@ -41,12 +41,13 @@ import { EndingSheet } from './game/Ending.tsx';
 import { FairSheet } from './game/Fair.tsx';
 import { armyOrder } from './game/General.tsx';
 import { HireSheet } from './game/Hire.tsx';
+import { LeadSheet } from './game/Lead.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
 import { PlaceSheet, Places } from './game/Places.tsx';
 import { Research, studyPanel } from './game/Research.tsx';
 import { Rivals } from './game/Rivals.tsx';
-import { EndCheck, Fallen, More, NightSheet } from './game/Small.tsx';
+import { EndCheck, More, NightSheet } from './game/Small.tsx';
 import { SocietySheet } from './game/Society.tsx';
 import { Standing } from './game/Standing.tsx';
 import {
@@ -105,7 +106,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
   const book = useMemo(() => buildBook(view.speed), [view.speed]);
-  const locked = you.confirmed || !!view.ending || busy;
+  const { alive } = view.players[view.seat]!;
+  /** Their country has just fallen, and everyone waits for them to choose a town to lead. */
+  const choosing = !alive && !!you.lead && !you.confirmed;
+  const locked = you.confirmed || !!view.ending || busy || !alive;
 
   const open = useCallback((panel: Panel) => setPanels((p) => [...p, panel]), []);
   const only = useCallback((panel: Panel) => setPanels([panel]), []);
@@ -316,9 +320,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     const opening: Panel[] = [];
     if (view.ending) opening.push({ at: 'ending' });
     else if (!view.players[view.seat]!.alive) {
-      const fell = (e: GameEvent) => e.type === 'eliminated' && e.seat === view.seat && e.turn >= since;
-      if (first || view.you.events.some(fell)) opening.push({ at: 'fallen' });
+      const asks = (e: GameEvent) =>
+        e.turn >= since && ((e.type === 'eliminated' && e.seat === view.seat) || e.type === 'lead-failed');
+      if (first || view.you.events.some(asks)) opening.push({ at: 'lead' });
     } else {
+      if (view.you.events.some((e) => e.turn >= since && e.type === 'town-lead' && e.seat === view.seat))
+        opening.push({ at: 'lead' });
       // Being away for one turn is normal play. More than that deserves a proper catch-up.
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       const finished = wondersSince(view, since);
@@ -372,9 +379,16 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
+  /** A town is chosen, and that can still be changed. */
+  const rethink = !alive && !!you.lead?.open && you.plan.lead !== null;
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
-    if (!view.players[view.seat]!.alive) return { text: 'Leave match', go: onLeave };
+    if (!alive) {
+      if (!you.lead) return { text: 'Leave match', go: onLeave };
+      const town = { text: 'Lead a town', go: () => only({ at: 'lead' }) };
+      if (choosing) return you.plan.lead === null ? town : { text: 'End turn', primary: true, go: end };
+      if (you.lead.open && you.plan.lead === null) return town;
+    }
     if (you.confirmed) return { text: waiting.length ? `Waiting for ${waiting.join(', ')}` : 'Ending turn…' };
     if (!you.research && you.choices.length)
       return { text: 'Choose research', go: () => only({ at: 'research' }) };
@@ -425,7 +439,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     if (unitNext) return { text: 'Next unit', go: () => focus({ unit: unitNext.id }, unitNext.at) };
     return { text: 'End turn', primary: true, go: end };
   })();
-  const canEnd = !locked && next.text !== 'End turn';
+  const canEnd = (choosing ? !busy : !locked) && next.text !== 'End turn';
 
   const [tipsRead, setTipsRead] = useState(readTips);
   const moment = { view, unit: mine, ready: next.text === 'End turn' };
@@ -638,8 +652,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       case 'story':
         // Drawn below, over everything else.
         return null;
-      case 'fallen':
-        return <Fallen key={key} {...rest} onLeave={onLeave} />;
+      case 'lead':
+        return <LeadSheet key={key} {...rest} {...{ view, busy, send, onLeave }} onEnd={end} />;
     }
   };
 
@@ -836,7 +850,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         {spot !== null && !unit && !city && (
           <TileCard {...{ view, pins, locked, explain }} at={spot} open={only} onClose={deselect} />
         )}
-        {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd) && (
+        {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd || rethink) && (
           <div className="end">
             {previous && previous !== unit?.id && (unit || city) && !locked && (
               <button
@@ -856,6 +870,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
                 }}
               >
                 Send {unitName(view.units.find((u) => u.id === previous) ?? { type: 'warrior' })} here
+              </button>
+            )}
+            {rethink && (
+              <button type="button" className="chip last" onClick={() => only({ at: 'lead' })}>
+                Choose another town
               </button>
             )}
             {canEnd && (

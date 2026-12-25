@@ -69,7 +69,8 @@ export type Panel =
   | { at: 'end' }
   | { at: 'ending' }
   | { at: 'story' }
-  | { at: 'fallen' };
+  /** For a player whose country fell: choosing a town, and later, whom it stands by. */
+  | { at: 'lead' };
 
 /** What every panel is given, so it can close, go back and open others. */
 export interface Place {

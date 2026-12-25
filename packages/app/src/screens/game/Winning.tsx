@@ -1,4 +1,5 @@
 import {
+  COUNTRY_AGAIN,
   nextProject,
   PROJECT_IDS,
   PROJECTS,
@@ -26,7 +27,7 @@ export function Winning({
   toCouncil: () => void;
 }) {
   const { wins } = view;
-  const known = view.players.filter((p) => p.score !== undefined && p.alive);
+  const known = view.players.filter((p) => p.score !== undefined && p.alive && !p.outOfRace);
   const lead = [...known].sort((a, b) => b.score! - a.score!)[0];
   const part = (id: 'science' | 'culture' | 'diplomacy', body: ReactNode) =>
     wins.includes(id) && (
@@ -37,6 +38,11 @@ export function Winning({
     );
   return (
     <>
+      {view.players[view.seat]!.outOfRace && (
+        <p className="note">
+          You lead a town, so you cannot win now. With {COUNTRY_AGAIN} cities you are a country again.
+        </p>
+      )}
       {part('science', <Science view={view} />)}
       {part('culture', <Culture view={view} />)}
       {part('diplomacy', <Elections view={view} toCouncil={toCouncil} />)}
@@ -80,7 +86,7 @@ function Science({ view }: { view: View }) {
     <>
       <div className="meters">
         {view.players
-          .filter((p) => p.race && p.alive)
+          .filter((p) => p.race && p.alive && !p.outOfRace)
           .map((p) => {
             const { projects, lands } = p.race!;
             return (
@@ -115,7 +121,7 @@ function Science({ view }: { view: View }) {
 }
 
 function Culture({ view }: { view: View }) {
-  const others = view.players.filter((p) => p.seat !== view.seat && p.alive);
+  const others = view.players.filter((p) => p.seat !== view.seat && p.alive && !p.outOfRace);
   const met = others.filter((p) => p.race?.mine);
   const threats = met.filter((p) => p.race!.theirs!.have > 0);
   const { renown, techs } = view.you;
@@ -177,7 +183,7 @@ function Elections({ view, toCouncil }: { view: View; toCouncil: () => void }) {
     <>
       <div className="meters">
         {view.players
-          .filter((p) => p.race && p.alive)
+          .filter((p) => p.race && p.alive && !p.outOfRace)
           .map((p) => (
             <Bar
               key={p.seat}
