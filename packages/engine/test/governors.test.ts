@@ -233,7 +233,7 @@ describe('fair play', () => {
     syncVision(s);
     const seen = () => {
       const v = viewFor(s, 1);
-      return previewFight(v, v.units.find((u) => u.owner === 1)!, A)!;
+      return previewFight(v, v.units.find((u) => u.id === 'u0')!, A)!;
     };
     const plain = seen();
     // A small town never has a governor, so less is uncertain there.
