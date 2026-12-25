@@ -76,7 +76,7 @@ def general():
         for k in (-1, 0, 1):
             ball((0.045, 0.03, 0.045), (k * 0.15, -0.84 + abs(k) * 0.07, 1.14), gold, "body", 1)
         box((0.12, 0.12, 0.2), (0.2, 0.46, 1.42), M.leather("#4b2f1c"), "body", 0.02)
-        standard((0.2, 0.46), 1.35, 3.55, "body")
+        standard((0.2, 0.46), 1.35, 3.0, "body", 0.8)
 
     def rider():
         P.body(0, legs=M.linen("#d8ccb0"), boots=M.leather("#7a2f22"), sleeves=M.main_cloth(), hair="#3a2618")
@@ -113,7 +113,7 @@ def officer():
             # Pistol holsters at the front of the saddle.
             tube([(k * 0.24, -0.3, 1.5), (k * 0.36, -0.42, 1.2)], [0.075, 0.05], black, "body", 8)
         box((0.12, 0.12, 0.2), (0.2, 0.5, 1.42), black, "body", 0.02)
-        standard((0.2, 0.5), 1.35, 3.55, "body")
+        standard((0.2, 0.5), 1.35, 3.0, "body", 0.8)
 
     def rider():
         P.body(0, legs=M.linen("#ebe4d2"), boots=black, sleeves=M.main_cloth(), hair="#8d8579")
