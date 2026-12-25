@@ -105,15 +105,19 @@ export const armyOf = <T extends { army?: string; owner: number }>(
   g: { id: string; owner: number },
 ): T[] => units.filter((u) => u.army === g.id && u.owner === g.owner);
 
-/** Whether a soldier leaves it to its general to ask for orders. One who is left idle by a resting army asks itself. */
+/** Whether a soldier leaves it to its general to ask for orders. One who is left idle by a resting army, or far behind, asks itself. */
 export const followsGeneral = (view: View, u: ViewUnit): boolean => {
   const g = u.army && view.units.find((o) => o.id === u.army);
-  return !!g && (!g.order || g.order.do === 'move');
+  return !!g && (!g.order || (g.order.do === 'move' && keepsUp(view.grid, g, u)));
 };
+
+/** Whether a soldier is close enough to its general to march at the army's speed. */
+export const keepsUp = (grid: Grid, g: { at: number }, u: { at: number }): boolean =>
+  distance(grid, u.at, g.at) < STRAGGLER;
 
 /** How far an army marches in a turn: as far as the slowest soldier who keeps up with the general. */
 export function marchOf(grid: Grid, g: Led, army: readonly (Skilled & Pick<Led, 'type' | 'at'>)[]): number {
-  const together = army.filter((u) => distance(grid, u.at, g.at) < STRAGGLER);
+  const together = army.filter((u) => keepsUp(grid, g, u));
   return Math.min(...(together.length ? together : [g]).map(movesOf)) + sum(g, 'moves');
 }
 
@@ -128,7 +132,7 @@ export function marchSpeeds(state: GameState): Map<string, number> {
     if (!army.length) continue;
     const pace = marchOf(state.grid, g, army) * MOVE_PARTS;
     if (marching(g)) out.set(g.id, pace);
-    for (const u of army) if (distance(state.grid, u.at, g.at) < STRAGGLER) out.set(u.id, pace);
+    for (const u of army) if (keepsUp(state.grid, g, u)) out.set(u.id, pace);
   }
   return out;
 }

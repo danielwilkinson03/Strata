@@ -442,7 +442,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (unit.auto) return OK;
       const { order } = unit;
       unit.auto = true;
-      if (!orderAuto(state, seat, [unit]).length) return OK;
+      if (!orderAuto(state, seat, [unit]).length) {
+        delete unit.army;
+        return OK;
+      }
       delete unit.auto;
       unit.order = order;
       return no('all-explored');

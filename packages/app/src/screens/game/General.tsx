@@ -48,16 +48,18 @@ function ArmyPreview({ view, army }: { view: View; army: readonly ViewUnit[] }) 
     const p = order?.do === 'move' || order?.do === 'shoot' ? previewFight(view, u, order.to) : null;
     return p && !p.captures ? [p] : [];
   });
-  const [first] = fights;
-  if (!first) return null;
-  const { target } = first;
+  // Soldiers may have been given targets of their own. Only what hits the same one adds up.
+  const at = (p: (typeof fights)[number]) => (p.target.unit ?? p.target.city!).at;
+  const most = [...Map.groupBy(fights, at).values()].sort((a, b) => b.length - a.length)[0];
+  if (!most) return null;
+  const { target } = most[0]!;
   const deals: [number, number] = [0, 0];
-  for (const p of fights) for (const i of [0, 1] as const) deals[i] += p.dealt[i];
+  for (const p of most) for (const i of [0, 1] as const) deals[i] += p.dealt[i];
   const hp = target.unit?.hp ?? target.city!.hp;
   return (
     <p className="preview" data-tone={deals[0] >= hp ? 'good' : 'plain'}>
       <strong>
-        {plural(fights.length, 'soldier attacks', 'soldiers attack')}{' '}
+        {plural(most.length, 'soldier attacks', 'soldiers attack')}{' '}
         {target.unit ? `the ${unitName(target.unit)}` : target.city!.name} ({hp} health):
       </strong>{' '}
       together likely to deal {range(deals)}. Tap a soldier to see what it risks.

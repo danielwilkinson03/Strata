@@ -7,6 +7,7 @@ import {
   findPath,
   heldTiles,
   hostile,
+  keepsUp,
   lineFor,
   MOVE_PARTS,
   type Mover,
@@ -78,8 +79,14 @@ function heldIn(view: View): Set<number> {
 const foeAt = (view: View, at: number): boolean =>
   [...view.units, ...view.cities].some((x) => x.at === at && hostile(view, x.owner));
 
+/** How far a unit gets by itself. A general with an army is as fast as its slowest soldier. */
+function paceOf(view: View, u: ViewUnit): number {
+  const army = armyOf(view.units, u);
+  return army.length ? marchOf(view.grid, u, army) : movesOf(u);
+}
+
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
-export function reachable(view: View, u: ViewUnit): number[] {
+export function reachable(view: View, u: ViewUnit, moves = paceOf(view, u)): number[] {
   const m = mover(view, u);
   if (m.def.domain === 'air')
     return [
@@ -99,6 +106,7 @@ export function reachable(view: View, u: ViewUnit): number[] {
     held,
     line,
     barred: paidCamps(view),
+    moves,
   });
 }
 
@@ -121,6 +129,7 @@ export function threatened(view: View, u: ViewUnit): number[] {
     closed: () => false,
     held: new Set(),
     barred: new Set(),
+    moves: movesOf(u),
   });
 }
 
@@ -139,12 +148,10 @@ function spread(
     line?: ReadonlySet<number> | undefined;
     /** Tiles that cannot be entered at all. */
     barred: ReadonlySet<number>;
+    moves: number;
   },
 ): number[] {
-  const { own, closed, held, line, barred } = way;
-  // An army is as fast as its slowest soldier.
-  const army = armyOf(view.units, u);
-  const moves = army.length ? marchOf(view.grid, u, army) : movesOf(u);
+  const { own, closed, held, line, barred, moves } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
@@ -196,7 +203,11 @@ export function strikes(view: View, u: ViewUnit): number[] {
       .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
       .map((x) => x.at),
   );
-  return army.flatMap((s) => (rangeOf(s) ? targets(view, s) : reachable(view, s).filter((t) => foes.has(t))));
+  // Those who keep up with their general march at one speed. Others hurry after them at their own.
+  const pace = (s: ViewUnit) => (keepsUp(view.grid, u, s) ? marchOf(view.grid, u, army) : movesOf(s));
+  return army.flatMap((s) =>
+    rangeOf(s) ? targets(view, s) : reachable(view, s, pace(s)).filter((t) => foes.has(t)),
+  );
 }
 
 /** The route shown for a move order. The server works out the real one when the turn ends. */

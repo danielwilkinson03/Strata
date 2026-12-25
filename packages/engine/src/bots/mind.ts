@@ -135,6 +135,12 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   /** Dug in or busy, so nobody else of its kind fits there. */
   const stays = (u: ViewUnit) => u.order?.do === 'fortify' || (busy.has(u.id) && u.order?.do !== 'move');
 
+  /** Generals stand beside a soldier, so only another general is in their way. */
+  const taken = (u: ViewUnit, at: number) =>
+    slotOf(u) === 'general'
+      ? mine.some((o) => o !== u && slotOf(o) === 'general' && o.order?.do === 'move' && o.order.to === at)
+      : claimed.has(at);
+
   const m: Mind = {
     view,
     rng,
@@ -170,7 +176,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       busy.add(u.id);
       plan.push({ type: 'order', unit: u.id, order: o });
       u.order = o;
-      if (o.do === 'move') claimed.add(o.to);
+      if (o.do === 'move' && slotOf(u) !== 'general') claimed.add(o.to);
     },
     dig(u) {
       if (u.order?.do === 'fortify') busy.add(u.id);
@@ -231,14 +237,14 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       if (!path?.length) return false;
       // The server picks the shortest way to wherever a unit is sent, so it is sent only as far as it gets.
       const leg = path.slice(0, steps(u, path));
-      return m.go(u, leg.findLast((i) => !claimed.has(i)) ?? leg[0]!);
+      return m.go(u, leg.findLast((i) => !taken(u, i)) ?? leg[0]!);
     },
     canStand(u, at) {
       const t = tiles[at];
       return (
         !!t &&
         !occupied.has(at) &&
-        !claimed.has(at) &&
+        !taken(u, at) &&
         !mine.some((o) => o !== u && o.at === at && slotOf(o) === slotOf(u) && stays(o)) &&
         enterCost(t, { def: UNITS[u.type], techs: view.you.techs }) !== null
       );

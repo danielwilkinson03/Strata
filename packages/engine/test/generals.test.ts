@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { commandGenerals } from '../src/bots/generals.ts';
 import { planTurn } from '../src/bots/index.ts';
+import { createMind } from '../src/bots/mind.ts';
 import { unitStrength } from '../src/combat.ts';
 import {
   type Action,
@@ -11,6 +13,7 @@ import {
   canServe,
   distance,
   FIT_TO_LEAD,
+  followsGeneral,
   type GameState,
   GENERALS,
   generalsAllowed,
@@ -293,6 +296,69 @@ describe('an army', () => {
     act(state, 0, lead(null));
     expect([g.order, rest[0]!.order]).toEqual([null, null]);
   });
+  it('takes along whoever joins on the march', () => {
+    const { state, g, rest } = scene(
+      [
+        { type: 'warrior', at: MID },
+        { type: 'warrior', at: MID + 1 },
+      ],
+      false,
+    );
+    act(state, 0, muster('u1'));
+    act(state, 0, lead({ do: 'move', to: MID + 12 }));
+    const before = rest[0]!.order;
+    expect(act(state, 0, muster('u1', 'u2')).ok).toBe(true);
+    expect(rest[0]!.order).toEqual(before);
+    for (let n = 0; n < 4; n++) endTurn(state);
+    expect(distance(state.grid, rest[1]!.at, g.at)).toBeLessThanOrEqual(2);
+  });
+  it('asks for orders through its general, except for a soldier left far behind', () => {
+    const { state, rest } = scene([{ type: 'warrior', at: MID }]);
+    const asks = () => {
+      const v = viewFor(state, 0);
+      return !followsGeneral(v, v.units.find((u) => u.id === 'u1')!);
+    };
+    expect(asks()).toBe(false);
+    act(state, 0, { type: 'order', unit: 'u0', order: { do: 'move', to: MID + 9 } });
+    expect(asks()).toBe(false);
+    rest[0]!.at = MID - 6;
+    expect(asks()).toBe(true);
+    rest[0]!.at = MID;
+    act(state, 0, { type: 'order', unit: 'u0', order: { do: 'fortify' } });
+    expect(asks()).toBe(true);
+  });
+  it('and working alone exclude each other', () => {
+    const { state, rest } = scene([{ type: 'scout', at: MID }]);
+    for (const p of state.players) p.known = p.known.map((k, i) => (i % 3 ? k : null)) as never;
+    expect(act(state, 0, { type: 'automate', unit: 'u1', on: true }).ok).toBe(true);
+    expect(rest[0]!.army).toBeUndefined();
+    rest[0]!.army = 'u0';
+    act(state, 0, lead({ do: 'fortify' }));
+    expect(rest[0]!.auto).toBeUndefined();
+  });
+  it('keeps its general ashore', () => {
+    const { state, g } = scene([
+      { type: 'warrior', at: MID + 1 },
+      { type: 'warrior', owner: 1, at: MID + 4 },
+    ]);
+    war(state, 0, 1);
+    state.players[0]!.techs.push('sailing');
+    for (const at of [MID + 2, ...neighbours(state.grid, MID + 1).filter((i) => i !== MID)])
+      if (distance(state.grid, at, MID + 4) >= 2) state.tiles[at]!.t = 'coast';
+    syncVision(state);
+    act(state, 0, lead({ do: 'move', to: MID + 4 }));
+    if (g.order?.do === 'move') expect(state.tiles[g.order.to]!.t).toBe('grassland');
+  });
+  it('clears a raider camp that nobody guards', () => {
+    const { state, rest } = scene([
+      { type: 'archer', at: MID - 1 },
+      { type: 'warrior', at: MID },
+    ]);
+    state.camps = [{ at: MID + 2 } as never];
+    Object.assign(state.players[0]!.known[MID + 2]!, { camp: true });
+    expect(act(state, 0, lead({ do: 'move', to: MID + 2 })).ok).toBe(true);
+    expect(rest.filter((u) => u.order?.do === 'move' && u.order.to === MID + 2)).toHaveLength(1);
+  });
   it('is no more once its general is dismissed', () => {
     const { state, rest } = scene([{ type: 'warrior', at: MID }]);
     act(state, 0, { type: 'order', unit: 'u0', order: { do: 'disband' } });
@@ -421,6 +487,22 @@ describe('bots', () => {
       (u) => u.owner === 0 && u !== g && distance(state.grid, u.at, to) <= reachOf(g),
     );
     expect(near.length).toBeGreaterThanOrEqual(2);
+  });
+  it('go to the tile a soldier is heading for', () => {
+    const { state, g, rest } = scene(
+      [
+        { type: 'warrior', at: MID },
+        { type: 'warrior', at: MID + 1 },
+      ],
+      false,
+    );
+    state.cities.a = city('a', 0, MID - 4);
+    const m = createMind(viewFor(state, 0), () => 0.4, 'play');
+    const [me, one, two] = [g, ...rest].map((u) => m.mine.find((x) => x.id === u.id)!);
+    m.order(one!, { do: 'move', to: MID + 2 });
+    m.order(two!, { do: 'move', to: MID + 2 + 1 });
+    commandGenerals(m);
+    expect([MID + 2, MID + 3]).toContain(me!.order?.do === 'move' && me!.order.to);
   });
   it('train and use them in a real match', { timeout: 60_000 }, () => {
     let trained = 0;

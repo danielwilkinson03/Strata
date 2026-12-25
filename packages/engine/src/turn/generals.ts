@@ -79,11 +79,13 @@ export function setArmy(
     if (u.army !== g.id && distance(state.grid, u.at, g.at) > GATHER_REACH) return 'cannot-reach';
   }
   for (const u of armyOf(Object.values(state.units), g)) if (!ids.includes(u.id)) delete u.army;
-  for (const one of ids) {
-    const u = state.units[one]!;
+  const joined = ids.map((one) => state.units[one]!).filter((u) => u.army !== g.id);
+  for (const u of joined) {
     u.army = g.id;
     delete u.auto;
   }
+  // Whoever joins an army on the march goes along.
+  if (joined.length && g.order?.do === 'move') march(state, g, joined, g.order.to, true);
   return null;
 }
 
@@ -99,14 +101,27 @@ export function leadArmy(
   if (!isGeneral(g)) return 'not-allowed';
   const army = armyOf(Object.values(state.units), g);
   if (order?.do === 'move') return march(state, g, army, order.to);
-  for (const u of [g, ...army]) u.order = order && { ...order };
+  for (const u of [g, ...army]) command(u, order && { ...order });
   return null;
+}
+
+/** An order from the general also ends work that a unit does alone. */
+function command(u: Unit, order: Order | null): void {
+  u.order = order;
+  delete u.auto;
 }
 
 /** Tiles tried for each soldier before it is left where it stands. */
 const TRIES = 5;
 
-function march(state: GameState, g: Unit, army: readonly Unit[], to: number): ActionError | null {
+/** With `later`, only sends these soldiers after a general who already has an order. */
+function march(
+  state: GameState,
+  g: Unit,
+  army: readonly Unit[],
+  to: number,
+  later = false,
+): ActionError | null {
   const { grid, players } = state;
   if (!inGrid(grid, to)) return 'cannot-reach';
   const { known } = players[g.owner]!;
@@ -121,7 +136,7 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
   const taken = new Set<string>();
   const key = (u: Unit, at: number) => `${slotOf(u)}:${at}`;
   for (const o of Object.values(state.units))
-    if (o.owner === g.owner && o !== g && !army.includes(o))
+    if (o.owner === g.owner && (o !== g || later) && !army.includes(o))
       taken.add(key(o, o.order?.do === 'move' ? o.order.to : o.at));
 
   const stand = (at: number): boolean => {
@@ -155,7 +170,7 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
   const near = (at: number, reach: number) => disc(grid, at, reach).filter((i) => water(i) === water(to));
   const power = (u: Unit) => UNITS[u.type].strength * u.hp;
 
-  if (foes) {
+  if (foes && !later) {
     let error: ActionError | null = 'no-target';
     for (const u of army) {
       const shot: Order = { do: 'shoot', to };
@@ -183,7 +198,7 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
         g,
         closestFirst(
           grid,
-          disc(grid, to, 3).filter((i) => distance(grid, i, to) >= 2),
+          near(to, 3).filter((i) => distance(grid, i, to) >= 2),
           g.at,
         ),
       );
@@ -192,7 +207,14 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
       const error = checkOrder(state, g, { do: 'move', to });
       if (error) return error;
     }
-    if (!send(g, [to, ...near(to, 1)])) return 'cannot-reach';
+    const byPower = [...army].sort((a, b) => power(b) - power(a));
+    // Raiders have left this camp alone, so one soldier walks in to clear it and the rest wait beside it.
+    if (known[to] && known[to].camp) {
+      const first = byPower.find((u) => !checkOrder(state, u, { do: 'move', to }));
+      if (!first) return 'cannot-reach';
+      chosen.set(first, { do: 'move', to, march: true });
+    }
+    if (!later && !send(g, [to, ...near(to, 1)])) return 'cannot-reach';
     // The strongest guard their general. The rest of the front line goes ahead, and whoever shoots behind.
     const ahead = near(to, 2).sort(
       (a, b) =>
@@ -202,11 +224,11 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
       (a, b) =>
         distance(grid, a, to) - distance(grid, b, to) || distance(grid, a, g.at) - distance(grid, b, g.at),
     );
-    const byPower = [...army].sort((a, b) => power(b) - power(a));
-    for (const u of byPower.filter((x) => !rangeOf(x))) send(u, ahead);
-    for (const u of byPower.filter((x) => rangeOf(x))) send(u, behind);
+    const rest = byPower.filter((u) => !chosen.has(u));
+    for (const u of rest.filter((x) => !rangeOf(x))) send(u, ahead);
+    for (const u of rest.filter((x) => rangeOf(x))) send(u, behind);
   }
-  for (const u of [g, ...army]) u.order = chosen.get(u) ?? null;
+  for (const u of later ? army : [g, ...army]) command(u, chosen.get(u) ?? null);
   return null;
 }
 

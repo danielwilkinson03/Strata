@@ -5,6 +5,7 @@
 import {
   type DisasterKind,
   distance,
+  FIT_TO_LEAD,
   fastestStep,
   findPath,
   type GameEvent,
@@ -121,8 +122,13 @@ function pathOf(view: View, u: ViewUnit, to: number): number[] {
     ownCity: () => true,
     blocked: () => false,
   });
+  // A general goes as fast as the army does.
+  if (path && isGeneral(u)) return path;
   return path && path.length <= (UNITS[u.type].moves * MOVE_PARTS) / fastest + 1 ? path : [to];
 }
+
+/** Whether a general was driven off. They get away with next to no health, even after a night in the city. */
+const fled = (u: ViewUnit, next: ViewUnit): boolean => next.hp < u.hp && next.hp < FIT_TO_LEAD;
 
 const NEAR = 5;
 const near = (g: Grid, a: number, b: number): boolean => distance(g, a, b) <= NEAR;
@@ -186,7 +192,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
   );
 
   const moves: Move[] = [];
-  const fled: ViewUnit[] = [];
+  const back: ViewUnit[] = [];
   const gone: { id: string; died: boolean; at: number }[] = [];
   for (const u of before.units) {
     const next = now.get(u.id);
@@ -194,9 +200,9 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     if (next && next.at !== u.at) {
       const path = pathOf(after, u, next.at);
       // A general who was driven off is gone here and turns up in a city, instead of flying across the map.
-      if (isGeneral(u) && path.length === 1 && distance(grid, u.at, next.at) > 1) {
+      if (isGeneral(u) && fled(u, next)) {
         gone.push({ id: u.id, died: false, at: u.at });
-        fled.push(next);
+        back.push(next);
         continue;
       }
       moves.push({ id: u.id, path, waits: fightTiles.has(next.at) });
@@ -216,7 +222,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       gone.push({ id: u.id, died: fight ? fight.killedAttacker : fell, at: fight?.at ?? u.at });
     }
   }
-  const fresh = [...after.units.filter((u) => !then.has(u.id)), ...fled];
+  const fresh = [...after.units.filter((u) => !then.has(u.id)), ...back];
   const founded = after.cities.filter((c) =>
     news.some((e) => e.type === 'founded' && e.at === c.at && c.owner === seat),
   );
