@@ -7,14 +7,11 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
-  createMatch,
   disc,
   distance,
   type GameState,
   makeUnit,
-  nextStep,
-  runStep,
-  seededRng,
+  type Rng,
   serialize,
   TECH_IDS,
   TRENCH_TURNS,
@@ -24,15 +21,16 @@ import {
 } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
+import { need, stageMatch } from './stage.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 
-function stage() {
-  const rng = seededRng(21);
-  const s: GameState = createMatch({ speed: 'quick', seats: [] }, rng);
-  while (s.turn < 100) runStep(s, nextStep(s)!, rng);
+/** Which map to begin with, to try the check on another one: `npm run combat-check -- 50`. */
+const SEED = Number(process.argv[2] ?? 21);
+
+function stage(s: GameState, rng: Rng) {
   Object.assign(s.players[0]!, {
     kind: 'human',
     name: 'Ann',
@@ -42,7 +40,10 @@ function stage() {
   });
   // At war with everyone, so that no neighbour at peace is too close to the nuclear launch.
   s.wars = Object.fromEntries([1, 2, 3, 4].map((seat) => [`0-${seat}`, s.turn]));
-  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0),
+    'a city of your own',
+  );
   for (const u of Object.values(s.units)) {
     if (distance(s.grid, u.at, home.at) <= 6) delete s.units[u.id];
     else if (u.owner === 0) u.order = { do: 'fortify' };
@@ -83,7 +84,7 @@ function stage() {
   return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb, fort, worker };
 }
 
-const scene = stage();
+const scene = stageMatch(SEED, () => 100, stage);
 if (!viewFor(scene.state, 0).units.some((u) => u.id === scene.prey.id))
   throw new Error('Scene is out of sight');
 const meta = {

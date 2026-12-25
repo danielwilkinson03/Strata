@@ -2,6 +2,7 @@
  * Opens the built app at the Pixel 9 Pro's screen size, plays the start of a practice match by tapping the
  * way a person would, and saves pictures to shots/. Fails if the app reports an error or a step is stuck.
  * Usage: npm run build && npm run shots
+ * To try it on another map, `npm run shots -- 12` saves its pictures to shots/map-12/.
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = fileURLToPath(new URL('../shots/', import.meta.url));
+const other = process.argv[2];
+const out = fileURLToPath(new URL(other ? `../shots/map-${Number(other)}/` : '../shots/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const server = await preview({
@@ -50,7 +52,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=11`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=${Number(other ?? 11)}`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -130,6 +132,23 @@ try {
   await turnIs(2);
   await page.waitForFunction(() => window.strataTest?.view().turn === 2);
   if (JSON.stringify(await view()) !== before) throw new Error('Reopening the app changed the match');
+
+  // This player hardly defends itself, and which bot would conquer it changes with nearly every rule. A truce for
+  // the whole match keeps every rival from declaring war on it, by the game's own rules. Bots still fight each other.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+    const state = JSON.parse(save.state);
+    for (const { seat } of state.players.slice(1))
+      state.pacts.push({ kind: 'truce', pair: [0, seat], since: 1, until: state.turnLimit + 1 });
+    localStorage.setItem(
+      'strata.practice.practice',
+      JSON.stringify({ ...save, state: JSON.stringify(state) }),
+    );
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  await turnIs(2);
+  await page.waitForFunction(() => window.strataTest?.view().turn === 2);
 
   // Play on, choosing whatever is offered first, to see a developed country.
   const slow = [];
