@@ -1,7 +1,9 @@
 /** Strategic resources: what a country's mines and pastures can support, and what its units use. */
 import { type ResourceId, resourceDef } from './content/terrain.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
+import type { Flow } from './diplomacy.ts';
 import type { City, GameState, Unit } from './types.ts';
+import { isSeat } from './world/owners.ts';
 
 /** Units that one improved source can keep going. */
 export const UNITS_PER_SOURCE = 3;
@@ -12,7 +14,7 @@ export type Sources = Partial<Record<ResourceId, number>>;
 
 /**
  * Luxury and strategic sources on a country's own land. One counts once it has the right improvement. Some,
- * such as pearls, need none. A city also works whatever strategic resource it stands on.
+ * such as pearls, need none. A city or district also works whatever strategic resource it stands on.
  */
 export function ownSources(state: GameState, seat: number): Sources {
   const out: Sources = {};
@@ -24,7 +26,7 @@ export function ownSources(state: GameState, seat: number): Sources {
     if (def.revealedBy && !techs.includes(def.revealedBy)) return;
     const counts =
       def.kind === 'strategic'
-        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i)
+        ? (t.i !== undefined && t.i === def.improvement) || cityTiles.has(i) || !!t.q
         : def.kind === 'luxury' && t.i === def.improvement;
     if (counts) out[t.r] = (out[t.r] ?? 0) + 1;
   });
@@ -38,10 +40,16 @@ export function goodsOf(state: GameState, seat: number): Sources {
   return out;
 }
 
+/** Deals come before loans to independent towns, so a favour never makes a country break its word. */
+export const loansLast = (flows: readonly Flow[]): Flow[] => [
+  ...flows.filter((f) => isSeat(f.to)),
+  ...flows.filter((f) => !isSeat(f.to)),
+];
+
 /** What is left after sending sources abroad and receiving them. Nobody can send on what they do not have. */
 export function sourcesOf(state: GameState, seat: number): Sources {
   const out = ownSources(state, seat);
-  const goods = state.flows.filter((f) => f.resource);
+  const goods = loansLast(state.flows.filter((f) => f.resource));
   if (!goods.some((f) => f.from === seat || f.to === seat)) return out;
   const left = new Map<number, Sources>();
   for (const { from, to, resource } of goods) {

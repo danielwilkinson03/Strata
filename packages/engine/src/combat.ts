@@ -1,8 +1,11 @@
 import { cityDefence } from './cities.ts';
+import type { CivId } from './content/civs.ts';
 import { levelOf, MAX_XP } from './content/perks.ts';
+import type { Prowess } from './content/strengths.ts';
 import { type Role, UNITS } from './content/units.ts';
 import { generalsBy, ledBy, lessonsOf } from './generals.ts';
 import type { Rng } from './rng.ts';
+import { prowessUnder, type Reign } from './rulers.ts';
 import { atWar, eraOf, isAircraft, isMilitary, unitsAt } from './rules.ts';
 import { damageAt, powerOf, type Stance } from './strength.ts';
 import { isShort } from './supply.ts';
@@ -15,21 +18,30 @@ export const XP = { attack: 5, defend: 4, shoot: 3, kill: 3 } as const;
 
 export const damage = (attack: number, defence: number, rng: Rng): number => damageAt(attack, defence, rng());
 
+/** What the soldiers of whoever owns them are good at. Raiders and towns have no country. */
+export const prowessOf = (
+  owner: { civ: CivId; reign?: Reign | undefined } | undefined,
+): Prowess | undefined => owner && prowessUnder(owner.civ, owner.reign);
+const prowessIn = (state: GameState, owner: number): Prowess | undefined => {
+  const p = state.players[owner];
+  return prowessOf(p && { civ: p.civ, reign: p.society.reigns.at(-1) });
+};
+
 const eraOfOwner = (state: GameState, owner: number): number => eraOf(techsOf(state, owner));
 export const roleOf = (u: Unit): Role => UNITS[u.type].role;
 
-export const unitStrength = (state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number =>
-  powerOf(
-    u,
-    {
-      tile: state.tiles[u.at]!,
-      era: eraOfOwner(state, u.owner),
-      short: isShort(state, u),
-      led: ledBy(state, u),
-    },
-    stance,
-    against,
-  );
+export function unitStrength(state: GameState, u: Unit, stance: Stance, against?: Role | 'city'): number {
+  const tile = state.tiles[u.at]!;
+  const scene = {
+    tile,
+    era: eraOfOwner(state, u.owner),
+    short: isShort(state, u),
+    prowess: prowessIn(state, u.owner),
+    home: tile.o === u.owner,
+    led: ledBy(state, u),
+  };
+  return powerOf(u, scene, stance, against);
+}
 
 export function cityStrength(state: GameState, c: City): number {
   const garrison = Math.max(

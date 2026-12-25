@@ -1,7 +1,10 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
 import { AIM_SCORE } from './content/aims.ts';
-import { BUILDING_IDS, BUILDINGS } from './content/buildings.ts';
+import { BUILDING_IDS, BUILDINGS, hasBuilding, isBuildingOf } from './content/buildings.ts';
+import { DISTRICT_IDS, DISTRICTS, type DistrictId } from './content/districts.ts';
+import { type LandBonus, onLand } from './content/effects.ts';
+import { FAIR_SCORE } from './content/fairs.ts';
 import { NATURAL_WONDERS } from './content/natural.ts';
 import { MOVE_PARTS, ROADS, type RoadGrade, roadOf } from './content/roads.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -18,9 +21,10 @@ import {
   terrainDef,
   type Yields,
 } from './content/terrain.ts';
-import { UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
+import { isUnitOf, UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } from './content/units.ts';
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
+import { hasPlaceFor, reachesSea } from './districts.ts';
 import { generalsAllowed, isGeneral } from './generals.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import { lawOn } from './laws.ts';
@@ -86,6 +90,7 @@ export const firstStep = (goal: TechId, known: readonly TechId[], speed: SpeedId
 interface ParsedItem {
   readonly unit?: keyof typeof UNITS;
   readonly building?: keyof typeof BUILDINGS;
+  readonly district?: DistrictId;
   readonly wonder?: WonderId;
   readonly project?: ProjectId;
 }
@@ -95,7 +100,7 @@ export function parseItem(item: Item): ParsedItem {
   if (!out) {
     out = readItem(item);
     // Only real items are kept, so that made-up names sent by an app cannot fill the memory.
-    if (out.unit || out.building || out.wonder || out.project) parsed.set(item, out);
+    if (out.unit || out.building || out.district || out.wonder || out.project) parsed.set(item, out);
   }
   return out;
 }
@@ -103,12 +108,14 @@ function readItem(item: Item): ParsedItem {
   const [kind, id] = item.split(':');
   if (kind === 'unit' && Object.hasOwn(UNITS, id!)) return { unit: id as keyof typeof UNITS };
   if (kind === 'building' && Object.hasOwn(BUILDINGS, id!)) return { building: id as keyof typeof BUILDINGS };
+  if (kind === 'district' && Object.hasOwn(DISTRICTS, id!)) return { district: id as DistrictId };
   if (kind === 'wonder' && Object.hasOwn(WONDERS, id!)) return { wonder: id as WonderId };
   if (kind === 'project' && Object.hasOwn(PROJECTS, id!)) return { project: id as ProjectId };
   return {};
 }
 export function itemCost(item: Item, speed: SpeedId): number {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
+  if (district) return scaled(DISTRICTS[district].cost, speed);
   if (project) return scaled(PROJECTS[project].cost, speed);
   return scaled(unit ? UNITS[unit].cost : wonder ? wonderCost(wonder) : BUILDINGS[building!].cost, speed);
 }
@@ -122,19 +129,20 @@ export function replacementFor(
   type: UnitTypeId,
   supply = supplyOf(state, city.owner),
 ): UnitTypeId | null {
-  const { techs } = state.players[city.owner]!;
-  const ready = upgradesOf(type).filter(
+  const { techs, civ } = state.players[city.owner]!;
+  const ready = upgradesOf(type, civ).filter(
     (id) => has(techs, UNITS[id].tech) && canSupply(state, city, id, supply),
   );
   return ready.at(-1) ?? null;
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
-  const techs = state.players[city.owner]!.techs;
-  const { unit, building, wonder, project } = parseItem(item);
-  const coastal = () => neighbours(state.grid, city.at).some((n) => terrainDef(state.tiles[n]!.t).water);
+  const { techs, civ } = state.players[city.owner]!;
+  const { unit, building, district, wonder, project } = parseItem(item);
+  const coastal = () => reachesSea(state, city);
   if (unit) {
     const def = UNITS[unit];
+    if (!isUnitOf(civ, unit)) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
@@ -146,11 +154,12 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   }
   if (building) {
     const def = BUILDINGS[building];
-    if (city.buildings.includes(building) || !has(techs, def.tech)) return false;
-    if (def.needs && !(city.buildings as string[]).includes(def.needs)) return false;
+    if (!isBuildingOf(civ, building) || hasBuilding(city.buildings, building)) return false;
+    if (!has(techs, def.tech) || (def.needs && !hasBuilding(city.buildings, def.needs))) return false;
     if (def.river && !disc(state.grid, city.at, 1).some((i) => state.tiles[i]!.rv)) return false;
     return !def.coastal || coastal();
   }
+  if (district) return has(techs, DISTRICTS[district].tech) && hasPlaceFor(state, city, district);
   if (wonder) {
     const { tech, near } = WONDERS[wonder];
     if (state.wonders[wonder] || !has(techs, tech)) return false;
@@ -170,6 +179,7 @@ export function makeable(state: GameState, city: City, supply = supplyOf(state, 
   return [
     ...UNIT_IDS.map((u) => `unit:${u}` as const),
     ...BUILDING_IDS.map((b) => `building:${b}` as const),
+    ...DISTRICT_IDS.map((d) => `district:${d}` as const),
     ...WONDER_IDS.map((w) => `wonder:${w}` as const),
     ...PROJECT_IDS.map((p) => `project:${p}` as const),
   ].filter((i) => canMake(state, city, i, supply));
@@ -179,9 +189,16 @@ export function makeable(state: GameState, city: City, supply = supplyOf(state, 
 export const isFloodplain = (tile: Tile | ViewTile): boolean => tile.t === 'desert' && !!tile.rv && !tile.h;
 
 /** Yields of one tile for a player with these technologies. */
-export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yields {
+export function tileYields(
+  tile: Tile | ViewTile,
+  techs: readonly TechId[],
+  /** What the country that works it adds. */
+  bonus: readonly LandBonus[] = [],
+): Yields {
   // Nobody can work land covered in fallout.
   if (tile.x) return noYields();
+  // A district takes up its whole tile. What it brings is in districts.ts.
+  if (tile.q) return noYields();
   if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
   const out = addYields(noYields(), terrainDef(tile.t).yields);
   if (terrainDef(tile.t).impassable) return out;
@@ -195,6 +212,7 @@ export function tileYields(tile: Tile | ViewTile, techs: readonly TechId[]): Yie
     if (tile.i === 'farm' && tile.rv && techs.includes('irrigation')) addYields(out, { food: 1 });
     if (def.later && techs.includes(def.later.tech)) addYields(out, def.later.yields);
   }
+  for (const b of bonus) if (onLand(tile, b.on)) addYields(out, b.yields);
   if (tile.rs) out.food += tile.rs;
   if (tile.dr) out.food -= Math.ceil(out.food / 3);
   return out;
@@ -207,6 +225,7 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
     terrain.water ||
     terrain.impassable ||
     tile.n ||
+    tile.q ||
     tile.i === what ||
     !has(techs, IMPROVEMENTS[what].tech)
   )
@@ -388,12 +407,14 @@ export function stepsThisTurn(
 export const foodNeeded = (size: number, speed: SpeedId): number =>
   scaled(14 + 7 * (size - 1) + (size - 1) ** 1.6, speed);
 
-/** Culture a city needs to claim its next tile, after claiming this many. */
-export const cultureNeeded = (claimed: number, speed: SpeedId): number =>
-  scaled(12 + 9 * claimed ** 1.25, speed);
+/** Culture a city needs to claim its next tile, after claiming this many. `off` is a percentage taken off. */
+export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
+  scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
-export const cityMaxHp = (state: Pick<GameState, 'cities' | 'players' | 'turn'>, city: City): number =>
-  100 + 3 * cityDefence(state, city);
+export const cityMaxHp = (
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
+  city: City,
+): number => 100 + 3 * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
 export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';
@@ -438,6 +459,7 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     culture: 0,
     land: 0,
     goals: 0,
+    medals: 0,
   };
   if (!p.alive) return parts;
   parts.technologies = p.techs.length * 4;
@@ -448,12 +470,17 @@ export function scoreParts(state: GameState, p: Player): ScoreParts {
     parts.buildings += c.buildings.length * 2;
     parts.wonders += c.wonders.length * 12;
   }
-  const { policies, beliefs, met, honours } = p.society;
+  const { policies, beliefs, met, honours, medals } = p.society;
   parts.goals = honours.length * AIM_SCORE;
+  parts.medals = medals.reduce((sum, m) => sum + FAIR_SCORE[m.medal], 0);
   parts.culture = (policies.length + beliefs.length) * 3 + met * 4;
   // Those in storage count too. Otherwise rivals would see the score change as treasures are moved.
   for (const t of Object.values(state.treasures)) if (t.owner === p.seat) parts.culture += 4;
-  for (const t of state.tiles) if (t.o === p.seat) parts.land += 1;
+  for (const t of state.tiles)
+    if (t.o === p.seat) {
+      parts.land += 1;
+      if (t.q) parts.buildings += 2;
+    }
   return parts;
 }
 export const scoreOf = (state: GameState, p: Player): number =>

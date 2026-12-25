@@ -3,6 +3,7 @@ import { tell } from '../combat.ts';
 import { levelOf, PERK_IDS, PERKS, type PerkId } from '../content/perks.ts';
 import { roadOf } from '../content/roads.ts';
 import { UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
+import { isWreckable, wreckDistrict } from '../districts.ts';
 import { atWar, isMilitary, MAX_HP, scaled } from '../rules.ts';
 import { type Supply, supplyOf } from '../supply.ts';
 import type { GameState, Player, Unit, View, ViewUnit } from '../types.ts';
@@ -12,10 +13,11 @@ type Career = Pick<Unit, 'type' | 'xp' | 'perks'>;
 /** Promotions this unit may choose from now. Empty when it has none to choose. */
 export function perkChoices(u: Career): PerkId[] {
   if (levelOf(u.xp) <= u.perks.length) return [];
-  const { role } = UNITS[u.type];
+  const { role, knows = [] } = UNITS[u.type];
+  const has = (id: PerkId) => u.perks.includes(id) || knows.includes(id);
   return PERK_IDS.filter((id) => {
     const { roles, needs } = PERKS[id];
-    return !u.perks.includes(id) && roles.includes(role) && (!needs || u.perks.includes(needs));
+    return !has(id) && roles.includes(role) && (!needs || has(needs));
   });
 }
 
@@ -23,7 +25,11 @@ export function perkChoices(u: Career): PerkId[] {
 export function resolvePromotions(state: GameState): void {
   for (const u of Object.values(state.units)) {
     if (!u.pick) continue;
-    if (perkChoices(u).includes(u.pick)) {
+    // What it builds on was checked when it was chosen. A unit upgraded since may no longer know that by nature.
+    const { roles } = PERKS[u.pick];
+    const { role, knows } = UNITS[u.type];
+    const known = u.perks.includes(u.pick) || knows?.includes(u.pick);
+    if (levelOf(u.xp) > u.perks.length && roles.includes(role) && !known) {
       u.perks.push(u.pick);
       u.hp = Math.min(MAX_HP, u.hp + 20);
     }
@@ -34,12 +40,12 @@ export function resolvePromotions(state: GameState): void {
 export const upgradeCost = (from: UnitTypeId, to: UnitTypeId, speed: GameState['speed']): number =>
   scaled(15 + Math.max(0, UNITS[to].cost - UNITS[from].cost) * 0.6, speed);
 
-type Needs = { techs: Player['techs']; supply: Supply; onOwnLand: boolean };
+type Needs = { civ: Player['civ']; techs: Player['techs']; supply: Supply; onOwnLand: boolean };
 
 /** Everything this unit could become today. It must be on its own country's land or in port. */
 export function upgradesFor(facts: Needs, type: UnitTypeId): UnitTypeId[] {
   if (!facts.onOwnLand) return [];
-  return upgradesOf(type).filter((id) => {
+  return upgradesOf(type, facts.civ).filter((id) => {
     const { tech, resource } = UNITS[id];
     if (tech && !facts.techs.includes(tech)) return false;
     // A unit already using the resource only passes its share on.
@@ -88,6 +94,7 @@ export function upgradeOffer(
   const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
   const to = upgradesFor(
     {
+      civ: view.players[view.seat]!.civ,
       techs: view.you.techs,
       supply: supplyLeft(others, view.you.supply),
       onOwnLand: view.tiles[u.at]?.o === view.seat,
@@ -107,6 +114,7 @@ export function resolveUpgrades(state: GameState): void {
     const p = state.players[u.owner];
     if (!p) continue;
     const facts = {
+      civ: p.civ,
       techs: p.techs,
       supply: supplyOf(state, u.owner),
       onOwnLand: state.tiles[u.at]!.o === u.owner,
@@ -119,7 +127,10 @@ export function resolveUpgrades(state: GameState): void {
     p.gold = Math.round((p.gold - cost) * 10) / 10;
     tell(state, u.owner, { type: 'upgraded', from: u.type, to, at: u.at } as never);
     // What a unit learned stays with it, as long as it still makes sense in its new role.
-    u.perks = u.perks.filter((id) => PERKS[id].roles.includes(UNITS[to].role));
+    // What its new kind always knows need not be learned, so that promotion can be chosen again.
+    u.perks = u.perks.filter(
+      (id) => PERKS[id].roles.includes(UNITS[to].role) && !UNITS[to].knows?.includes(id),
+    );
     u.type = to;
   }
 }
@@ -132,7 +143,7 @@ export const canPillage = (state: GameState, u: Unit): boolean => {
     UNITS[u.type].domain === 'land' &&
     (tile.o === undefined
       ? tile.i === 'fort'
-      : (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
+      : (isWreckable(tile) || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
         atWar(state, u.owner, tile.o))
   );
 };
@@ -144,13 +155,15 @@ export function resolvePillage(state: GameState): void {
     if (!canPillage(state, u)) continue;
     const tile = state.tiles[u.at]!;
     // Whatever stands there goes first, and the road the next time. There is nothing to loot on a road.
-    const what = tile.i ?? roadOf(tile.rd!);
+    const district = tile.q && !tile.qw ? tile.q : undefined;
+    const what = district ?? tile.i ?? roadOf(tile.rd!);
     const seat = tile.o;
     // There is nothing to gain from forts on nobody's land, or people would build them to loot them.
-    const loot = !!tile.i && seat !== undefined;
-    const gold = loot ? scaled(25, state.speed) : 0;
+    const loot = isWreckable(tile) && seat !== undefined;
+    const gold = loot ? scaled(district ? 40 : 25, state.speed) : 0;
     if (loot) u.hp = Math.min(MAX_HP, u.hp + 20);
-    if (tile.i) delete tile.i;
+    if (district) wreckDistrict(state, tile);
+    else if (tile.i) delete tile.i;
     else delete tile.rd;
     delete tile.w;
     const p = state.players[u.owner];

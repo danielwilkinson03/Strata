@@ -35,6 +35,8 @@ export function countryValues(m: Mind): (e: Effects, inForce?: boolean) => numbe
     if (kind) making[kind] += own!.yields.production;
   }
   const atWar = m.atWar.size > 0;
+  const homes = new Set(myCities.map((c) => c.id));
+  const abroad = myCities.filter(({ own }) => own!.route && !homes.has(own!.route)).length;
   // One more route helps little while there are still some to spare.
   const route = worth(m, routeYields(true, 8, era)) * manner.trade;
   return (e, inForce = false) => {
@@ -65,7 +67,10 @@ export function countryValues(m: Mind): (e: Effects, inForce?: boolean) => numbe
       (e.routes ?? 0) * route * (spare ? 0.2 : 0.7) +
       (e.freeUnits ?? 0) * (1 + era * 0.5) * (atWar ? 0.9 : 0.5) * manner.army +
       (e.people ?? 0) * 0.12 * (1 + era) +
-      (e.treasures ?? 0) * shown * 1.1
+      (e.treasures ?? 0) * shown * 1.1 +
+      worth(m, e.abroad) * abroad * manner.trade +
+      (e.training ?? 0) * (atWar ? 0.4 : 0.15) * manner.army +
+      (e.borders ?? 0) * n * 0.04 * manner.settling
     );
   };
 }

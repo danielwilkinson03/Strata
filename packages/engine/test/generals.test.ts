@@ -8,7 +8,6 @@ import {
   ARMY_ROOM,
   applyAction,
   CIV_IDS,
-  CIVS,
   canMake,
   canServe,
   distance,
@@ -25,6 +24,7 @@ import {
   type PerkId,
   parseAction,
   previewFight,
+  RULERS,
   reachOf,
   roomOf,
   type Unit,
@@ -59,7 +59,7 @@ describe('the generals themselves', () => {
   it('are real people from every country, with sources, and enough of them', () => {
     const taken = new Set([
       ...Object.values(PEOPLE).map((p) => p.name),
-      ...Object.values(CIVS).map((c) => c.leader),
+      ...Object.values(RULERS).map((r) => r.name),
     ]);
     for (const civ of CIV_IDS)
       expect(generalsFrom(civ).length, civ).toBeGreaterThanOrEqual(generalsAllowed(8));

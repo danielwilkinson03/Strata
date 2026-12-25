@@ -4,6 +4,7 @@
  * things as the turn ends.
  */
 import { AIM_IDS, AIMS, type AimDef, type AimId, aimDef, STAGES } from './content/aims.ts';
+import { type BuildingId, hasBuilding } from './content/buildings.ts';
 import { ERAS } from './content/eras.ts';
 import { COUNTED_FEATS, type CountedFeat, type Feat, HEAD_START, TASKS } from './content/feats.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
@@ -62,10 +63,10 @@ export function featCounter(state: GameState, seat: number): (feat: Feat) => num
   return (feat) => {
     const [kind, id] = feat.split(':');
     if (kind === 'land') return land.get(id!) ?? 0;
-    if (kind === 'building') return cities.filter((c) => (c.buildings as string[]).includes(id!)).length;
+    if (kind === 'building') return cities.filter((c) => hasBuilding(c.buildings, id as BuildingId)).length;
     if (kind === 'unit') {
       const kinds = [id as UnitTypeId, ...upgradesOf(id as UnitTypeId)];
-      return units.filter((u) => kinds.includes(u.type)).length;
+      return units.filter((u) => kinds.includes(UNITS[u.type].replaces ?? u.type)).length;
     }
     switch (feat) {
       case 'cities':
@@ -115,7 +116,8 @@ export function featCounter(state: GameState, seat: number): (feat: Feat) => num
 }
 
 /** How many of something it takes at this speed. */
-const scaledCount = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].feats));
+export const scaledCount = (n: number, speed: SpeedId): number =>
+  Math.max(1, Math.round(n * SPEEDS[speed].feats));
 
 // ---- Head starts ----
 
@@ -148,7 +150,8 @@ export function useHeadStarts(p: Player, speed: SpeedId): void {
 // ---- Personal goals ----
 
 /** The last turn before the calendar reaches an era. */
-const lastBefore = (era: number, turnLimit: number): number => Math.ceil((era * turnLimit) / ERAS.length);
+export const lastBefore = (era: number, turnLimit: number): number =>
+  Math.ceil((era * turnLimit) / ERAS.length);
 /** The last turn that counts for goals of a stage. */
 export const stageEnd = (stage: number, turnLimit: number): number =>
   lastBefore(STAGES[stage]!.to, turnLimit);

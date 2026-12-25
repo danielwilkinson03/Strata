@@ -7,6 +7,7 @@ import { MAP_SIZES } from '../content/maps.ts';
 import type { TechId } from '../content/techs.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { type Role, UNIT_IDS, UNITS, type UnitTypeId, upgradesOf } from '../content/units.ts';
+import { isWreckable, wreckDistrict } from '../districts.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomInt } from '../rng.ts';
 import { cityMaxHp, isAircraft, isMilitary, makeUnit, scaled, unitsAt } from '../rules.ts';
@@ -38,7 +39,10 @@ export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTyp
   const known = (id: UnitTypeId) => !UNITS[id].tech || techs.includes(UNITS[id].tech);
   return UNIT_IDS.filter((id) => {
     const u = UNITS[id];
-    return SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known);
+    // Raiders and towns belong to no country, so they never field one's own soldiers.
+    return (
+      !u.civ && SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known)
+    );
   });
 };
 
@@ -171,7 +175,7 @@ export function planRaiders(state: GameState, rng: Rng): void {
       continue;
     }
     const here = state.tiles[u.at]!;
-    if (here.i && here.o !== undefined && fair(here.o)) {
+    if (isWreckable(here) && here.o !== undefined && fair(here.o)) {
       // Staying put on someone's farm or mine wrecks it.
       u.order = { do: 'wait' };
       continue;
@@ -193,7 +197,7 @@ export function planRaiders(state: GameState, rng: Rng): void {
           goal(p.at, 3, 1);
       for (const i of disc(grid, u.at, roam)) {
         const t = state.tiles[i]!;
-        if (t.i && t.i !== 'fort' && t.o !== undefined && fair(t.o)) goal(i, roam);
+        if (isWreckable(t) && t.i !== 'fort' && t.o !== undefined && fair(t.o)) goal(i, roam);
       }
       for (const c of cities) if (fair(c.owner) && (camp?.job || c.hp < 60 || rng() < 0.3)) goal(c.at, roam);
     }
@@ -244,9 +248,11 @@ export function resolveCamps(state: GameState, rng: Rng): void {
   const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS);
   for (const u of raiders) {
     const tile = state.tiles[u.at]!;
-    if (isShip(u) || u.order?.do !== 'wait' || !tile.i || tile.o === undefined || !fair(u)(tile.o)) continue;
-    tell(state, tile.o, { type: 'pillaged', what: tile.i, at: u.at } as never);
-    delete tile.i;
+    if (isShip(u) || u.order?.do !== 'wait' || !isWreckable(tile) || tile.o === undefined || !fair(u)(tile.o))
+      continue;
+    tell(state, tile.o, { type: 'pillaged', what: tile.i ?? tile.q, at: u.at } as never);
+    if (tile.i) delete tile.i;
+    else wreckDistrict(state, tile);
     delete tile.w;
   }
 

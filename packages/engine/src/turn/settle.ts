@@ -1,12 +1,13 @@
 import { bury, tell } from '../combat.ts';
 import { CIVS } from '../content/civs.ts';
 import { bestRoad, ROADS, type RoadGrade, roadOf } from '../content/roads.ts';
+import { ABILITIES } from '../content/strengths.ts';
 import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance, neighbours } from '../hex.ts';
 import { type Rng, randomId, shuffle } from '../rng.ts';
 import { canPave, layRoad } from '../roads.ts';
-import { CITY_SPACING, canImprove, mayBuild, scaled } from '../rules.ts';
+import { CITY_SPACING, canImprove, foodNeeded, mayBuild, scaled } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { citiesByTile } from '../vision.ts';
 
@@ -31,6 +32,7 @@ export function resolveFounding(state: GameState, rng: Rng): void {
     const names = CIVS[p.civ].cities;
     const name = names.find((n) => !used.has(n)) ?? nextName(names[0]!, used);
     const id = randomId(rng);
+    const { founding } = ABILITIES[p.civ];
     const first = !Object.values(state.cities).some((c) => c.owner === p.seat);
     state.cities[id] = {
       id,
@@ -39,13 +41,14 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       at: u.at,
       size: 1,
       hp: 100,
-      food: 0,
+      food: Math.round((foodNeeded(1, state.speed) * (founding?.food ?? 0)) / 100),
       culture: 0,
       claimed: 0,
       making: null,
       queue: [],
+      plots: {},
       stock: {},
-      buildings: [],
+      buildings: founding?.building ? [founding.building] : [],
       wonders: [],
       people: [],
       specialists: {},
@@ -64,6 +67,9 @@ export function resolveFounding(state: GameState, rng: Rng): void {
     state.tiles[u.at]!.c = id;
     delete state.tiles[u.at]!.f;
     delete state.tiles[u.at]!.i;
+    // Left over from a country that is gone.
+    delete state.tiles[u.at]!.q;
+    delete state.tiles[u.at]!.qw;
     // A city founded beside a road is joined to it at once.
     const grade = Math.max(0, ...neighbours(state.grid, u.at).map((n) => state.tiles[n]!.rd ?? 0));
     if (grade > (state.tiles[u.at]!.rd ?? 0)) state.tiles[u.at]!.rd = grade as RoadGrade;

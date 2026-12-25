@@ -1615,6 +1615,7 @@ export class MapView {
       }
     }
     for (const c of [...cities].sort((a, b) => a.at - b.at)) {
+      if (c.id === this.lens?.unnamed && !this.playing) continue;
       const p = tilePoint(view.grid, c.at);
       const s = spot(p.x, p.y - 2, 11);
       if (onScreen(s)) this.paintCityName(c, s.x, s.y, Math.max(0.78, Math.min(1.08, near)));

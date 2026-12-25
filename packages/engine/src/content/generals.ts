@@ -64,13 +64,13 @@ const DEFS = {
       'Belisarius served the eastern Roman emperor Justinian. In 533 and 534 he conquered the Vandal Kingdom in North Africa and took its king prisoner.',
     sources: wiki('Belisarius'),
   },
-  sundiata: {
-    name: 'Sundiata Keita',
+  babemba: {
+    name: 'Babemba Traoré',
     civ: 'mali',
-    era: 2,
+    era: 5,
     story:
-      'Around 1235 Sundiata Keita defeated King Soumaoro Kanté of Sosso at Kirina. He became the first Mansa of the Mali Empire.',
-    sources: wiki('Sundiata_Keita'),
+      'Babemba Traoré became ruler of Kénédougou in 1893. In 1898 he sent away the French who wanted to station troops in his capital, Sikasso, and died defending it when they came back with guns.',
+    sources: wiki('Babemba_Traor%C3%A9'),
   },
   tiramakhan: {
     name: 'Tiramakhan Traore',
@@ -184,13 +184,13 @@ const DEFS = {
       'Nader began his rise by retaking Mashhad in 1726. As shah he invaded India, and defeated the Mughals at Karnal in 1739.',
     sources: wiki('Nader_Shah'),
   },
-  chandragupta: {
-    name: 'Chandragupta Maurya',
+  lachit: {
+    name: 'Lachit Borphukan',
     civ: 'maurya',
-    era: 1,
+    era: 3,
     story:
-      'Chandragupta overthrew the Nanda dynasty and founded the Maurya Empire around 320 BC. Around 305 BC he gained land from Seleucus I.',
-    sources: wiki('Chandragupta_Maurya'),
+      'Lachit Borphukan commanded the army of the Ahom kingdom in Assam. He took Guwahati back from the Mughals in 1667 and beat their fleet at Saraighat in 1671.',
+    sources: wiki('Lachit_Borphukan'),
   },
   bajirao: {
     name: 'Bajirao I',
@@ -320,29 +320,29 @@ const DEFS = {
       'Turenne became Marshal of France in 1643. He won the Battle of the Dunes in 1658, and was killed by a cannonball in 1675.',
     sources: wiki('Henri_de_La_Tour_d%27Auvergne,_Viscount_of_Turenne'),
   },
-  napoleon: {
-    name: 'Napoleon Bonaparte',
+  davout: {
+    name: 'Louis-Nicolas Davout',
     civ: 'france',
     era: 4,
     story:
-      'Napoleon began as an artillery officer and made his name at Toulon in 1793. He won at Austerlitz in 1805 and lost at Waterloo in 1815.',
-    sources: wiki('Napoleon'),
+      'At Auerstedt in 1806 Davout beat a Prussian army about twice the size of his own. He held Hamburg through a long siege until 1814, and gave it up only when the king of France ordered him to.',
+    sources: wiki('Louis-Nicolas_Davout'),
   },
-  'jayavarman-ii': {
-    name: 'Jayavarman II',
+  sangrama: {
+    name: 'Sangrama',
     civ: 'khmer',
     era: 2,
     story:
-      'Jayavarman II brought local rulers across Cambodia under him. In 802 he was proclaimed king on Phnom Kulen, which began the Khmer Empire.',
-    sources: wiki('Jayavarman_II'),
+      'Sangrama was the general of King Udayadityavarman II of Angkor. He put down rebellions against the king in 1051 and 1065.',
+    sources: wiki('Udayadityavarman_II'),
   },
-  'suryavarman-ii': {
-    name: 'Suryavarman II',
+  'ang-chan': {
+    name: 'Ang Chan I',
     civ: 'khmer',
-    era: 2,
+    era: 3,
     story:
-      'Suryavarman II ruled from 1113 to about 1150 and built Angkor Wat. In 1145 he sacked Vijaya, the capital of Champa.',
-    sources: wiki('Suryavarman_II'),
+      'Ang Chan became king in 1516 and won a long civil war in 1525. His army later took Angkor back from Siam, and he made Longvek his capital.',
+    sources: wiki('Ang_Chan_I'),
   },
   'ponhea-yat': {
     name: 'Ponhea Yat',
@@ -360,12 +360,13 @@ const DEFS = {
       'Siyaj K’ak’, whose name means “Fire is Born”, was a warlord who may have come from Teotihuacan. In 378 he conquered Tikal.',
     sources: wiki('Siyaj_K%CA%BCak%CA%BC'),
   },
-  yuknoom: {
-    name: 'Yuknoom Ch’een II',
+  'jacinto-pat': {
+    name: 'Jacinto Pat',
     civ: 'maya',
-    era: 2,
-    story: 'Yuknoom Ch’een II ruled Calakmul from 636 to about 686. In 657 he defeated its rival Tikal.',
-    sources: wiki('Yuknoom_Ch%CA%BCeen_II'),
+    era: 4,
+    story:
+      'Jacinto Pat, a Maya leader from Tihosuco, helped lead the rising of 1847 that began the Caste War of Yucatán. In 1848 he signed a peace treaty with the government, which others among the rebels did not accept.',
+    sources: wiki('Jacinto_Pat'),
   },
   'tecun-uman': {
     name: 'Tecun Uman',
@@ -383,13 +384,13 @@ const DEFS = {
       'Tlacaelel was the chief adviser of four Aztec rulers, from the late 1420s until he died in 1487, and the main architect of their alliance of three cities.',
     sources: wiki('Tlacaelel'),
   },
-  ahuitzotl: {
-    name: 'Ahuitzotl',
+  cuauhtemoc: {
+    name: 'Cuauhtémoc',
     civ: 'aztec',
     era: 3,
     story:
-      'Ahuitzotl more than doubled the lands under Aztec rule, as far as western Guatemala. He also enlarged the Templo Mayor, in 1487.',
-    sources: wiki('Ahuitzotl'),
+      'Cuauhtémoc led the defence of Tenochtitlan against the Spanish and their allies in 1521. He was captured on 13 August while crossing Lake Texcoco.',
+    sources: wiki('Cuauht%C3%A9moc'),
   },
   cuitlahuac: {
     name: 'Cuitláhuac',
@@ -471,21 +472,21 @@ const DEFS = {
       'Mascarenhas de Morais commanded the Brazilian Expeditionary Force in Italy, from June 1944 until the enemy surrendered there in May 1945.',
     sources: wiki('Mascarenhas_de_Morais'),
   },
-  washington: {
-    name: 'George Washington',
+  greene: {
+    name: 'Nathanael Greene',
     civ: 'america',
     era: 4,
     story:
-      'Washington led the Continental Army from 1775 to 1783. In 1781 he and his French allies won the decisive victory at Yorktown.',
-    sources: wiki('George_Washington'),
+      'Greene took command in the American South in 1780, outnumbered and short of supplies. He lost battles but wore the British down, and by the end of 1782 they had left Savannah and Charleston.',
+    sources: wiki('Nathanael_Greene'),
   },
-  grant: {
-    name: 'Ulysses S. Grant',
+  sherman: {
+    name: 'William T. Sherman',
     civ: 'america',
     era: 4,
     story:
-      'Grant won at Fort Donelson in 1862 and took Vicksburg in 1863. In April 1865 Lee surrendered to him at Appomattox.',
-    sources: wiki('Ulysses_S._Grant'),
+      'Sherman captured Atlanta in September 1864. He then marched across Georgia to the sea and took Savannah in December. From 1869 to 1883 he commanded the whole United States Army.',
+    sources: wiki('William_Tecumseh_Sherman'),
   },
   patton: {
     name: 'George S. Patton',

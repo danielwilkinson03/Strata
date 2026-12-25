@@ -1,5 +1,6 @@
 /** What a bot knows and has decided so far this turn. Every part of the bot reads it and adds to its plan. */
 import { MOVE_PARTS } from '../content/roads.ts';
+import { RULERS } from '../content/rulers.ts';
 import { UNITS } from '../content/units.ts';
 import type { VowKey } from '../content/vows.ts';
 import { disc, distance } from '../hex.ts';
@@ -11,7 +12,7 @@ import { heldTiles, lineFor } from '../tactics.ts';
 import type { Action, Order, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { stormy } from './disasters.ts';
-import { LEADERS, MANNERS, type Manner, NEUTRAL } from './leaders.ts';
+import { MANNERS, type Manner, NEUTRAL } from './leaders.ts';
 import { DIFFICULTIES, type Skill } from './skill.ts';
 
 export interface Mind {
@@ -87,7 +88,8 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
   const { grid, tiles } = view;
   // Someone standing in for a person plays carefully and well, whatever level the bots are at.
   const skill = DIFFICULTIES[mode === 'play' ? view.bots : 'hard'];
-  const manner = mode === 'play' ? MANNERS[LEADERS[view.players[me]!.civ]] : NEUTRAL;
+  const { reign } = view.players[me]!;
+  const manner = mode === 'play' && reign ? MANNERS[RULERS[reign.ruler].manner] : NEUTRAL;
   const mine = view.units.filter((u) => u.owner === me);
   const military = (domain: 'land' | 'sea' | 'air') =>
     mine.filter((u) => UNITS[u.type].kind === 'military' && UNITS[u.type].domain === domain);

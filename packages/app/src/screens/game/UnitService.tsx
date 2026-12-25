@@ -6,10 +6,12 @@ import {
   hireCost,
   hireTurns,
   isGeneral,
+  isWreckable,
   LEVELS,
   levelOf,
   PERKS,
   perkChoices,
+  perksOf,
   previewFight,
   resourceDef,
   UNITS,
@@ -104,6 +106,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
   const [choosing, setChoosing] = useState(false);
   const def = UNITS[unit.type];
   if (def.kind !== 'military' && !isGeneral(unit)) return null;
+  const skills = perksOf(unit);
   const xp = unit.xp ?? 0;
   const next = LEVELS[levelOf(xp)];
   const choices = perkChoices({ type: unit.type, xp, perks: unit.perks });
@@ -117,7 +120,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
       {!def.nuke && (
         <p>
           {next ? `Experience ${xp}/${next}` : 'Fully trained'}
-          {unit.perks.length > 0 && ` · ${unit.perks.map((p) => PERKS[p].name).join(', ')}`}
+          {skills.length > 0 && ` · ${skills.map((p) => PERKS[p].name).join(', ')}`}
         </p>
       )}
       {def.resource && !def.nuke && unit.until === undefined && supply && supply.used > supply.have && (
@@ -175,7 +178,7 @@ export function ServiceOrders({
   if (def.kind !== 'military') return null;
   const tile = view.tiles[unit.at]!;
   const offer = upgradeOffer(view, unit);
-  const wreckable = !!tile.i || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
+  const wreckable = isWreckable(tile) || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
   const canPillage =
     def.domain === 'land' &&
     (tile.o === undefined ? tile.i === 'fort' : wreckable && enemiesOf(view).has(tile.o));

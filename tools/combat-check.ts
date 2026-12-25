@@ -73,7 +73,7 @@ function stage() {
   const free = own.filter((i) => !Object.values(s.units).some((u) => u.at === i));
   const round = land.filter((i) => distance(s.grid, i, foe.at) === 1 && distance(s.grid, i, tank.at) > 1);
   const friend = place('infantry', 0, round.find((i) => !Object.values(s.units).some((u) => u.at === i))!);
-  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r);
+  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r && !s.tiles[i]!.q);
   const fort = place('rifleman', 0, plain[0]!);
   s.tiles[fort.at]!.i = 'fort';
   // A player's map shows what they last saw, which is only refreshed as a turn ends.

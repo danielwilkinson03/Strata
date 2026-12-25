@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  ABILITIES,
   applyAction,
   CIVS,
   canResearch,
@@ -11,6 +12,7 @@ import {
   eraOf,
   isMilitary,
   nextStep,
+  RULERS,
   researchable,
   runStep,
   SAVE_VERSION,
@@ -58,7 +60,9 @@ describe('a match that can be won early', () => {
   it.each(['blitz', 'quick'] as const)('has countries dealing, spying and racing at %s speed', (speed) => {
     const happened = new Set<string>();
     const governed: Record<string, number> = {};
-    for (const seed of [1, 2]) {
+    const sampled = () => Object.values(governed).reduce((a, b) => a + b, 0);
+    // A match won early says little about the last two eras, so then more are played.
+    for (let seed = 1; seed <= 2 || (sampled() < 100 && seed <= 6); seed++) {
       const rng = seededRng(seed * 7919);
       const s = createMatch({ speed, seats: [], bots: 'normal' }, rng);
       for (let step = nextStep(s); step; step = nextStep(s)) {
@@ -76,9 +80,8 @@ describe('a match that can be won early', () => {
     for (const type of ['deal', 'deal-refused', 'pact', 'spy-done', 'spy-failed', 'project', 'council'])
       expect([...happened]).toContain(type);
     // No government is the only sensible one.
-    const turns = Object.values(governed);
-    expect(turns.length).toBeGreaterThan(0);
-    expect(Math.max(...turns) / turns.reduce((a, b) => a + b, 0)).toBeLessThan(0.85);
+    expect(sampled()).toBeGreaterThanOrEqual(100);
+    expect(Math.max(...Object.values(governed)) / sampled()).toBeLessThan(0.85);
   });
 });
 
@@ -198,8 +201,8 @@ describe('content', () => {
     for (let next = researchable(known); next.length; next = researchable(known)) known.push(...next);
     expect(known).toHaveLength(Object.keys(TECHS).length);
   });
-  it('tells a sourced story for every technology, country and era', () => {
-    const all = [...Object.values(TECHS), ...Object.values(CIVS), ...ERAS];
+  it('tells a sourced story for every technology, ruler, country and era', () => {
+    const all = [...Object.values(TECHS), ...Object.values(RULERS), ...Object.values(ABILITIES), ...ERAS];
     for (const { name, story, sources } of all) {
       expect(story.length, name).toBeGreaterThan(60);
       // Longer than this does not fit a phone card.

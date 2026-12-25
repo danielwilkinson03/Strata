@@ -46,7 +46,9 @@ export function unitModel(type: string, civ?: CivId, era = 0): string | null {
     if (look) return `units/${look[1]}`;
   }
   const dress = civ && DRESS[civ];
-  for (const id of [type, ...standInFor(type)]) {
+  // A country's own unit looks like the one it replaces until it has a model.
+  const plain = (UNITS[type as keyof typeof UNITS] as UnitDef | undefined)?.replaces ?? type;
+  for (const id of [type, plain, ...standInFor(type)]) {
     if (dress && hasModel(`units/${dress}/${id}`)) return `units/${dress}/${id}`;
     if (hasModel(`units/${id}`)) return `units/${id}`;
   }

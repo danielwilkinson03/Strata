@@ -1,5 +1,7 @@
 import {
+  ABILITIES,
   DISASTERS,
+  DISTRICTS,
   FEATURES,
   IMPROVEMENTS,
   IN_FORT,
@@ -20,6 +22,7 @@ import {
 import type { EntryId } from '../../guide/book.ts';
 import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
+import { DistrictNote } from './Districts.tsx';
 import { pinTitle } from './MapViews.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
@@ -93,31 +96,41 @@ export function TileCard(props: {
             ? 'Raider camp'
             : tile.find
               ? 'Abandoned settlement'
-              : wonder
-                ? wonder.name
-                : tile.vo
-                  ? VOLCANOES[tile.vo].name
-                  : name.join(', ')
+              : tile.q
+                ? DISTRICTS[tile.q].name
+                : wonder
+                  ? wonder.name
+                  : tile.vo
+                    ? VOLCANOES[tile.vo].name
+                    : name.join(', ')
         }
         about={
           tile.camp
             ? 'guide:raiders'
             : tile.find
               ? 'guide:exploring'
-              : tile.n
-                ? `natural:${tile.n}`
-                : tile.vo
-                  ? `volcano:${tile.vo}`
-                  : tile.r
-                    ? `resource:${tile.r}`
-                    : tile.f
-                      ? `land:${tile.f}`
-                      : `land:${tile.t}`
+              : tile.q
+                ? `district:${tile.q}`
+                : tile.n
+                  ? `natural:${tile.n}`
+                  : tile.vo
+                    ? `volcano:${tile.vo}`
+                    : tile.r
+                      ? `resource:${tile.r}`
+                      : tile.f
+                        ? `land:${tile.f}`
+                        : `land:${tile.t}`
         }
       />
-      <p className="numbers">
-        <Yields of={tileYields(tile, view.you.techs)} />
-      </p>
+      {tile.q ? (
+        <DistrictNote view={view} tile={tile} at={props.at} id={tile.q} />
+      ) : (
+        <p className="numbers">
+          <Yields
+            of={tileYields(tile, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land)}
+          />
+        </p>
+      )}
       {coming.map((d) => (
         <p key={d.kind} data-tone="bad">
           {DISASTERS[d.kind].signs}. {DISASTERS[d.kind].name} expected when{' '}

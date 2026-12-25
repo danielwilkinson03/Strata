@@ -8,9 +8,11 @@ import {
   digsTrenches,
   distance,
   GATHER_REACH,
+  heirNeeded,
   heldTiles,
   hostile,
   isGeneral,
+  isWalled,
   knowsPact,
   missingLinks,
   pilgrimGoals,
@@ -49,7 +51,9 @@ const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.sea
 /** Where trenches can be dug: on land, outside cities and forts. */
 const openGround = (view: View, at: number) => {
   const tile = view.tiles[at];
-  return !!tile && tile.i !== 'fort' && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at);
+  return (
+    !!tile && !isWalled(tile, view.seat) && !terrainDef(tile.t).water && !view.cities.some((c) => c.at === at)
+  );
 };
 
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
@@ -106,6 +110,13 @@ export const TIPS: readonly Tip[] = [
     hint: 'next',
     when: (m) => cities(m).some((c) => !c.own!.making),
     done: (m) => cities(m).some((c) => c.own!.making),
+  },
+  {
+    id: 'strengths',
+    text: ({ view }) =>
+      `${CIVS[view.players[view.seat]!.civ].name} has an ability, a unit and a building that no other country has. Open Country, then Strengths, to plan around them.`,
+    hint: 'country',
+    when: (m) => m.view.turn >= 3 && cities(m).length > 0,
   },
   {
     id: 'losing-gold',
@@ -248,10 +259,25 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.tiles.some((t) => t?.i === 'fort' && t.o === m.view.seat),
   },
   {
+    id: 'districts',
+    text: 'Your cities can now build a district, such as a campus or a garrison, on a tile of its own. Choose one under Build, and the map shows which places suit it best.',
+    when: (m) => cities(m).some((c) => c.own!.options.some((o) => o.item.startsWith('district:'))),
+    done: (m) =>
+      m.view.tiles.some((t) => !!t?.q && t.o === m.view.seat) ||
+      cities(m).some((c) => c.own!.making?.startsWith('district:')),
+  },
+  {
     id: 'met',
     text: 'You have met another country. Open Rivals to compare scores, make deals or declare war.',
     hint: 'rivals',
     when: (m) => rivals(m).some((p) => p.met),
+  },
+  {
+    id: 'town-asks',
+    text: 'An independent town asks for help. Open Rivals, then Others, to see what it wants. Towns you help become friends, and send you something every turn.',
+    hint: 'rivals',
+    when: (m) => m.view.towns.some((t) => t.ask && !t.ask.done),
+    done: (m) => m.view.towns.some((t) => t.ask?.done || t.grateful),
   },
   {
     id: 'chat',
@@ -372,11 +398,38 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.goal !== null,
   },
   {
+    id: 'heir',
+    text: 'Your country will soon get a new ruler. Open Country, then Strengths, to choose between two. Each brings something else, so think about what comes next.',
+    hint: 'country',
+    when: (m) => heirNeeded(m.view),
+    done: (m) => !!m.view.you.society.heir,
+  },
+  {
     id: 'aim',
     text: 'Your people suggest goals. Open Country, then Goals, and take one on. Reaching it helps you for the rest of the match.',
     hint: 'country',
     when: (m) => m.view.you.feats.offer.length > 0,
     done: (m) => !!m.view.you.feats.aim,
+  },
+  {
+    id: 'fame',
+    text: 'Great deeds bring fame. How much you earn in an era decides whether a golden or a dark age comes next. Open Country, then Age, to see how you are doing.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.glories.length > 0,
+  },
+  {
+    id: 'age-focus',
+    text: 'This age has a focus for you to choose. Open Country, then Age.',
+    hint: 'country',
+    when: (m) => m.view.you.ages.options.length > 0 && !m.view.you.ages.picks.length,
+    done: (m) => m.view.you.society.age.focus.length > 0,
+  },
+  {
+    id: 'fair',
+    text: 'Every country can take part in this event. Open More, then Fairs and Games, and choose how much of your production to give. Even a small country can win a medal.',
+    hint: 'more',
+    when: (m) => !!m.view.fairs.now && cities(m).length > 0,
+    done: (m) => !!m.view.fairs.now?.share,
   },
   {
     id: 'head-start',

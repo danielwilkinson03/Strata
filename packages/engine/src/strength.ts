@@ -3,6 +3,7 @@
  * preview them, so the two can never disagree. It only reads what it is given.
  */
 import { PERKS, type PerkDef, type PerkId } from './content/perks.ts';
+import type { Prowess } from './content/strengths.ts';
 import { terrainDef } from './content/terrain.ts';
 import { type Role, UNITS, type UnitDef, type UnitTypeId } from './content/units.ts';
 import type { Tile, Unit, ViewTile, ViewUnit } from './types.ts';
@@ -24,12 +25,17 @@ export const SHORT_OF_SUPPLY = 0.75;
 type Skilled = { type: UnitTypeId; perks: readonly PerkId[] };
 export type AnyUnit = Unit | ViewUnit;
 
+/** Everything a unit is trained in: what its kind always knows, and what it has learned. */
+export const perksOf = (u: Skilled): readonly PerkId[] => {
+  const { knows } = UNITS[u.type];
+  return knows ? [...new Set([...knows, ...u.perks])] : u.perks;
+};
 const multiply = (u: Skilled, key: 'attack' | 'defend' | 'cover' | 'city' | 'air'): number =>
-  u.perks.reduce((total, p) => total * ((PERKS[p] as PerkDef)[key] ?? 1), 1);
+  perksOf(u).reduce((total, p) => total * ((PERKS[p] as PerkDef)[key] ?? 1), 1);
 const add = (u: Skilled, key: 'moves' | 'sight' | 'range' | 'heals' | 'medic'): number =>
-  u.perks.reduce((total, p) => total + ((PERKS[p] as PerkDef)[key] ?? 0), 0);
+  perksOf(u).reduce((total, p) => total + ((PERKS[p] as PerkDef)[key] ?? 0), 0);
 export const hasPerk = (u: Skilled, key: 'tireless' | 'amphibious'): boolean =>
-  u.perks.some((p) => !!(PERKS[p] as PerkDef)[key]);
+  perksOf(u).some((p) => !!(PERKS[p] as PerkDef)[key]);
 
 export const movesOf = (u: Skilled): number => UNITS[u.type].moves + add(u, 'moves');
 export const sightOf = (u: Skilled): number => UNITS[u.type].sight + add(u, 'sight');
@@ -49,6 +55,9 @@ export interface Scene {
   short?: boolean;
   /** What a general nearby adds. */
   led?: Lead | undefined;
+  /** What its country's soldiers are good at, and whether it stands on its country's own land. */
+  prowess?: Prowess | undefined;
+  home?: boolean;
 }
 /** Multiplies strength in attack, in defence, and once more against cities. See `generals.ts`. */
 export interface Lead {
@@ -68,9 +77,13 @@ export const digsTrenches = (type: UnitTypeId): boolean => DIGGERS.includes(UNIT
 export const inTrench = (u: Pick<AnyUnit, 'type' | 'dug'>): boolean =>
   (u.dug ?? 0) >= TRENCH_TURNS && digsTrenches(u.type);
 
+/** Whether a unit of this country is inside walls here: any fort, or one of its own garrisons. */
+export const isWalled = (tile: Tile | ViewTile, owner: number): boolean =>
+  tile.i === 'fort' || (tile.q === 'garrison' && !tile.qw && tile.o === owner);
+
 /** What a land unit gains from whatever it stands in. Only the best of them counts. */
 function shelter(u: AnyUnit, tile: Tile | ViewTile): number {
-  if (tile.i === 'fort') return IN_FORT;
+  if (isWalled(tile, u.owner)) return IN_FORT;
   if (inTrench(u)) return IN_TRENCH;
   return u.order?.do === 'fortify' ? FORTIFIED : 1;
 }
@@ -82,6 +95,10 @@ export function powerOf(u: AnyUnit, scene: Scene, stance: Stance, against?: Role
   let s = stance === 'shoot' ? (def.ranged?.strength ?? 0) : def.strength;
   if (aboard) s = Math.min(s, 6 + 5 * scene.era);
   s *= health(u.hp);
+  if (scene.prowess && def.domain !== 'air') {
+    const { attack = 0, defend = 0, home = 0 } = scene.prowess;
+    s *= 1 + ((defending ? defend : attack) + (scene.home ? home : 0)) / 100;
+  }
   if (scene.short) s *= SHORT_OF_SUPPLY;
   if (against) s *= def.against?.[against] ?? 1;
   const led = aboard ? undefined : scene.led;

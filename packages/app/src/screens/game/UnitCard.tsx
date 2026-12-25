@@ -12,10 +12,12 @@ import {
   IN_TRENCH,
   inTrench,
   isGeneral,
+  isWalled,
   mayBuild,
   movesOf,
   ownerLook,
   PERKS,
+  perksOf,
   RAIDERS,
   rangeOf,
   roadOf,
@@ -83,7 +85,12 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
 const Shelter = ({ unit, tile }: { unit: ViewUnit; tile: ViewTile | null | undefined }) => {
   const { kind, domain } = UNITS[unit.type];
   if (kind !== 'military' || domain !== 'land') return null;
-  if (tile?.i === 'fort') return <p>In a fort: {percent(IN_FORT)} defence, and cannot be flanked.</p>;
+  if (tile && isWalled(tile, unit.owner))
+    return (
+      <p>
+        In a {tile.q ? 'garrison' : 'fort'}: {percent(IN_FORT)} defence, and cannot be flanked.
+      </p>
+    );
   return inTrench(unit) ? <p>In trenches: {percent(IN_TRENCH)} defence.</p> : null;
 };
 
@@ -116,6 +123,7 @@ export function RivalUnitCard(props: {
   onClose: () => void;
 }) {
   const { view, unit } = props;
+  const skills = perksOf(unit);
   const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">
@@ -130,7 +138,7 @@ export function RivalUnitCard(props: {
       </p>
       {unit.who && <p>A general. Soldiers nearby fight better, so catching one alone is worth it.</p>}
       <Numbers unit={unit} />
-      {unit.perks.length > 0 && <p>{unit.perks.map((p) => PERKS[p].name).join(', ')}</p>}
+      {skills.length > 0 && <p>{skills.map((p) => PERKS[p].name).join(', ')}</p>}
       <Shelter unit={unit} tile={view.tiles[unit.at]} />
       {unit.owner === RAIDERS && <CampNote view={view} at={unit.at} open={props.open} />}
     </section>
