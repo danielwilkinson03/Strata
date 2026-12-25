@@ -20,11 +20,13 @@ import { joinFair } from './fairs.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { commandGenerals, generalsOf } from './generals.ts';
+import { placeGovernors } from './governors.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
+import { runTowns } from './roles.ts';
 import { chooseHeir } from './rulers.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
@@ -57,6 +59,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     hireSoldiers(m);
     manageCities(m, started);
+    placeGovernors(m, runTowns(m));
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);

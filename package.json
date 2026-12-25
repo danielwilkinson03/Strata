@@ -27,6 +27,8 @@
     "combat-check": "node tools/combat-check.ts",
     "talks-check": "node tools/talks-check.ts",
     "map-check": "node tools/map-check.ts",
+    "towns-check": "node tools/towns-check.ts",
+    "lead-check": "node tools/lead-check.ts",
     "audio": "node tools/audio/build.ts",
     "simulate": "node tools/simulate.ts",
     "duel": "node tools/duel.ts",

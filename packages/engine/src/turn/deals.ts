@@ -23,11 +23,11 @@ import { tradeOpen, vowBetween } from '../standing.ts';
 import { goodsOf, loansLast, ownSources, type Sources } from '../supply.ts';
 import type { ActionError, GameState } from '../types.ts';
 import { knownTile } from '../view.ts';
-import { isSeat, townOf } from '../world/owners.ts';
+import { inRace, isSeat, townOf } from '../world/owners.ts';
 import { cedeCity } from './capture.ts';
 import { marches } from './coalitions.ts';
 import { isBond, makePeace, startPact } from './diplomacy.ts';
-import { cityReport, goBroke, upkeep, WEALTH_RATE } from './economy.ts';
+import { cityReport, goBroke, sold, upkeep } from './economy.ts';
 import { freeGold } from './service.ts';
 import { arrangeTreasures } from './society.ts';
 import { canPromise, makeVow, recordDeed, settleScores, voteTurn } from './standing.ts';
@@ -105,7 +105,7 @@ function earnings(state: GameState, seat: number): number {
   for (const c of Object.values(state.cities)) {
     if (c.owner !== seat) continue;
     const { yields } = cityReport(state, c);
-    sum += yields.gold + (c.making ? 0 : yields.production * WEALTH_RATE);
+    sum += yields.gold + sold(c, yields.production);
   }
   return sum;
 }
@@ -129,7 +129,7 @@ export function checkProposal(state: GameState, seat: number, to: number, deal: 
     if (vowBetween(state, to, seat, v) || voteTurn(state, v) === null) return 'not-allowed';
     if (on === undefined) continue;
     if (kind === 'elect') {
-      if ((on !== seat && !p.met.includes(on)) || !state.players[on]!.alive) return 'not-allowed';
+      if ((on !== seat && !p.met.includes(on)) || !inRace(state, on)) return 'not-allowed';
       continue;
     }
     if (on === seat || on === to || !p.met.includes(on) || !state.players[on]!.alive) return 'not-allowed';

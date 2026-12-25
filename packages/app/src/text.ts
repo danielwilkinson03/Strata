@@ -1,7 +1,4 @@
 import {
-  CRISES,
-  type CrisisKind,
-  type Tally,
   AIMS,
   ageDef,
   answerDef,
@@ -13,6 +10,8 @@ import {
   buildingFor,
   CIVS,
   type CivId,
+  CRISES,
+  type CrisisKind,
   DILEMMAS,
   DISASTERS,
   DISTRICTS,
@@ -33,6 +32,7 @@ import {
   GOVERNMENTS,
   GUARD_NEAR,
   gainOf,
+  governorDef,
   guardTurns,
   IMPROVEMENTS,
   type ImprovementId,
@@ -68,8 +68,10 @@ import {
   type RoadId,
   RULERS,
   resourceDef,
+  roleDef,
   type SpeedId,
   stepAt,
+  type Tally,
   TECHS,
   type TechId,
   TOWNS,
@@ -483,6 +485,15 @@ function newsOf(e: GameEvent, view: View): News | null {
     case 'found-failed':
       return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
     case 'war':
+      if (e.town) {
+        const { name } = TOWNS[e.town];
+        return {
+          text: e.byMe
+            ? `${name} was at war with ${who(e.seat)}, so now you are.`
+            : `${who(e.seat)} took over ${name}, so your war with the town is now with them.`,
+          tone: 'bad',
+        };
+      }
       return e.byMe
         ? { text: `You are now at war with ${who(e.seat)}.`, tone: 'plain' }
         : { text: `${who(e.seat)} declared war on you. They can attack when this turn ends.`, tone: 'bad' };
@@ -687,8 +698,33 @@ function newsOf(e: GameEvent, view: View): News | null {
       };
     case 'unpaid': {
       const who = e.unit ? UNITS[e.unit].name : '';
-      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      const what = {
+        hire: `hire a ${who}`,
+        stay: `keep a hired ${who}`,
+        raiders: 'pay raiders',
+        city: `make ${e.city} a full city`,
+      }[e.what];
       return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
+    }
+    case 'role':
+      return {
+        text: e.role
+          ? `${e.city} is now a small town. Job: ${roleDef(e.role).name.toLowerCase()}.`
+          : e.free
+            ? `${e.city} became a full city at no cost, because your country had no other.`
+            : `${e.city} has grown into a full city, and can make things again.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'governor': {
+      const { name } = governorDef(e.governor);
+      return e.news === 'rank'
+        ? {
+            text: `Your ${name} in ${e.city} has learned a lot, and now does more for the city.`,
+            tone: 'good',
+            at: e.at,
+          }
+        : { text: `Your ${name} has no city any more. Send them to another one.`, tone: 'bad' };
     }
     case 'hire-over':
       return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
@@ -734,6 +770,26 @@ function newsOf(e: GameEvent, view: View): News | null {
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'town-lead': {
+      const { name } = TOWNS[e.town];
+      const back = e.seat === view.seat;
+      return {
+        text: back
+          ? `You now lead ${name}.`
+          : `${view.players[e.seat]!.name} is back, and now leads the town of ${name}.`,
+        tone: back ? 'good' : 'plain',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'lead-failed':
+      return { text: 'You could not take over that town. You can choose another one.', tone: 'bad' };
+    case 'town-friend': {
+      const { name } = TOWNS[e.town];
+      const { name: leader } = view.players[e.seat]!;
+      return e.on
+        ? { text: `${name}, led by ${leader}, stands by you now.`, tone: 'good' }
+        : { text: `${name}, led by ${leader}, no longer stands by you.`, tone: 'bad' };
+    }
     case 'town-asks':
       return {
         text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed, view.players[view.seat]!.civ)}`,
@@ -1172,7 +1228,7 @@ export const ERRORS: Record<ClientError, string> = {
   'wrong-turn': 'The turn had already ended, so that was not used.',
   'already-confirmed': 'You have already ended this turn.',
   'match-over': 'This match is over.',
-  eliminated: 'Your country is out of this match.',
+  eliminated: 'Your country has fallen. You can only choose a town to lead.',
   'not-yours': 'That is no longer yours.',
   'not-allowed': 'You cannot do that there.',
   'cannot-reach': 'There is no way to get there.',

@@ -54,6 +54,10 @@ export type Panel =
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */
   | { at: 'camp'; tile: number }
+  /** What a small town lives from, or would. */
+  | { at: 'role'; city: string }
+  /** Governors. With a city, one to send there. */
+  | { at: 'governors'; city?: string }
   /** Soldiers for rent, for one city. */
   | { at: 'hire'; city: string }
   /** Map views and marks. */
@@ -72,7 +76,8 @@ export type Panel =
   | { at: 'end' }
   | { at: 'ending' }
   | { at: 'story' }
-  | { at: 'fallen' };
+  /** For a player whose country fell: choosing a town, and later, whom it stands by. */
+  | { at: 'lead' };
 
 /** What every panel is given, so it can close, go back and open others. */
 export interface Place {

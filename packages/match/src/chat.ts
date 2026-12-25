@@ -144,6 +144,8 @@ export function topicOf(e: GameEvent, seat: number): string | null {
       return e.kind === 'steady' ? null : `${e.turn}.age.${e.seat}`;
     case 'eliminated':
       return `${e.turn}.eliminated.${e.seat}`;
+    case 'town-lead':
+      return `${e.turn}.leads.${e.seat}`;
     case 'took-city':
     case 'lost-city':
       return `${e.turn}.city.${e.at}`;

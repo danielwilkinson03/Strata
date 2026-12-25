@@ -1,4 +1,4 @@
-import { CIVS, isWhole, MEDALS, medalText, type VictoryId, type View } from '@strata/engine';
+import { CIVS, isWhole, MEDALS, medalText, TOWNS, type VictoryId, type View } from '@strata/engine';
 import { useState } from 'react';
 import { finished } from '../../story/board.ts';
 import { Icon } from '../../ui/Icon.tsx';
@@ -15,6 +15,7 @@ const HOW: Record<VictoryId, string> = {
 export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; onLeave: () => void }) {
   const ending = view.ending!;
   const winner = view.players[ending.winner]!;
+  const me = view.players[view.seat]!;
   const won = ending.winner === view.seat;
   const history = view.history ?? [];
   const medals = view.medals ?? [];
@@ -25,6 +26,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
   const order = [...view.players].sort(
     (a, b) =>
       Number(b.seat === ending.winner) - Number(a.seat === ending.winner) ||
+      Number(!!a.outOfRace) - Number(!!b.outOfRace) ||
       ending.scores[b.seat]! - ending.scores[a.seat]!,
   );
   const first = view.turn - history.length + 1;
@@ -52,6 +54,9 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
             ? `${won ? 'are' : 'is'} the last country standing.`
             : `${won ? 'have' : 'has'} won on turn ${view.turn}: ${HOW[ending.reason]}`}
       </p>
+      {me.leads && me.friend === ending.winner && (
+        <p className="lead">{TOWNS[me.leads].name}, your town, stood by the winner.</p>
+      )}
       {film && (
         <button type="button" className="big watch" onClick={() => place.open({ at: 'story' })}>
           Watch the story
@@ -101,7 +106,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
             <i style={{ background: CIVS[p.civ].colours[0] }} />
             <span>
               <strong>{p.name}</strong> {CIVS[p.civ].name}
-              {!p.alive && ', fallen'}
+              {!p.alive ? ', fallen' : p.leads && `, leading ${TOWNS[p.leads].name}`}
             </span>
             <b>{scores[p.seat]}</b>
           </li>

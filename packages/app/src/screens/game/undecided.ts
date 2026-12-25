@@ -3,6 +3,7 @@ import {
   DILEMMAS,
   defaultAnswer,
   heirsOf,
+  isIdleCity,
   nextSuccession,
   RULERS,
   type View,
@@ -21,8 +22,15 @@ import {
 
 /** What would go undecided if the turn ended now. */
 export function undecided(view: View): string[] {
+  // Someone without a country has nothing to decide but which town to lead.
+  if (!view.players[view.seat]!.alive)
+    return [
+      view.players.some((p) => p.seat !== view.seat && p.kind === 'human' && p.alive)
+        ? 'You have not chosen a town to lead. You can still do that on a later turn.'
+        : 'You have not chosen a town to lead. The bots will play the match to its end at once.',
+    ];
   const units = needsOrders(view).length;
-  const idle = view.cities.filter((c) => c.own && !c.own.making);
+  const idle = view.cities.filter((c) => isIdleCity(view, c));
   const out: string[] = [];
   if (!view.you.research && view.you.choices.length)
     out.push('No research is chosen. Your people will study the cheapest technology.');

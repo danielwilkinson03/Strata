@@ -4,6 +4,7 @@ import { featCounter, scaledCount } from './feats.ts';
 import { trustOf } from './standing.ts';
 import { isWhole, longestPeace, type Moment } from './story.ts';
 import type { GameState } from './types.ts';
+import { inRace } from './world/owners.ts';
 
 export interface Award {
   medal: MedalId;
@@ -18,12 +19,17 @@ const MOST_SHARED = 2;
 const COMEBACK_FROM = 1 / 3;
 const CLOSE = 0.03;
 
-/** Every seat, best first. The winner comes first whatever the scores say. */
-export function placesOf(state: Pick<GameState, 'ending' | 'players'>): number[] {
+/** Every seat, best first. The winner comes first whatever the scores say, and towns come after countries. */
+export function placesOf(state: Pick<GameState, 'ending' | 'players' | 'cities'>): number[] {
   const { winner, scores } = state.ending!;
   return state.players
     .map((p) => p.seat)
-    .sort((a, b) => Number(b === winner) - Number(a === winner) || scores[b]! - scores[a]!);
+    .sort(
+      (a, b) =>
+        Number(b === winner) - Number(a === winner) ||
+        Number(inRace(state, b)) - Number(inRace(state, a)) ||
+        scores[b]! - scores[a]!,
+    );
 }
 
 /** What each country did for each medal. Null where that is not known, or where it does not count. */

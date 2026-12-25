@@ -138,24 +138,3 @@ export function EndCheck({ view, onEnd, ...place }: Place & { view: View; onEnd:
     </Sheet>
   );
 }
-
-export function Fallen({ onLeave, ...place }: Place & { onLeave: () => void }) {
-  return (
-    <Sheet
-      {...place}
-      title="Your country has fallen"
-      foot={
-        <div className="pair">
-          <button type="button" className="big quiet" onClick={place.onClose}>
-            Look at the map
-          </button>
-          <button type="button" className="big" onClick={onLeave}>
-            Leave match
-          </button>
-        </div>
-      }
-    >
-      <p className="lead">Your last city and settler are gone, so you are out of this match.</p>
-    </Sheet>
-  );
-}

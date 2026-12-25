@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
+import { leaveCrisis } from '../src/crises.ts';
 import {
   type Action,
   boonEffects,
@@ -480,11 +481,25 @@ it('no city can train what only a crisis brings', () => {
 });
 
 it('loads a match from before crises, which stays without them', () => {
-  const file = new URL('./fixtures/match-v27.json.gz', import.meta.url);
+  const file = new URL('./fixtures/match-v29.json.gz', import.meta.url);
   const s = deserialize(gunzipSync(readFileSync(file)).toString());
   expect(s.crises).toBeNull();
   for (const p of s.players) expect(p.plan.welcome).toEqual({});
   const { turn } = s;
   endTurn(s);
   expect(s.turn).toBe(turn + 1);
+});
+
+it('leaves the crisis of a fallen country to whoever holds its cities', () => {
+  const { state: s, now } = crisis('plague');
+  const taken = put(s, 'taken', 1, HERE, { ill: ill(0) });
+  put(s, 'theirs', 1, HERE + 6, { ill: ill(1) });
+  now.tally[0] = { all: 3, good: 1, abroad: 2 };
+  now.tally[1] = { all: 1, good: 0, abroad: 0 };
+  const u = people(s, HERE + 3, 'taken');
+  leaveCrisis(s, 0);
+  expect(taken.ill!.seat).toBe(1);
+  expect(u.folk!.seat).toBe(1);
+  expect(now.tally[0]).toEqual(newTally());
+  expect(now.tally[1]!.all).toBe(3);
 });

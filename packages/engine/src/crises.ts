@@ -78,6 +78,27 @@ export function crisisGrade({ all, good, abroad }: Tally): CrisisGrade | null {
   return share >= GRADES.well ? 'well' : share >= GRADES.fair ? 'fair' : 'poor';
 }
 
+/**
+ * For someone who starts afresh with a town after losing their country. What was left of the old country's
+ * crisis goes to whoever holds its cities now.
+ */
+export function leaveCrisis(state: GameState, seat: number): void {
+  const now = state.crises?.now;
+  if (!now) return;
+  for (const c of Object.values(state.cities))
+    if (isIll(c) && c.ill!.seat === seat && c.owner !== seat && c.owner < SEATS) {
+      c.ill!.seat = c.owner;
+      now.tally[c.owner]!.all += 1;
+    }
+  for (const { folk } of Object.values(state.units)) {
+    const holder = folk?.seat === seat ? state.cities[folk.to]?.owner : undefined;
+    if (holder === undefined || holder === seat || holder >= SEATS) continue;
+    folk!.seat = holder;
+    now.tally[holder]!.all += 1;
+  }
+  now.tally[seat] = newTally();
+}
+
 // ---- Plague ----
 
 export const isIll = (city: Pick<City, 'ill'>): boolean => !!city.ill && city.ill.left > 0;

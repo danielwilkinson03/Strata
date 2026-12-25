@@ -43,7 +43,7 @@ export const percentOf = (city: ViewCity, percent: Partial<Yields> | undefined):
 };
 
 /** Happiness matters most when a city is about to become unhappy, and a city grows into what it has spare. */
-const happinessWorth = (city: ViewCity): number => {
+export const happinessWorth = (city: ViewCity): number => {
   const { total } = city.own!.happiness;
   return total < 0 ? 14 : total < 2 ? 7 : total < 5 ? 3 : 0.5;
 };
@@ -52,13 +52,13 @@ const happinessWorth = (city: ViewCity): number => {
 const faithWorth = (m: Mind): number => (m.view.you.society.beliefChoices.length ? 1.6 : 0.9);
 const trainingWorth = (m: Mind): number => (m.atWar.size ? 0.25 : 0.1) * m.manner.army;
 
-/** What everything a district brings is worth to this city. */
-const gainsWorth = (m: Mind, city: ViewCity, g: Gains, defence: number): number =>
+/** What everything a district, a job or a governor brings is worth to this city. */
+export const cityWorth = (m: Mind, city: ViewCity, g: Partial<Gains>, defence: number): number =>
   worth(m, g) +
-  g.faith * faithWorth(m) +
-  g.happiness * happinessWorth(city) +
-  g.defence * defence +
-  g.xp * trainingWorth(m);
+  (g.faith ?? 0) * faithWorth(m) +
+  (g.happiness ?? 0) * happinessWorth(city) +
+  (g.defence ?? 0) * defence +
+  (g.xp ?? 0) * trainingWorth(m);
 
 /** Rough value per turn of a district here, counting some of the buildings that will come to belong to it. */
 function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number): number {
@@ -74,7 +74,7 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   // Land that nobody works yet costs little to give up.
   const land = disc(view.grid, city.at, CITY_RADIUS).filter((i) => view.tiles[i]?.c === city.id).length;
   const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
-  return gainsWorth(m, city, gains, defence) - lost - upkeep * 1.1;
+  return cityWorth(m, city, gains, defence) - lost - upkeep * 1.1;
 }
 
 /** Rough value per turn of a building, district or wonder in this city. */
@@ -92,7 +92,7 @@ export function itemWorth(m: Mind, city: ViewCity, item: Item): number {
     const helped = districtsOf(m.view, city).reduce((sum, d) => {
       const { buildings, perBuilding } = districtDef(d.id);
       const helps = buildings.some((x) => x === (b.replaces ?? building));
-      return helps ? sum + gainsWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
+      return helps ? sum + cityWorth(m, city, addGains(noGains(), perBuilding), defence) : sum;
     }, 0);
     return (
       worth(m, b.yields) +
@@ -211,7 +211,7 @@ function runTrade(m: Mind): void {
     if (c.own!.trade) wanted.delete(m.view.cities.find((o) => o.id === c.own!.trade)?.owner ?? -1);
   for (const c of m.myCities) {
     if (free <= 0) break;
-    if (c.own!.trade) continue;
+    if (c.own!.trade || c.own!.small) continue;
     const best = tradePartners(view, c)
       .map(({ city, yields }) => ({
         id: city.id,
