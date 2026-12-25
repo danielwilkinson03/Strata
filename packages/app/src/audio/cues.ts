@@ -60,6 +60,12 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'hire-failed':
     case 'unpaid':
     case 'disaster-coming':
+    case 'crisis-omen':
+    case 'crisis':
+    case 'sick':
+    case 'folk-missed':
+    case 'folk-stripped':
+    case 'folk-risen':
       return 'warning';
     case 'disaster':
       return e.hurt || e.land || e.cities.length ? 'loss' : null;
@@ -85,7 +91,14 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'town-asks':
       return 'met';
     case 'town-thanks':
+    case 'healed':
+    case 'folk-home':
+    case 'folk-guided':
       return 'peace';
+    case 'recovered':
+      return e.lost ? null : 'learned';
+    case 'crisis-over':
+      return e.grade === 'well' ? 'triumph' : null;
     case 'town-ally':
       return e.on ? 'peace' : 'warning';
     case 'wonder':

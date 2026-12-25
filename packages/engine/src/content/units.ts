@@ -38,6 +38,8 @@ export interface UnitDef {
   /** Ranged units hit from a distance and are not hit back. For aircraft this is the strike. */
   ranged?: { strength: number; range: number };
   tech?: TechId;
+  /** Comes with a crisis and goes when it is over. No city can make one. */
+  crisis?: true;
   /** What this unit becomes. Cities stop offering a unit once they could make a later one instead. */
   upgrade?: string;
   /** For units with nothing to become: cities stop offering them once this technology is known. */
@@ -84,6 +86,30 @@ const VS_HORSE = { mounted: 1.5 } as const;
 const DEFS = {
   settler: { ...CIVIL, name: 'Settler', cost: 60, moves: 2, sight: 2, can: ['found'], population: 1 },
   worker: { ...CIVIL, name: 'Worker', cost: 40, moves: 2, sight: 1, can: ['improve'] },
+  // Both come with a crisis. See turn/crises.ts.
+  healers: {
+    ...CIVIL,
+    name: 'Healers',
+    cost: 40,
+    moves: 3,
+    sight: 2,
+    crossesBorders: true,
+    crisis: true,
+    story:
+      'Cities hired plague doctors to treat everyone, rich or poor. They also kept count of the dead. The mask with a beak dates from the 17th century.',
+    sources: wiki('Plague_doctor'),
+  },
+  migrants: {
+    ...CIVIL,
+    name: 'People on the move',
+    cost: 40,
+    moves: 2,
+    sight: 1,
+    crisis: true,
+    story:
+      'From about 300 to 600 many peoples moved through Europe, among them Goths, Vandals and Franks. Historians call it the Migration Period.',
+    sources: wiki('Migration_Period'),
+  },
   // Unarmed, so an enemy who catches one alone drives them off. See generals.ts.
   general: {
     ...CIVIL,

@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -291,6 +291,12 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       society: { ...p.society, boons: [] },
       fate: { part: -1, open: null, coming: [], past: [] },
     })),
+  }),
+  // Crises at the end of an era. A match begun without them stays without, like the one with disasters.
+  27: (old) => ({
+    ...old,
+    crises: null,
+    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, welcome: {} } })),
   }),
 };
 

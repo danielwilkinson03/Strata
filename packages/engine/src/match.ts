@@ -10,6 +10,7 @@ import { STARTING_TECHS } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
+import { noCrises } from './crises.ts';
 import { newFate } from './dilemmas.ts';
 import { noFairs } from './fairs.ts';
 import { newFeats } from './feats.ts';
@@ -50,6 +51,8 @@ export interface MatchSetup {
   bots?: Difficulty;
   /** Floods, eruptions, droughts and storms. On unless this says otherwise. */
   disasters?: boolean;
+  /** Plagues and peoples on the move at the end of some eras. On unless this says otherwise. */
+  crises?: boolean;
 }
 
 const START_UNITS: readonly UnitTypeId[] = ['settler', 'warrior', 'scout'];
@@ -122,6 +125,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     places: null,
     finds: [],
     disasters: (setup.disasters ?? true) ? { coming: [], past: [] } : null,
+    crises: (setup.crises ?? true) ? noCrises() : null,
     wars: {},
     wins: [...(setup.wins ?? VICTORY_IDS)],
     pacts: [],

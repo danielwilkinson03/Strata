@@ -1,4 +1,7 @@
 import {
+  CRISES,
+  type CrisisKind,
+  type Tally,
   AIMS,
   ageDef,
   answerDef,
@@ -192,6 +195,8 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
   switch (id) {
     case 'wonder':
       return `World wonder: ${WONDERS[of as keyof typeof WONDERS].name}`;
+    case 'crisis':
+      return `Came through a crisis well at the end of the ${ERAS[Number(of)]!.name}`;
     case 'project':
       return `Space project: ${PROJECTS[of as keyof typeof PROJECTS].name}`;
     case 'goal':
@@ -356,6 +361,19 @@ const HAPPENED: Record<DisasterKind, string> = {
 /** Names of one or more things in a sentence. */
 export const listed = (names: readonly string[]): string =>
   names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/** How a country is getting through a crisis: "2 of 3 cities came through without a death." */
+export function crisisCount({ kind, all, good, abroad }: { kind: CrisisKind } & Tally): string {
+  const mine = !all
+    ? kind === 'plague'
+      ? 'None of your cities fell ill.'
+      : 'No people came to your country.'
+    : kind === 'plague'
+      ? `${good} of ${plural(all, 'city that fell ill', 'cities that fell ill')} came through without losing anyone.`
+      : `You helped ${good} of ${plural(all, 'people that came', 'peoples that came')} to you.`;
+  if (!abroad) return mine;
+  return `${mine} You also helped ${kind === 'plague' ? plural(abroad, 'city abroad', 'cities abroad') : plural(abroad, 'people on the way to others', 'peoples on the way to others')}.`;
+}
 
 /** What a disaster on its way will do to those who stay. */
 export function threatText(kind: DisasterKind): string {
@@ -928,6 +946,76 @@ function newsOf(e: GameEvent, view: View): News | null {
         tone: mine ? 'good' : 'bad',
       };
     }
+    case 'crisis-omen':
+      return {
+        text: `${CRISES[e.kind][e.era].omen} ${e.kind === 'plague' ? 'A plague' : 'Peoples on the move'} will reach every country on turn ${e.starts}.`,
+        tone: 'bad',
+      };
+    case 'crisis':
+      return e.kind === 'plague'
+        ? {
+            text: `A plague has reached every country.${e.healers ? ` ${plural(e.healers, 'group of Healers has', 'groups of Healers have')} joined you. Send them to cities that are ill.` : ''}`,
+            tone: 'bad',
+          }
+        : {
+            text: 'Peoples on the move have reached every country. Offer them a home, or send soldiers to see them safely on.',
+            tone: 'plain',
+          };
+    case 'crisis-over': {
+      const { grade, kind } = e;
+      const what = kind === 'plague' ? 'The plague is over' : 'The great movement of peoples is over';
+      return {
+        text: `${what}. ${crisisCount(e)}${grade === 'well' ? ' Your country came through it well.' : ''}`,
+        tone: grade === 'well' ? 'good' : 'plain',
+      };
+    }
+    case 'sick':
+      return {
+        text: `${e.city} has fallen ill${e.by === 'trade' ? '. The plague came with the traders' : e.by === 'near' ? '. The plague came from a city nearby' : ''}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'recovered': {
+      const help = e.help.length ? ` Healers from ${listed(e.help.map(who))} helped.` : '';
+      return {
+        text: `${e.city} is healthy again${e.lost ? `, after losing ${plural(e.lost, 'citizen')}` : ', and nobody was lost'}.${help}`,
+        tone: e.lost ? 'plain' : 'good',
+        at: e.at,
+      };
+    }
+    case 'healed':
+      return {
+        text: `Your Healers helped ${e.city} through the plague. ${who(e.seat)} will remember it.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'folk-home':
+      return {
+        text: `${e.city} gave a home to a people on the move for ${e.gold} gold, and grew by ${plural(e.size, 'citizen')}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'folk-guided':
+      return { text: 'Your soldiers saw a people safely on.', tone: 'good', at: e.at };
+    case 'folk-missed':
+      return {
+        text: e.poor
+          ? 'You no longer had the gold to give a people a home.'
+          : 'A people you offered a home has gone elsewhere. You keep your gold.',
+        tone: 'plain',
+      };
+    case 'folk-stripped':
+      return {
+        text: `Nobody has helped the people on your land. They took what they needed, and ${theWork(e.what)} is gone.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'folk-risen':
+      return {
+        text: 'A people nobody helped has taken up arms.',
+        tone: 'bad',
+        at: e.at,
+      };
     case 'disaster-coming':
       return {
         text: `${DISASTERS[e.kind].signs}. ${DISASTERS[e.kind].name} expected when turn ${e.strikes} ends.`,

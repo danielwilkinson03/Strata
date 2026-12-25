@@ -12,6 +12,7 @@ import {
 } from '../cities.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
+import { ILL_WORK, SHUT_WORK } from '../content/crises.ts';
 import { DISTRICTS } from '../content/districts.ts';
 import { LAW_NUMBERS } from '../content/laws.ts';
 import { PERSON_KIND_IDS, PERSON_KINDS } from '../content/people.ts';
@@ -21,6 +22,7 @@ import { addYields, noYields, terrainDef, YIELD_KEYS, type Yields } from '../con
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { WONDERS, type WonderId } from '../content/wonders.ts';
+import { isIll } from '../crises.ts';
 import { cityGains, districtsOf, plotOf, raiseDistrict } from '../districts.ts';
 import { givenShare } from '../fairs.ts';
 import { useHeadStarts } from '../feats.ts';
@@ -125,7 +127,8 @@ export function cityReport(
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
   const end = city.route ? state.cities[city.route] : undefined;
-  if (end) {
+  // Nothing comes or goes through closed gates.
+  if (end && !city.closed && !end.closed) {
     const { merchants, roads, society } = empire;
     const foreign = end.owner !== city.owner;
     addYields(total, routeYields(foreign, end.size, era, merchants, roads.get(city.id), society.abroad));
@@ -157,8 +160,10 @@ export function cityReport(
   if (city.id === home) addYields(total, empire.society.capital);
   const happiness = happinessOf(city, empire, districts.happiness);
   const mood = MOODS[happiness.mood];
+  const sick = isIll(city);
+  const work = mood.work - (sick ? ILL_WORK : 0) - (city.closed ? SHUT_WORK : 0);
   for (const k of YIELD_KEYS) {
-    if (k !== 'food') percent[k] += mood.work;
+    if (k !== 'food') percent[k] += work;
     total[k] = round1(total[k] * Math.max(0, 1 + percent[k] / 100));
   }
   // Help from friendly towns, and from cities that share the country's beliefs, arrives whole: moods and buildings do not change it.
@@ -171,7 +176,9 @@ export function cityReport(
   const given = round1((total.production * givenShare(state, city.owner)) / 100);
   total.production = round1(total.production - given);
   const spare = total.food - city.size * 2;
-  const surplus = round1(spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare);
+  const surplus = round1(
+    spare > 0 && sick ? 0 : spare > 0 ? spare * mood.growth * (1 + empire.growth / 100) : spare,
+  );
   return {
     yields: total,
     percent,

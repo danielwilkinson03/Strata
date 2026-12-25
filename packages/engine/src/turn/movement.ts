@@ -101,7 +101,7 @@ export function planPath(
     // They go around each other, or whoever guards a camp would keep the rest in.
     if (u.owner === RAIDERS)
       for (const o of Object.values(state.units))
-        if (o.owner === u.owner && o !== u && slotOf(o) === slotOf(u)) occupied.add(o.at);
+        if (o.owner === u.owner && o !== u && (o.folk || slotOf(o) === slotOf(u))) occupied.add(o.at);
     // Raiders know the lie of the land and the sea, but their soldiers build no boats or bridges.
     return findPath({
       grid: state.grid,
@@ -331,6 +331,7 @@ function settle(state: GameState, batch: Mover[], rng: Rng, cities: Map<number, 
     if (isPaidCamp(state, at, m.unit.owner)) return 'foreign';
     let result: 'none' | 'friend' | 'foreign' | 'enemy' = 'none';
     for (const o of unitsAt(state, at)) {
+      if (o.folk) return 'foreign';
       if (o.owner === m.unit.owner) {
         if (slotOf(o) === slotOf(m.unit)) result = 'friend';
       } else if (!mayFight(state, o, m.unit)) return 'foreign';

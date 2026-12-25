@@ -142,7 +142,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   const coastal = () => reachesSea(state, city);
   if (unit) {
     const def = UNITS[unit];
-    if (!isUnitOf(civ, unit)) return false;
+    if (!isUnitOf(civ, unit) || def.crisis) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;

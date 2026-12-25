@@ -106,7 +106,7 @@ export function empireOf(state: GameState, seat: number): Empire {
   let net: ReturnType<typeof networkOf> | undefined;
   for (const c of Object.values(state.cities)) {
     const end = c.route ? state.cities[c.route] : undefined;
-    if (end?.owner === seat && c.owner !== seat)
+    if (end?.owner === seat && c.owner !== seat && !c.closed && !end.closed)
       out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
     if (player && sharesWith(state, seat, c)) out.shared += 1;
     if (c.owner !== seat) continue;
