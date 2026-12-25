@@ -90,7 +90,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const { view } = match;
   const chat = friendsIn(view).length ? props.chat : null;
   const { you } = view;
-  useMatchSound(view, () => ({
+  useMatchSound(match.id, view, () => ({
     battles: map.current?.motion ?? false,
     wonders: map.current?.canFilm(wondersSince(view, view.turn - 1), view) ?? false,
   }));

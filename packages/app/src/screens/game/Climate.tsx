@@ -122,7 +122,7 @@ export function ClimateSheet({ view, onMap, ...place }: Place & { view: View; on
       </button>
 
       <h4>Who gives off the carbon</h4>
-      <table className="shares">
+      <table className="blame">
         <thead>
           <tr>
             <th>Country</th>

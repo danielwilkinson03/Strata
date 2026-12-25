@@ -128,6 +128,11 @@ export function CityCard(props: {
       Open a national park
     </button>
   );
+  const hireButton = view.you.hire.options.length > 0 && (
+    <button type="button" data-hint="hire" onClick={props.onHire}>
+      Hire soldiers
+    </button>
+  );
   if (own.small)
     return (
       <section className="card">
@@ -136,6 +141,7 @@ export function CityCard(props: {
         <DriftNote view={view} city={{ ...city, own }} />
         <div className="actions">
           {parkButton}
+          {hireButton}
           {moodButton}
         </div>
       </section>
@@ -216,11 +222,7 @@ export function CityCard(props: {
             Choose its place
           </button>
         )}
-        {view.you.hire.options.length > 0 && (
-          <button type="button" data-hint="hire" onClick={props.onHire}>
-            Hire soldiers
-          </button>
-        )}
+        {hireButton}
         {canStaySmall && (
           <button type="button" data-hint="role" disabled={locked} onClick={props.onRole}>
             {plan && plan.to !== 'city' ? `${roleDef(plan.to).name} next turn` : 'Keep it a small town'}
