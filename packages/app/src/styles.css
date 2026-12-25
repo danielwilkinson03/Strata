@@ -22,7 +22,7 @@
   --turf: inset 0 3px 0 var(--moss), inset 0 6px 0 var(--ochre), 0 4px 14px rgb(0 0 0 / 0.35);
   /* The same layers, thick, at the foot of a full screen. */
   --ground: var(--cut) bottom / 100% 32px no-repeat;
-  --sky: linear-gradient(#123c4a, #3f8a86 62%, #f3c98a);
+  --sky: linear-gradient(#123c4a, #327877 62%, #f3c98a);
   --top: max(10px, env(safe-area-inset-top));
   --bottom: max(12px, env(safe-area-inset-bottom));
   --title: "Rokkitt Variable", Rockwell, serif;
@@ -714,7 +714,7 @@ nav.pair button {
   gap: 2px;
   min-width: 54px;
   padding: 5px 3px;
-  font-size: min(0.8125rem, 3.5vw);
+  font-size: min(0.75rem, 3.2vw);
   background: none;
   border-color: transparent;
 }
@@ -842,7 +842,7 @@ nav.pair button {
   padding: 4px 2px;
   border: 0;
   background: none;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .tabs [aria-selected="true"] {
@@ -1293,7 +1293,7 @@ dd {
   gap: 14px;
   padding: var(--top) 28px calc(var(--bottom) + 32px);
   text-align: center;
-  background: var(--ground), radial-gradient(circle at 50% 40%, #2f7073, #123c4a 80%);
+  background: var(--ground), radial-gradient(circle at 50% 40%, #1f5659, #123c4a 80%);
   animation: rise 0.3s ease-out;
 }
 .moment[data-kind="golden"],
@@ -1931,7 +1931,7 @@ blockquote {
   overflow-y: auto;
   text-align: center;
   outline: none;
-  background: var(--ground), radial-gradient(circle at 50% 34%, #2f7073, #123c4a 80%);
+  background: var(--ground), radial-gradient(circle at 50% 34%, #1f5659, #123c4a 80%);
   animation: rise 0.3s ease-out;
 }
 .audience[data-mood="angry"] {

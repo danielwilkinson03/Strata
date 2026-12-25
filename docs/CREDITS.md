@@ -42,7 +42,15 @@ The names of rivers, mountain ranges and deserts, and where the real ones lie on
 ## Generals
 The names and stories of the generals are Strata's own words, from the Wikipedia pages listed beside each in `packages/engine/src/content/generals.ts`.
 
+## Lettering
+Both are used unchanged, from the [Fontsource](https://fontsource.org) packages, under the [SIL Open Font License 1.1](https://openfontlicense.org). Their licences go along with the app in `packages/app/public/font-licences.txt`.
+
+- Titles: Rokkitt, copyright 2016 The Rokkit Project Authors, [source](https://github.com/googlefonts/RokkittFont)
+- Everything else: Libre Franklin, copyright 2020 The Libre Franklin Project Authors, [source](https://github.com/googlefonts/Libre-Franklin)
+
 ## Pictures and models
+The app icon and the drawings on the main menu were made for Strata.
+
 Every 3D model and ground surface in `packages/app/src/map/models` is made for Strata by the Blender files in `art/blender`. Flags and signs are drawn by the app's own code, and so are the portraits of the rulers, in `packages/app/src/portraits`. They loosely follow well-known statues, coins and paintings, but no picture was copied or traced. What the rulers say was written for Strata and quotes nobody. Nothing was copied or downloaded. Blender itself (GPL) is only a tool here and is not part of the app.
 
 The map is drawn with [Three.js](https://github.com/mrdoob/three.js), MIT licence, copyright 2010-2026 Three.js authors.

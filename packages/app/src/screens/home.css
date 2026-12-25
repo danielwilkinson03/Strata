@@ -15,7 +15,8 @@
   position: relative;
   flex: 3 0 auto;
   min-height: clamp(16rem, 38dvh, 23rem);
-  padding: calc(var(--top) + clamp(20px, 7dvh, 72px)) var(--side) 0;
+  /* The words end above the roofs. */
+  padding: calc(var(--top) + clamp(20px, 7dvh, 72px)) var(--side) 112px;
   background: var(--sky);
 }
 .earth h1 {
@@ -29,6 +30,7 @@
 .earth header p {
   position: relative;
   max-width: 15rem;
+  text-shadow: 0 1px 6px rgb(18 60 74 / 0.8);
   margin-top: 8px;
   font-size: 1.125rem;
   line-height: 1.35;
@@ -45,6 +47,11 @@
 }
 .rocket {
   animation: launch 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (max-height: 760px) {
+  .rocket {
+    translate: 0 72px;
+  }
 }
 @keyframes launch {
   from {
