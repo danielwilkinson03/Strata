@@ -6,6 +6,7 @@ import { prowessOf } from './combat.ts';
 import { ERAS } from './content/eras.ts';
 import { techDef } from './content/techs.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
+import { ledIn } from './generals.ts';
 import { distance } from './hex.ts';
 import {
   airDefencePower,
@@ -36,6 +37,8 @@ export interface Preview {
   flank: number;
   /** What shelters the target, if that can be seen. */
   shelter: 'fort' | 'trench' | null;
+  /** Generals who help this unit, and its target. */
+  led: { mine: boolean; theirs: boolean };
 }
 
 export type Enemies = ReadonlySet<number>;
@@ -63,7 +66,7 @@ export function visibleTarget(
 }
 
 /** A rival's era is not shown, so their transports are assumed to be as good as yours. */
-const sceneOf = (view: View, u: ViewUnit) => {
+const sceneOf = (view: View, u: ViewUnit, onFoot = false) => {
   const { resource } = UNITS[u.type];
   const s = u.owner === view.seat && resource ? view.you.supply[resource] : undefined;
   const tile = view.tiles[u.at] ?? { t: 'grassland' as const };
@@ -71,6 +74,7 @@ const sceneOf = (view: View, u: ViewUnit) => {
     tile,
     era: view.you.era,
     short: !!s && u.until === undefined && s.used > s.have,
+    led: ledIn(view, u, onFoot),
     prowess: prowessOf(view.players[u.owner]),
     home: 'o' in tile && tile.o === u.owner,
   };
@@ -114,8 +118,9 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
       risky: false,
       flank: 0,
       shelter: null,
+      led: { mine: false, theirs: false },
     };
-  const scene = sceneOf(view, u);
+  const scene = sceneOf(view, u, !shooting);
   const role = target.unit && UNITS[target.unit.type].role;
   const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
   const flank = shooting || !target.unit ? 0 : flankersSeen(view, u, at, target.unit.owner);
@@ -157,6 +162,7 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
     risky: taken[1] >= u.hp,
     flank,
     shelter,
+    led: { mine: !!scene.led, theirs: !!target.unit && !!ledIn(view, target.unit) },
   };
 }
 

@@ -67,6 +67,7 @@ import { supplyOf } from './supply.ts';
 import { canRebase } from './turn/air.ts';
 import { orderAuto } from './turn/auto.ts';
 import { checkAccept, checkProposal } from './turn/deals.ts';
+import { leadArmy, setArmy } from './turn/generals.ts';
 import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
@@ -157,6 +158,8 @@ function parseTerms(v: unknown): Terms | null {
   return { gold, income, resources: goods, treasures: works, cities: [...cities], vows: [...vows] };
 }
 const MOST_VOWS = 12;
+/** More soldiers than any general can lead. */
+const MOST_LED = 12;
 const isVow = (v: unknown): v is VowKey =>
   v === 'no-war' ||
   v === 'no-spies' ||
@@ -203,6 +206,19 @@ export function parseAction(a: unknown): Action | null {
     }
     case 'automate':
       return isId(a.unit) && typeof a.on === 'boolean' ? { type: 'automate', unit: a.unit, on: a.on } : null;
+    case 'army': {
+      const { general, units } = a;
+      if (!isId(general) || !isSet(units, MOST_LED, isId)) return null;
+      return { type: 'army', general, units: [...units] };
+    }
+    case 'lead': {
+      if (!isId(a.general)) return null;
+      if (a.order === null) return { type: 'lead', general: a.general, order: null };
+      const order = isRecord(a.order) ? parseOrder(a.order) : null;
+      return order?.do === 'move' || order?.do === 'fortify'
+        ? { type: 'lead', general: a.general, order }
+        : null;
+    }
     case 'promote':
       if (!isId(a.unit) || !(a.perk === null || isKey(PERKS, a.perk))) return null;
       return { type: 'promote', unit: a.unit, perk: a.perk as PerkId | null };
@@ -488,10 +504,21 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (unit.auto) return OK;
       const { order } = unit;
       unit.auto = true;
-      if (!orderAuto(state, seat, [unit]).length) return OK;
+      if (!orderAuto(state, seat, [unit]).length) {
+        delete unit.army;
+        return OK;
+      }
       delete unit.auto;
       unit.order = order;
       return no('all-explored');
+    }
+    case 'army': {
+      const error = setArmy(state, seat, action.general, action.units);
+      return error ? no(error) : OK;
+    }
+    case 'lead': {
+      const error = leadArmy(state, seat, action.general, action.order);
+      return error ? no(error) : OK;
     }
     case 'promote': {
       const unit = state.units[action.unit];
@@ -858,7 +885,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
     case 'nuke':
       return checkNuke(state, u, order.to);
     case 'fortify':
-      return def.kind === 'military' ? null : 'not-allowed';
+      return def.kind === 'military' || def.role === 'general' ? null : 'not-allowed';
     case 'patrol':
       return isAircraft(u) && def.guardsAir ? null : 'not-allowed';
     case 'pillage':

@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -281,6 +281,8 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       giving: 0,
     })),
   }),
+  // Generals and armies. Nobody has any yet: cities can train a general from now on.
+  25: (old) => old,
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

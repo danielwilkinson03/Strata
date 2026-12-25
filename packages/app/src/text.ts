@@ -18,6 +18,8 @@ import {
   FAIRS,
   type Feat,
   type GameEvent,
+  GENERALS,
+  type GeneralId,
   GLORIES,
   type Glory,
   type GloryId,
@@ -103,6 +105,11 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const generalTitle = (who?: GeneralId): string => (who ? GENERALS[who].name : 'the general');
+/** A unit's name on its card and in lists. Generals are real people with names of their own. */
+export const unitName = (u: Pick<ViewUnit, 'type' | 'who'>): string =>
+  u.who ? GENERALS[u.who].name : UNITS[u.type].name;
 
 /** What a town asks for, and how to do it. Names a country’s own version of things. */
 export function wishText(wish: Wish, speed: SpeedId, civ?: CivId): string {
@@ -222,7 +229,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
     case 'move':
-      return 'Moving when the turn ends';
+      return order.march ? 'Marching with the army' : 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
     case 'nuke':
@@ -457,7 +464,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     case 'level':
-      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+      return {
+        text: `${e.who ? generalTitle(e.who) : `Your ${UNITS[e.unit].name}`} has earned a promotion.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'routed':
+      return {
+        text: `Enemies caught ${generalTitle(e.who)} without guards. The general got away to ${e.city}, badly wounded, and the army has no leader.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'drove-off':
+      return {
+        text: `You caught ${generalTitle(e.who)} of ${who(e.seat)} without guards. The general fled, badly wounded.`,
+        tone: 'good',
+        at: e.at,
+      };
     case 'upgraded':
       return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
     case 'upgrade-failed':

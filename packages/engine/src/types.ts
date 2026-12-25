@@ -12,6 +12,7 @@ import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
 import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
+import type { GeneralId } from './content/generals.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
@@ -128,7 +129,8 @@ export interface CityGlimpse {
 }
 
 export type Order =
-  | { do: 'move'; to: number }
+  /** `march` is set for soldiers who move as one army, at the speed of the slowest. */
+  | { do: 'move'; to: number; march?: true }
   /** Shoot from a distance. For aircraft, fly out, strike and return. */
   | { do: 'shoot'; to: number }
   /** Launch a nuclear weapon. */
@@ -168,6 +170,10 @@ export interface Unit {
   until?: number;
   /** Raiders only: the camp they belong to, by its tile. */
   camp?: number;
+  /** Generals only: who this is. */
+  who?: GeneralId;
+  /** The general whose army this soldier belongs to, by unit id. */
+  army?: string;
 }
 
 export type Item =
@@ -317,7 +323,10 @@ export type GameEvent = { turn: number } & (
   /** A unit exploring alone has nowhere left to go, and asks for orders again. */
   | { type: 'explored'; unit: UnitTypeId; at: number }
   | { type: 'switched'; city: string; from: Item; to: Item | null; at: number }
-  | { type: 'level'; unit: UnitTypeId; at: number }
+  | { type: 'level'; unit: UnitTypeId; at: number; who?: GeneralId }
+  /** A general was caught without guards and got away to a city, wounded. `who` is one's own, or `seat` another's. */
+  | { type: 'routed'; who?: GeneralId; at: number; city: string }
+  | { type: 'drove-off'; who?: GeneralId; at: number; seat: number }
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
   /** `seat` is left out for a fort on land nobody owns. */
@@ -656,6 +665,10 @@ export type Action =
   /** Everything the city should make after its current item. */
   | { type: 'queue'; city: string; items: Item[] }
   | { type: 'order'; unit: string; order: Order | null }
+  /** Choose everyone in a general's army. An empty list sends them all their own way. */
+  | { type: 'army'; general: string; units: string[] }
+  /** Give a general and the whole army orders at once: march or attack, dig in, or forget their orders. */
+  | { type: 'lead'; general: string; order: { do: 'move'; to: number } | { do: 'fortify' } | null }
   /** Let a unit work alone, or call it back. */
   | { type: 'automate'; unit: string; on: boolean }
   | { type: 'promote'; unit: string; perk: PerkId | null }
@@ -777,6 +790,10 @@ export interface ViewUnit {
   /** Turns spent digging in. For others' units, only once the trenches are there to see. */
   dug?: number;
   until?: number;
+  /** Generals only: who this is. Everyone who sees them can tell. */
+  who?: GeneralId;
+  /** Own units only: the general whose army it belongs to. */
+  army?: string;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;

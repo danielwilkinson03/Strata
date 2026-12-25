@@ -23,7 +23,7 @@ import { NightOffer, type SetNight } from '../online/Night.tsx';
 import { settings, useSettings } from '../settings.ts';
 import { finished } from '../story/board.ts';
 import { StoryFilm } from '../story/Story.tsx';
-import { signed, yearText } from '../text.ts';
+import { signed, unitName, yearText } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -37,6 +37,7 @@ import { Country } from './game/Country.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { FairSheet } from './game/Fair.tsx';
+import { armyOrder } from './game/General.tsx';
 import { HireSheet } from './game/Hire.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
 import { EraMoment, NewsSheet } from './game/News.tsx';
@@ -155,6 +156,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         view.units.some((u) => u.owner === view.seat && u.at === tile) ||
         view.cities.some((c) => c.own && c.at === tile);
       if (!own) {
+        const together = armyOrder(view, mine, tile);
+        if (together) {
+          void send(together);
+          return;
+        }
         const shoot = targets(view, mine).includes(tile);
         const how = !shoot ? 'move' : UNITS[mine.type].nuke ? 'nuke' : 'shoot';
         void send({ type: 'order', unit: mine.id, order: { do: how, to: tile } });
@@ -781,7 +787,13 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           </section>
         )}
         {mine && !view.ending && (
-          <UnitCard key={mine.id} {...{ view, locked, send, explain }} unit={mine} onClose={deselect} />
+          <UnitCard
+            key={mine.id}
+            {...{ view, locked, send, explain }}
+            unit={mine}
+            select={(u) => focus({ unit: u.id }, u.at)}
+            onClose={deselect}
+          />
         )}
         {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} open={only} onClose={deselect} />}
         {city && !plotting && (
@@ -803,11 +815,19 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
                 type="button"
                 className="chip"
                 onClick={() => {
-                  void send({ type: 'order', unit: previous, order: { do: 'move', to: (unit ?? city)!.at } });
+                  const to = (unit ?? city)!.at;
+                  const u = view.units.find((o) => o.id === previous);
+                  void send(
+                    (u && armyOrder(view, u, to)) ?? {
+                      type: 'order',
+                      unit: previous,
+                      order: { do: 'move', to },
+                    },
+                  );
                   setPrevious(null);
                 }}
               >
-                Send {UNITS[view.units.find((u) => u.id === previous)?.type ?? 'warrior'].name} here
+                Send {unitName(view.units.find((u) => u.id === previous) ?? { type: 'warrior' })} here
               </button>
             )}
             {canEnd && (

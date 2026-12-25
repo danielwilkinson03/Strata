@@ -25,6 +25,7 @@ import { isUnitOf, UNIT_IDS, UNITS, type UnitDef, type UnitTypeId, upgradesOf } 
 import { PROJECT_IDS, PROJECTS, type ProjectId } from './content/victories.ts';
 import { SETTINGS, WONDER_IDS, WONDERS, type WonderId, wonderCost } from './content/wonders.ts';
 import { hasPlaceFor, reachesSea } from './districts.ts';
+import { generalsAllowed, isGeneral } from './generals.ts';
 import { disc, distance, type Grid, neighbours } from './hex.ts';
 import { lawOn } from './laws.ts';
 import { type Rng, randomId } from './rng.ts';
@@ -145,6 +146,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
+    if (def.role === 'general' && !generalWanted(state, city)) return false;
     if (def.domain === 'sea' && !coastal()) return false;
     if (!def.resource && !def.upgrade) return true;
     const have = supply ?? supplyOf(state, city.owner);
@@ -164,6 +166,14 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     return !near || disc(state.grid, city.at, 2).some((i) => SETTINGS[near].fits(state.tiles[i]!));
   }
   return !!project && canStartProject(state, city.owner, project);
+}
+/** Whether a country has room for another general, counting those its other cities are training. */
+function generalWanted(state: GameState, city: City): boolean {
+  const serving = Object.values(state.units).filter((u) => u.owner === city.owner && isGeneral(u)).length;
+  const coming = Object.values(state.cities).filter(
+    (c) => c.owner === city.owner && c.id !== city.id && c.making === 'unit:general',
+  ).length;
+  return serving + coming < generalsAllowed(eraOf(state.players[city.owner]!.techs));
 }
 export function makeable(state: GameState, city: City, supply = supplyOf(state, city.owner)): Item[] {
   return [
@@ -407,9 +417,13 @@ export const cityMaxHp = (
 ): number => 100 + 3 * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
-export type Slot = 'civilian' | 'land' | 'sea' | 'air';
+export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';
 export const slotOf = (u: Pick<Unit, 'type'>): Slot =>
-  UNITS[u.type].kind === 'civilian' ? 'civilian' : UNITS[u.type].domain;
+  UNITS[u.type].role === 'general'
+    ? 'general'
+    : UNITS[u.type].kind === 'civilian'
+      ? 'civilian'
+      : UNITS[u.type].domain;
 export const isAircraft = (u: Pick<Unit, 'type'>): boolean => UNITS[u.type].domain === 'air';
 
 export const makeUnit = (rng: Rng, type: UnitTypeId, owner: number, at: number, xp = 0): Unit => ({

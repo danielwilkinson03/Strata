@@ -137,6 +137,10 @@ Attacking an enemy with friends on its other sides makes the blow stronger. Sold
 
 A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 43, generals
+
+Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -186,6 +190,12 @@ Daniel can change any of these.
 | Which rules? | Free trade, a tax on luxuries, limits on armies, freedom for towns, a relief fund, shorter working days, world heritage, open science and a ban on nuclear weapons. Numbers are in `content/laws.ts`. |
 | How do you bargain for votes? | A vote on a rule, or for a leader, can be promised in a deal. The promise votes for whoever does not vote. Voting the other way breaks it. |
 | When can others join forces? | When someone takes a capital or uses a nuclear weapon. Everyone who has met those involved has 4 turns to sign up at standard speed. With two or more members, all go to war together at no cost in trust. |
+| How much does a general help? | Soldiers of the same country within 2 tiles are 10% stronger in attack and defence. Two generals do not add up. It is a bonus worth having, but numbers, ground and flanking still matter more. |
+| How many generals can a country have? | One at a time, two from the Medieval Era and three from the Industrial Era. |
+| What is an army? | Up to 4 land soldiers who march at the speed of the slowest. The general's order becomes an ordinary order for each of them, which can still be changed one by one, so an army can do nothing that ten taps could not. |
+| Can a general die? | Only in a nuclear blast, or if the country has no city left. Caught alone, a general flees wounded and loses the army, so nobody loses one with many skills to a single mistake. |
+| Who sees a general? | Everyone who can see the tile, with the name and skills. Which soldiers belong to an army stays secret. |
+| How does a general look? | As its time would, by the calendar: on horseback, later as an officer, then in a car. It never shows how far a country has come. |
 | What does a coalition have to do? | Free the capital, or take any one city after a nuclear attack, within 30 turns at standard speed. Each member then gets gold and 15 trust. A freed capital goes back to its country. |
 | Can a promise be broken? | Yes, unlike a truce. It costs a lot of trust, and gives the other side a good reason for war. |
 | Who hears of what a country did? | Everyone who has met both sides, once the turn has ended. This includes spies who were caught and deals that were not kept. |
@@ -279,7 +289,7 @@ Daniel can change any of these.
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
 | 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
-| 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
+| 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
 | 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |

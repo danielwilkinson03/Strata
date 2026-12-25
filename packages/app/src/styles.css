@@ -403,6 +403,20 @@ input {
   font-size: 14px;
   font-style: normal;
 }
+/* An army stays small on the card, so that the map around its general stays in view. */
+.army {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.army button {
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+.army small {
+  color: var(--soft);
+}
 .perks {
   display: grid;
   grid-template-columns: 1fr 1fr;

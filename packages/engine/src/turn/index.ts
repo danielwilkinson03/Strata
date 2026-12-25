@@ -22,6 +22,7 @@ import { repairDistricts } from './districts.ts';
 import { resolveEconomy } from './economy.ts';
 import { resolveFairs } from './fairs.ts';
 import { resolveFeats } from './feats.ts';
+import { disbandLost } from './generals.ts';
 import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
@@ -100,6 +101,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHealing(state, fought, moved, walls);
   resolveTrenches(state, moved);
   resolvePromotions(state);
+  disbandLost(state);
 
   resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.

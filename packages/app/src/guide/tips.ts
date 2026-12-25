@@ -1,12 +1,17 @@
 import {
+  armyOf,
   autoTask,
   bestRoad,
   CIVS,
+  canServe,
   DISASTERS,
   digsTrenches,
+  distance,
+  GATHER_REACH,
   heirNeeded,
   heldTiles,
   hostile,
+  isGeneral,
   isWalled,
   knowsPact,
   missingLinks,
@@ -216,6 +221,30 @@ export const TIPS: readonly Tip[] = [
       digsTrenches(m.unit.type) &&
       openGround(m.view, m.unit.at),
     done: (m) => mine(m).some((u) => !!u.dug),
+  },
+  {
+    id: 'general',
+    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one tap on the map moves everyone together.',
+    hint: 'army',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !armyOf(view.units, unit).length &&
+      view.units.some(
+        (u) => u.owner === view.seat && canServe(u) && distance(view.grid, u.at, unit.at) <= GATHER_REACH,
+      ),
+    done: (m) => mine(m).some((u) => !!u.army),
+  },
+  {
+    id: 'guard-general',
+    text: 'Your general stands alone. Keep a soldier on the same tile, because anyone who catches a general without a guard drives them off.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !unit.order &&
+      view.players.some((p) => p.atWar) &&
+      !view.cities.some((c) => c.at === unit.at) &&
+      !view.units.some((u) => u.owner === view.seat && u.at === unit.at && canServe(u)),
   },
   {
     id: 'fort',

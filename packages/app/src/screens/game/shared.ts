@@ -1,6 +1,7 @@
 import {
   type Action,
   FAIR_SHARES,
+  followsGeneral,
   heirNeeded,
   type LawId,
   parseVow,
@@ -75,7 +76,7 @@ export interface Place {
 }
 
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
+  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto && !followsGeneral(view, u));
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;
