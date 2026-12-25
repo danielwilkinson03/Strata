@@ -113,12 +113,20 @@ export function CityCard(props: {
       {MOODS[own.happiness.mood].name} {signed(own.happiness.total)}
     </button>
   );
+  const hireButton = view.you.hire.options.length > 0 && (
+    <button type="button" data-hint="hire" onClick={props.onHire}>
+      Hire soldiers
+    </button>
+  );
   if (own.small)
     return (
       <section className="card">
         <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:small-towns" />
         <TownCard {...{ view, locked, send }} city={{ ...city, own }} onJob={props.onRole} />
-        <div className="actions">{moodButton}</div>
+        <div className="actions">
+          {hireButton}
+          {moodButton}
+        </div>
       </section>
     );
   const plan = view.you.plan.roles[city.id];
@@ -196,11 +204,7 @@ export function CityCard(props: {
             Choose its place
           </button>
         )}
-        {view.you.hire.options.length > 0 && (
-          <button type="button" data-hint="hire" onClick={props.onHire}>
-            Hire soldiers
-          </button>
-        )}
+        {hireButton}
         {canStaySmall && (
           <button type="button" data-hint="role" disabled={locked} onClick={props.onRole}>
             {plan && plan.to !== 'city' ? `${roleDef(plan.to).name} next turn` : 'Keep it a small town'}
