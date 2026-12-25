@@ -12,6 +12,7 @@ import {
   companyYields,
   deserialize,
   disc,
+  FIRST_TOWN,
   type GameState,
   GOOD_IDS,
   type GoodId,
@@ -285,6 +286,23 @@ describe('running a company', () => {
     const { gold } = own(s)[0]!.yields;
     s.flows = [{ from: 0, to: 1, resource: 'tea', until: 99 } as never];
     expect(own(s)[0]).toMatchObject({ buyers: 1, sources: 2, yields: { gold: gold + BUYER_GOLD } });
+    // A town that borrows pays nothing.
+    s.flows = [{ from: 0, to: FIRST_TOWN, resource: 'tea', until: 99 } as never];
+    expect(own(s)[0]).toMatchObject({ buyers: 0, yields: { gold } });
+  });
+
+  it('gains from a Market Quarter in its city, unless an enemy stands there', () => {
+    const s = running();
+    const { gold } = own(s)[0]!.yields;
+    const at = disc(s.grid, AT, 1).find((i) => i !== AT && !s.tiles[i]!.r)!;
+    delete s.tiles[at]!.i;
+    s.tiles[at]!.q = 'market';
+    expect(own(s)[0]).toMatchObject({ market: true, yields: { gold: gold + 1 } });
+    const { unit } = arena([{ type: 'warrior', owner: 1, at }]);
+    s.units[unit[0]!.id] = unit[0]!;
+    expect(own(s)[0]).toMatchObject({ market: true });
+    war(s, 0, 1);
+    expect(own(s)[0]).toMatchObject({ market: false, yields: { gold } });
   });
 });
 

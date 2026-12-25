@@ -26,15 +26,16 @@ export function runCompanies(m: Mind): void {
       return { good: o.good, v: m.guess(worth(m, y) * rich) };
     })
     .sort((a, b) => b.v - a.v);
+  const left = view.turnLimit - view.turn;
+  const pays = (v: number) => m.gold >= cost * 1.3 && v * left * 0.5 >= cost;
   // One that has nothing left to sell makes way for another.
   const dead = own.find((c) => c.idle && c.sources < COMPANY_SOURCES);
-  if (dead && used >= room && promising.length && m.gold > cost * 1.3) {
+  if (dead && used >= room && promising[0] && pays(promising[0].v)) {
     m.add({ type: 'company', good: dead.good, want: { do: 'close' } });
     used -= 1;
   }
-  const left = view.turnLimit - view.turn;
   for (const { good, v } of promising) {
-    if (used >= room || m.gold < cost * 1.3 || v * left * 0.5 < cost) return;
+    if (used >= room || !pays(v)) return;
     m.add({ type: 'company', good, want: { do: 'found', city: home.id } });
     m.gold -= cost;
     used += 1;

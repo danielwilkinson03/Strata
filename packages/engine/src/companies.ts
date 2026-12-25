@@ -23,7 +23,9 @@ import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { districtsOf } from './districts.ts';
 import { scaled } from './rules.ts';
 import { ownSources, type Sources } from './supply.ts';
+import { heldByEnemy } from './turn/siege.ts';
 import type { ActionError, City, GameState, Player, View, ViewCity } from './types.ts';
+import { isSeat } from './world/owners.ts';
 
 export interface Company {
   by: number;
@@ -84,8 +86,11 @@ export function companyYields(
 export const worldSupply = (state: Pick<GameState, 'tiles'>, good: GoodId): number =>
   state.tiles.reduce((n, t) => n + Number(t.r === good), 0);
 
-export const hasMarket = (state: GameState, city: City): boolean =>
-  districtsOf(state, city).some((d) => d.id === 'market' && d.runs);
+/** Like everything else in a district, this stops while an enemy stands there. */
+export function hasMarket(state: GameState, city: City): boolean {
+  const held = heldByEnemy(state, city.owner);
+  return districtsOf(state, city).some((d) => d.id === 'market' && d.runs && !held.has(d.at));
+}
 
 export function reportOf(
   state: GameState,
@@ -102,7 +107,10 @@ export function reportOf(
     next: until === undefined ? null : scaled(until, state.speed) - c.grown,
     sources: have[c.good] ?? 0,
     world: worldSupply(state, c.good),
-    buyers: new Set(state.flows.filter((f) => f.from === by && f.resource === c.good).map((f) => f.to)).size,
+    // Independent towns borrow for nothing, so they buy nothing.
+    buyers: new Set(
+      state.flows.filter((f) => f.from === by && f.resource === c.good && isSeat(f.to)).map((f) => f.to),
+    ).size,
     market: home?.owner === by && hasMarket(state, home),
   };
   return { ...facts, yields: companyYields(facts) };
