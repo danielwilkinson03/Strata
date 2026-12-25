@@ -111,7 +111,7 @@ describe('the story of a match', () => {
   });
 
   it('starts late in a match from before stories were kept', () => {
-    const file = new URL('./fixtures/match-v15.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v16.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.story).toEqual({ frames: [], moments: [], era: null });
     const { turn } = s;

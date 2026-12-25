@@ -47,6 +47,7 @@ export * from './rng.ts';
 export { canPave, layRoad, linkBetween, missingLinks, networkOf, roadGoals, roadsIn } from './roads.ts';
 export * from './rules.ts';
 export * from './save.ts';
+export * from './sharing.ts';
 export * from './society.ts';
 export * from './standing.ts';
 export * from './story.ts';

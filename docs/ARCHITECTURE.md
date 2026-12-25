@@ -19,6 +19,7 @@ One language and one set of rules everywhere means the server, the bots and the 
    How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
    How a country is run (government, policies, beliefs, great people, treasures) is in `engine/src/society.ts` in the same way, and `engine/src/turn/society.ts` changes it as the turn ends.
    Trust, reasons for war, promises, embargoes and public statements are in `engine/src/standing.ts`, and `turn/standing.ts` changes them as the turn ends.
+   How beliefs win followers abroad is in `engine/src/sharing.ts`, and `turn/sharing.ts` changes it as the turn ends.
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
 
@@ -46,7 +47,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 
 ## The story, medals and hall of fame
 - `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
-- A match from before save version 16 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
+- A match from before save version 17 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
 - The story covers the whole world, so `viewFor` sends it, the land and the medals only once the match is over.
 - The film is planned in `story/board.ts` from the story alone: up to a minute, with about 20 stops. `story/draw.ts` can draw any moment by itself, on screen or as a picture. It uses a flat canvas and not the 3D map, so it works on every phone.
 - `content/medals.ts` names the medals and what is too little for one, and `medals.ts` measures them. They only read a finished match.
@@ -70,6 +71,8 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Offers, votes, spy orders and notices to end a treaty are plans, so the other side learns of them only when the turn ends. A deal is carried out whole or not at all, before anything else that turn can spend the gold.
 - A deal that ends a war waits until that turn's fighting is over. Its gold is held back from the start of the turn and returned if the deal falls through.
 - What a country did is remembered in `deeds`. Only those who have met both sides hear of it, and trust is worked out for each viewer from what that viewer knows. Record a deed only as a turn ends.
+- Whose beliefs people follow (`City.followers`) is told in full only to the city’s ruler. Another country learns only how many follow its own, because its believers write home. A ruler who has not met the country sees no name.
+- False reports are recorded in `deeds` against the country they are about, under a name that says it is only a rumour. The game itself never states a lie: its owner is told that someone planted it.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
 - World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
