@@ -7,6 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { itemCost } from '@strata/engine';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -135,16 +136,22 @@ try {
 
   // This player hardly defends itself, and which bot would conquer it changes with nearly every rule. A truce for
   // the whole match keeps every rival from declaring war on it, by the game's own rules. Bots still fight each other.
-  await page.evaluate(() => {
+  // Some work already done lets it finish a wonder and a district in time on poor land too.
+  const begun = ['stonehenge', 'hanging-gardens', 'parthenon', 'great-library']
+    .map((id) => `wonder:${id}`)
+    .concat(['campus', 'port', 'sanctuary', 'garrison'].map((id) => `district:${id}`))
+    .map((item) => [item, Math.round(itemCost(item, 'quick') * 0.8)]);
+  await page.evaluate((stock) => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     for (const { seat } of state.players.slice(1))
       state.pacts.push({ kind: 'truce', pair: [0, seat], since: 1, until: state.turnLimit + 1 });
+    Object.assign(Object.values(state.cities).find((c) => c.owner === 0).stock, Object.fromEntries(stock));
     localStorage.setItem(
       'strata.practice.practice',
       JSON.stringify({ ...save, state: JSON.stringify(state) }),
     );
-  });
+  }, begun);
   await page.reload();
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
   await turnIs(2);
@@ -264,10 +271,14 @@ try {
         turn > 50 && !now.units.some((u) => u.owner === now.seat && ['scout', 'worker'].includes(u.type));
       // Later on, the screen for citizens' jobs needs a building that has some.
       const idle = !now.cities.some((c) => c.own && Object.keys(c.own.slots).length);
+      const quarters = now.tiles.filter((t) => t?.q && t.o === now.seat).length;
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 20 && districts < 2 && (await quarter.count())
+          : next === 'Choose production' &&
+              turn > 20 &&
+              (districts < 2 || !quarters) &&
+              (await quarter.count())
             ? quarter.first()
             : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
               ? jobs
@@ -436,10 +447,17 @@ try {
   // Where one stands, its card tells what it does.
   if (await button('Close news').isVisible()) await button('Close news').tap();
   const seen = await view();
-  const quarterAt = seen.tiles.findIndex(
-    (t, i) => t?.q && t.v && t.o === seen.seat && !seen.units.some((u) => u.at === i),
-  );
-  if (quarterAt < 0) throw new Error('No district stands on the map');
+  const standing = (tile) => seen.units.filter((u) => u.at === tile);
+  const [quarterAt] = seen.tiles
+    .flatMap((t, i) => (t?.q && t.v && t.o === seen.seat ? [i] : []))
+    // The one Scout or Worker is needed further on.
+    .filter((i) => standing(i).every((u) => u.owner === seen.seat && !['scout', 'worker'].includes(u.type)))
+    .sort((a, b) => standing(a).length - standing(b).length);
+  if (quarterAt === undefined) throw new Error('No district of your own can be looked at');
+  // A tap finds whoever stands there first, so soldiers on it are dismissed.
+  for (const { id } of standing(quarterAt))
+    if (!(await page.evaluate((unit) => window.strataTest.send({ type: 'disband', unit }), id)))
+      throw new Error('A soldier could not be dismissed');
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   await page.evaluate((t) => window.strataTest.look(t), quarterAt);
   await page.waitForTimeout(800);
