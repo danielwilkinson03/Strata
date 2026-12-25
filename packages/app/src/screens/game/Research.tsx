@@ -31,7 +31,9 @@ const stateOf = (view: View, tech: TechId): State =>
         : 'later';
 
 const unlockText = (view: View, book: Book, tech: TechId): string => {
-  const names = unlockedBy(tech, view.players[view.seat]!.civ).map((id) => book.get(id)?.name);
+  const names = unlockedBy(tech, view.players[view.seat]!.civ, !!view.climate).map(
+    (id) => book.get(id)?.name,
+  );
   return names.length ? `Unlocks ${names.join(', ')}` : 'Leads to later discoveries';
 };
 

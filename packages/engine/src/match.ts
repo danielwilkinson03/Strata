@@ -2,6 +2,7 @@ import { applyAction } from './actions.ts';
 import { newAges } from './ages.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
 import { DEFAULT_DIFFICULTY, type Difficulty } from './bots/skill.ts';
+import { newClimate } from './climate.ts';
 import { CIV_IDS, type CivId } from './content/civs.ts';
 import { DEFAULT_WORLD, MAP_SIZES, type World } from './content/maps.ts';
 import { foundersOf, RULERS, type RulerId } from './content/rulers.ts';
@@ -126,6 +127,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     places: null,
     finds: [],
     disasters: (setup.disasters ?? true) ? { coming: [], past: [] } : null,
+    climate: newClimate(SEATS),
     wars: {},
     wins: [...(setup.wins ?? VICTORY_IDS)],
     pacts: [],

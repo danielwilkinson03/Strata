@@ -5,6 +5,7 @@ import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
+import { climateLine, hasClimate } from './Climate.tsx';
 import { Goals } from './Goals.tsx';
 import { Rulers } from './Rulers.tsx';
 import { ageNeeds, aimNeeds, type CountryTab, heirNeeds, type Place, type Send } from './shared.ts';
@@ -92,6 +93,12 @@ export function Country({
           <span>{you.offices ? officesText(view) : 'From the Classical era on'}</span>
         </button>
       )}
+      {tab === 'cities' && hasClimate(view) && (
+        <button type="button" className="row" onClick={() => place.open({ at: 'climate' })}>
+          <strong>Power and climate</strong>
+          <span data-tone={you.grid.share < 1 ? 'bad' : undefined}>{climateLine(view)}</span>
+        </button>
+      )}
       {tab === 'cities' &&
         (cities.length ? (
           cities.map((c) => (
@@ -132,7 +139,11 @@ export function Country({
         <>
           <Rulers {...{ view, locked, send }} open={place.open} />
           <h4>Your country</h4>
-          <Strengths civ={view.players[view.seat]!.civ} about={(id) => place.open({ at: 'entry', id })} />
+          <Strengths
+            climate={!!view.climate}
+            civ={view.players[view.seat]!.civ}
+            about={(id) => place.open({ at: 'entry', id })}
+          />
         </>
       )}
       {tab === 'goals' && <Goals {...{ view, locked, send }} />}

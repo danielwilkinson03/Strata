@@ -2,6 +2,7 @@
  * How a city is doing: its citizens, happiness, trade and wonders. These rules only read the match, so the
  * server, the bots and the app all get the same answers.
  */
+import { type Grids, gridOf } from './climate.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { DisasterKind } from './content/disasters.ts';
 import { sumEffects, type Totals } from './content/effects.ts';
@@ -89,11 +90,14 @@ export interface Empire {
   shared: number;
   /** The road or railway each city's own trade route can follow all the way, as far as the country knows. */
   roads: Map<string, RoadGrade>;
+  /** The power its cities share. */
+  grid: Grids;
 }
 
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
   const society = player ? effectsOf(player, state.turn, allyEffects(state, seat)) : sumEffects([]);
+  const sources = sourcesOf(state, seat);
   const out: Empire = {
     cities: 0,
     luxuries: 0,
@@ -108,6 +112,7 @@ export function empireOf(state: GameState, seat: number): Empire {
     incoming: new Map(),
     shared: 0,
     roads: new Map(),
+    grid: gridOf(state, seat, sources),
   };
   let net: ReturnType<typeof networkOf> | undefined;
   for (const c of Object.values(state.cities)) {
@@ -132,7 +137,6 @@ export function empireOf(state: GameState, seat: number): Empire {
   }
   if (player && lawOn(state, 'luxury-tax')) out.everywhere.culture += LAW_NUMBERS.luxuryCulture;
   if (player && lawOn(state, 'work-hours')) out.everywherePercent.production -= LAW_NUMBERS.production;
-  const sources = sourcesOf(state, seat);
   out.luxuries = (Object.keys(sources) as ResourceId[]).filter(
     (r) => resourceDef(r).kind === 'luxury' && sources[r]! > 0,
   ).length;

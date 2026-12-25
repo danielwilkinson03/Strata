@@ -28,6 +28,8 @@ export const LAW_NUMBERS = {
   wonderGold: 2,
   happiness: 2,
   production: 5,
+  /** Gold for each point of carbon given off last turn. All of it is shared out equally. */
+  carbon: 0.35,
 } as const;
 const N = LAW_NUMBERS;
 
@@ -105,6 +107,15 @@ const DEFS = {
     story:
       'The Treaty on the Prohibition of Nuclear Weapons was adopted on 7 July 2017 with 122 votes in favour, and took effect on 22 January 2021. No state that has such weapons has joined it.',
     sources: wiki('Treaty_on_the_Prohibition_of_Nuclear_Weapons'),
+  },
+  'carbon-tax': {
+    name: 'Tax on carbon',
+    blurb:
+      'Countries pay gold for the carbon they give off. The money is shared out equally, so those who pollute less than most gain from it.',
+    from: 0.65,
+    story:
+      'Costa Rica put a tax of 3.5 percent on hydrocarbon fuels in 1997. Canada passed a carbon levy in 2018 that paid most of the money back to its people, and ended it for consumers in 2025.',
+    sources: wiki('Carbon_tax'),
   },
 } as const satisfies Record<string, LawDef>;
 

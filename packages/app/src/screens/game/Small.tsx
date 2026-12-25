@@ -6,6 +6,7 @@ import { changeSettings } from '../../settings.ts';
 import { plural } from '../../text.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { climateLine, hasClimate } from './Climate.tsx';
 import { Countdown } from './Countdown.tsx';
 import { fairLine } from './Fair.tsx';
 import { momentNeeds, type Panel, type Place } from './shared.ts';
@@ -69,6 +70,7 @@ export function More({
           : 'What you decided, and what is still to come of it',
         to({ at: 'moments' }),
       )}
+      {hasClimate(view) && row('storm', 'Power and climate', climateLine(view), to({ at: 'climate' }))}
       {row(
         'land',
         'Discoveries',

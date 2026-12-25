@@ -55,6 +55,16 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A governor belongs to the country, not the city. If the city is lost, they come home with their experience. `served` counts turns in office, and rank follows from it.
 - To add a job: add it to `content/roles.ts`, give it an icon in `ROLE_ICONS` and a workplace in `scenery.ts`. To add a governor: add it to `content/governors.ts`. The bots weigh both by what they bring.
 
+## Power and climate
+- `content/climate.ts` holds the numbers, `climate.ts` the sums, and `turn/climate.ts` what happens as a turn ends. `GameState.climate` is null in a match that began before this was added. Such a match has no power rules, no carbon tax, and none of the buildings marked `climate` in `content/buildings.ts`.
+- **Power**: a country has one grid (`gridOf`). A building with `uses` gives `UNPOWERED` of its output without power, and more with each part of the need that is met. Clean power is used first, then oil, then coal, so nobody has to switch a power station off. A coal or oil station stands idle without a source of that fuel.
+- **Carbon** comes from power stations, from factories short of power (they burn coal of their own) and from units that need coal or oil. All countries' carbon together sets `warmth`, and nature takes some of it back. Both are spread over the length of the match, so every speed warms alike.
+- **The sea** rises a step at each of `SEA_STEPS`, some turns after everyone is warned, and falls again only once the world is `SEA_LAG` cooler. Which land floods depends only on the map (`lowAt`: flat land by how many sides have water), so there is no luck in it. `Tile.fl` marks flooded land. It gives 1 food, loses its improvement, and a district there rests. Cities, hills and roads stay dry, and Sea Walls keep a city's land dry.
+- A warmer world has more disasters: `warms` in `content/disasters.ts`.
+- Everyone sees the warmth, the sea and each met country's share of the carbon, all as the last turn ended. Countries not met are one group. A country's grid and carbon in numbers are only its own.
+- Bots price power with `powerWorth` and Sea Walls with `wallWorth` in `bots/cities.ts`.
+- To add a power station: give a building `power`, and `fuel` if it burns something. The rules, bots and encyclopedia follow.
+
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
 - `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.

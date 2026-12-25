@@ -299,6 +299,8 @@ export function lawPrice(view: View, law: LawId): string | null {
   if (law === 'relief') return gold(LAW_NUMBERS.reliefDues);
   if (law === 'open-science')
     return `${gold(LAW_NUMBERS.scienceDues)} for ${Math.round(LAW_NUMBERS.scienceGift * scale)} science`;
+  if (law === 'carbon-tax')
+    return `${Math.round(LAW_NUMBERS.carbon * scale * 10) / 10} gold for each point of carbon`;
   if (law !== 'luxury-tax') return null;
   const kinds = Object.entries(view.you.sources).filter(
     ([r, n]) => n > 0 && resourceDef(r as ResourceId).kind === 'luxury',
@@ -1011,6 +1013,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     }
+    case 'sea-warning':
+      return {
+        text: `The ice is melting. The sea will rise when turn ${e.on} ends, and flood low land beside it.`,
+        tone: 'bad',
+      };
+    case 'sea':
+      return e.up
+        ? { text: 'The sea has risen. Low land on every coast is under water.', tone: 'bad' }
+        : { text: 'The world has cooled, and the sea has fallen again.', tone: 'good' };
+    case 'flooded':
+      return e.dry
+        ? {
+            text: `${plural(e.tiles.length, 'tile')} of your land ${e.tiles.length === 1 ? 'is' : 'are'} dry again.`,
+            tone: 'good',
+            at: e.at,
+          }
+        : { text: `The sea took ${plural(e.tiles.length, 'tile')} of your land.`, tone: 'bad', at: e.at };
     case 'head-start': {
       const names = e.techs.map((t) => TECHS[t].name);
       const last = names.length > 1 && names.length < 4 ? names.pop() : undefined;

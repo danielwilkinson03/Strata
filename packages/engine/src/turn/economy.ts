@@ -11,6 +11,7 @@ import {
   placeCitizens,
   routeYields,
 } from '../cities.ts';
+import { runsAt } from '../climate.ts';
 import { bury, tell } from '../combat.ts';
 import { BUILDINGS } from '../content/buildings.ts';
 import { DISTRICTS, noGains } from '../content/districts.ts';
@@ -77,6 +78,9 @@ const FREE_UNITS = 4;
 export const WEALTH_RATE = 0.25;
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
+/** What a building gives while it runs on less power than it needs. */
+const part = (y: Partial<Yields> | undefined, share: number): Partial<Yields> =>
+  Object.fromEntries(Object.entries(y ?? {}).map(([k, n]) => [k, round1(n * share)]));
 const worth = (y: Yields): number =>
   y.food * 2.1 + y.production * 2 + y.gold + y.science * 1.6 + y.culture * 1.3;
 
@@ -151,8 +155,10 @@ export function cityReport(
   total.culture += HOST_CULTURE * sharedIn(city).length;
   const percent = addYields(addYields(noYields(), empire.everywherePercent), post.percent);
   for (const b of city.buildings) {
-    addYields(total, BUILDINGS[b].yields);
-    addYields(percent, BUILDINGS[b].percent);
+    const { yields, percent: more } = BUILDINGS[b];
+    const runs = runsAt(b, empire.grid.share);
+    addYields(total, runs < 1 ? part(yields, runs) : yields);
+    addYields(percent, runs < 1 ? part(more, runs) : more);
   }
   if (lawOn(state, 'heritage'))
     addYields(total, {

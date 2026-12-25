@@ -1,7 +1,9 @@
 /** Rules shared by the server, the bots and the app's previews. They only read what they are given. */
 import { cityDefence } from './cities.ts';
+import { lowlandOf } from './climate.ts';
 import { AIM_SCORE } from './content/aims.ts';
 import { BUILDING_IDS, BUILDINGS, hasBuilding, isBuildingOf } from './content/buildings.ts';
+import { FLOODED_YIELDS } from './content/climate.ts';
 import { DISTRICT_IDS, DISTRICTS, type DistrictId } from './content/districts.ts';
 import { type LandBonus, onLand } from './content/effects.ts';
 import { FAIR_SCORE } from './content/fairs.ts';
@@ -161,6 +163,8 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     if (!isBuildingOf(civ, building) || hasBuilding(city.buildings, building)) return false;
     if (!has(techs, def.tech) || (def.needs && !hasBuilding(city.buildings, def.needs))) return false;
     if (def.river && !disc(state.grid, city.at, 1).some((i) => state.tiles[i]!.rv)) return false;
+    if (def.climate && !state.climate) return false;
+    if (def.seawall && !lowlandOf(state, city).length) return false;
     return !def.coastal || coastal();
   }
   if (district) return has(techs, DISTRICTS[district].tech) && hasPlaceFor(state, city, district);
@@ -203,6 +207,7 @@ export function tileYields(
   if (tile.x) return noYields();
   // A district takes up its whole tile. What it brings is in districts.ts.
   if (tile.q) return noYields();
+  if (tile.fl) return addYields(noYields(), FLOODED_YIELDS);
   if (tile.n) return addYields(noYields(), NATURAL_WONDERS[tile.n].yields);
   const out = addYields(noYields(), terrainDef(tile.t).yields);
   if (terrainDef(tile.t).impassable) return out;
@@ -230,6 +235,7 @@ export function canImprove(tile: Tile | ViewTile, what: ImprovementId, techs: re
     terrain.impassable ||
     tile.n ||
     tile.q ||
+    tile.fl ||
     tile.i === what ||
     !has(techs, IMPROVEMENTS[what].tech)
   )

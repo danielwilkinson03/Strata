@@ -37,7 +37,7 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
   let v = 0;
   for (const id of BUILDING_IDS) {
     const b = BUILDINGS[id];
-    if (b.tech !== tech || !isBuildingOf(civ, id)) continue;
+    if (b.tech !== tech || !isBuildingOf(civ, id) || (b.climate && !view.climate)) continue;
     const percent: Partial<Yields> = {};
     for (const k of YIELD_KEYS)
       if (b.percent?.[k]) percent[k] = (b.percent[k]! / 100) * (5 + view.you.era * 6);
@@ -47,7 +47,9 @@ export function techWorth(m: Mind, tech: TechId, price: ReturnType<typeof countr
         worth(m, percent) +
         (b.happiness ?? 0) * 5 +
         (b.routes ?? 0) * 6 * manner.trade +
-        (b.defence ?? 0) * 0.12 * manner.defence -
+        (b.defence ?? 0) * 0.12 * manner.defence +
+        // One station serves several cities.
+        (view.climate ? (b.power ?? 0) * 0.5 : 0) -
         b.upkeep) *
       share *
       cities;

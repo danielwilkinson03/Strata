@@ -5,6 +5,7 @@
  */
 
 import { guards } from '../cities.ts';
+import { stormier } from '../climate.ts';
 import { tell } from '../combat.ts';
 import {
   DISASTER_KINDS,
@@ -95,13 +96,17 @@ export function brewDisasters(state: GameState, rng: Rng): void {
   const calm = scaled(CALM_TURNS, state.speed);
   d.past = d.past.filter((p) => p.turn + calm > state.turn);
   if (state.turn < state.turnLimit * CALM_START) return;
-  const pace = DISASTER_PACE[state.speed] * (state.tiles.length / STANDARD_TILES);
+  // A warmer world brings more of some, and adds them on top of the rest.
+  const weight = (k: DisasterKind) => DISASTERS[k].weight * stormier(state.climate, DISASTERS[k].warms);
+  const usual = DISASTER_KINDS.reduce((sum, k) => sum + DISASTERS[k].weight, 0);
+  const now = DISASTER_KINDS.reduce((sum, k) => sum + weight(k), 0);
+  const pace = DISASTER_PACE[state.speed] * (state.tiles.length / STANDARD_TILES) * (now / usual);
   if (rng() >= pace) return;
 
-  let roll = rng() * DISASTER_KINDS.reduce((sum, k) => sum + DISASTERS[k].weight, 0);
+  let roll = rng() * now;
   const kind =
     DISASTER_KINDS.find((k) => {
-      roll -= DISASTERS[k].weight;
+      roll -= weight(k);
       return roll < 0;
     }) ?? 'flood';
   const quiet = (i: number) =>

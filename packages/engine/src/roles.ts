@@ -44,7 +44,7 @@ const isKind = (t: Tile | ViewTile, by: RoleLand, techs: readonly TechId[]): boo
   }
 };
 
-/** How much of its land helps with a job. Land in fallout or under an enemy's boots does not. */
+/** How much of its land helps with a job. Land in fallout, under water or under an enemy's boots does not. */
 export function roleLand(
   land: Land,
   city: Pick<City, 'id' | 'at'>,
@@ -54,7 +54,7 @@ export function roleLand(
 ): { by: RoleLand; n: number; gains: Partial<Gains> }[] {
   const mine = disc(land.grid, city.at, CITY_RADIUS).flatMap((i) => {
     const t = land.tiles[i];
-    return t && i !== city.at && t.c === city.id && !t.x && !held?.has(i) ? [t] : [];
+    return t && i !== city.at && t.c === city.id && !t.x && !t.fl && !held?.has(i) ? [t] : [];
   });
   return roleDef(role).land.flatMap(({ by, gains }) => {
     const n = Math.min(MOST_LAND, mine.filter((t) => isKind(t, by, techs)).length);

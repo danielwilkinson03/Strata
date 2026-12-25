@@ -1964,3 +1964,21 @@ blockquote {
   margin: auto 0 0;
   padding-top: 16px;
 }
+.blame {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.blame th,
+.blame td {
+  padding: 8px 0 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.blame :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.blame [data-you] {
+  font-weight: 700;
+}

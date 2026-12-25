@@ -16,6 +16,7 @@ import { resolveAges } from './ages.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
+import { resolveClimate } from './climate.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { resolveDilemmas } from './dilemmas.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
@@ -98,6 +99,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHired(state, rng);
   easeDroughts(state);
   repairDistricts(state);
+  resolveClimate(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

@@ -1,6 +1,7 @@
 import {
   createMatch,
   distance,
+  neighbours,
   RAIDERS,
   seededRng,
   type View,
@@ -23,7 +24,14 @@ const START = 1000;
 const unit = (type: ViewUnit['type'], owner: number, at: number): ViewUnit =>
   ({ id: `${type}${at}`, type, owner, at, hp: 100, perks: [], order: null }) as unknown as ViewUnit;
 const town = (id: string, owner: number, at: number, trade: string | null = null) =>
-  ({ id, name: id, at, owner, size: 4, ...(owner ? {} : { own: { trade } }) }) as unknown as ViewCity;
+  ({
+    id,
+    name: id,
+    at,
+    owner,
+    size: 4,
+    ...(owner ? {} : { own: { trade, buildings: [] } }),
+  }) as unknown as ViewCity;
 
 describe('map views', () => {
   it('colours only land the player knows', () => {
@@ -52,6 +60,25 @@ describe('map views', () => {
       const known = lens.key.map((k) => k.shade);
       for (const shade of lens.tiles.values()) expect(known).toContain(shade);
     }
+  });
+
+  it('shows which land the rising sea takes first, and ticks land behind Sea Walls', () => {
+    const view = plain();
+    for (const at of neighbours(view.grid, START)) view.tiles[at]!.t = 'coast';
+    view.tiles[START + 10]!.fl = 1;
+    expect(lensOf(view, 'sea').tiles.get(START)).toBe('deadly');
+    expect(lensOf(view, 'sea').tiles.get(START + 10)).toBe('water');
+    view.tiles[START]!.h = 1;
+    expect(lensOf(view, 'sea').tiles.has(START)).toBe(false);
+    delete view.tiles[START]!.h;
+    const home = town('a', 0, START + 3);
+    home.own!.buildings = ['sea-walls'];
+    view.cities = [home];
+    view.tiles[START]!.c = 'a';
+    expect(lensOf(view, 'sea').tiles.has(START)).toBe(false);
+    expect(lensOf(view, 'sea').labels).toEqual([{ at: START, text: '✓' }]);
+    view.climate = null;
+    expect(lensOf(view, 'sea').tiles.size).toBe(0);
   });
 
   it('ticks a resource once it is in use', () => {
