@@ -84,9 +84,9 @@ try {
   await tip('Everything starts with a city');
   await shot('03-tip');
 
-  // Music must be coming out of the mixer, and it must be the music of the first era.
+  // Music must be coming out of the mixer, and it must be the music of the first era or the country's own.
   const heard = () => page.evaluate(() => window.strataSound());
-  await page.waitForFunction(() => /first-fires|river-valley/.test(window.strataSound().track ?? ''));
+  await page.waitForFunction(() => /first-fires|river-valley|egypt-1/.test(window.strataSound().track ?? ''));
   await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
   console.log(`Playing "${(await heard()).track}"`);
 
@@ -514,6 +514,17 @@ try {
   await page.locator('.sheet button.row', { hasText: 'Petra' }).first().tap();
   await shot('35-wonder-entry');
   await page.keyboard.press('Escape');
+  // A country's page plays its tune, and leaving the page brings back the music of the match.
+  await page.getByLabel('Search the encyclopedia').fill('Japan');
+  await page.locator('.sheet button.row', { hasText: 'Japan' }).first().tap();
+  await button('Atomic').scrollIntoViewIfNeeded();
+  await button('Medieval').tap();
+  await button('Atomic').tap();
+  await page.waitForFunction(() => window.strataSound().track === 'japan-4');
+  await page.waitForFunction(() => window.strataSound().playing && window.strataSound().level > 0.005);
+  await shot('35a-country-music');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.strataSound().track !== 'japan-4');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
