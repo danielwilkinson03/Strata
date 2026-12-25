@@ -156,6 +156,6 @@ export class Firestore {
     const response = await fetch(`${HOST}/${this.root}/shelves?pageSize=1`, {
       signal: AbortSignal.timeout(20_000),
     });
-    return response.status === 401 || response.status === 403;
+    return !response.ok;
   }
 }

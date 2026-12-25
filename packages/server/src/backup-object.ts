@@ -98,6 +98,7 @@ const digestOf = async (text: string): Promise<string> => {
  */
 export class BackupObject extends DurableObject<Env> {
   private readonly sql: SqlStorage;
+  private working: Promise<void> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -158,11 +159,7 @@ export class BackupObject extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    try {
-      await this.work();
-    } catch (error) {
-      this.block(error);
-    }
+    await this.work();
     await this.book();
   }
 
@@ -175,7 +172,20 @@ export class BackupObject extends DurableObject<Env> {
     this.setNote('blocked-until', Date.now() + Math.min(WAIT * 2 ** Math.min(failures, 10), HOUR));
   }
 
-  private async work(): Promise<void> {
+  /**
+   * Makes the backups that are due, and notes it if that fails. Never two rounds at once, because the slower one
+   * could file an older turn after a newer one.
+   */
+  private work(): Promise<void> {
+    this.working ??= this.makeBackups()
+      .catch((error) => this.block(error))
+      .finally(() => {
+        this.working = null;
+      });
+    return this.working;
+  }
+
+  private async makeBackups(): Promise<void> {
     const tools = await this.tools();
     if (!tools) return;
     // After trouble, first make sure the database answers again.
@@ -370,11 +380,15 @@ export class BackupObject extends DurableObject<Env> {
     const problems: string[] = [];
     if (tools)
       try {
+        // It may only just have been repaired, so make the waiting backups now instead of up to an hour later.
+        // Reading alone proves too little: only backups that really go through clear the error.
+        if (this.note('error')) await this.work();
         const items = this.sql
           .exec<Item>(
             `SELECT * FROM items WHERE shelf IS NOT NULL ORDER BY checked_at LIMIT ${CHECKS_PER_RUN}`,
           )
           .toArray();
+        const damaged: string[] = [];
         for (const item of items) {
           const shelf: Shelf = JSON.parse(item.shelf!);
           if (shelf.key !== tools.keys.id) continue;
@@ -387,6 +401,7 @@ export class BackupObject extends DurableObject<Env> {
           if (works) rehearsed++;
           else {
             problems.push('A backup could not be restored, so a new one is being made');
+            damaged.push(shelf.label);
             this.fileAgain(item.id);
           }
         }
@@ -405,6 +420,8 @@ export class BackupObject extends DurableObject<Env> {
           gone++;
           this.fileAgain(id);
         }
+        // Already reported, and no longer on our own list.
+        for (const label of damaged) remote.delete(label);
         if (gone) problems.push(`${gone} backups were gone, so new ones are being made`);
         const locked = [...remote.values()].filter((s) => s.key !== tools.keys.id).length;
         if (locked) problems.push(`${locked} backups were made with another key`);
