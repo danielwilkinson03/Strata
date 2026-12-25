@@ -23,7 +23,7 @@ import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { districtsOf } from './districts.ts';
 import { scaled } from './rules.ts';
 import { ownSources, type Sources } from './supply.ts';
-import type { ActionError, City, GameState, Player } from './types.ts';
+import type { ActionError, City, GameState, Player, View, ViewCity } from './types.ts';
 
 export interface Company {
   by: number;
@@ -172,4 +172,18 @@ export function checkCompany(
   if (want.do !== 'found') return mine ? null : 'not-allowed';
   if (mine || !room || (ownSources(state, seat)[good] ?? 0) < COMPANY_SOURCES) return 'not-allowed';
   return used >= room ? 'no-room' : null;
+}
+
+/** A player's own cities, best place to run a company from first: where most is added to gold. */
+export function companyHomes(
+  view: Pick<View, 'cities' | 'grid' | 'tiles'>,
+): { city: ViewCity; market: boolean }[] {
+  return view.cities
+    .filter((c) => c.own)
+    .map((city) => {
+      const market = districtsOf(view, city).some((d) => d.id === 'market' && d.runs);
+      return { city, market, v: (market ? 13 : 10) * Math.max(10, 100 + city.own!.percent.gold) };
+    })
+    .sort((a, b) => b.v - a.v)
+    .map(({ city, market }) => ({ city, market }));
 }

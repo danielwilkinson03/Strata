@@ -6,6 +6,7 @@ import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Towns } from '../Towns.tsx';
 import { Camps } from './Camps.tsx';
+import { companyLine } from './Companies.tsx';
 import { Council } from './Council.tsx';
 import { Spies } from './Spies.tsx';
 import { TrustRow, warCost } from './Standing.tsx';
@@ -136,6 +137,7 @@ function Countries({
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.alive && !!p.companies?.length && <p className="note">{companyLine(p.companies)}</p>}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

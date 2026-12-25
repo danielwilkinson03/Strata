@@ -85,6 +85,7 @@ describe('hidden information', () => {
         p.recruits = [70];
         Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
         p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
+        p.plan.companies = { tea: { do: 'found', city: mine.id, gold: 9 } };
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
@@ -158,6 +159,7 @@ describe('hidden information', () => {
                 'score',
                 'government',
                 'race',
+                'companies',
                 'allies',
                 'wars',
                 'pacts',
@@ -169,6 +171,9 @@ describe('hidden information', () => {
           )
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'seat']);
+    // Its companies are heard of, but not where they are run from, what they earn or how many sources they use.
+    for (const c of v.players.flatMap((p) => p.companies ?? []))
+      expect(Object.keys(c).sort()).toEqual(['good', 'size', 'sole']);
   });
 
   it('hides resources until the technology that reveals them is known', () => {
@@ -264,6 +269,8 @@ describe('turn rules', () => {
       { type: 'pay-raiders', camp: 5, on: true },
       { type: 'hire', city: 'abc', unit: 'constructor', on: true },
       { type: 'keep-hired', unit: '__proto__', on: true },
+      { type: 'company', good: 'constructor', want: { do: 'close' } },
+      { type: 'company', good: 'tea', want: { do: 'move', city: '__proto__' } },
     ])
       expect(parseAction(bad)).toBeNull();
     expect(parseAction({ type: 'confirm', extra: 1 })).toEqual({ type: 'confirm' });

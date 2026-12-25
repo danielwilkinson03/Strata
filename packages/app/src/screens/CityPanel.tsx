@@ -2,6 +2,7 @@ import {
   BUILDINGS,
   CITIZENS_PER_DISTRICT,
   CIVS,
+  COMPANIES,
   DISTRICTS,
   type DistrictId,
   districtGains,
@@ -674,6 +675,13 @@ function About({
           note={turnsLeft(own.cultureNeeded, own.culture, own.yields.culture)}
         />
       </div>
+      {view.you.companies.own
+        .filter((c) => c.city === city.id)
+        .map((c) => (
+          <p key={c.good} className="note">
+            The {COMPANIES[c.good].name} is run from here: {bonus(c.yields).join(', ') || 'at a standstill'}.
+          </p>
+        ))}
       {own.people.length > 0 && (
         <p className="note">Home of {own.people.map((id) => PEOPLE[id].name).join(', ')}.</p>
       )}

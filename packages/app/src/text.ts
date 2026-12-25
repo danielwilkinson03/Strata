@@ -7,6 +7,7 @@ import {
   type BuildingId,
   buildingFor,
   type CivId,
+  COMPANIES,
   DISASTERS,
   DISTRICTS,
   type DisasterKind,
@@ -42,6 +43,7 @@ import {
   parseVow,
   placeTitle,
   RAIDERS,
+  RESOURCES,
   type ResourceId,
   ROADS,
   type RoadId,
@@ -498,11 +500,54 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'unpaid': {
       const who = e.unit ? UNITS[e.unit].name : '';
-      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      const what = {
+        hire: `hire a ${who}`,
+        stay: `keep a hired ${who}`,
+        raiders: 'pay raiders',
+        company: 'found a company',
+      }[e.what];
       return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
     }
     case 'hire-over':
       return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
+    case 'company':
+      return e.seat === view.seat
+        ? { text: `Your ${COMPANIES[e.good].name} has opened in ${e.city}.`, tone: 'good', at: e.at }
+        : { text: `${who(e.seat)} founded a ${COMPANIES[e.good].name}.`, tone: 'plain' };
+    case 'company-failed':
+      return {
+        text: `Your ${COMPANIES[e.good].name} could not open: its city or its sources were lost. Your ${e.gold} gold came back.`,
+        tone: 'bad',
+      };
+    case 'company-grew':
+      return {
+        text: `Your ${COMPANIES[e.good].name} has grown to size ${e.size}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'company-idle':
+      return {
+        text: `Your ${COMPANIES[e.good].name} is at a standstill: too few of its sources are left in use.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'company-fled':
+      return {
+        text: `Your ${COMPANIES[e.good].name} lost its city. It is now run from ${e.city}${e.shrank ? ', and is one size smaller' : ''}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'monopoly': {
+      const good = RESOURCES[e.good].name.toLowerCase();
+      if (e.seat === view.seat)
+        return e.on
+          ? { text: `You hold a monopoly on ${good}! Your company earns double.`, tone: 'good' }
+          : { text: `You no longer hold a monopoly on ${good}.`, tone: 'bad' };
+      return {
+        text: `${who(e.seat)} ${e.on ? 'now holds' : 'no longer holds'} a monopoly on ${good}.`,
+        tone: 'plain',
+      };
+    }
     case 'sacked':
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
