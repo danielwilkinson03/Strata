@@ -341,8 +341,22 @@ describe('backups', () => {
       problems: ['The backup database cannot be reached'],
     });
     google.mode = 'working';
-    expect(await automation('check')).toMatchObject({ state: 'ok', problems: [], matches: 1, waiting: 0 });
+    // Two checks at the same time share one round of backups.
+    const both = await Promise.all([automation('check'), automation('check')]);
+    for (const found of both)
+      expect(found).toMatchObject({ state: 'ok', problems: [], matches: 1, waiting: 0 });
     expect(google.copies).toHaveLength(2);
+    expect(google.commits).toBe(2);
+    // The rest of the check still runs when backups cannot be made.
+    google.mode = 'read-only';
+    await newMatch('yan');
+    await later();
+    const damaged = google.copies[0]!;
+    google.docs.delete(damaged);
+    expect((await automation('check')).problems).toEqual([
+      'A backup could not be restored, so a new one is being made',
+      'The backup database cannot be reached',
+    ]);
   });
 
   it('finds a change nobody reported', async () => {

@@ -156,6 +156,8 @@ export class Firestore {
     const response = await fetch(`${HOST}/${this.root}/shelves?pageSize=1`, {
       signal: AbortSignal.timeout(20_000),
     });
-    return response.status === 401 || response.status === 403;
+    if (response.ok) return false;
+    if (response.status === 401 || response.status === 403) return true;
+    throw new Unreachable(`Firestore answered ${response.status} to someone without a key`);
   }
 }
