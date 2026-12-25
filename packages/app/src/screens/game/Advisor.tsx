@@ -118,12 +118,15 @@ export function AdvisorSheet({
       {whole && advice.settle.length > 0 && (
         <>
           <h4>New cities</h4>
-          {advice.settle.map(({ unit, at, away }) => (
+          {advice.settle.map(({ unit, at, away, to, poor }) => (
             <div key={unit} className="rival">
               <p>
                 {away
                   ? `The best land for your Settler to found a city is ${plural(away, 'tile')} away.`
-                  : 'Your Settler stands on good land. Found a city here.'}
+                  : poor
+                    ? 'The land here is poor, but your Settler can reach nothing better that you know of.'
+                    : 'Your Settler stands on good land. Found a city here.'}
+                {to !== at && ' The straight way there is dangerous, so go around. Ask again next turn.'}
               </p>
               <div className="actions">
                 <button
@@ -134,7 +137,7 @@ export function AdvisorSheet({
                     void send({
                       type: 'order',
                       unit,
-                      order: away ? { do: 'move', to: at } : { do: 'found' },
+                      order: away ? { do: 'move', to } : { do: 'found' },
                     });
                     show({ unit }, at);
                   }}

@@ -98,6 +98,10 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
   const settlers = m.mine.filter((u) => u.type === 'settler');
   // Whoever stands best makes the first city, and the others leave that to it.
   if (!settled) settlers.sort((a, b) => (sites.get(b.at) ?? 0) - (sites.get(a.at) ?? 0));
+  // Those the player has sent somewhere keep their place.
+  for (const u of settlers)
+    if (!m.free(u) && (u.order?.do === 'move' || u.order?.do === 'found'))
+      claimSite(u.order.do === 'move' ? u.order.to : u.at);
   for (const u of settlers) {
     if (!m.free(u)) continue;
     const others = new Set(settled ? [] : settlers.filter((o) => o !== u).map((o) => o.at));

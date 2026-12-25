@@ -4,11 +4,18 @@ import {
   type Advice,
   adviseFor,
   applyAction,
+  CITY_SPACING,
+  disc,
+  distance,
   type GameState,
+  generalsAllowed,
+  PROJECT_IDS,
   parseItem,
   SEA_STEPS,
   TREASURE_IDS,
+  UNITS,
   viewFor,
+  WINNING_PROJECTS,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
 import { act, arena, city, newMatch, playTo, war } from './helpers.ts';
@@ -24,6 +31,8 @@ const own = (s: GameState, seat: number) =>
 /** Open grassland with one city of the player's in the middle. */
 const field = (units: Parameters<typeof arena>[0], at = 1000) => {
   const { state, unit } = arena(units);
+  // The city keeps the player in the match, so the spare Settler can go.
+  delete state.units.home0;
   Object.assign(state, { towns: [], cities: { home: { ...city('home', 0, at), size: 3, capital: true } } });
   state.tiles[at] = { t: 'grassland', o: 0, c: 'home' };
   syncVision(state);
@@ -162,6 +171,90 @@ describe('the advisor', () => {
     }
   });
 
+  it('sends two Settlers to two places, whether or not the first has left', () => {
+    const { state } = field([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'settler', owner: 0, at: 1000 },
+      { type: 'settler', owner: 0, at: 1001 },
+      { type: 'warrior', owner: 0, at: 1005 },
+      { type: 'warrior', owner: 0, at: 995 },
+    ]);
+    const [a, b] = advise(state).settle;
+    const { grid } = state;
+    expect(distance(grid, a!.at, b!.at)).toBeGreaterThanOrEqual(CITY_SPACING);
+    state.units[a!.unit]!.order = { do: 'move', to: a!.at };
+    const [left, ...rest] = advise(state).settle;
+    expect(rest).toEqual([]);
+    expect(distance(grid, a!.at, left!.at)).toBeGreaterThanOrEqual(CITY_SPACING);
+  });
+
+  it('sends a Settler around danger, and is honest about poor land', () => {
+    const { state } = field([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'settler', owner: 0, at: 1000 },
+    ]);
+    const safe = advise(state).settle[0]!;
+    expect(safe).toMatchObject({ to: safe.at, poor: false });
+    // The only good land lies past an enemy, so the Settler gets a safe first step instead.
+    const { state: hot } = field([
+      { type: 'warrior', owner: 0, at: 1000 },
+      { type: 'settler', owner: 0, at: 1000 },
+      { type: 'warrior', owner: 0, at: 1008 },
+      { type: 'warrior', owner: 0, at: 1004 + 2 * state.grid.width },
+      { type: 'swordsman', owner: 1, at: 1004 },
+    ]);
+    const patch = new Set(disc(hot.grid, 1008, 2));
+    for (const [i, t] of hot.tiles.entries())
+      if (t && i !== 1000 && !patch.has(i)) hot.tiles[i] = { t: 'desert' };
+    war(hot, 0, 1);
+    syncVision(hot);
+    const [round] = advise(hot).settle;
+    expect(round!.to).not.toBe(round!.at);
+    expect(distance(hot.grid, 1004, round!.to)).toBeGreaterThan(2);
+    for (const [i, t] of state.tiles.entries()) if (t && i !== 1000) state.tiles[i] = { t: 'desert' };
+    syncVision(state);
+    for (const s of advise(state).settle) expect(s.poor).toBe(true);
+  });
+
+  it('counts only soldiers who exist, and suggests no more generals than may serve', () => {
+    const s = newMatch(5, 3, 'blitz');
+    let armies = 0;
+    for (const turn of [25, 45, 65]) {
+      playTo(s, turn);
+      for (const seat of [0, 1, 2, 3, 4]) {
+        const view = viewFor(s, seat);
+        const has = (role: string) =>
+          view.units.filter((u) => u.owner === seat && UNITS[u.type].role === role).length;
+        const { build } = advise(s, seat, own(s, seat));
+        const reasons = build.flatMap((b) => b.picks.flatMap((p) => p.reasons));
+        const soldiers = view.units.filter((u) => {
+          const { kind, domain, role } = UNITS[u.type];
+          return u.owner === seat && kind === 'military' && domain === 'land' && role !== 'recon';
+        }).length;
+        for (const r of reasons) if (r.why === 'army') expect(r.have).toBe(soldiers);
+        armies += reasons.filter((r) => r.why === 'army').length;
+        const first = build.filter((b) => b.picks[0]?.item === 'unit:general').length;
+        expect(first + has('general')).toBeLessThanOrEqual(
+          Math.max(has('general'), generalsAllowed(view.you.era)),
+        );
+      }
+    }
+    expect(armies).toBeGreaterThan(0);
+  });
+
+  it('keeps showing the way to Mars once a city works on it', () => {
+    const { state } = field([{ type: 'warrior', owner: 0, at: 1000 }]);
+    const view = viewFor(state, 0);
+    const home = view.cities.find((c) => c.id === 'home')!;
+    const item = `project:${PROJECT_IDS[0]!}` as const;
+    home.own!.options.push({ item, cost: 100 } as never);
+    view.you.gold = 900;
+    const picks = () => adviseFor(view, ['home']).build[0]!.picks.map((p) => p.item);
+    expect(picks()).toContain(item);
+    home.own!.making = item;
+    expect(picks()).toContain(item);
+  });
+
   it('has nothing to say once the match is over or the country has fallen', () => {
     const s = newMatch(2);
     s.players[0]!.alive = false;
@@ -255,6 +348,14 @@ describe('the advisor', () => {
       lands: state.turn + 6,
       level: 3,
     });
+    // Close on two roads at once: both are worth knowing.
+    const view = viewFor(state, 0);
+    const { race } = view.players[1]!;
+    delete race!.lands;
+    Object.assign(race!, { projects: PROJECT_IDS.slice(0, WINNING_PROJECTS), favourites: 3 });
+    view.turn = view.turnLimit - 5;
+    const hows = adviseFor(view).danger.flatMap((d) => (d.kind === 'winning' ? [d.how] : []));
+    expect(hows).toEqual(['science', 'culture']);
     state.players[0]!.met = [2];
     expect(kinds(advise(state))).not.toContain('winning');
     state.players[0]!.met = [1];

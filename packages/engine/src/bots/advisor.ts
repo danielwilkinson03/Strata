@@ -22,7 +22,7 @@ import { firstStep, parseItem, slotOf } from '../rules.ts';
 import type { Item, View, ViewCity, ViewUnit } from '../types.ts';
 import { isSeat, RAIDERS } from '../world/owners.ts';
 import { itemUses, type Project, percentOf, rankProjects, type Use, worth } from './cities.ts';
-import { nearlyWon } from './deals.ts';
+import { nearlyAdmired, nearlyOnMars } from './deals.ts';
 import { stormy } from './disasters.ts';
 import { createMind, type Mind } from './mind.ts';
 import { assess, type Needs } from './production.ts';
@@ -72,6 +72,10 @@ export interface SettleAdvice {
   /** Where to found the city. The Settler may be there already. */
   at: number;
   away: number;
+  /** Where to send it now. Short of the place itself if the straight way there is dangerous. */
+  to: number;
+  /** The land is nothing special, but there is no better within reach. */
+  poor: boolean;
 }
 
 /** Something to watch out for. */
@@ -138,12 +142,17 @@ export function adviseFor(view: View, cities: readonly string[] = []): Advice {
   const sites = findSites(m);
   // Counted before any Settler is sent on its way in the advisor's own copy of the match.
   const idle = commandSettlers(m, sites);
+  const good = goodSites(sites);
   for (const [unit, at] of m.sites) {
     // Orders were given only in the advisor's own copy, so nobody has moved.
-    const from = m.mine.find((u) => u.id === unit)!.at;
-    out.settle.push({ unit, at, away: distance(view.grid, from, at) });
+    const u = m.mine.find((o) => o.id === unit)!;
+    // The server takes the shortest way, wherever that leads.
+    const risky = m.reach(u, at)?.some((i) => m.perilous.has(i));
+    const to = risky && u.order?.do === 'move' ? u.order.to : at;
+    const poor = !good.some((s) => s.at === at);
+    out.settle.push({ unit, at, away: distance(view.grid, u.at, at), to, poor });
   }
-  out.build = adviseBuild(m, goodSites(sites), idle, new Set(cities));
+  out.build = adviseBuild(m, good, idle, new Set(cities));
   return out;
 }
 
@@ -158,14 +167,21 @@ function adviseBuild(m: Mind, sites: Site[], idle: number, asked: ReadonlySet<st
   const making = new Map(m.myCities.map((c) => [c.id, c.own!.making]));
   const plan = (item: Item | null | undefined, n: number) => {
     const { unit } = parseItem(item ?? ('' as Item));
-    if (unit) needs.tally(unit, n);
+    if (!unit) return;
+    needs.tally(unit, n);
+    // Bots leave this count to the rules, which know only what has been begun.
+    if (UNITS[unit].role === 'general') needs.count.generals += n;
   };
+  needs.count.generals =
+    m.mine.filter((u) => UNITS[u.type].role === 'general').length +
+    m.myCities.filter((c) => c.own!.making === 'unit:general').length;
   return [...quiet, ...busy].map((city) => {
     const now = making.get(city.id);
     // What it makes now is weighed against the rest, as if it had not begun.
     plan(now, -1);
     making.delete(city.id);
-    const picks = picksFor(m, city, needs, sites, space, new Set(making.values()));
+    const mission = now && parseItem(now).project ? { city, item: now } : space;
+    const picks = picksFor(m, city, needs, sites, mission, new Set(making.values()));
     const chosen = now ?? picks[0]?.item;
     plan(chosen, 1);
     if (chosen) making.set(city.id, chosen);
@@ -206,7 +222,7 @@ function picksFor(
     if (site) add('unit:settler', { why: 'settle', at: site.at, away: distance(grid, site.at, city.at) });
   }
   if (!slow && needs.wantsWorker(city)) add('unit:worker', { why: 'work', tiles: needs.jobs });
-  if (!slow && needs.wantsGeneral(city)) add('unit:general', { why: 'lead', soldiers: count.soldiers });
+  if (!slow && needs.wantsGeneral(city)) add('unit:general', { why: 'lead', soldiers: m.army.length });
   if (
     !slow &&
     !poor &&
@@ -221,7 +237,8 @@ function picksFor(
   }
   const more: BuildReason = {
     why: 'army',
-    have: count.soldiers,
+    // Not those who are only suggested for another city.
+    have: m.army.length,
     want: Math.ceil(armyGoal),
     war: m.atWar.size > 0,
   };
@@ -453,13 +470,17 @@ function abroad(m: Mind, add: Add): void {
         add(1, { kind: 'treaty', seat: p.seat, pact: kind, until });
     const { race } = p;
     if (!race || p.outOfRace || !isSeat(p.seat)) continue;
-    if (view.wins.includes('science') && race.lands !== undefined)
-      add(3, { kind: 'winning', seat: p.seat, how: 'science', lands: race.lands });
-    else if (view.wins.includes('culture') && race.favourites >= 3 && nearlyWon(m, p))
+    const { lands } = race;
+    if (view.wins.includes('science') && nearlyOnMars(p))
+      add(lands === undefined ? 2 : 3, {
+        kind: 'winning',
+        seat: p.seat,
+        how: 'science',
+        ...(lands === undefined ? {} : { lands }),
+      });
+    if (view.wins.includes('culture') && nearlyAdmired(m, p))
       add(2, { kind: 'winning', seat: p.seat, how: 'culture' });
-    else if (view.council?.leader === p.seat && view.council.next !== null)
+    if (view.council?.leader === p.seat && view.council.next !== null)
       add(2, { kind: 'winning', seat: p.seat, how: 'diplomacy' });
-    else if (view.wins.includes('science') && nearlyWon(m, p) && race.favourites < 3)
-      add(1, { kind: 'winning', seat: p.seat, how: 'science' });
   }
 }

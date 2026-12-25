@@ -112,13 +112,12 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
 }
 
 /** Whether everyone can see that this country is about to win. */
-export const nearlyWon = (m: Mind, p: ViewPlayer): boolean =>
-  !!p.race &&
-  !p.outOfRace &&
-  (p.race.lands !== undefined ||
-    p.race.projects.length >= WINNING_PROJECTS ||
-    // A culture victory also takes a late technology. Nobody can tell who has it, so this goes by the date.
-    (p.race.favourites >= 3 && m.progress > 0.65));
+export const nearlyWon = (m: Mind, p: ViewPlayer): boolean => nearlyOnMars(p) || nearlyAdmired(m, p);
+export const nearlyOnMars = (p: ViewPlayer): boolean =>
+  !!p.race && !p.outOfRace && (p.race.lands !== undefined || p.race.projects.length >= WINNING_PROJECTS);
+/** A culture victory also takes a late technology. Nobody can tell who has it, so this goes by the date. */
+export const nearlyAdmired = (m: Mind, p: ViewPlayer): boolean =>
+  !!p.race && !p.outOfRace && p.race.favourites >= 3 && m.progress > 0.65;
 
 export function runDeals(m: Mind): void {
   const { view, rng } = m;
