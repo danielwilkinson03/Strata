@@ -395,6 +395,17 @@ export const TIPS: readonly Tip[] = [
     when: (m) => !!m.view.disasters?.length,
   },
   {
+    id: 'plague',
+    text: 'A plague has come. Send this group of Healers into a city that is ill, or beside it. Tap a city to close its gates, which keeps the plague out.',
+    when: (m) => m.unit?.type === 'healers' && m.unit.owner === m.view.seat,
+  },
+  {
+    id: 'folk',
+    text: 'These people are looking for a home. Take them in for gold, or let a soldier stand beside them until they are safely on their way.',
+    when: (m) => m.view.units.some((u) => u.folk?.host),
+    done: (m) => Object.keys(m.view.you.plan.welcome).length > 0,
+  },
+  {
     id: 'worker',
     text: 'Workers improve land inside your borders. Send this one to a tile near your city, then choose what to build.',
     when: (m) => can(m, 'improve') && !m.unit!.order && cities(m).length > 0,

@@ -26,6 +26,7 @@
     "long-check": "node tools/long-check.ts",
     "combat-check": "node tools/combat-check.ts",
     "talks-check": "node tools/talks-check.ts",
+    "crisis-check": "node tools/crisis-check.ts",
     "map-check": "node tools/map-check.ts",
     "towns-check": "node tools/towns-check.ts",
     "lead-check": "node tools/lead-check.ts",

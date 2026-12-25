@@ -54,7 +54,7 @@ import { Land } from './land.ts';
 import type { Lens } from './lenses.ts';
 import { type Copy, copyOf, hasModel, Library } from './models.ts';
 import { type Crater, cratersOf, stir, WOE_MS } from './nature.ts';
-import { coloursOf } from './owners.ts';
+import { coloursOf, unitColours } from './owners.ts';
 import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
 import {
@@ -1437,7 +1437,7 @@ export class MapView {
         const { info } = model;
         const posed = this.pose ?? a.clip;
         const clip = model.clips[posed] ?? model.clips.idle;
-        const [main, trim] = this.dye(a.unit.owner);
+        const [main, trim] = this.dye(a.unit);
         const list = lists.get(name) ?? [];
         lists.set(name, list);
         const shared = [...this.actors.values()].filter((b) => b.unit.at === a.unit.at).length > 1;
@@ -1494,8 +1494,8 @@ export class MapView {
     this.dyes.set(c, d);
     return d;
   }
-  private dye(owner: number): [Color, Color] {
-    const [a, b] = coloursOf(this.view!, owner);
+  private dye(unit: ViewUnit): [Color, Color] {
+    const [a, b] = unitColours(this.view!, unit);
     return [this.colour(a), this.colour(b)];
   }
 
@@ -1600,7 +1600,7 @@ export class MapView {
         s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
       } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
       if (!onScreen(s)) continue;
-      const [main, trim] = coloursOf(view, a.unit.owner);
+      const [main, trim] = unitColours(view, a.unit);
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
       if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
@@ -1836,7 +1836,7 @@ export class MapView {
   }
 
   private paintCityName(
-    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner' | 'small'>,
+    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner' | 'small' | 'sick' | 'closed'>,
     x: number,
     y: number,
     k: number,
@@ -1879,6 +1879,29 @@ export class MapView {
       pen.stroke(shapeOf(ROLE_ICONS[c.small]));
     }
     pen.restore();
+    const signs: [IconName, string][] = [
+      ...(c.sick ? ([['sick', '#b23a6b']] as [IconName, string][]) : []),
+      ...(c.closed ? ([['gate', '#4d5f70']] as [IconName, string][]) : []),
+    ];
+    signs.forEach(([icon, colour], i) => {
+      pen.save();
+      pen.translate(x + (w / 2 + 13 + i * 24) * k, y);
+      pen.scale(k, k);
+      pen.beginPath();
+      pen.arc(0, 0, 11.5, 0, 7);
+      pen.fillStyle = colour;
+      pen.fill();
+      pen.lineWidth = 2;
+      pen.strokeStyle = INK;
+      pen.stroke();
+      pen.translate(-8, -8);
+      pen.scale(16 / 24, 16 / 24);
+      pen.lineWidth = 2.4;
+      pen.lineJoin = pen.lineCap = 'round';
+      pen.strokeStyle = '#fff6e4';
+      pen.stroke(shapeOf(icon));
+      pen.restore();
+    });
     if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
   }
 }

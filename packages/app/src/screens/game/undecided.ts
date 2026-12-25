@@ -60,6 +60,14 @@ export function undecided(view: View): string[] {
   for (const c of callsOpen(view))
     if (c.until === view.turn)
       out.push(`This is the last turn to join forces against ${view.players[c.against]!.name}.`);
+  const angry = view.units.filter(
+    (u) =>
+      u.folk?.host && u.folk.waiting && u.folk.patience === 1 && view.you.plan.welcome[u.id] === undefined,
+  ).length;
+  if (angry)
+    out.push(
+      `${plural(angry, 'people', 'peoples')} near your cities will take up arms if nobody helps before this turn ends.`,
+    );
   if (ageNeeds(view)) out.push('Your country can still choose a focus for this age.');
   const spies = view.you.spies.filter(isIdle).length;
   if (spies) out.push(`${plural(spies, 'spy has', 'spies have')} nothing to do.`);

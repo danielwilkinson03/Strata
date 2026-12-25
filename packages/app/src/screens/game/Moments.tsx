@@ -21,6 +21,7 @@ import { effectText, gainText } from '../../guide/effects.ts';
 import { inPlace, lowerFirst, plural, twiceText } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { GRADE_NAMES } from './Crises.tsx';
 import type { Place, Send } from './shared.ts';
 
 const aboutMoment = (id: DilemmaId): EntryId => `moment:${id}`;
@@ -130,7 +131,10 @@ export function MomentSheet({
   );
 }
 
-const boonName = ({ id, answer }: Boon): string => `${DILEMMAS[id].name}: ${answerDef(id, answer).name}`;
+const boonName = (b: Boon): string =>
+  'crisis' in b
+    ? `A crisis ${GRADE_NAMES[b.grade]}`
+    : `${DILEMMAS[b.id].name}: ${answerDef(b.id, b.answer).name}`;
 
 /** Everything history asked of the player, with what still counts and what is to come. */
 export function Moments({ view, ...place }: Place & { view: View }) {
@@ -198,7 +202,7 @@ export function Moments({ view, ...place }: Place & { view: View }) {
         <>
           <h4>Counts now</h4>
           {running.map((b) => (
-            <div key={`${b.id}${b.later}`} className="row">
+            <div key={'crisis' in b ? `${b.crisis}${b.until}` : `${b.id}${b.later}`} className="row">
               <strong>{boonName(b)}</strong>
               <em>{effectText(boonEffects(b))}</em>
               <span>Until turn {b.until} ends</span>

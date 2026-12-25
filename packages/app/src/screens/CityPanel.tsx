@@ -47,6 +47,7 @@ import { bonus, gainsText, itemBlurb, wonderEffects } from '../guide/effects.ts'
 import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
+import { CityHealth } from './game/Crises.tsx';
 import { districtHere } from './game/Districts.tsx';
 import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
 import { CityGovernor, TownCard, whyNot } from './game/Towns.tsx';
@@ -80,6 +81,7 @@ export function CityCard(props: {
           {city.small ? `${roleDef(city.small).name.toLowerCase()} · ` : ''}size {city.size} · {city.hp}/
           {city.maxHp} health
         </p>
+        <CityHealth {...{ view, city, locked, send }} />
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
         {city.followers && (
           <p className="status">{Math.round(shareIn(view, city))}% of its people share your beliefs.</p>
@@ -117,6 +119,7 @@ export function CityCard(props: {
       <section className="card">
         <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:small-towns" />
         <TownCard {...{ view, locked, send }} city={{ ...city, own }} onJob={props.onRole} />
+        <CityHealth {...{ view, city, locked, send }} />
         <div className="actions">{moodButton}</div>
       </section>
     );
@@ -167,6 +170,7 @@ export function CityCard(props: {
       {own.queue.length > 0 && (
         <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
       )}
+      <CityHealth {...{ view, city, locked, send }} />
       <div className="actions">
         <button type="button" className="gold" disabled={locked} onClick={() => onOpen('build')}>
           {own.making ? 'Change' : 'Choose production'}
