@@ -134,6 +134,12 @@ try {
   await page.waitForFunction(() => window.strataTest?.view().turn === 2);
   if (JSON.stringify(await view()) !== before) throw new Error('Reopening the app changed the match');
 
+  /** Closes the app, changes this phone's own save, and carries on with the match. */
+  const reopen = async (change, ...given) => {
+    await page.evaluate(change, ...given);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue practice/ }).tap();
+  };
   // This player hardly defends itself, and which bot would conquer it changes with nearly every rule. A truce for
   // the whole match keeps every rival from declaring war on it, by the game's own rules. Bots still fight each other.
   // Some work already done lets it finish a wonder and a district in time on poor land too.
@@ -141,7 +147,7 @@ try {
     .map((id) => `wonder:${id}`)
     .concat(['campus', 'port', 'sanctuary', 'garrison'].map((id) => `district:${id}`))
     .map((item) => [item, Math.round(itemCost(item, 'quick') * 0.8)]);
-  await page.evaluate((stock) => {
+  await reopen((stock) => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     for (const { seat } of state.players.slice(1))
@@ -152,8 +158,6 @@ try {
       JSON.stringify({ ...save, state: JSON.stringify(state) }),
     );
   }, begun);
-  await page.reload();
-  await page.getByRole('button', { name: /^Continue practice/ }).tap();
   await turnIs(2);
   await page.waitForFunction(() => window.strataTest?.view().turn === 2);
 
@@ -454,10 +458,23 @@ try {
     .filter((i) => standing(i).every((u) => u.owner === seen.seat && !['scout', 'worker'].includes(u.type)))
     .sort((a, b) => standing(a).length - standing(b).length);
   if (quarterAt === undefined) throw new Error('No district of your own can be looked at');
-  // A tap finds whoever stands there first, so soldiers on it are dismissed.
-  for (const { id } of standing(quarterAt))
-    if (!(await page.evaluate((unit) => window.strataTest.send({ type: 'disband', unit }), id)))
-      throw new Error('A soldier could not be dismissed');
+  // A tap finds whoever stands there first, so soldiers who all stand on one are taken off this phone's own save.
+  const crowd = standing(quarterAt).map((u) => u.id);
+  if (crowd.length) {
+    await reopen((ids) => {
+      const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
+      const state = JSON.parse(save.state);
+      for (const id of ids) delete state.units[id];
+      localStorage.setItem(
+        'strata.practice.practice',
+        JSON.stringify({ ...save, state: JSON.stringify(state) }),
+      );
+    }, crowd);
+    await page.waitForFunction(() => window.strataTest?.view());
+    await page.waitForTimeout(600);
+    await celebrate();
+    if (await button('Close news').isVisible()) await button('Close news').tap();
+  }
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   await page.evaluate((t) => window.strataTest.look(t), quarterAt);
   await page.waitForTimeout(800);
@@ -557,11 +574,6 @@ try {
   await page.getByText('Turn ').first().waitFor();
 
   // Coming back after a few missed turns, and then the end of the match, by editing this phone's own save.
-  const reopen = async (change) => {
-    await page.evaluate(change);
-    await page.reload();
-    await page.getByRole('button', { name: /^Continue practice/ }).tap();
-  };
   await reopen(() => {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
@@ -585,9 +597,7 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    // This player defends itself so little that it may have lost its capital by now.
-    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
-    const home = mine.find((c) => c.capital) ?? mine[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
     home.buildings.push('museum');
     me.techs = [...new Set([...me.techs, 'philosophy', 'currency', 'scientific-method'])];
     me.society.policies = ['corvee', 'scribes', 'coinage'];
@@ -660,9 +670,7 @@ try {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
     const me = state.players[0];
-    // This player defends itself so little that it may have lost its capital by now.
-    const mine = Object.values(state.cities).filter((c) => c.owner === 0);
-    const home = mine.find((c) => c.capital) ?? mine[0];
+    const home = Object.values(state.cities).find((c) => c.owner === 0 && c.capital);
     home.wonders = [...new Set([...home.wonders, 'taj-mahal'])];
     me.known[home.at].city.wonders = home.wonders;
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
