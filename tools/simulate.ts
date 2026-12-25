@@ -1,4 +1,4 @@
-/** Plays bot-only matches and prints how they went. Usage: npm run simulate -- [speed] [matches] [map] [size] [difficulty] */
+/** Plays bot-only matches and prints how they went. Usage: npm run simulate -- [speed] [matches] [map] [size] [difficulty] [match rules] */
 import {
   createMatch,
   DEFAULT_DIFFICULTY,
@@ -14,6 +14,7 @@ import {
   viewFor,
   type World,
 } from '@strata/engine';
+import { readRules } from './rules.ts';
 
 const list = (m: Map<string, number>): string =>
   [...m]
@@ -26,11 +27,12 @@ const world = {
   size: process.argv[5] ?? 'standard',
 } as World;
 const bots = (process.argv[6] ?? DEFAULT_DIFFICULTY) as Difficulty;
+const rules = readRules(process.argv[7]);
 const matches = Number(process.argv[3] ?? 1);
 for (const speed of speeds)
   for (let n = 1; n <= matches; n++) {
     const rng = seededRng(n * 7919);
-    const s = createMatch({ speed, seats: [], world, bots }, rng);
+    const s = createMatch({ speed, seats: [], world, bots, rules }, rng);
     const started = performance.now();
     const eras: string[] = [];
     const spread: string[] = [];

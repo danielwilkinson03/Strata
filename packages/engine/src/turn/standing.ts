@@ -6,6 +6,7 @@ import { allied, dealTurns } from '../diplomacy.ts';
 import { deedsOf, deedTurns, hears, type Vow, vowBetween, wordTurns } from '../standing.ts';
 import type { GameEvent, GameState } from '../types.ts';
 import { nextCouncil } from '../victory.ts';
+import { inRace } from '../world/owners.ts';
 
 type News = GameEvent extends infer E ? (E extends unknown ? Omit<E, 'turn'> : never) : never;
 /** Tells everyone who has met both countries, and the `third` one if the news is about that too. */
@@ -56,7 +57,7 @@ export function canPromise(state: GameState, seat: number, to: number, what: Vow
   const { kind, on } = parseVow(what);
   if (on === undefined) return true;
   const known = (on === seat || state.players[seat]!.met.includes(on)) && state.players[on]!.alive;
-  if (kind === 'elect') return known;
+  if (kind === 'elect') return known && inRace(state, on);
   return on !== seat && on !== to && known && !allied(state, seat, on);
 }
 
@@ -173,5 +174,9 @@ export function resolveStanding(state: GameState): void {
   state.vows = state.vows.filter((v) => v.until > turn);
   state.embargoes = state.embargoes.filter((e) => alive(e.by) && alive(e.on));
   state.statements = state.statements.filter((w) => w.until > turn && alive(w.by) && alive(w.on));
-  state.deeds = state.deeds.filter((d) => alive(d.by) && turn + 1 - d.turn < deedTurns(d.what, state.speed));
+  // A real player may come back after a defeat, and is then still known for what they did.
+  const remembered = (seat: number) => alive(seat) || players[seat]!.kind === 'human';
+  state.deeds = state.deeds.filter(
+    (d) => remembered(d.by) && turn + 1 - d.turn < deedTurns(d.what, state.speed),
+  );
 }

@@ -1,5 +1,6 @@
 /** What each city makes next: guards, settlers, workers, an army that fits the times, or something to build. */
 import { UNITS, type UnitTypeId } from '../content/units.ts';
+import { generalsAllowed } from '../generals.ts';
 import { distance } from '../hex.ts';
 import { parseItem } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
@@ -28,14 +29,25 @@ export function wantedArmy(m: Mind): number {
 }
 
 export function chooseProduction(m: Mind, sites: readonly Site[], idle: number): Map<string, Item> {
-  const { view, myCities, rng, skill, progress, atWar, foes } = m;
+  const { view, myCities, rng, skill, manner, progress, atWar, foes } = m;
   const { grid } = view;
-  const count = { settlers: 0, workers: 0, soldiers: 0, siege: 0, navy: 0, wings: 0, carriers: 0, nukes: 0 };
+  const count = {
+    settlers: 0,
+    workers: 0,
+    soldiers: 0,
+    siege: 0,
+    navy: 0,
+    wings: 0,
+    carriers: 0,
+    nukes: 0,
+    generals: 0,
+  };
   const tally = (type: UnitTypeId, n = 1) => {
     const { domain, role, kind } = UNITS[type];
     if (type === 'settler') count.settlers += n;
     else if (type === 'worker') count.workers += n;
     else if (kind !== 'military' || role === 'recon') return;
+    else if (role === 'general') count.generals += n;
     else if (role === 'missile') count.nukes += n;
     else if (role === 'carrier') count.carriers += n;
     else if (domain === 'sea') count.navy += n;
@@ -118,6 +130,15 @@ export function chooseProduction(m: Mind, sites: readonly Site[], idle: number):
     )
       return 'unit:settler';
     const enough = Math.min(Math.ceil(myCities.length * 0.8), Math.ceil(jobs / 3));
+    // A general is worth it once there is an army to lead. Whoever likes war trains one sooner.
+    if (
+      can('unit:general') &&
+      count.generals < generalsAllowed(view.you.era) &&
+      !exposed(city) &&
+      !poor &&
+      count.soldiers >= (atWar.size ? 4 : 6 / manner.war)
+    )
+      return 'unit:general';
     if (can('unit:worker') && count.workers < enough && progress < 0.92) return 'unit:worker';
     if (soldier && count.soldiers < armyGoal && !(poor && !atWar.size) && rng() < 0.6) return soldier;
     const special = poor ? null : chooseSpecial(city);

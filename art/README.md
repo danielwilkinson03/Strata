@@ -32,6 +32,7 @@ Then look at it in the game: `cd packages/app && npx vite`, and open `/gallery.h
   console lets it strike, and `woe=flood&after` shows what it leaves.
 - `wonders=petra&film=petra` films that wonder being built. The film comes four times as close as a player can, and shows
   walls from the inside while they rise.
+- `role=mining` shows the city as a small town with that job.
 - `districts=0` puts every district round the city as in the first eras, 4 as in the age of steam and 6 as in
   modern times. Add `ruins` to wreck half of them.
 - `roads=1` leads roads out of the city, `roads=2` railways and `roads=3` both. Add `rivers` to see the bridges.

@@ -7,7 +7,7 @@ import { tell } from '../combat.ts';
 import type { TechId } from '../content/techs.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS, type UnitTypeId } from '../content/units.ts';
-import { neighbours } from '../hex.ts';
+import { disc, neighbours } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { atWar, makeUnit, scaled, slotOf, unitsAt } from '../rules.ts';
 import type { ActionError, GameState, Player, Unit } from '../types.ts';
@@ -122,8 +122,16 @@ export function resolveHired(state: GameState, rng: Rng): void {
     }
 }
 
-function roomFor(state: GameState, seat: number, city: number, type: UnitTypeId): number | undefined {
-  return [city, ...neighbours(state.grid, city)].find((i) => {
+/** The nearest place around a city where a new unit can stand. */
+export function roomFor(
+  state: GameState,
+  seat: number,
+  city: number,
+  type: UnitTypeId,
+  steps = 1,
+): number | undefined {
+  const spots = steps > 1 ? disc(state.grid, city, steps) : [city, ...neighbours(state.grid, city)];
+  return spots.find((i) => {
     const t = state.tiles[i]!;
     const { water, impassable } = terrainDef(t.t);
     if (i !== city && (water || impassable)) return false;

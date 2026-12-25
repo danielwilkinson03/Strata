@@ -7,6 +7,8 @@ export interface DisasterDef {
   warning: number;
   /** How often it comes, compared with the others. */
   weight: number;
+  /** How much more often it comes with each degree the world warms: 0.5 is half as often again. */
+  warms: number;
   /** Health lost by units in the open, from least to most. */
   harm: readonly [number, number];
   /** Chance that an improvement is wrecked, and that the soil is richer afterwards. */
@@ -26,6 +28,7 @@ const DEFS = {
     name: 'Flood',
     warning: 1,
     weight: 5,
+    warms: 0.5,
     harm: [15, 30],
     wreck: 0.5,
     soil: 0.6,
@@ -39,6 +42,7 @@ const DEFS = {
     name: 'Eruption',
     warning: 2,
     weight: 3,
+    warms: 0,
     harm: [30, 50],
     wreck: 0.9,
     soil: 0.8,
@@ -52,6 +56,7 @@ const DEFS = {
     name: 'Drought',
     warning: 1,
     weight: 4,
+    warms: 0.5,
     harm: [0, 0],
     wreck: 0,
     soil: 0,
@@ -64,6 +69,7 @@ const DEFS = {
     name: 'Hurricane',
     warning: 1,
     weight: 4,
+    warms: 0.7,
     harm: [20, 35],
     wreck: 0.35,
     soil: 0,
@@ -77,6 +83,7 @@ const DEFS = {
     name: 'Blizzard',
     warning: 1,
     weight: 2,
+    warms: -0.15,
     harm: [15, 30],
     wreck: 0,
     soil: 0,
@@ -89,6 +96,7 @@ const DEFS = {
     name: 'Sandstorm',
     warning: 1,
     weight: 2,
+    warms: 0.3,
     harm: [10, 25],
     wreck: 0.2,
     soil: 0,

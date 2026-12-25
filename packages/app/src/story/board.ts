@@ -43,6 +43,7 @@ const WEIGHT: Record<Moment['what'], number> = {
   fallen: 10,
   nuke: 9,
   coalition: 8,
+  return: 7,
   took: 6,
   leader: 5,
   war: 5,
@@ -124,19 +125,17 @@ export function beatAt(board: Board, ms: number): Beat | null {
 
 /** Everyone's score on a turn, best first. Null where no score was kept. */
 export function scoresAt(
-  { history, turn: last, ending }: Pick<Finished, 'history' | 'turn' | 'ending'>,
+  { history, turn: last, ending, players }: Pick<Finished, 'history' | 'turn' | 'ending' | 'players'>,
   turn: number,
 ): { seat: number; score: number | null }[] {
   const now = Math.floor(turn);
   const kept = now >= last ? ending.scores : history[now - (last - history.length + 1)];
+  // In the final order the winner comes first, and whoever only led a town comes after the countries.
+  const place = (seat: number) =>
+    now < last ? 0 : seat === ending.winner ? -1 : Number(!!players[seat]!.outOfRace);
   return ending.scores
     .map((_, seat) => ({ seat, score: kept?.[seat] ?? null }))
-    .sort(
-      (a, b) =>
-        (now >= last ? Number(b.seat === ending.winner) - Number(a.seat === ending.winner) : 0) ||
-        (b.score ?? 0) - (a.score ?? 0) ||
-        a.seat - b.seat,
-    );
+    .sort((a, b) => place(a.seat) - place(b.seat) || (b.score ?? 0) - (a.score ?? 0) || a.seat - b.seat);
 }
 
 /** The times in the film that make good pictures: its greatest moments and how it ended. */

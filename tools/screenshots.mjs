@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=11`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=13`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -142,8 +142,11 @@ try {
   const PLAIN = '.sheet button.row:not([data-kind=district])';
   const buildHere = page.getByRole('button', { name: /^Build here/ });
   let rulers = 0;
+  let rulersMet = 0;
   let focuses = 0;
   const ages = new Set();
+  let events = 0;
+  let fairs = 0;
   const close = () => button('Close').last().tap();
   /** Taps around the city to look for a better place, and sees what each would bring. */
   const comparePlaces = async () => {
@@ -160,12 +163,14 @@ try {
     if (seen.size < 2) throw new Error('Tapping another place for a district changed nothing');
     await shot('63-compare-places');
   };
-  // A new era, a new age and a finished wonder each open a panel at the start of a turn.
+  // A new era, a new age, a ruler's words and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
+  // A moment from history opens by itself too.
+  const later = button('Decide later');
   const celebrate = async () => {
     // Several can open at once, and the last one lies on top.
     const moment = page.locator('.moment').last();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 9; i++) {
       if (await moment.isVisible()) {
         const age = await moment.getAttribute('data-kind');
         if (age) {
@@ -174,9 +179,19 @@ try {
         } else if (!eras++) await shot('08-new-era');
         // An age can also be left with a choice still to make.
         await moment.locator('button').last().tap();
+      } else if (await page.locator('.audience').isVisible()) {
+        if (!rulersMet++) await shot('60-audience');
+        await button('Continue').tap();
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
         await story.getByRole('button', { name: 'Close' }).tap();
+      } else if (await later.isVisible()) {
+        if (!events++) await shot('60-event');
+        await page.locator('.sheet button.answer:not(:disabled)').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.fate.open.answer);
+        if (events === 1) await shot('61-event-answered');
+        await button('Done').tap();
+        await page.locator('.sheet').waitFor({ state: 'detached' });
       }
       await page.waitForTimeout(60);
     }
@@ -212,11 +227,34 @@ try {
         await close();
         continue;
       }
+      if (next === 'Join the Games' || next === 'Join the fair') {
+        await page.locator('.next').tap();
+        await page.locator('.shares button', { hasText: '10%' }).tap();
+        await page.waitForFunction(() => window.strataTest.view().fairs.now.share === 10);
+        if (!fairs++) await shot('54-fair');
+        await close();
+        continue;
+      }
       if (next === 'Choose a successor') {
         await page.locator('.next').tap();
         if (!rulers++) await shot('59-successors');
         await page.locator('.sheet button.ruler').first().tap();
         await page.waitForFunction(() => window.strataTest.view().you.society.heir);
+        await close();
+        continue;
+      }
+      if (next === 'Send a governor') {
+        await page.locator('.next').tap();
+        await page
+          .getByRole('button', { name: /^(Appoint|Send to a city)$/ })
+          .first()
+          .tap();
+        await page
+          .locator('[data-governor]', { hasText: 'To which city?' })
+          .locator('.actions button')
+          .first()
+          .tap();
+        await page.waitForFunction(() => Object.keys(window.strataTest.view().you.plan.governors).length);
         await close();
         continue;
       }
@@ -335,9 +373,11 @@ try {
   await shot('09-turn-90');
   if (!eras) throw new Error('Reaching a new era was never celebrated');
   await celebrate();
+  if (!rulersMet) throw new Error('No ruler ever stepped forward');
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!focuses) throw new Error('No age ever had a focus to choose');
+  if (!fairs) throw new Error('No fair or Games ever began');
   if (!goals) throw new Error('No goal was ever offered');
   if (!districts) throw new Error('No district was ever built');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
@@ -441,6 +481,10 @@ try {
   await page.getByRole('tab', { name: 'Winning' }).tap();
   await shot('12-winning');
   await close();
+  await button('More').tap();
+  await page.locator('.sheet button.row', { hasText: 'Fairs and Games' }).tap();
+  await shot('55-fairs-held');
+  await close();
   await button('Country').tap();
   await shot('13-country');
   await page.getByRole('tab', { name: /^Units/ }).tap();
@@ -499,6 +543,10 @@ try {
   await page.getByRole('button', { name: /^What happened/ }).tap();
   await shot('21-news');
   await page.keyboard.press('Escape');
+  if (!events) throw new Error('No event from history ever asked for a decision');
+  await page.getByRole('button', { name: /^Events from history/ }).tap();
+  await shot('62-events');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Settings/ }).tap();
   await button('Largest').tap();
   await page.getByRole('switch', { name: /^Stronger contrast/ }).tap();
@@ -529,14 +577,19 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  // A new era or a wonder finished in those turns is announced first, on top.
+  // A new era, a wonder or a ruler with something to say in those turns comes first, on top.
   const away = page.getByText('While you were away');
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment').last();
+  const era = page.locator('.moment, .audience').last();
+  // An age ends with its choice, and a ruler with an offer to talk.
+  const skip = async (on) => {
+    const go = on.getByRole('button', { name: 'Continue' });
+    await ((await go.isVisible()) ? go : on.locator('button').last()).tap();
+  };
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
-    if (await era.isVisible()) await page.locator('.moment button').last().tap();
+    if (await era.isVisible()) await skip(era);
     else await button('Close').last().tap();
     await page.waitForTimeout(600);
   }

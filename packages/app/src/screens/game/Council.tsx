@@ -241,22 +241,24 @@ function Leader({ view, locked, send, about }: Shared) {
       {votesNow(view) ? (
         <>
           <p data-tone="good">The council votes when this turn ends. Who should lead it?</p>
-          {voters.map((p) => (
-            <button
-              key={p.seat}
-              type="button"
-              className="row"
-              aria-pressed={vote === p.seat}
-              disabled={locked}
-              onClick={() => send({ type: 'vote', seat: vote === p.seat ? null : p.seat })}
-            >
-              <strong>{title(view, p)}</strong>
-              <span>{CIVS[p.civ].name}</span>
-              {p.seat === council.leader && (
-                <em>Leads now. Electing {p.seat === view.seat ? 'you' : 'them'} again ends the match.</em>
-              )}
-            </button>
-          ))}
+          {voters
+            .filter((p) => !p.outOfRace)
+            .map((p) => (
+              <button
+                key={p.seat}
+                type="button"
+                className="row"
+                aria-pressed={vote === p.seat}
+                disabled={locked}
+                onClick={() => send({ type: 'vote', seat: vote === p.seat ? null : p.seat })}
+              >
+                <strong>{title(view, p)}</strong>
+                <span>{CIVS[p.civ].name}</span>
+                {p.seat === council.leader && (
+                  <em>Leads now. Electing {p.seat === view.seat ? 'you' : 'them'} again ends the match.</em>
+                )}
+              </button>
+            ))}
         </>
       ) : (
         <p className="note">
@@ -307,8 +309,8 @@ function Votes({ view }: { view: View }) {
         ))}
       </div>
       <p className="note">
-        Every country has 2, and 2 more for each independent town it is allied with. A rule needs more votes
-        for it than against it.
+        Every country has 2, 2 more for each independent town it is allied with, and 1 more for each gold
+        medal from a World’s Fair or Olympic Games. A rule needs more votes for it than against it.
         {needed !== undefined && ` It takes ${plural(needed, 'vote')} to be elected leader.`}
       </p>
     </section>

@@ -51,6 +51,7 @@ describe('hidden information', () => {
         t.rd = 2;
         t.q = 'market';
         t.qw = 3;
+        t.fl = 1;
         delete t.o;
         delete t.w;
       }
@@ -71,6 +72,10 @@ describe('hidden information', () => {
         // What this player offered them stays, because it is this player's to know.
         const own = p.proposals[0];
         Object.assign(p.plan, { laws: { 'free-trade': true }, join: { 0: true } });
+        // How they run their settlements.
+        const theirs = Object.values(s.cities).find((c) => c.owner === p.seat)!.id;
+        Object.assign(p.plan, { roles: { [theirs]: { to: 'fort', gold: 0 } }, governors: { judge: theirs } });
+        p.governors = [{ id: 'scholar', city: theirs, from: 0, served: 50 }];
         p.proposals = { [p.seat === 1 ? 2 : 1]: deal };
         if (own) p.proposals[0] = own;
         const mine = Object.values(s.cities).find((c) => c.owner === 0)!;
@@ -84,9 +89,16 @@ describe('hidden information', () => {
         };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
+        p.fate = {
+          part: 3,
+          open: { id: 'eclipse', era: 1, city: mine.name, seat: 0, until: 99, answer: 'wait', paid: 0 },
+          coming: [{ id: 'comet', answer: 'watch', era: 1, city: mine.name, due: 70 }],
+          past: [{ id: 'comet', answer: 'watch', city: mine.name, turn: 50 }],
+        };
         Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
         p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
         p.plan.companies = { tea: { do: 'found', city: mine.id, gold: 9 } };
+        p.giving = 50;
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
@@ -98,6 +110,7 @@ describe('hidden information', () => {
           goal: 'coinage',
           met: 9,
           heir: 'solon',
+          boons: [{ id: 'comet', answer: 'calm', later: false, until: 999 }],
         });
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
@@ -119,9 +132,20 @@ describe('hidden information', () => {
     const v = viewFor(s, 0);
     for (const u of v.units)
       if (u.owner !== 0) {
+        // A general's name is on the map for everyone. Which soldiers belong to an army is not.
+        const name = u.type === 'general' ? ['who'] : [];
         // A finished trench can be seen. That someone has only started to dig is their secret.
         const trench = inTrench(u) ? ['dug'] : [];
-        expect(Object.keys(u).sort()).toEqual(['at', ...trench, 'hp', 'id', 'owner', 'perks', 'type']);
+        expect(Object.keys(u).sort()).toEqual([
+          'at',
+          ...trench,
+          'hp',
+          'id',
+          'owner',
+          'perks',
+          'type',
+          ...name,
+        ]);
       }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)

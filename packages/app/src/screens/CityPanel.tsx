@@ -8,11 +8,13 @@ import {
   districtGains,
   districtRoom,
   districtsOf,
+  FAIRS,
   type Happiness,
   HOST_CULTURE,
   HOST_GOLD,
   hostOf,
   type Item,
+  isPast,
   isSeat,
   itemCost,
   type Jobs,
@@ -22,6 +24,8 @@ import {
   PEOPLE,
   paceOf,
   parseItem,
+  roleDef,
+  runsAt,
   SETTINGS,
   SHARED_FROM,
   SPECIALIST_IDS,
@@ -48,6 +52,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
 import { districtHere } from './game/Districts.tsx';
 import { type CityTab, type Place, type Send, turnsLeft } from './game/shared.ts';
+import { CityGovernor, TownCard, whyNot } from './game/Towns.tsx';
 import { CardHead } from './game/UnitCard.tsx';
 
 type Own = NonNullable<ViewCity['own']>;
@@ -60,6 +65,8 @@ export function CityCard(props: {
   send: Send;
   onOpen: (tab: CityTab) => void;
   onHire: () => void;
+  /** Choosing what a small town lives from. */
+  onRole: () => void;
   /** Lets the player point out where a district goes. */
   onPlot: (district: DistrictId) => void;
   explain: (id: EntryId) => void;
@@ -72,8 +79,9 @@ export function CityCard(props: {
       <section className="card">
         <CardHead {...props} title={city.name} about={ownerEntry(view, city.owner)} />
         <p>
-          {isSeat(city.owner) ? ownerLook(view, city.owner).name : 'Independent town'} · size {city.size} ·{' '}
-          {city.hp}/{city.maxHp} health
+          {isSeat(city.owner) ? ownerLook(view, city.owner).name : 'Independent town'} ·{' '}
+          {city.small ? `${roleDef(city.small).name.toLowerCase()} · ` : ''}size {city.size} · {city.hp}/
+          {city.maxHp} health
         </p>
         {city.wonders && <p className="status">{city.wonders.map((w) => WONDERS[w].name).join(', ')}</p>}
         {city.followers && (
@@ -97,9 +105,29 @@ export function CityCard(props: {
         )}
       </section>
     );
+  const moodButton = (
+    <button
+      type="button"
+      className="mood"
+      data-mood={own.happiness.mood}
+      onClick={() => onOpen(own.small ? 'about' : 'people')}
+    >
+      {MOODS[own.happiness.mood].name} {signed(own.happiness.total)}
+    </button>
+  );
+  if (own.small)
+    return (
+      <section className="card">
+        <CardHead {...props} title={`${city.name}, size ${city.size}`} about="guide:small-towns" />
+        <TownCard {...{ view, locked, send }} city={{ ...city, own }} onJob={props.onRole} />
+        <div className="actions">{moodButton}</div>
+      </section>
+    );
+  const plan = view.you.plan.roles[city.id];
+  /** A young settlement can stay small. Later, the choice is under Overview. */
+  const canStaySmall = !own.obstacles.length && (!!plan || (!own.making && !own.buildings.length));
   const cost = own.making && itemCost(own.making, view.speed);
   const done = own.making ? (own.stock[own.making] ?? 0) : 0;
-  const { mood, total } = own.happiness;
   const district = own.making && parseItem(own.making).district;
   return (
     <section className="card">
@@ -127,13 +155,18 @@ export function CityCard(props: {
             note={
               own.paid
                 ? 'paid for, ready next turn'
-                : turnsLeft(cost, done, paceOf(own.yields.production, own.making, view.you.making))
+                : turnsLeft(cost, done, paceOf(own.yields.production, own.making, own.helps))
             }
           />
         ) : (
           <span className="note">Spare production becomes gold</span>
         )}
       </div>
+      {own.given > 0 && view.fairs.now && (
+        <p className="note">
+          {own.given} production goes to the {FAIRS[view.fairs.now.fair].name} each turn.
+        </p>
+      )}
       {own.queue.length > 0 && (
         <p className="status oneline">Then: {own.queue.map((i) => itemName(i)).join(', ')}</p>
       )}
@@ -170,9 +203,12 @@ export function CityCard(props: {
             Hire soldiers
           </button>
         )}
-        <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
-          {MOODS[mood].name} {signed(total)}
-        </button>
+        {canStaySmall && (
+          <button type="button" data-hint="role" disabled={locked} onClick={props.onRole}>
+            {plan && plan.to !== 'city' ? `${roleDef(plan.to).name} next turn` : 'Keep it a small town'}
+          </button>
+        )}
+        {moodButton}
       </div>
     </section>
   );
@@ -205,15 +241,17 @@ export function CitySheet({
   /** Lets the player point out where a district goes, to start on it now or for later. */
   onPlot: (district: DistrictId, start: boolean) => void;
 }) {
-  const [tab, setTab] = useState(first);
+  const [picked, setTab] = useState(first);
   const { own } = city;
+  // A small town has nothing to choose here, so all there is to know is on one page.
+  const tab = own.small ? 'about' : picked;
   const shared = { view, city, own, locked, send };
   return (
     <Sheet
       {...place}
       title={city.name}
       tall
-      top={<Tabs label={city.name} now={tab} onPick={setTab} tabs={TABS} />}
+      top={own.small ? undefined : <Tabs label={city.name} now={tab} onPick={setTab} tabs={TABS} />}
     >
       {tab === 'build' && (
         <Build
@@ -228,6 +266,10 @@ export function CitySheet({
       )}
       {tab === 'people' && <People {...shared} />}
       {tab === 'trade' && <Trade {...shared} />}
+      {own.small && <Mood own={own} />}
+      {tab === 'about' && (
+        <CityGovernor {...{ view, city }} onOpen={() => place.open({ at: 'governors', city: city.id })} />
+      )}
       {tab === 'about' && (
         <About
           view={view}
@@ -236,6 +278,23 @@ export function CitySheet({
           canFilm={canFilm}
           film={(id) => place.open({ at: 'wonder', ids: [id] })}
         />
+      )}
+      {tab === 'about' && !own.small && (
+        <>
+          <h4>Small town</h4>
+          <p className="note">
+            {own.obstacles.length
+              ? `${city.name} cannot become a small town, because ${whyNot(own)}.`
+              : 'A small town does one job and needs no care.'}
+          </p>
+          {own.obstacles.length === 0 && (
+            <div className="actions">
+              <button type="button" onClick={() => place.open({ at: 'role', city: city.id })}>
+                Make it a small town
+              </button>
+            </div>
+          )}
+        </>
       )}
     </Sheet>
   );
@@ -302,7 +361,7 @@ function Build(props: {
   );
   const built = new Map(view.wonders.map((w) => [w.id, w]));
   const offered = new Set(own.options.map((o) => o.item));
-  const elsewhere = WONDER_IDS.filter(
+  const elsewhere = WONDER_IDS.filter((id) => !isPast(id, view.rules)).filter(
     (id) => view.you.techs.includes(WONDERS[id].tech) && !offered.has(`wonder:${id}`),
   );
   return (
@@ -322,13 +381,9 @@ function Build(props: {
               <div className="row">
                 <strong>{itemName(item)}</strong>
                 <span>
-                  {turnsLeft(
-                    cost,
-                    own.stock[item] ?? 0,
-                    paceOf(own.yields.production, item, view.you.making),
-                  )}
+                  {turnsLeft(cost, own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}
                 </span>
-                <em>{itemBlurb(item)}</em>
+                <em>{itemBlurb(item, !!view.climate)}</em>
               </div>
               {add(item)}
             </div>
@@ -367,13 +422,9 @@ function Build(props: {
                 >
                   <strong>{itemName(item)}</strong>
                   <span>
-                    {turnsLeft(
-                      cost,
-                      own.stock[item] ?? 0,
-                      paceOf(own.yields.production, item, view.you.making),
-                    )}
+                    {turnsLeft(cost, own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}
                   </span>
-                  <em>{districtHere(view, city, item) ?? itemBlurb(item)}</em>
+                  <em>{districtHere(view, city, item) ?? itemBlurb(item, !!view.climate)}</em>
                 </button>
                 {add(item)}
                 <button
@@ -444,7 +495,7 @@ function Queue(props: {
                 ? turnsLeft(
                     itemCost(item, view.speed),
                     own.stock[item] ?? 0,
-                    paceOf(own.yields.production, item, view.you.making),
+                    paceOf(own.yields.production, item, own.helps),
                   )
                 : newer(item)
                   ? `made as a ${itemName(newer(item)!)}`
@@ -498,6 +549,7 @@ const PARTS: Record<keyof Happiness['parts'], string> = {
   war: 'Tired of war',
   society: 'Government, policies, beliefs, towns',
   laws: 'Rules of the World Council',
+  governor: 'Its governor',
 };
 const EFFECT: Record<Happiness['mood'], string> = {
   joyful: 'The city works 10% better and grows 20% faster.',
@@ -506,19 +558,7 @@ const EFFECT: Record<Happiness['mood'], string> = {
   unrest: 'The city works 35% worse and does not grow.',
 };
 
-function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
-  const { view, city, own, send } = props;
-  // Each request holds every job in the city, so the next one waits for the answer to this one.
-  const [busy, setBusy] = useState(false);
-  const locked = props.locked || busy;
-  const working = SPECIALIST_IDS.reduce((n, k) => n + (own.specialists[k] ?? 0), 0);
-  const asked = SPECIALIST_IDS.reduce((n, k) => n + (own.chosen[k] ?? 0), 0);
-  const set = async (jobs: Jobs) => {
-    setBusy(true);
-    await send({ type: 'specialists', city: city.id, jobs });
-    setBusy(false);
-  };
-  const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
+function Mood({ own }: { own: Own }) {
   return (
     <>
       <h4>
@@ -539,6 +579,26 @@ function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; 
           <dd>{signed(own.happiness.total)}</dd>
         </div>
       </dl>
+    </>
+  );
+}
+
+function People(props: { view: View; city: ViewCity; own: Own; locked: boolean; send: Send }) {
+  const { view, city, own, send } = props;
+  // Each request holds every job in the city, so the next one waits for the answer to this one.
+  const [busy, setBusy] = useState(false);
+  const locked = props.locked || busy;
+  const working = SPECIALIST_IDS.reduce((n, k) => n + (own.specialists[k] ?? 0), 0);
+  const asked = SPECIALIST_IDS.reduce((n, k) => n + (own.chosen[k] ?? 0), 0);
+  const set = async (jobs: Jobs) => {
+    setBusy(true);
+    await send({ type: 'specialists', city: city.id, jobs });
+    setBusy(false);
+  };
+  const open = SPECIALIST_IDS.filter((k) => own.slots[k]);
+  return (
+    <>
+      <Mood own={own} />
       <h4>Citizens: {city.size}</h4>
       <p className="note">
         {city.size - working - own.idle} on the land, {working} in jobs
@@ -672,6 +732,9 @@ function About({
           )}
         </Fragment>
       ))}
+      {(own.received.food > 0 || own.received.production > 0) && (
+        <p className="note">Your small towns send {gainsText({ ...own.received })} here each turn.</p>
+      )}
       <div className="meters">
         <span>Borders</span>
         <Progress
@@ -707,7 +770,9 @@ function About({
           <em>
             {d.runs
               ? gainsText(districtGains(view, hostOf(city), d.id, d.at, view.you.techs))
-              : 'In ruins, and being repaired'}
+              : view.tiles[d.at]?.fl
+                ? 'Under water'
+                : 'In ruins, and being repaired'}
           </em>
         </div>
       ))}
@@ -716,7 +781,12 @@ function About({
       {own.buildings.map((b) => (
         <div key={b} className="row">
           <strong>{BUILDINGS[b].name}</strong>
-          <em>{itemBlurb(`building:${b}`)}</em>
+          <em>
+            {itemBlurb(`building:${b}`, !!view.climate)}
+            {BUILDINGS[b].uses && view.you.grid.share < 1 && (
+              <>. Works at {Math.round(runsAt(b, view.you.grid.share) * 100)}% for lack of power</>
+            )}
+          </em>
         </div>
       ))}
     </>

@@ -4,7 +4,15 @@ import { abilityText, buildingEffects, ownBuilding, ownUnit, unitEdge } from '..
 import { Icon, type IconName } from '../ui/Icon.tsx';
 
 /** What a country has that no other does: its ability, its unit and its building. */
-export function Strengths({ civ, about }: { civ: CivId; about?: (id: EntryId) => void }) {
+export function Strengths({
+  civ,
+  climate,
+  about,
+}: {
+  civ: CivId;
+  climate?: boolean;
+  about?: (id: EntryId) => void;
+}) {
   const unit = ownUnit(civ);
   const building = ownBuilding(civ);
   const [u, b, ability] = [UNITS[unit], BUILDINGS[building], ABILITIES[civ]];
@@ -22,7 +30,7 @@ export function Strengths({ civ, about }: { civ: CivId; about?: (id: EntryId) =>
       icon: 'city',
       name: b.name,
       kind: `Building, instead of the ${BUILDINGS[b.replaces!].name}`,
-      does: `${capitalised(buildingEffects(building))} (${BUILDINGS[b.replaces!].name}: ${buildingEffects(b.replaces!)})`,
+      does: `${capitalised(buildingEffects(building, climate))} (${BUILDINGS[b.replaces!].name}: ${buildingEffects(b.replaces!, climate)})`,
       story: b.story!,
       id: `building:${building}`,
     },

@@ -1,5 +1,7 @@
 import { bury, tell } from '../combat.ts';
+import { type BuildingId, buildingFor } from '../content/buildings.ts';
 import { CIVS } from '../content/civs.ts';
+import { LATE_STARTS } from '../content/matchrules.ts';
 import { bestRoad, ROADS, type RoadGrade, roadOf } from '../content/roads.ts';
 import { ABILITIES } from '../content/strengths.ts';
 import { IMPROVEMENTS, terrainDef } from '../content/terrain.ts';
@@ -33,28 +35,35 @@ export function resolveFounding(state: GameState, rng: Rng): void {
     const name = names.find((n) => !used.has(n)) ?? nextName(names[0]!, used);
     const id = randomId(rng);
     const { founding } = ABILITIES[p.civ];
+    const begin = LATE_STARTS[state.rules.era]!;
+    // In a later start every new city may have that building already.
+    const extra = [founding?.building, ...(founding?.instead ?? [])]
+      .filter((b): b is BuildingId => !!b && !begin.buildings.includes(b))
+      .slice(0, 1);
     const first = !Object.values(state.cities).some((c) => c.owner === p.seat);
     state.cities[id] = {
       id,
       name,
       owner: p.seat,
       at: u.at,
-      size: 1,
+      size: begin.size,
       hp: 100,
-      food: Math.round((foodNeeded(1, state.speed) * (founding?.food ?? 0)) / 100),
+      food: Math.round((foodNeeded(begin.size, state.speed) * (founding?.food ?? 0)) / 100),
       culture: 0,
       claimed: 0,
       making: null,
       queue: [],
       plots: {},
       stock: {},
-      buildings: founding?.building ? [founding.building] : [],
+      // A country's own building takes the place of the ordinary one, so none can be there twice.
+      buildings: [...new Set([...begin.buildings, ...extra].map((b) => buildingFor(p.civ, b)))],
       wonders: [],
       people: [],
       specialists: {},
       trade: null,
       route: null,
       followers: {},
+      small: null,
       ...(first ? { capital: true as const } : {}),
     };
     for (const t of disc(state.grid, u.at, 1)) {

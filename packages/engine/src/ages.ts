@@ -57,11 +57,13 @@ export interface Ages {
   past: AgeKind[];
 }
 
-export const newAge = (): CountryAge => ({ kind: 'steady', era: 0, focus: [] });
-export const newAges = (): Ages => ({
-  era: 0,
+export const newAge = (era = 0): CountryAge => ({ kind: 'steady', era, focus: [] });
+/** A match that starts in a later era has empty land in it, so its first era cannot end in a dark age. */
+export const newAges = (era = 0, cities = 0): Ages => ({
+  era,
   glories: [],
-  ...fameNeeded(0, { kind: 'steady', fame: null, cities: 0 }),
+  ...fameNeeded(era, { kind: 'steady', fame: null, cities }),
+  ...(era ? { low: 0 } : {}),
   picks: [],
   last: [],
   past: [],

@@ -1,5 +1,5 @@
 /** Companies as a turn ends: founding, moving, growing, and winning or losing a monopoly. */
-import { tell } from '../combat.ts';
+import { tell, type Untold } from '../combat.ts';
 import {
   type Company,
   checkCompany,
@@ -14,7 +14,7 @@ import { COMPANY_GROWTH, COMPANY_SOURCES, type GoodId } from '../content/compani
 import { scaled } from '../rules.ts';
 import { hears } from '../standing.ts';
 import { ownSources } from '../supply.ts';
-import type { ActionError, City, GameEvent, GameState } from '../types.ts';
+import type { ActionError, City, GameState } from '../types.ts';
 import { freeGold } from './service.ts';
 
 type Want = { do: 'found' | 'move'; city: string } | { do: 'close' } | null;
@@ -55,12 +55,12 @@ export function payCompanies(state: GameState): void {
         continue;
       }
       delete p.plan.companies[good];
-      if (p.alive) tell(state, p.seat, { type: 'unpaid', what: 'company', gold: c.gold } as never);
+      if (p.alive) tell(state, p.seat, { type: 'unpaid', what: 'company', gold: c.gold });
     }
 }
 
 /** Tells everyone who has met a country. */
-function announce(state: GameState, seat: number, event: Omit<GameEvent, 'turn'>): void {
+function announce(state: GameState, seat: number, event: Untold): void {
   for (const p of state.players) if (hears(state, p.seat, seat, null)) tell(state, p.seat, event);
 }
 
@@ -84,7 +84,7 @@ export function rehouseCompanies(state: GameState): void {
       city: to.name,
       shrank: size > 1,
       at: to.at,
-    } as never);
+    });
     return true;
   });
 }
@@ -116,11 +116,11 @@ export function resolveCompanies(state: GameState): void {
               good,
               seat: p.seat,
               ...(o === p ? { city: city.name, at: city.at } : {}),
-            } as never);
+            });
         continue;
       }
       p.gold = Math.round((p.gold + plan.gold) * 10) / 10;
-      tell(state, p.seat, { type: 'company-failed', good, gold: plan.gold } as never);
+      tell(state, p.seat, { type: 'company-failed', good, gold: plan.gold });
     }
     for (const c of companiesOf(state, p.seat)) run(state, c, have[c.good] ?? 0);
   }
@@ -130,18 +130,18 @@ export function resolveCompanies(state: GameState): void {
 function run(state: GameState, c: Company, sources: number): void {
   const at = state.cities[c.city]!.at;
   const works = sources >= COMPANY_SOURCES;
-  if (!works && !c.idle) tell(state, c.by, { type: 'company-idle', good: c.good, at } as never);
+  if (!works && !c.idle) tell(state, c.by, { type: 'company-idle', good: c.good, at });
   if (works) delete c.idle;
   else c.idle = true;
   if (works && c.since < state.turn) {
     const size = companySize(c.grown, state.speed);
     c.grown += 1;
     const now = companySize(c.grown, state.speed);
-    if (now > size) tell(state, c.by, { type: 'company-grew', good: c.good, size: now, at } as never);
+    if (now > size) tell(state, c.by, { type: 'company-grew', good: c.good, size: now, at });
   }
   const sole = works && isMonopoly(sources, worldSupply(state, c.good));
   if (sole === !!c.sole) return;
   if (sole) c.sole = true;
   else delete c.sole;
-  announce(state, c.by, { type: 'monopoly', good: c.good, seat: c.by, on: sole } as never);
+  announce(state, c.by, { type: 'monopoly', good: c.good, seat: c.by, on: sole });
 }

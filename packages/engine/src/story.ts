@@ -3,8 +3,10 @@
  * is kept so that everyone can watch the whole match again once it is over. Until then it is secret, because it
  * covers the whole world.
  */
+import { firstTurn } from './content/matchrules.ts';
 import type { NaturalWonderId } from './content/natural.ts';
 import { TERRAIN_IDS } from './content/terrain.ts';
+import type { TownId } from './content/towns.ts';
 import type { ProjectId } from './content/victories.ts';
 import type { WonderId } from './content/wonders.ts';
 import { eraOf, warKey } from './rules.ts';
@@ -28,6 +30,8 @@ export type Moment = { turn: number; seat: number; at?: number } & (
   | { what: 'took'; city: string; from: number }
   | { what: 'given'; city: string; from: number }
   | { what: 'fallen' }
+  /** A player whose country had fallen took over an independent town. */
+  | { what: 'return'; town: TownId; at: number }
   /** `both` is set when neither side can be said to have started it. */
   | { what: 'war'; on: number; both?: true }
   | { what: 'peace'; with: number }
@@ -51,10 +55,10 @@ export interface Story {
    */
   era: number | null;
 }
-export const newStory = (): Story => ({ frames: [], moments: [], era: 0 });
+export const newStory = (era: number): Story => ({ frames: [], moments: [], era });
 
 /** Whether a story covers its match from the first turn. One that began before stories were kept does not. */
-export const isWhole = (story: Story): boolean => story.frames[0]?.t === 1;
+export const isWhole = (story: Story, first: number): boolean => story.frames[0]?.t === first;
 
 /** The world as a story tells it, one turn after another. */
 export class StoryWorld {
@@ -80,6 +84,8 @@ function warsIn(moments: readonly Moment[]): Map<string, [number, number]> {
   for (const m of moments)
     if (m.what === 'war') wars.set(warKey(m.seat, m.on), [m.seat, m.on]);
     else if (m.what === 'peace') wars.delete(warKey(m.seat, m.with));
+    // The wars of a country end with it. Its player may come back later and fight new ones.
+    else if (m.what === 'fallen') for (const [key, pair] of wars) if (pair.includes(m.seat)) wars.delete(key);
   return wars;
 }
 
@@ -121,6 +127,13 @@ function recordMoments(state: GameState): void {
   const add = (m: Moment) => story.moments.push(m);
   const news = players.map((p) => p.events.filter((e) => e.turn === turn));
 
+  // Whoever takes over a town is back before its wars become theirs.
+  for (const { seat } of players)
+    for (const e of news[seat]!) {
+      const m = e.type === 'town-lead' ? momentIn(e, seat) : null;
+      if (m) add({ turn, seat, ...m } as Moment);
+    }
+
   // Wars are read from the match and not from the news, so that none is missed, however it began or ended.
   const before = warsIn(story.moments);
   for (const a of players)
@@ -135,7 +148,7 @@ function recordMoments(state: GameState): void {
         continue;
       }
       const began = (by: number, on: number) =>
-        news[by]!.some((e) => e.type === 'war' && e.seat === on && e.byMe) ||
+        news[by]!.some((e) => e.type === 'war' && e.seat === on && e.byMe && !e.town) ||
         news[on]!.some((e) => e.type === 'ally-war' && e.seat === by);
       const [first, second] = [began(a.seat, b.seat), began(b.seat, a.seat)];
       add({
@@ -149,6 +162,7 @@ function recordMoments(state: GameState): void {
   const capitals = new Set(Object.values(state.cities).flatMap((c) => (c.capital ? [c.at] : [])));
   for (const { seat } of players)
     for (const e of news[seat]!) {
+      if (e.type === 'town-lead') continue;
       if (e.type === 'founded' && !capitals.has(e.at)) continue;
       if (e.type === 'era' && (story.era === null || e.era <= story.era)) continue;
       const m = momentIn(e, seat);
@@ -170,6 +184,8 @@ function momentIn(e: GameEvent, seat: number): Told<Moment> | null {
       return e.to === seat ? { what: 'given', city: e.city, from: e.from, at: e.at } : null;
     case 'eliminated':
       return e.seat === seat ? { what: 'fallen' } : null;
+    case 'town-lead':
+      return e.seat === seat ? { what: 'return', town: e.town, at: e.at! } : null;
     case 'era':
       return { what: 'era', era: e.era };
     case 'wonder-built':
@@ -192,10 +208,11 @@ function momentIn(e: GameEvent, seat: number): Told<Moment> | null {
 /** The longest time each country went without a war against another, in turns. Null without a whole story. */
 export function longestPeace(state: GameState): number[] | null {
   const { story, players, turn } = state;
-  if (!isWhole(story)) return null;
+  const first = firstTurn(state.rules, state.turnLimit);
+  if (!isWhole(story, first)) return null;
   return players.map(({ seat }) => {
     const wars = new Set<number>();
-    let since = 0;
+    let since = first - 1;
     let best = 0;
     let end = turn;
     for (const m of story.moments) {
@@ -204,9 +221,18 @@ export function longestPeace(state: GameState): number[] | null {
           ? [m.seat, m.what === 'war' ? m.on : m.with].filter((s) => s !== seat)
           : [];
       if (m.what === 'fallen') {
-        if (m.seat === seat) end = m.turn;
+        if (m.seat === seat) {
+          if (!wars.size) best = Math.max(best, m.turn - since);
+          end = m.turn;
+        }
         // Its wars end with it.
         else if (wars.delete(m.seat) && !wars.size) since = m.turn;
+      }
+      if (m.what === 'return' && m.seat === seat) {
+        // Time without a country is no peace.
+        wars.clear();
+        since = m.turn;
+        end = turn;
       }
       if (other.length !== 1) continue;
       if (m.what === 'war') {

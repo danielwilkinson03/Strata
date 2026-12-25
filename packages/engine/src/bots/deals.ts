@@ -114,6 +114,7 @@ function pactValue(m: Mind, p: ViewPlayer, id: PactId): number {
 /** Whether everyone can see that this country is about to win. */
 export const nearlyWon = (m: Mind, p: ViewPlayer): boolean =>
   !!p.race &&
+  !p.outOfRace &&
   (p.race.lands !== undefined ||
     p.race.projects.length >= WINNING_PROJECTS ||
     // A culture victory also takes a late technology. Nobody can tell who has it, so this goes by the date.

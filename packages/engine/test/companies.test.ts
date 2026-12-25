@@ -377,7 +377,7 @@ describe('fairness', () => {
 
 describe('a match that began without companies', () => {
   it('gets them once it is loaded', () => {
-    const file = new URL('./fixtures/match-v24.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v31.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.companies).toEqual([]);
     for (const p of s.players) {

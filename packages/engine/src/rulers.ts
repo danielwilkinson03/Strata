@@ -5,6 +5,8 @@
  */
 import type { CivId } from './content/civs.ts';
 import type { Effects } from './content/effects.ts';
+import { firstTurn, type MatchRules } from './content/matchrules.ts';
+import { type Might, powerProwess } from './content/power.ts';
 import { CANDIDATES, GIFTS, type GiftDef, REIGNS, RULERS, type RulerId, rulersOf } from './content/rulers.ts';
 import { ABILITIES, type Prowess } from './content/strengths.ts';
 
@@ -26,6 +28,9 @@ export const nextSuccession = (turn: number, turnLimit: number): number | null =
 /** The quarter of the match a turn belongs to. */
 export const quarterOf = (turn: number, turnLimit: number): number =>
   successionTurns(turnLimit).filter((t) => t < turn).length;
+/** The quarter a match with these rules starts in. */
+export const startQuarter = (rules: Pick<MatchRules, 'era'>, turnLimit: number): number =>
+  quarterOf(firstTurn(rules, turnLimit), turnLimit);
 
 /**
  * Who can follow, the first of them unless the player chooses. Whoever is passed over can be chosen the next
@@ -42,14 +47,18 @@ export const giftOf = (ruler: RulerId): GiftDef => GIFTS[RULERS[ruler].gift];
 /** What a ruler brings the whole country. */
 export const reignEffects = (r: Pick<Reign, 'ruler' | 'stage'>): Effects => giftOf(r.ruler).effects[r.stage]!;
 
-/** What a country's soldiers are good at, from its own ability and its ruler. */
-export function prowessUnder(civ: CivId, reign: Reign | undefined): Prowess | undefined {
-  const own = ABILITIES[civ].prowess;
-  const led = reign && giftOf(reign.ruler).prowess?.[reign.stage];
-  if (!own || !led) return own ?? led;
-  return {
-    attack: (own.attack ?? 0) + (led.attack ?? 0),
-    defend: (own.defend ?? 0) + (led.defend ?? 0),
-    home: (own.home ?? 0) + (led.home ?? 0),
-  };
+/** What a country's soldiers are good at, from its own ability, its ruler and, where that counts, its power. */
+export function prowessUnder(
+  civ: CivId,
+  reign: Reign | undefined,
+  power?: Might | null,
+): Prowess | undefined {
+  const all = [
+    ABILITIES[civ].prowess,
+    reign && giftOf(reign.ruler).prowess?.[reign.stage],
+    power ? powerProwess(power) : undefined,
+  ].filter((p) => p !== undefined);
+  if (all.length < 2) return all[0];
+  const sum = (key: keyof Prowess) => all.reduce((n, p) => n + (p[key] ?? 0), 0);
+  return { attack: sum('attack'), defend: sum('defend'), home: sum('home') };
 }
