@@ -10,6 +10,7 @@ import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { GOVERNORS } from './content/governors.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
 import { PACT_IDS, PACTS } from './content/pacts.ts';
@@ -17,6 +18,7 @@ import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { bestRoad } from './content/roads.ts';
+import { ROLES } from './content/roles.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
@@ -66,6 +68,7 @@ import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
+import { planGovernor, planRole } from './turn/towns.ts';
 import {
   type Action,
   type ActionError,
@@ -215,6 +218,12 @@ export function parseAction(a: unknown): Action | null {
     case 'trade':
       if (!isId(a.city) || !(a.to === null || isId(a.to))) return null;
       return { type: 'trade', city: a.city, to: a.to };
+    case 'role':
+      if (!isId(a.city) || !(a.to === null || a.to === 'city' || isKey(ROLES, a.to))) return null;
+      return { type: 'role', city: a.city, to: a.to };
+    case 'appoint':
+      if (!isKey(GOVERNORS, a.governor) || !(a.city === null || isId(a.city))) return null;
+      return { type: 'appoint', governor: a.governor, city: a.city };
     case 'declare-war':
     case 'offer-peace':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
@@ -378,7 +387,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');
       const { district, at } = action;
-      if (at !== null && !canPlot(state, city, district, at, p.techs)) return no('not-allowed');
+      if (city.small || (at !== null && !canPlot(state, city, district, at, p.techs)))
+        return no('not-allowed');
       // One place holds one district, so the latest choice counts.
       for (const d of DISTRICT_IDS) if (city.plots[d] === at) delete city.plots[d];
       if (at === null) delete city.plots[district];
@@ -423,6 +433,14 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (error) return no(error);
       city.trade = action.to;
       return OK;
+    }
+    case 'role': {
+      const error = planRole(state, p, action.city, action.to);
+      return error ? no(error) : OK;
+    }
+    case 'appoint': {
+      const error = planGovernor(state, p, action.governor, action.city);
+      return error ? no(error) : OK;
     }
     case 'order': {
       const unit = state.units[action.unit];
@@ -725,6 +743,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   const p = state.players[from.owner]!;
   const at = p.known.findIndex((k) => k && k.city?.id === to);
   const seen = p.known[at];
+  if (from.small) return 'not-allowed';
   if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
   if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
   if (!tradeOpen(state, p.seat, seen.city.owner)) return 'embargo';

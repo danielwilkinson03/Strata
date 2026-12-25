@@ -135,6 +135,8 @@ export function replacementFor(
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
+  // A small town has one job, and that is not making things.
+  if (city.small) return false;
   const { techs, civ } = state.players[city.owner]!;
   const { unit, building, district, wonder, project } = parseItem(item);
   const coastal = () => reachesSea(state, city);
@@ -401,7 +403,7 @@ export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number 
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'speed'>,
   city: City,
 ): number => 100 + 3 * cityDefence(state, city);
 

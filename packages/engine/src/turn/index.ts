@@ -31,6 +31,7 @@ import { spreadBeliefs } from './sharing.ts';
 import { resolveCityFire } from './siege.ts';
 import { resolveSociety, usePeople } from './society.ts';
 import { resolveSpies, writeReports } from './spies.ts';
+import { resolveGovernors, resolveRoles } from './towns.ts';
 import { endClosedRoutes, resolveTrade, resolveTraders } from './trade.ts';
 import { resolveTrenches } from './trenches.ts';
 import { resolveCouncil, resolveRenown, watchShips } from './victory.ts';
@@ -78,6 +79,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveFallout(state);
   strikeDisasters(state, rng);
   checkEliminated(state);
+  resolveRoles(state);
+  resolveGovernors(state);
   resolveTrade(state);
   resolveTraders(state);
   usePeople(state);

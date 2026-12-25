@@ -14,9 +14,11 @@ import { addYields, noYields, type ResourceId, resourceDef, type Yields } from '
 import { WONDERS } from './content/wonders.ts';
 import { partnersOf } from './diplomacy.ts';
 import { districtGains, districtsOf } from './districts.ts';
+import { postIn } from './governors.ts';
 import { distance, type Grid } from './hex.ts';
 import { lawOn, lawTrade } from './laws.ts';
 import { linkBetween, networkOf, roadsIn } from './roads.ts';
+import { roleGains, roleNow } from './roles.ts';
 import { sharesWith } from './sharing.ts';
 import { defenceOf, effectsOf, residentDefence } from './society.ts';
 import { merchantRate, START_TRUST, tradeOpenIn, trustOf } from './standing.ts';
@@ -40,6 +42,7 @@ export interface Happiness {
     war: number;
     society: number;
     laws: number;
+    governor: number;
   };
 }
 /** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
@@ -51,6 +54,8 @@ export const MOODS: Record<Mood, { name: string; from: number; work: number; gro
 };
 const BASE_HAPPINESS = 4;
 const PER_CITIZEN = 0.6;
+/** A small town asks for less of everything, so it counts for this much of a city. */
+const SMALL_SHARE = 0.5;
 /** Cities beyond this many make a country harder to keep happy. */
 const EASY_CITIES = 5;
 const MOST_WAR_WEARINESS = 2;
@@ -62,6 +67,7 @@ const moodAt = (total: number): Mood =>
 
 /** What a city gets from the country it belongs to. Work it out once and use it for every city. */
 export interface Empire {
+  /** Small towns count for half. */
   cities: number;
   luxuries: number;
   wars: number;
@@ -108,7 +114,7 @@ export function empireOf(state: GameState, seat: number): Empire {
       out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
     if (player && sharesWith(state, seat, c)) out.shared += 1;
     if (c.owner !== seat) continue;
-    out.cities += 1;
+    out.cities += c.small ? SMALL_SHARE : 1;
     if (end && player) {
       net ??= networkOf(state.grid, player.known);
       const road = linkBetween(net, c.at, end.at);
@@ -136,18 +142,19 @@ export function empireOf(state: GameState, seat: number): Empire {
   return out;
 }
 
-/** `districts` is what the city's districts add. */
-export function happinessOf(city: City, empire: Empire, districts = 0): Happiness {
+/** `districts` is what the city's districts add, and `governor` what its governor does. */
+export function happinessOf(city: City, empire: Empire, districts = 0, governor = 0): Happiness {
   const parts = {
     base: BASE_HAPPINESS,
     luxuries: empire.luxuries,
     buildings: city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].happiness ?? 0), districts),
     wonders: empire.happiness + city.wonders.reduce((sum, w) => sum + (WONDERS[w].happiness ?? 0), 0),
-    people: -Math.floor(city.size * PER_CITIZEN),
+    people: -Math.floor(city.size * PER_CITIZEN * (city.small ? SMALL_SHARE : 1)),
     empire: -Math.ceil(Math.max(0, empire.cities - EASY_CITIES) / 2),
     war: -Math.min(MOST_WAR_WEARINESS, empire.wars),
     society: empire.society.happiness,
     laws: empire.laws,
+    governor,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total, mood: moodAt(total), parts };
@@ -155,12 +162,15 @@ export function happinessOf(city: City, empire: Empire, districts = 0): Happines
 
 /** Strength that buildings, wonders and how the country is run add to a city's defence. */
 export function cityDefence(
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'speed'>,
   city: City,
 ): number {
   const player = state.players[city.owner];
   let sum = residentDefence(city.people) + (player ? defenceOf(player, state.turn) : 0);
   for (const b of city.buildings) sum += BUILDINGS[b].defence ?? 0;
+  sum += postIn(state, city).gains?.defence ?? 0;
+  const role = roleNow(city, state.turn);
+  if (role) sum += roleGains(state, city, role, player?.techs ?? []).defence;
   for (const w of city.wonders) sum += WONDERS[w].defence ?? 0;
   // Its walls hold until it is wrecked, even while an enemy stands before them.
   for (const d of districtsOf(state, city))
@@ -180,8 +190,10 @@ export const guards = (city: Pick<City, 'buildings'>, kind: DisasterKind): boole
 export type Jobs = Partial<Record<SpecialistId, number>>;
 const count = (jobs: Jobs): number => SPECIALIST_IDS.reduce((sum, k) => sum + (jobs[k] ?? 0), 0);
 
-export function slotsOf(city: Pick<City, 'buildings'>): Jobs {
+/** A small town has no specialists: everyone there does the same job. */
+export function slotsOf(city: Pick<City, 'buildings' | 'small'>): Jobs {
   const out: Jobs = {};
+  if (city.small) return out;
   for (const b of city.buildings)
     for (const k of SPECIALIST_IDS) {
       const n = BUILDINGS[b].slots?.[k];
@@ -325,6 +337,17 @@ export const paceOf = (
   const extra = making[(kind === 'district' ? 'building' : kind) as keyof typeof making] ?? 0;
   return Math.round(production * (100 + extra)) / 100;
 };
+
+/** What a city's country and its governor add to production of each kind of thing, in percent. */
+export function makingIn(
+  state: Parameters<typeof postIn>[0],
+  city: City,
+  country: Record<'unit' | 'building' | 'wonder', number>,
+): Record<'unit' | 'building' | 'wonder', number> {
+  const { making } = postIn(state, city);
+  const sum = (k: keyof typeof country) => country[k] + (making?.[k] ?? 0);
+  return { unit: sum('unit'), building: sum('building'), wonder: sum('wonder') };
+}
 
 // ---- Buying ----
 

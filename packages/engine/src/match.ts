@@ -93,6 +93,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         proposals: {},
         spies: [],
         recruits: [],
+        governors: [],
         projects: [],
         ship: null,
         feats: newFeats(),

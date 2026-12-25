@@ -16,6 +16,7 @@ export const glimpse = (state: GameState, c: City): CityGlimpse => ({
   maxHp: cityMaxHp(state, c),
   ...(c.capital ? { capital: true as const } : {}),
   ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
+  ...(c.small ? { small: c.small.role } : {}),
 });
 
 /** Tiles a seat can see right now: around its units and cities, across its own land, and what allies see. */

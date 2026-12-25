@@ -151,8 +151,11 @@ export const rescueInTime = (spy: Pick<Spy, 'held'>, turn: number, speed: SpeedI
 /** What a good spy adds to the chance of success, and what a guard takes away. */
 export const SKILL_ODDS = 10;
 export const GUARD_ODDS = 35;
-/** Chance in a hundred that a mission works. A player is told this without the guard, which is hidden. */
-export const missionOdds = (id: MissionId, skill: number, guarded: boolean): number =>
-  Math.max(5, Math.min(95, MISSIONS[id].odds + skill * SKILL_ODDS - (guarded ? GUARD_ODDS : 0)));
+/**
+ * Chance in a hundred that a mission works. A player is told this without the guard and the watchful governor
+ * (`vigilance`), which are hidden.
+ */
+export const missionOdds = (id: MissionId, skill: number, guarded: boolean, vigilance = 0): number =>
+  Math.max(5, Math.min(95, MISSIONS[id].odds + skill * SKILL_ODDS - (guarded ? GUARD_ODDS : 0) - vigilance));
 /** Standing a spy wins with a town. */
 export const SWAY = 20;

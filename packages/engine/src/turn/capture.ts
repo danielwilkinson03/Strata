@@ -4,6 +4,7 @@ import { UNITS } from '../content/units.ts';
 import { wreckDistrict } from '../districts.ts';
 import { disc, distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
+import { roleTurns } from '../roles.ts';
 import { cityMaxHp, enterCost, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
@@ -12,12 +13,18 @@ import { callFor } from './coalitions.ts';
 import { arrangeTreasures, seizeTreasures } from './society.ts';
 import { recordDeed } from './standing.ts';
 
+/** A small town keeps its job under a new country, once its people have settled in. */
+function settleIn(state: GameState, city: City): void {
+  if (city.small) city.small.from = state.turn + 1 + roleTurns(state.speed);
+}
+
 /** Hands a fallen city to the unit that is moving in. */
 export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): void {
   const from = city.owner;
   const wasCapital = !!city.capital;
   for (const u of unitsAt(state, city.at)) if (u.owner === from && isMilitary(u)) bury(state, u);
   city.owner = by.owner;
+  settleIn(state, city);
   city.size = Math.max(1, city.size - 1);
   // Whoever takes a city has no use for the ways of its old country, so its own buildings become ordinary.
   city.buildings = city.buildings.filter(() => rng() < 0.6).map(plainBuilding);
@@ -65,6 +72,7 @@ export function cedeCity(state: GameState, city: City, to: number): void {
     route: null,
   });
   delete city.paid;
+  settleIn(state, city);
   for (const t of state.tiles)
     if (t.c === city.id) {
       t.o = to;

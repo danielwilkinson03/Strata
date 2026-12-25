@@ -15,11 +15,13 @@ import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
+import { placeGovernors } from './governors.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
 import { chooseResearch } from './research.ts';
+import { runTowns } from './roles.ts';
 import { commandScouts } from './scouting.ts';
 import { commandSettlers, commandWorkers, findSites, goodSites } from './settling.ts';
 import { runCountry } from './society.ts';
@@ -47,6 +49,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') {
     hireSoldiers(m);
     manageCities(m, started);
+    runTowns(m);
+    placeGovernors(m);
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);

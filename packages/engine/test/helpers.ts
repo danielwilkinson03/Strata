@@ -131,4 +131,5 @@ export const city = (id: string, owner: number, at: number): City => ({
   trade: null,
   route: null,
   followers: {},
+  small: null,
 });
