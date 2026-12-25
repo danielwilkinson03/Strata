@@ -16,6 +16,8 @@ export interface MatchRules {
   homes: boolean;
   /** Earth only: countries are as strong in each era as they really were. Not fair, and not meant to be. */
   power: boolean;
+  /** Plagues and peoples on the move at the end of some eras. */
+  crises: boolean;
 }
 export const DEFAULT_RULES: MatchRules = {
   era: 0,
@@ -24,6 +26,7 @@ export const DEFAULT_RULES: MatchRules = {
   shuffled: false,
   homes: false,
   power: false,
+  crises: true,
 };
 
 /** Turns the choices made for a match into rules that fit its map. */
@@ -33,12 +36,12 @@ export const fitRules = (rules: MatchRules, world: World): MatchRules =>
 /** Checks rules that came from an app. Null if they are not ones we know. */
 export function parseRules(v: unknown): MatchRules | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { era, nukes, raiders, shuffled, homes, power } = v as Record<string, unknown>;
+  const { era, nukes, raiders, shuffled, homes, power, crises } = v as Record<string, unknown>;
   if (typeof era !== 'number' || !Number.isInteger(era) || era < 0 || era > LAST_START) return null;
   if (typeof nukes !== 'boolean' || typeof raiders !== 'boolean' || typeof shuffled !== 'boolean')
     return null;
-  if (typeof homes !== 'boolean' || typeof power !== 'boolean') return null;
-  return { era, nukes, raiders, shuffled, homes, power };
+  if (typeof homes !== 'boolean' || typeof power !== 'boolean' || typeof crises !== 'boolean') return null;
+  return { era, nukes, raiders, shuffled, homes, power, crises };
 }
 
 /** What everyone has when a match starts in a later era. Gold is at standard speed. */

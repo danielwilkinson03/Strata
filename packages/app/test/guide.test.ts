@@ -9,6 +9,8 @@ import {
   CIV_IDS,
   CIVS,
   COMPANIES,
+  CRISIS_ERAS,
+  CRISIS_KINDS,
   createMatch,
   DEFAULT_RULES,
   DILEMMA_IDS,
@@ -83,6 +85,7 @@ import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
 import { featText, gloryRule, gloryText, inPlace, newsFor, rulesText } from '../src/text.ts';
 
+type Untimed = GameEvent extends infer E ? (E extends GameEvent ? Omit<E, 'turn'> : never) : never;
 const newMatch = () =>
   createMatch({ speed: 'standard', seats: [{ kind: 'human', name: 'Ann' }] }, seededRng(4));
 
@@ -131,6 +134,8 @@ describe('the encyclopedia', () => {
     for (const [kind, table] of Object.entries(tables))
       for (const id of Object.keys(table)) expect([...book.keys()]).toContain(`${kind}:${id}`);
     for (const e of ERAS) expect(book.has(`era:${e.id}`)).toBe(true);
+    for (const kind of CRISIS_KINDS)
+      for (const era of CRISIS_ERAS) expect(book.get(`crisis:${kind}-${era}`)!.sources).toHaveLength(1);
   });
   it('has no dead links or blank pages', () => {
     for (const e of book.values()) {
@@ -518,6 +523,51 @@ describe('small things', () => {
     expect(applyAction(s, 0, 240, { type: 'accept', seat: 2, on: true }).ok).toBe(true);
     expect(rivalNeeds(viewFor(s, 0), [])!.key).toBe('vote');
   });
+  it('has news for everything that happens in a crisis', () => {
+    const view = viewFor(newMatch(), 0);
+    const counts = { all: 3, good: 2, abroad: 1 };
+    const events = [
+      ...CRISIS_KINDS.flatMap((kind) =>
+        CRISIS_ERAS.flatMap((era): Untimed[] => [
+          { type: 'crisis-omen', kind, era, starts: 20 },
+          { type: 'crisis', kind, era, healers: 2 },
+          { type: 'crisis-over', kind, era, grade: 'well', ...counts },
+          { type: 'crisis-over', kind, era, grade: null, all: 0, good: 0, abroad: 0 },
+        ]),
+      ),
+      ...(['start', 'trade', 'near'] as const).map(
+        (by): Untimed => ({ type: 'sick', city: 'Rome', at: 5, by }),
+      ),
+      { type: 'recovered', city: 'Rome', at: 5, lost: 1, help: [1] },
+      { type: 'healed', city: 'Rome', at: 5, seat: 1 },
+      { type: 'folk-home', city: 'Rome', at: 5, size: 2, gold: 40 },
+      { type: 'folk-guided', at: 5 },
+      { type: 'folk-missed', poor: true },
+      { type: 'folk-missed', poor: false },
+      { type: 'folk-stripped', what: 'farm', at: 5 },
+      { type: 'folk-risen', at: 5 },
+    ] satisfies Untimed[];
+    for (const e of events) {
+      const item = newsFor({ turn: 1, ...e } as GameEvent, view)!;
+      expect(item.text, e.type).toMatch(/^[A-Z0-9].*[.]$/);
+      expect(item.text, e.type).not.toMatch(/undefined|NaN|\.\./);
+    }
+    const over = newsFor(
+      { turn: 1, type: 'crisis-over', kind: 'plague', era: 1, grade: 'well', ...counts },
+      view,
+    )!;
+    expect(over).toMatchObject({ tone: 'good' });
+    expect(over.text).toContain('2 of 3 cities that fell ill came through without losing anyone.');
+  });
+  it('warns before a people that nobody helped takes up arms', () => {
+    const view = viewFor(newMatch(), 0);
+    const u = { ...view.units[0]!, id: 'folk', type: 'migrants' as const, owner: 100 };
+    const folk = { patience: 1, waiting: true, guide: 2, host: 'c1', price: 10 };
+    const seen = (more: object) =>
+      undecided({ ...view, units: [{ ...u, folk: { ...folk, ...more } }] }).join(' ');
+    expect(seen({})).toContain('take up arms');
+    expect(seen({ patience: 2 })).not.toContain('take up arms');
+  });
   it('has news for every disaster, before and after it strikes', () => {
     const view = viewFor(newMatch(), 0);
     for (const kind of DISASTER_KINDS) {
@@ -695,11 +745,19 @@ describe('bots in the news', () => {
 });
 
 describe('the rules of a match', () => {
-  const odd = { era: 3, nukes: false, raiders: true, shuffled: true, homes: true, power: true };
+  const odd = {
+    era: 3,
+    nukes: false,
+    raiders: true,
+    shuffled: true,
+    homes: true,
+    power: true,
+    crises: false,
+  };
   it('are told in full, and only where they differ from usual', () => {
     expect(rulesText(DEFAULT_RULES, 160)).toEqual([]);
     const said = rulesText(odd, 160);
-    expect(said).toHaveLength(6);
+    expect(said).toHaveLength(7);
     expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves 106 turns.*fair/);
   });
   it('say what each level of power gives', () => {

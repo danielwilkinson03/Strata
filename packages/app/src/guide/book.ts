@@ -32,6 +32,9 @@ import {
   COMPANY_SOURCES,
   COMPANY_TECHS,
   COUNTRY_AGAIN,
+  CRISES,
+  CRISIS_ERAS,
+  CRISIS_KINDS,
   coalitionTurns,
   companyDef,
   DARK_FAME,
@@ -80,11 +83,13 @@ import {
   GUARD_TIES,
   governorDef,
   HEAD_START,
+  HEALTHY,
   HELP_STEP,
   HILL_YIELDS,
   HOST_CULTURE,
   HOST_GOLD,
   hireTurns,
+  ILL_WORK,
   IMPROVEMENTS,
   IN_FORT,
   IN_TRENCH,
@@ -120,6 +125,7 @@ import {
   merchantRate,
   missionTurns,
   NATURAL_WONDERS,
+  NEAR,
   type Need,
   neededCount,
   needsOf,
@@ -155,6 +161,7 @@ import {
   powerEffects,
   RANK_TURNS,
   REIGNS,
+  RELIEF,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -178,6 +185,7 @@ import {
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
+  SHUT_WORK,
   SKILL_ODDS,
   SMALL_BUILDINGS,
   SMALL_SIZE,
@@ -211,6 +219,8 @@ import {
   VOLCANOES,
   VOWS,
   type VowKind,
+  WELCOME_RANGE,
+  WELCOME_SIZE,
   WONDERS,
   type WonderDef,
   warningTurns,
@@ -269,6 +279,7 @@ export const SECTIONS = [
   ['natural', 'Natural wonders', 'land'],
   ['volcano', 'Volcanoes', 'land'],
   ['disaster', 'Natural disasters', 'storm'],
+  ['crisis', 'Crises', 'sick'],
   ['government', 'Governments', 'country'],
   ['policy', 'Policies', 'news'],
   ['age', 'Focuses of an age', 'wonder'],
@@ -873,6 +884,18 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'crises',
+    'Crises',
+    [
+      `The ${listed(CRISIS_ERAS.map((e) => ERAS[e]!.name))} end in a crisis: a plague, or peoples on the move. It reaches every country, larger ones more than smaller ones, and is announced ahead. Whoever makes a match can switch crises off.`,
+      `A plague makes cities ill. An ill city makes ${ILL_WORK}% less, does not grow and loses people, unless Healers stand in it or beside it. With them it also gets well twice as fast. A few groups of Healers come to you when the plague begins, and leave when it is over.`,
+      `It spreads along trade routes, and to cities within ${NEAR} tiles. Closed gates keep it out, and in. They cost the city its trade routes and ${SHUT_WORK}% of what it makes. They close and open when a turn ends. ${listed(HEALTHY.map((b) => BUILDINGS[b].name))} each make a city less likely to catch it. No city catches it twice.`,
+      `Peoples on the move walk towards your cities. For gold, a city within ${WELCOME_RANGE} tiles gives them a home and grows by ${WELCOME_SIZE} citizens. If two countries offer one, the nearest city takes them in. A soldier who stays beside them sees them safely on instead. Nobody can attack them.`,
+      'If nobody helps, they live off the land, which costs you improvements, and in the end they take up arms like raiders.',
+      'When it is over, a country that handled most of it well learns something from it: a bonus for a while, and a great deed. Healing a city abroad or taking in a people on its way to someone else counts too. Doing badly has no punishment of its own.',
+    ],
+  ],
+  [
     'drift',
     'Cities that change sides',
     [
@@ -1228,7 +1251,11 @@ export function buildBook(
           ? 'Improves the land'
           : isGeneral({ type: id })
             ? 'Leads an army and helps it fight'
-            : capital(strengthText(id)),
+            : d.crisis
+              ? id === 'healers'
+                ? 'Help a city through a plague'
+                : 'Look for a new home'
+              : capital(strengthText(id)),
       body: story(d),
       facts: known([
         ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
@@ -1247,7 +1274,8 @@ export function buildBook(
         ['Sonar', d.sonar && 'Finds submarines within 3 tiles'],
         ['Moves', d.moves > 0 && `${d.moves}`],
         ['Sees', `${d.sight} ${d.sight === 1 ? 'tile' : 'tiles'}`],
-        ['Cost', `${itemCost(`unit:${id}`, speed)} production`],
+        ['Cost', !d.crisis && `${itemCost(`unit:${id}`, speed)} production`],
+        ['Comes', d.crisis && 'Only with a crisis. No city can train them'],
         ['Uses', d.population && `${d.population} citizen`],
         ['Travels', d.domain === 'sea' ? 'At sea' : d.domain === 'air' && 'By air, from a city or carrier'],
         ['Borders', d.crossesBorders && 'May cross them in peacetime'],
@@ -1265,7 +1293,7 @@ export function buildBook(
             .map(([o]) => `unit:${o}` as const),
         ],
         ['Outdated by', tech(d.obsolete)],
-        ['How it works', isGeneral({ type: id }) ? ['guide:generals'] : []],
+        ['How it works', isGeneral({ type: id }) ? ['guide:generals'] : d.crisis ? ['guide:crises'] : []],
         ['Who they were', isGeneral({ type: id }) ? GENERAL_IDS.map((g) => `general:${g}` as const) : []],
       ]),
       sources: sources(d),
@@ -1585,6 +1613,29 @@ export function buildBook(
       ]),
       sources: [d.source],
     });
+  for (const kind of CRISIS_KINDS)
+    for (const era of CRISIS_ERAS) {
+      const d = CRISES[kind][era];
+      add({
+        id: `crisis:${kind}-${era}`,
+        name: d.name,
+        brief: `${kind === 'plague' ? 'A plague' : 'Peoples on the move'} at the end of the ${ERAS[era]!.name}`,
+        body: story(d),
+        facts: [
+          ['Handled well', effectText(RELIEF[kind].well)],
+          ['Handled fairly well', effectText(RELIEF[kind].fair)],
+        ],
+        links: some([
+          [
+            kind === 'plague' ? 'Helped by' : 'Who they are',
+            [`unit:${kind === 'plague' ? 'healers' : 'migrants'}`],
+          ],
+          ['Keeps cities healthy', kind === 'plague' ? HEALTHY.map((b) => `building:${b}` as const) : []],
+          ['How it works', ['guide:crises']],
+        ]),
+        sources: [d.source],
+      });
+    }
   for (const [id, d] of listOf(TOWNS))
     add({
       id: `town:${id}`,

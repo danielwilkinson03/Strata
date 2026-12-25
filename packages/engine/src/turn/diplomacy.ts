@@ -32,6 +32,7 @@ export const newPlan = (): Plan => ({
   camps: {},
   hire: [],
   stay: {},
+  welcome: {},
   roles: {},
   governors: {},
   parks: {},

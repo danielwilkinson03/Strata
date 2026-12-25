@@ -81,6 +81,8 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'research', tech: key(TECHS) },
       { type: 'produce', city, item: maybe(item) },
       { type: 'buy', city, on },
+      { type: 'gates', city: pick([city, anyCity]), shut: on },
+      { type: 'welcome', unit: pick(Object.values(s.units))?.id, on },
       {
         type: 'plot',
         city,
@@ -176,6 +178,9 @@ function shuffleHidden(s: GameState, seat: number, rng: Rng): void {
         plots: { campus: 5 },
         stock: {},
         followers: { 1: 55, 3: 20 },
+        ill: { left: 3, alone: 2, lost: 1, help: [2], seat: c.owner },
+        shut: true,
+        closed: true,
       });
   s.tiles.forEach((t, i) => {
     // What allies and friendly towns dig up arrives through trade, so resources are not hidden from everyone.

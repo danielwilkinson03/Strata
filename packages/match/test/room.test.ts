@@ -145,7 +145,7 @@ describe('lobby', () => {
   it('keeps the rules that were chosen, and has the usual ones in a lobby saved before there was a choice', () => {
     const store = new MemoryStore();
     const open = () => new Room(store, seededRng(1), () => T0);
-    const rules = { ...DEFAULT_RULES, era: 2, nukes: false, shuffled: true, power: true };
+    const rules = { ...DEFAULT_RULES, era: 2, nukes: false, shuffled: true, power: true, crises: false };
     open().create(
       'm',
       { uid: 'a', name: 'A', civ: null },
@@ -174,6 +174,14 @@ describe('lobby', () => {
     expect(restored.updateFor('a')).toMatchObject({ kind: 'lobby', rules: DEFAULT_RULES });
     expect(restored.start('a').ok).toBe(true);
     expect(view(restored, 'a')).toMatchObject({ rules: DEFAULT_RULES, turn: 1 });
+
+    // A lobby from just before crises could be switched off has all the other rules.
+    const { crises: _c, ...fewer } = { ...DEFAULT_RULES, nukes: false };
+    const later = new MemoryStore();
+    later.write('meta', JSON.stringify({ ...old, rules: fewer, version: 10 }));
+    expect(new Room(later, seededRng(1), () => T0).updateFor('a')).toMatchObject({
+      rules: { ...DEFAULT_RULES, nukes: false },
+    });
   });
 
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {

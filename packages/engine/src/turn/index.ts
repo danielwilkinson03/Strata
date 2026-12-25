@@ -18,6 +18,7 @@ import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
 import { resolveClimate } from './climate.ts';
 import { payCompanies, rehouseCompanies, resolveCompanies } from './companies.ts';
+import { resolveCrises } from './crises.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { resolveDilemmas } from './dilemmas.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
@@ -91,6 +92,8 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveFallout(state);
   strikeDisasters(state, rng);
   checkEliminated(state);
+  // Before the harvest, so that people taken in today work today, and the sick do not.
+  resolveCrises(state, rng);
   resolveRoles(state);
   resolveGovernors(state);
   resolveParks(state);

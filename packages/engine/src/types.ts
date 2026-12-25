@@ -12,6 +12,7 @@ import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { SeaLevel } from './content/climate.ts';
 import type { GoodId } from './content/companies.ts';
+import type { CrisisEra, CrisisGrade, CrisisKind } from './content/crises.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DilemmaId } from './content/dilemmas.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
@@ -43,6 +44,7 @@ import type { UnitTypeId } from './content/units.ts';
 import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
+import type { Crises, Tally, ViewCrises, ViewFolk } from './crises.ts';
 import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
 import type { Drift, ViewDrift } from './drift.ts';
@@ -147,6 +149,10 @@ export interface CityGlimpse {
   capital?: true;
   /** Landmarks anyone who sees the city can see. Left out when there are none. */
   wonders?: WonderId[];
+  /** A plague is in the city. */
+  sick?: true;
+  /** Its gates are closed against one. */
+  closed?: true;
   /** The job of a small town. Left out for a full city. */
   small?: RoleId;
 }
@@ -193,10 +199,24 @@ export interface Unit {
   until?: number;
   /** Raiders only: the camp they belong to, by its tile. */
   camp?: number;
+  /** Peoples on the move only. */
+  folk?: Folk;
   /** Generals only: who this is. */
   who?: GeneralId;
   /** The general whose army this soldier belongs to, by unit id. */
   army?: string;
+}
+
+/** A people looking for a home. It belongs to nobody, so its unit is kept with the raiders. */
+export interface Folk {
+  /** The city it is heading for, and the country it was drawn to. */
+  to: string;
+  seat: number;
+  /** Turns without help since it got as near as it could, and turns beside a soldier. */
+  waited: number;
+  guided: number;
+  /** It got as near as it could. */
+  stuck?: boolean;
 }
 
 export type Item =
@@ -237,6 +257,20 @@ export interface City {
   followers: Partial<Record<number, number>>;
   /** Gold already paid to finish the current item when this turn ends. */
   paid?: number;
+  /** A plague. It stays until the crisis is over, because nobody catches it twice. */
+  ill?: {
+    /** Turns until it is over, or 0. */
+    left: number;
+    /** Turns without healers, and the citizens it cost. */
+    alone: number;
+    lost: number;
+    /** Seats whose healers came, and the one the city belonged to when it fell ill. */
+    help: number[];
+    seat: number;
+  };
+  /** Its owner wants the gates closed. `closed` follows as a turn ends, so nobody sees a plan early. */
+  shut?: true;
+  closed?: true;
   /** Set for a small town, which does one job and makes nothing itself. Null for a full city. */
   small: Small | null;
   /** Set while its people want to leave for another country. */
@@ -525,6 +559,22 @@ export type GameEvent = { turn: number } & (
       soil: number;
       cities: string[];
     }
+  /** A crisis is near, has begun, or is over. Everyone hears of it at the same time. */
+  | { type: 'crisis-omen'; kind: CrisisKind; era: CrisisEra; starts: number }
+  | { type: 'crisis'; kind: CrisisKind; era: CrisisEra; healers?: number }
+  | ({ type: 'crisis-over'; kind: CrisisKind; era: CrisisEra; grade: CrisisGrade | null } & Tally)
+  | { type: 'sick'; city: string; at: number; by: 'start' | 'trade' | 'near' }
+  /** `help`: countries whose healers came. */
+  | { type: 'recovered'; city: string; at: number; lost: number; help: number[] }
+  /** This country's healers helped a city of `seat`. */
+  | { type: 'healed'; city: string; at: number; seat: number }
+  /** A people on the move found a home, or was seen safely on by this country's soldiers. */
+  | { type: 'folk-home'; city: string; at: number; size: number; gold: number }
+  | { type: 'folk-guided'; at: number }
+  /** They had gone, or there was too little gold. Nothing was paid. */
+  | { type: 'folk-missed'; poor: boolean }
+  | { type: 'folk-stripped'; what: ImprovementId; at: number }
+  | { type: 'folk-risen'; at: number }
   /** The sea will rise when this turn ends. Everyone hears of it, and of what follows. */
   | { type: 'sea-warning'; on: number }
   | { type: 'sea'; level: SeaLevel; up: boolean }
@@ -607,6 +657,8 @@ export interface Plan {
   hire: { city: string; unit: UnitTypeId; gold: number }[];
   /** Hired soldiers to keep for longer, and what each costs. */
   stay: Record<string, number>;
+  /** Peoples on the move to take in, by unit, and what each costs. */
+  welcome: Record<string, number>;
   /** The city that pilgrims set out for. */
   pilgrims: string | null;
   /** Companies to found, move or close, by the luxury each trades in. */
@@ -729,6 +781,8 @@ export interface GameState {
   finds: Find[];
   /** Disasters on their way, and where the last ones were. Null in a match without them. */
   disasters: { coming: Coming[]; past: { at: number; turn: number }[] } | null;
+  /** Plagues and peoples on the move. Null in a match without them. */
+  crises: Crises | null;
   /** Power, carbon and the sea. Null in a match begun before they existed, which stays without them. */
   climate: Climate | null;
   /** Pairs of owners at war, lower seat first, and the turn it started. */
@@ -834,6 +888,10 @@ export type Action =
   | { type: 'hire'; city: string; unit: UnitTypeId; on: boolean }
   /** Keep a hired soldier for longer. */
   | { type: 'keep-hired'; unit: string; on: boolean }
+  /** Close a city's gates while there is a plague, or open them again. */
+  | { type: 'gates'; city: string; shut: boolean }
+  /** Offer a people on the move a home, or take that back. */
+  | { type: 'welcome'; unit: string; on: boolean }
   /** Found, move or close the company for a luxury, or null to take that back. */
   | {
       type: 'company';
@@ -909,6 +967,8 @@ export interface ViewUnit {
   perks: PerkId[];
   /** A raider from a camp this player has paid, so neither attacks the other. */
   truce?: true;
+  /** A people looking for a home, which belongs to nobody. */
+  folk?: ViewFolk;
   /** Own units only. */
   order?: Order | null;
   xp?: number;
@@ -952,6 +1012,10 @@ export interface ViewCity extends CityGlimpse {
     /** What the city cannot start yet, but could make once the rest of its list is done. */
     later: { item: Item; cost: number }[];
     stock: Partial<Record<Item, number>>;
+    /** Turns that the city will still be ill without healers, and citizens lost so far. */
+    ill?: { left: number; lost: number; helped: boolean };
+    /** Whether its gates should be closed. `closed` tells whether they are. */
+    shut?: true;
     /** The job of a small town, and what it sends to which city this turn. Null for a full city. */
     small: (Small & { sends: Goods | null; to: string | null }) | null;
     /** What comes in from small towns. Already part of its yields. */
@@ -1214,6 +1278,8 @@ export interface View {
    * without them.
    */
   disasters: Omit<Coming, 'at'>[] | null;
+  /** Null in a match without crises. */
+  crises: ViewCrises | null;
   /** Null in a match without climate change. */
   climate: ViewClimate | null;
   you: {

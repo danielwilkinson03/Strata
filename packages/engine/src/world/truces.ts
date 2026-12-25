@@ -10,9 +10,11 @@ export const isPaid = (camp: Camp, seat: number, turn: number): boolean =>
 export const campOf = (state: Pick<GameState, 'camps'>, u: Unit): Camp | undefined =>
   u.camp === undefined ? undefined : state.camps.find((c) => c.at === u.camp);
 
-/** Whether this raider comes from a camp the seat has paid. Always false for anyone who is not a raider. */
+/** Whether this raider comes from a camp the seat has paid, or only wants to pass. Always false for anyone who is not a raider. */
 export function inTruce(state: Pick<GameState, 'camps' | 'turn'>, u: Unit, seat: number): boolean {
   if (u.owner !== RAIDERS) return false;
+  // Peoples on the move belong to nobody, and nobody fights them.
+  if (u.folk) return true;
   const camp = campOf(state, u);
   return !!camp && isPaid(camp, seat, state.turn);
 }

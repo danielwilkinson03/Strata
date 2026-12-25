@@ -254,6 +254,10 @@ Daniel can change any of these.
 | How do events fit the match? | Each needs something to be true, such as a war, a wonder being built or a full treasury. What is happening right now is likelier to come up. |
 | Can an answer go wrong? | Not by surprise. Everything it brings is shown before choosing, also what comes many turns later and what would double it. One answer is always free, and happens after five turns at standard speed if nobody chooses. |
 | Who sees what a country decided? | Nobody, until the match is over. Then everyone can read what each country chose. |
+| When do crises come? | Three times: at the end of the Classical, Renaissance and Modern eras, for everyone at once and with a warning. Chance decides only between a plague and peoples on the move, and both come before either comes again. |
+| What does a plague do? | Ill cities make a fifth less, do not grow and lose people. Every country gets Healers for free, who stop the deaths and halve the time. Closing the gates of a city keeps the plague out or in, but costs its trade. |
+| What do peoples on the move do? | They walk to a city. The player gives them a home for gold, and the city grows, or lets a soldier see them on. Whoever nobody helps lives off the land and in the end takes up arms. |
+| What does a crisis bring? | For 25 turns at standard speed, better science and growth after a plague, or culture, production and happiness after peoples on the move. It depends on the share handled well, so small countries have the same chance. Help abroad counts too. Doing badly has no punishment of its own. |
 | When are the World’s Fairs and Olympic Games? | Five times, at 13, 45, 56, 67 and 77% of the match, for about 6% of it each. The dates are the same for everyone and known from the start. |
 | What do they cost? | 10, 25 or 50% of all production, or nothing. It can be changed on any turn. |
 | How are medals won at them? | Silver and bronze go by the size of the country, so everyone can win one. Gold goes to whoever gave the most. Things such as luxuries or treaties make work count for up to half as much again. |
@@ -351,7 +355,7 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 48 | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | new `turn/crises.ts` | 34, 39, 40 |
+| 48 ✓ | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | `content/crises.ts`, `crises.ts`, `turn/crises.ts`, `Crises` | 34, 39, 40 |
 | 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
 | 50 ✓ | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | new `drift.ts`, `parks.ts`, `Parks` | 39, 41 |
 | 51 ✓ | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |

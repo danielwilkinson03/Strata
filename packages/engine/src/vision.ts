@@ -24,6 +24,8 @@ const glimpse = (state: GameState, c: City, seat: number): CityGlimpse => ({
   ...healthSeen(state, c, seat),
   ...(c.capital ? { capital: true as const } : {}),
   ...(c.wonders.length ? { wonders: [...c.wonders] } : {}),
+  ...(c.ill && c.ill.left > 0 ? { sick: true as const } : {}),
+  ...(c.closed ? { closed: true as const } : {}),
   ...(c.small ? { small: c.small.role } : {}),
 });
 

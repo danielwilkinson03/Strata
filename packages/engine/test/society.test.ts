@@ -431,6 +431,9 @@ describe('older matches', () => {
     for (const k of ['people', 'treasures', 'sites']) delete old[k];
     for (const p of old.players) delete p.society;
     for (const c of Object.values<Record<string, unknown>>(old.cities)) delete c.people;
+    // Nor were there peoples on the move.
+    for (const [id, u] of Object.entries<Record<string, unknown>>(old.units))
+      if (u.folk) delete old.units[id];
     const back = deserialize(JSON.stringify(old));
     expect(back.version).toBe(SAVE_VERSION);
     expect(back.players[0]!.society.government).toBe('chiefdom');

@@ -5,10 +5,12 @@
  * cities it is a country again, in all but its start. Bots stay out once they have fallen, so that real
  * players find towns left to lead.
  */
+
 import { tell } from '../combat.ts';
 import { BUILDING_IDS, BUILDINGS } from '../content/buildings.ts';
 import { techDef } from '../content/techs.ts';
 import { UNITS } from '../content/units.ts';
+import { leaveCrisis } from '../crises.ts';
 import { type Rng, shuffle } from '../rng.ts';
 import { atWar, canMake, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '../rules.ts';
 import { goToWar, meet } from '../turn/diplomacy.ts';
@@ -198,6 +200,7 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   // What history asked of the old country, and what was still to come of its answers, went with it.
   Object.assign(p.fate, { open: null, coming: [] });
   p.society.boons = [];
+  leaveCrisis(state, seat);
   p.society.power = null;
   catchUpRuler(state, p);
   settleIn(state, p, city.id, era, rng);

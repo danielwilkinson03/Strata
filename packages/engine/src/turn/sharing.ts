@@ -1,4 +1,5 @@
 /** Beliefs that travel with traders and pilgrims, as a turn ends. */
+import { tradesWith } from '../cities.ts';
 import { tell } from '../combat.ts';
 import { eraOf } from '../rules.ts';
 import { fadeOf, mayVisit, PILGRIM_SHARE, pilgrimCost, routeSpread, sharedIn } from '../sharing.ts';
@@ -19,7 +20,7 @@ export function spreadBeliefs(state: GameState): void {
     win(city, seat, routeSpread(state.players[seat]!.society.beliefs.length, state.speed));
   const cities = Object.values(state.cities);
   for (const from of cities) {
-    const to = from.route ? state.cities[from.route] : undefined;
+    const to = tradesWith(state, from);
     if (!to || to.owner === from.owner || !isSeat(to.owner) || !isSeat(from.owner)) continue;
     byTrade(to, from.owner);
     byTrade(from, to.owner);

@@ -38,6 +38,7 @@ import { CampSheet } from './game/Camps.tsx';
 import { ClimateSheet } from './game/Climate.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
+import { CrisisMoment, CrisisSheet, crisisNews, homeless } from './game/Crises.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { FairSheet } from './game/Fair.tsx';
@@ -349,6 +350,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       if (view.you.events.some((e) => e.type === 'dilemma' && e.turn >= since) && momentNeeds(view))
         opening.push({ at: 'moment' });
+      const crisis = crisisNews(view, since);
+      if (crisis) opening.push(crisis.type === 'crisis' ? { at: 'crises', opened: true } : { at: 'crisis' });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
       const rulers = audiences(view, since);
@@ -402,6 +405,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const moment = momentNeeds(view) && !(looked.turn === view.turn && looked.at.includes('moment'));
   const offices = governorNeeds(view) && !(looked.turn === view.turn && looked.at.includes('governors'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
+  const homes = homeless(view).length > 0 && !(looked.turn === view.turn && looked.at.includes('homes'));
   /** A town is chosen, and that can still be changed. */
   const rethink = !alive && !!you.lead?.open && you.plan.lead !== null;
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
@@ -446,6 +450,14 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         go: () => {
           seen('moment');
           only({ at: 'moment' });
+        },
+      };
+    if (homes)
+      return {
+        text: 'Offer a home',
+        go: () => {
+          seen('homes');
+          only({ at: 'crises' });
         },
       };
     if (calling) return { text: calling.text, go: () => only({ at: 'society', tab: calling.tab }) };
@@ -623,6 +635,29 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <Moments key={key} {...rest} view={view} />;
       case 'fair':
         return <FairSheet key={key} {...rest} {...{ view, locked, send }} />;
+      case 'crises':
+        return (
+          <CrisisSheet
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            // The news of the turns the player missed may lie underneath.
+            onClose={panel.opened ? () => setPanels((p) => p.slice(0, i)) : close}
+            show={(what, at) => {
+              close();
+              focus(what, at);
+            }}
+          />
+        );
+      case 'crisis':
+        return (
+          <CrisisMoment
+            key={key}
+            view={view}
+            onClose={() => setPanels((p) => p.slice(0, i))}
+            onMore={() => setPanels((p) => [...p.slice(0, i), { at: 'crises' }])}
+          />
+        );
       case 'climate':
         return (
           <ClimateSheet
@@ -923,7 +958,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             onClose={deselect}
           />
         )}
-        {unit && !mine && <RivalUnitCard {...{ view, unit, explain }} open={only} onClose={deselect} />}
+        {unit && !mine && (
+          <RivalUnitCard {...{ view, unit, locked, send, explain }} open={only} onClose={deselect} />
+        )}
         {city && !plotting && (
           <CityCard
             {...{ view, city, locked, send, explain }}
@@ -985,7 +1022,12 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           )}
           {dock('culture', 'Culture', { at: 'society' }, !!calling && !locked)}
           {dock('rivals', 'Rivals', { at: 'rivals' }, offers)}
-          {dock('more', 'More', { at: 'more' }, (momentNeeds(view) || fairNeeds(view)) && !locked)}
+          {dock(
+            'more',
+            'More',
+            { at: 'more' },
+            (momentNeeds(view) || fairNeeds(view) || homeless(view).length > 0) && !locked,
+          )}
           <button
             type="button"
             className={next.primary ? 'next primary' : 'next'}

@@ -188,6 +188,7 @@ const GLORY_DEFS = {
   camp: { text: 'Clear a raider camp', fame: 1 },
   treasure: { text: 'Dig up a treasure, or have one made', fame: 1 },
   pact: { text: 'Sign a treaty you never had with that country', fame: 1 },
+  crisis: { text: 'Come through a crisis well', fame: 3 },
   mission: { text: 'Complete a kind of spy mission for the first time', fame: 1 },
 } as const satisfies Record<string, GloryDef>;
 export type GloryId = keyof typeof GLORY_DEFS;

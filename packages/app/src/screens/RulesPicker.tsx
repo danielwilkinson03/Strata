@@ -46,6 +46,12 @@ export function RulesPicker(props: {
         {row(rules.nukes, 'Nuclear weapons', 'Late in the match, anyone who learns how can make them', {
           nukes: !rules.nukes,
         })}
+        {row(
+          rules.crises,
+          'Crises',
+          'Some eras end in a plague, or with peoples on the move. Handling it well is rewarded',
+          { crises: !rules.crises },
+        )}
         {row(rules.raiders, 'More raiders', 'More camps, which send out raiders sooner and more often', {
           raiders: !rules.raiders,
         })}

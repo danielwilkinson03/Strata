@@ -154,7 +154,7 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
   const coastal = () => reachesSea(state, city);
   if (unit) {
     const def = UNITS[unit];
-    if (!isUnitOf(civ, unit)) return false;
+    if (!isUnitOf(civ, unit) || def.crisis) return false;
     if (def.nuke && (!state.rules.nukes || lawOn(state, 'no-nukes'))) return false;
     // A town keeps to itself. Only a country founds new cities.
     if (def.can?.includes('found') && !inRace(state, city.owner)) return false;

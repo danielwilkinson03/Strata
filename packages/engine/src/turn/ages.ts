@@ -44,6 +44,8 @@ function gloryIn(e: GameEvent, seat: number): Done | null {
       return e.traded ? null : ['treasure', e.treasure];
     case 'pact':
       return ['pact', `${e.pact}:${e.seat}`];
+    case 'crisis-over':
+      return e.grade === 'well' ? ['crisis', `${e.era}`] : null;
     case 'spy-done':
       return ['mission', e.mission];
     default:

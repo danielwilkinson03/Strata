@@ -73,7 +73,14 @@ describe('the rules of a match', () => {
     expect(parseRules({ ...good, extra: 'dropped' })).toEqual(good);
     for (const bad of [null, 'none', [], {}, { ...good, era: LAST_START + 1 }, { ...good, era: -1 }])
       expect(parseRules(bad)).toBeNull();
-    for (const bad of [{ era: 1.5 }, { era: '1' }, { nukes: 1 }, { raiders: null }, { power: 'yes' }])
+    for (const bad of [
+      { era: 1.5 },
+      { era: '1' },
+      { nukes: 1 },
+      { raiders: null },
+      { crises: 'on' },
+      { power: 'yes' },
+    ])
       expect(parseRules({ ...good, ...bad })).toBeNull();
   });
   it('change nothing unless they are chosen', () => {
@@ -94,7 +101,8 @@ describe('the rules of a match', () => {
     const old = gunzipSync(readFileSync(new URL('./fixtures/match-v23.json.gz', import.meta.url))).toString();
     expect(JSON.parse(old).rules).toBeUndefined();
     const s = deserialize(old);
-    expect(s).toMatchObject({ rules: DEFAULT_RULES, tree: null });
+    // Crises are the one rule that a match already under way goes on without.
+    expect(s).toMatchObject({ rules: { ...DEFAULT_RULES, crises: false }, tree: null });
     expect(s.players.every((p) => p.society.power === null)).toBe(true);
     const from = s.turn;
     endTurn(s);

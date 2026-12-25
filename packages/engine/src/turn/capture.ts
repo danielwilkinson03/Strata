@@ -41,6 +41,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   city.trade = null;
   city.route = null;
   delete city.paid;
+  delete city.shut;
   delete city.capital;
   seizeTreasures(state, city, from);
   for (const t of state.tiles)
@@ -81,6 +82,7 @@ export function cedeCity(
     drift: null,
   });
   delete city.paid;
+  delete city.shut;
   settleIn(state, city);
   for (const t of state.tiles)
     if (t.c === city.id) {

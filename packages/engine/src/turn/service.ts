@@ -83,6 +83,7 @@ export const freeGold = (
   Object.values(p.plan.camps).reduce((sum, c) => sum + c.gold, 0) -
   p.plan.hire.reduce((sum, h) => sum + h.gold, 0) -
   Object.values(p.plan.stay).reduce((sum, g) => sum + g, 0) -
+  Object.values(p.plan.welcome).reduce((sum, g) => sum + g, 0) -
   Object.values(p.plan.companies).reduce((sum, c) => sum + (c.do === 'found' ? c.gold : 0), 0) -
   Object.values(p.plan.roles).reduce((sum, r) => sum + r.gold, 0) -
   Object.values(p.plan.parks).reduce((sum, r) => sum + r.gold, 0) -

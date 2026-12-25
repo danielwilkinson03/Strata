@@ -387,6 +387,17 @@ const FIGURES: Partial<Record<string, Draw>> = {
     person(p.at(-6, -2, 0.88), { coat: COTTON, trim: m, head: 'straw', hold: 'staff', skin: 1 });
     person(p.at(5, 1, 1), { coat: m, trim: t, head: 'straw', hold: 'pick' });
   },
+  healers: (p, m, t) => {
+    person(p.at(-6, -2, 0.88), { coat: COTTON, trim: m, head: 'hood', hold: 'staff', skin: 1 });
+    person(p.at(5, 1, 1), { coat: m, trim: t, head: 'hood', hold: 'staff', pack: LEATHER });
+    // A white apron.
+    p.at(5, 1, 1).blob([-3, -4, 3, -4, 3.8, 6, -3.8, 6], 0xf6f1e4);
+  },
+  migrants: (p, m, t) => {
+    person(p.at(-9, -3, 0.84), { coat: 0x8c6f52, trim: t, head: 'hood', hold: 'staff', skin: 1 });
+    person(p.at(9, -2, 0.7), { coat: 0xa8895c, trim: t, head: 'bare', hold: 'staff', skin: 2 });
+    person(p.at(1, 2, 1), { coat: m, trim: t, head: 'hood', hold: 'staff', pack: LEATHER });
+  },
   scout: (p, m, t) => {
     person(p.at(-3, 0, 1.12), { coat: m, trim: t, head: 'hood', hold: 'staff', pack: LEATHER });
     // A dog to run ahead.
@@ -620,6 +631,7 @@ export function standInFor(id: string): string[] {
     const best = Math.min(names.length - 1, Math.floor((era / 9) * names.length));
     return [...names].sort((a, b) => Math.abs(names.indexOf(a) - best) - Math.abs(names.indexOf(b) - best));
   };
+  if (id === 'migrants') return ['settler', 'worker'];
   if (!def || def.kind === 'civilian') return ['worker', 'settler'];
   if (def.domain === 'air') return from(['fighter', 'jet-fighter']);
   if (def.domain === 'sea')

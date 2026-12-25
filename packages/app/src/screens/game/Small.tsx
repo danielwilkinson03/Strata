@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { climateLine, hasClimate } from './Climate.tsx';
 import { Countdown } from './Countdown.tsx';
+import { crisisLine } from './Crises.tsx';
 import { fairLine } from './Fair.tsx';
 import { momentNeeds, type Panel, type Place } from './shared.ts';
 import { undecided } from './undecided.ts';
@@ -62,6 +63,7 @@ export function More({
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
       {row('wonder', 'Fairs and Games', fairLine(view), to({ at: 'fair' }))}
+      {view.crises && row('sick', 'Crises', crisisLine(view), to({ at: 'crises' }))}
       {row(
         'culture',
         'Events from history',

@@ -33,6 +33,7 @@ import { UNITS, type UnitTypeId } from './content/units.ts';
 import { PROJECTS } from './content/victories.ts';
 import { parseVow, type VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
+import { checkWelcome, underWay, welcomePrice } from './crises.ts';
 import { answerPrice } from './dilemmas.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
 import { canPlot, settlePlot } from './districts.ts';
@@ -367,6 +368,12 @@ export function parseAction(a: unknown): Action | null {
       return isId(a.unit) && typeof a.on === 'boolean'
         ? { type: 'keep-hired', unit: a.unit, on: a.on }
         : null;
+    case 'gates':
+      return isId(a.city) && typeof a.shut === 'boolean'
+        ? { type: 'gates', city: a.city, shut: a.shut }
+        : null;
+    case 'welcome':
+      return isId(a.unit) && typeof a.on === 'boolean' ? { type: 'welcome', unit: a.unit, on: a.on } : null;
     case 'company': {
       const { good, want } = a;
       if (!isKey(COMPANIES, good)) return null;
@@ -623,6 +630,28 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     case 'keep-hired': {
       const error = planStay(state, seat, action.unit, action.on);
       return error ? no(error) : OK;
+    }
+    case 'gates': {
+      const c = state.cities[action.city];
+      if (c?.owner !== seat) return no('not-yours');
+      if (!action.shut) delete c.shut;
+      else if (underWay(state, 'plague')) c.shut = true;
+      else return no('not-allowed');
+      return OK;
+    }
+    case 'welcome': {
+      const { welcome } = p.plan;
+      if (!action.on) {
+        delete welcome[action.unit];
+        return OK;
+      }
+      if (Object.hasOwn(welcome, action.unit)) return OK;
+      const error = checkWelcome(state, seat, action.unit);
+      if (error) return no(error);
+      const gold = welcomePrice(state.crises!.now!.era, state.speed);
+      if (freeGold(p, ownUnits(state, seat), state.speed) < gold) return no('too-poor');
+      welcome[action.unit] = gold;
+      return OK;
     }
     case 'company': {
       const error = planCompany(state, seat, action.good, action.want);
@@ -921,6 +950,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
         if (def.kind === 'civilian') return 'not-allowed';
       }
       if (owners.some((o) => !atWar(state, u.owner, o.owner))) return 'at-peace';
+      if (owners.some((o) => o.folk)) return 'at-peace';
       if (owners.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       if (known && known.camp && isPaidCamp(state, order.to, u.owner)) return 'paid-off';
       if (owners.length && def.kind === 'civilian') return 'not-allowed';
@@ -933,6 +963,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       const seen = visibleTo(state, u.owner);
       if (!seen[order.to]) return 'no-target';
       const there = Object.values(state.units).filter((o) => o.at === order.to);
+      if (there.some((o) => o.folk)) return 'at-peace';
       if (there.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       const enemy =
         Object.values(state.units).some(

@@ -12,6 +12,7 @@ import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { runCompanies } from './companies.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
+import { closeGates, sendHealers, welcomeFolk } from './crises.ts';
 import { runDeals } from './deals.ts';
 import { answerDilemma } from './dilemmas.ts';
 import { runDiplomacy } from './diplomacy.ts';
@@ -69,6 +70,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     chooseHeir(m);
     chooseFocus(m);
     joinFair(m);
+    closeGates(m);
   }
 
   m.target = chooseTarget(m);
@@ -76,6 +78,8 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   if (mode === 'play') runDiplomacy(m, homes);
   improveForces(m, [...m.army, ...m.ships, ...m.planes, ...generalsOf(m)]);
   takeShelter(m);
+  sendHealers(m);
+  welcomeFolk(m, homes);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);

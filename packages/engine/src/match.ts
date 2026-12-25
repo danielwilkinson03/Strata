@@ -20,6 +20,7 @@ import { STARTING_TECHS, TECH_IDS, techDef } from './content/techs.ts';
 import { terrainDef } from './content/terrain.ts';
 import { type UnitTypeId, unitFor } from './content/units.ts';
 import { VICTORY_IDS, type VictoryId } from './content/victories.ts';
+import { noCrises } from './crises.ts';
 import { newFate } from './dilemmas.ts';
 import { noFairs } from './fairs.ts';
 import { newFeats } from './feats.ts';
@@ -164,6 +165,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
     places: null,
     finds: [],
     disasters: (setup.disasters ?? true) ? { coming: [], past: [] } : null,
+    crises: rules.crises ? noCrises() : null,
     climate: newClimate(SEATS),
     wars: {},
     wins: [...(setup.wins ?? VICTORY_IDS)],

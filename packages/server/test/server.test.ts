@@ -84,7 +84,15 @@ describe('playing online', () => {
 
   it('plays on the map that was asked for', async () => {
     const world = { type: 'earth', size: 'small' };
-    const rules = { era: 3, nukes: false, raiders: true, shuffled: true, homes: true, power: true };
+    const rules = {
+      era: 3,
+      nukes: false,
+      raiders: true,
+      shuffled: true,
+      homes: true,
+      power: true,
+      crises: false,
+    };
     await admit('wren');
     const made = await call('wren', '/matches', {
       name: 'Wren',
@@ -102,7 +110,7 @@ describe('playing online', () => {
     // An app from before there was a choice sends no rules.
     expect(await call('wren', '/matches', { name: 'Wren', speed: 'blitz' })).toMatchObject({
       status: 200,
-      update: { rules: { era: 0, nukes: true, homes: false, power: false } },
+      update: { rules: { era: 0, nukes: true, homes: false, power: false, crises: true } },
     });
   });
 

@@ -5,6 +5,7 @@
  */
 import { empireOf, happinessOf } from './cities.ts';
 import { type BuildingId, hasBuilding } from './content/buildings.ts';
+import { type CrisisGrade, type CrisisKind, RELIEF } from './content/crises.ts';
 import {
   AMOUNT_KEYS,
   AMOUNTS,
@@ -70,21 +71,27 @@ export interface Fate {
 }
 export const newFate = (): Fate => ({ part: -1, open: null, coming: [], past: [] });
 
-/** Something an answer brought that lasts for a while. Kept with the country's policies. */
-export interface Boon {
-  id: DilemmaId;
-  answer: string;
-  /** Whether it came at once, or later. */
-  later: boolean;
+/** Something that lasts for a while: what an answer brought, or a crisis that was handled well. */
+export type Boon = (
+  | {
+      id: DilemmaId;
+      answer: string;
+      /** Whether it came at once, or later. */
+      later: boolean;
+    }
+  | { crisis: CrisisKind; grade: CrisisGrade }
+) & {
   /** The last turn on which it counts. */
   until: number;
-}
+};
 
 export const answersOf = (id: DilemmaId): string[] => Object.keys(DILEMMAS[id].answers);
 /** What happens if nobody chooses. It costs nothing. */
 export const defaultAnswer = (id: DilemmaId): string => answersOf(id).at(-1)!;
 export const answerDef = (id: DilemmaId, answer: string): AnswerDef => DILEMMAS[id].answers[answer]!;
-export const boonEffects = ({ id, answer, later }: Boon): Effects => {
+export const boonEffects = (boon: Boon): Effects => {
+  if ('crisis' in boon) return RELIEF[boon.crisis][boon.grade];
+  const { id, answer, later } = boon;
   const def = answerDef(id, answer);
   return (later ? def.later?.gives : def.now)?.effects ?? {};
 };

@@ -60,7 +60,7 @@ export interface Society {
   honours: Honour[];
   /** Everyone who has led the country in this match. The last one does now. */
   reigns: Reign[];
-  /** What answers to moments from history brought, for as long as it lasts. */
+  /** What answers to moments from history and crises brought, for as long as it lasts. */
   boons: Boon[];
   /** Who the player wants to follow. Nobody else is told. */
   heir: RulerId | null;

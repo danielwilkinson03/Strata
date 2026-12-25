@@ -57,7 +57,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 10;
+const META_VERSION = 11;
 
 interface Seat {
   uid: string;
@@ -120,7 +120,7 @@ function readMeta(json: string): Meta {
   // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
   // neither match nights nor days away, before version 7 no natural disasters, before version 8 nothing
   // was noted about the end, which `noteEnd` makes up for, before version 9 no choice of ruler, and before
-  // version 10 no rules to change.
+  // version 10 no rules to change. Version 11 added a choice about crises to them.
   return {
     ...saved,
     version: META_VERSION,
@@ -128,7 +128,7 @@ function readMeta(json: string): Meta {
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
     disasters: saved.disasters ?? false,
-    rules: saved.rules ?? DEFAULT_RULES,
+    rules: { ...DEFAULT_RULES, ...saved.rules },
     night: saved.night ?? null,
     end: saved.end ?? null,
     seats: saved.seats.map((s) => ({

@@ -16,6 +16,7 @@ import type { TechId } from './content/techs.ts';
 import { resourceDef } from './content/terrain.ts';
 import { TREASURE_IDS } from './content/treasures.ts';
 import { WONDER_IDS } from './content/wonders.ts';
+import { careFor, crisesFor, folkFor, isIll } from './crises.ts';
 import { fateFor } from './dilemmas.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { drawnTo, driftFor } from './drift.ts';
@@ -372,6 +373,10 @@ export function viewFor(state: GameState, seat: number): View {
         plots: { ...own.plots },
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         stock: { ...own.stock },
+        ...(isIll(own)
+          ? { ill: { left: own.ill!.left, lost: own.ill!.lost, helped: careFor(state, own).length > 0 } }
+          : {}),
+        ...(own.shut ? { shut: true as const } : {}),
         small: own.small && {
           ...own.small,
           sends,
@@ -439,6 +444,7 @@ export function viewFor(state: GameState, seat: number): View {
         hp: u.hp,
         perks: [...u.perks],
         ...(u.who ? { who: u.who } : {}),
+        ...(u.folk ? { folk: folkFor(state, seat, u) } : {}),
         // Trenches are there for all to see. Someone who has only begun to dig in gives nothing away.
         ...(u.dug && (u.owner === seat || inTrench(u)) ? { dug: u.dug } : {}),
         ...(u.owner === seat
@@ -496,6 +502,7 @@ export function viewFor(state: GameState, seat: number): View {
         const near = tiles.filter((i) => seen[i]);
         return near.length ? [{ kind, tiles: near, strikes }] : [];
       }),
+    crises: crisesFor(state, seat),
     climate: climateFor(state, seat),
     you: {
       confirmed: p.confirmed,

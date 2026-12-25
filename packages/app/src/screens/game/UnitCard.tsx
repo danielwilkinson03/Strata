@@ -33,6 +33,7 @@ import { roadsFor } from '../../map/reach.ts';
 import { percent, plural, unitName, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
+import { FolkCare } from './Crises.tsx';
 import { ArmyPart } from './General.tsx';
 import type { Panel, Send } from './shared.ts';
 import { ServiceOrders, UnitService } from './UnitService.tsx';
@@ -119,11 +120,20 @@ export function RivalUnitCard(props: {
   open: (panel: Panel) => void;
   view: View;
   unit: ViewUnit;
+  locked: boolean;
+  send: Send;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
   const { view, unit } = props;
   const skills = perksOf(unit);
+  if (unit.folk)
+    return (
+      <section className="card">
+        <CardHead {...props} title={unitName(unit)} about="guide:crises" />
+        <FolkCare {...props} />
+      </section>
+    );
   const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">

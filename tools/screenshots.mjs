@@ -213,11 +213,36 @@ try {
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   // A moment from history opens by itself too.
   const later = button('Decide later');
+  /** The first turn of a crisis shows what can be done about it. */
+  const crisis = page.locator('.sheet').getByText('What it can bring');
+  let crises = 0;
+  let omens = 0;
   const celebrate = async () => {
     // Several can open at once, and the last one lies on top.
-    const moment = page.locator('.moment').last();
+    const moment = page.locator('.moment, .audience').last();
     for (let i = 0; i < 9; i++) {
-      if (await moment.isVisible()) {
+      if (!(await moment.isVisible())) {
+        if (await story.isVisible()) {
+          if (!wonders++) await shot('28-wonder');
+          await story.getByRole('button', { name: 'Close' }).tap();
+        } else if (await crisis.isVisible()) {
+          if (!crises++) await shot('68-crisis');
+          await close();
+        } else if (await later.isVisible()) {
+          if (!events++) await shot('60-event');
+          await page.locator('.sheet button.answer:not(:disabled)').first().tap();
+          await page.waitForFunction(() => window.strataTest.view().you.fate.open.answer);
+          if (events === 1) await shot('61-event-answered');
+          await button('Done').tap();
+          await page.locator('.sheet').waitFor({ state: 'detached' });
+        }
+      } else if (((await moment.getAttribute('class')) ?? '').includes('audience')) {
+        if (!rulersMet++) await shot('60-audience');
+        await button('Continue').last().tap();
+      } else if (await moment.getByRole('button', { name: 'What can I do?' }).isVisible()) {
+        if (!omens++) await shot('67-crisis-coming');
+        await moment.getByRole('button', { name: 'Continue' }).tap();
+      } else {
         const age = await moment.getAttribute('data-kind');
         if (age) {
           if (!ages.has(age)) await shot(`57-${age}-age`);
@@ -225,19 +250,6 @@ try {
         } else if (!eras++) await shot('08-new-era');
         // An age can also be left with a choice still to make.
         await moment.locator('button').last().tap();
-      } else if (await page.locator('.audience').isVisible()) {
-        if (!rulersMet++) await shot('60-audience');
-        await button('Continue').tap();
-      } else if (await story.isVisible()) {
-        if (!wonders++) await shot('28-wonder');
-        await story.getByRole('button', { name: 'Close' }).tap();
-      } else if (await later.isVisible()) {
-        if (!events++) await shot('60-event');
-        await page.locator('.sheet button.answer:not(:disabled)').first().tap();
-        await page.waitForFunction(() => window.strataTest.view().you.fate.open.answer);
-        if (events === 1) await shot('61-event-answered');
-        await button('Done').tap();
-        await page.locator('.sheet').waitFor({ state: 'detached' });
       }
       await page.waitForTimeout(60);
     }
@@ -247,6 +259,16 @@ try {
     if (await page.locator('.sheet').isVisible()) break;
     for (let i = 0; i < 6; i++) {
       const next = await page.locator('.next').textContent();
+      if (next === 'Offer a home') {
+        await page.locator('.next').tap();
+        await page
+          .getByRole('button', { name: /^Offer a home in/ })
+          .first()
+          .tap();
+        await page.waitForFunction(() => Object.keys(window.strataTest.view().you.plan.welcome).length);
+        await close();
+        continue;
+      }
       if (next === 'Choose a policy') {
         await page.locator('.next').tap();
         if (!policies++) await shot('36-policies');

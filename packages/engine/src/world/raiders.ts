@@ -163,7 +163,7 @@ const fairTo =
   };
 
 export function planRaiders(state: GameState, rng: Rng): void {
-  const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS);
+  const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS && !u.folk);
   if (!raiders.length) return;
   const { grid } = state;
   const calm = isCalm(state);
@@ -269,7 +269,7 @@ export function resolveCamps(state: GameState, rng: Rng): void {
 
   const fair = fairTo(state);
   plunder(state, fair, rng);
-  const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS);
+  const raiders = Object.values(state.units).filter((u) => u.owner === RAIDERS && !u.folk);
   for (const u of raiders) {
     const tile = state.tiles[u.at]!;
     if (isShip(u) || u.order?.do !== 'wait' || !isWreckable(tile) || tile.o === undefined || !fair(u)(tile.o))

@@ -63,6 +63,12 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'company-idle':
     case 'company-fled':
     case 'disaster-coming':
+    case 'crisis-omen':
+    case 'crisis':
+    case 'sick':
+    case 'folk-missed':
+    case 'folk-stripped':
+    case 'folk-risen':
     case 'sea-warning':
       return 'warning';
     case 'flooded':
@@ -91,7 +97,14 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'town-asks':
       return 'met';
     case 'town-thanks':
+    case 'healed':
+    case 'folk-home':
+    case 'folk-guided':
       return 'peace';
+    case 'recovered':
+      return e.lost ? null : 'learned';
+    case 'crisis-over':
+      return e.grade === 'well' ? 'triumph' : null;
     case 'town-ally':
       return e.on ? 'peace' : 'warning';
     case 'town-friend':
@@ -202,9 +215,12 @@ const plans = (view: View): string =>
     [view.you.society.next, view.you.society.goal, view.you.society.belief, view.you.society.chosen],
     view.you.society.heir,
     view.you.fate.open?.answer,
+    view.you.plan.welcome,
     [view.you.society.guests, view.you.society.storage],
     view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
-    view.cities.map((c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade]),
+    view.cities.map(
+      (c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade, c.own.shut],
+    ),
   ]);
 
 /**
