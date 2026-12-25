@@ -376,7 +376,12 @@ try {
     await page.locator('.sheet button.row[data-kind=district]').first().tap();
     await buildHere.waitFor();
     const { width } = (await view()).grid;
-    for (const d of [2, -2, 2 * width, -2 * width]) await tapTile(planner.at + d);
+    const gains = new Set();
+    for (const d of [2, -2, 2 * width, -2 * width, 1, -1, width, -width]) {
+      await tapTile(planner.at + d);
+      gains.add(await page.locator('.card').innerText());
+    }
+    if (gains.size < 2) throw new Error('Tapping another place for a district changed nothing');
     await shot('56-compare-places');
     await button('Cancel').tap();
   }
@@ -392,6 +397,12 @@ try {
   await page.getByText(/ gains \+|In ruins/).waitFor();
   await page.waitForTimeout(400);
   await shot('57-district');
+  await page
+    .locator('.card')
+    .getByRole('button', { name: /^About/ })
+    .tap();
+  await shot('58-district-entry');
+  await close();
   await button('Rivals').tap();
   await shot('10-rivals');
   await page.getByRole('tab', { name: 'Others' }).tap();
