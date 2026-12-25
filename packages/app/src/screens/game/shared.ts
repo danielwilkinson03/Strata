@@ -3,7 +3,6 @@ import {
   type LawId,
   parseVow,
   type View,
-  type ViewCity,
   type ViewCoalition,
   type ViewSpy,
   type ViewUnit,
@@ -75,11 +74,6 @@ export interface Place {
 
 export const needsOrders = (view: View): ViewUnit[] =>
   view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto);
-/** A city that makes nothing and could. A small town never does, nor does a city about to become one. */
-export const isIdleCity = (view: View, c: ViewCity): boolean => {
-  const plan = view.you.plan.roles[c.id];
-  return !!c.own && !c.own.making && !c.own.small && (!plan || plan.to === 'city');
-};
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;

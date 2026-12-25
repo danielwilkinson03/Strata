@@ -274,7 +274,9 @@ export function GovernorsSheet({
         {offices === 0
           ? 'You can appoint your first governor in the Classical era.'
           : `You can have ${plural(offices, 'governor')}, and more in later eras. ${
-              free > 0 ? `${free} more can be appointed now.` : 'All of them are appointed.'
+              free > 0
+                ? `You can appoint ${free === offices ? '' : 'another '}${free} now.`
+                : 'All of them are appointed.'
             } They take office ${plural(travelTurns(view.speed), 'turn')} after they are sent, and get better with time.`}
       </p>
       {GOVERNOR_IDS.map((id) => {

@@ -2,6 +2,7 @@ import {
   type Action,
   type DistrictId,
   type GameEvent,
+  isIdleCity,
   researchCost,
   TECHS,
   UNITS,
@@ -43,7 +44,6 @@ import { SocietySheet } from './game/Society.tsx';
 import { Standing } from './game/Standing.tsx';
 import {
   aimNeeds,
-  isIdleCity,
   needsOrders,
   type Panel,
   type Place,

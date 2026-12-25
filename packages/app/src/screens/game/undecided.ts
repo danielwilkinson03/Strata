@@ -1,6 +1,6 @@
-import type { View } from '@strata/engine';
+import { isIdleCity, type View } from '@strata/engine';
 import { plural, proposalName } from '../../text.ts';
-import { callsOpen, isIdle, isIdleCity, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
+import { callsOpen, isIdle, lawsOpen, leaderOpen, needsOrders } from './shared.ts';
 
 /** What would go undecided if the turn ended now. */
 export function undecided(view: View): string[] {

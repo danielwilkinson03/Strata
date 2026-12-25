@@ -6,6 +6,7 @@ import {
   digsTrenches,
   heldTiles,
   hostile,
+  isIdleCity,
   isWalled,
   knowsPact,
   missingLinks,
@@ -19,7 +20,6 @@ import {
   type ViewCity,
   type ViewUnit,
 } from '@strata/engine';
-import { isIdleCity } from '../screens/game/shared.ts';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {

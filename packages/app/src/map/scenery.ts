@@ -325,18 +325,20 @@ export function itemsInCity(view: View, c: ViewCity, star?: WonderId): Item[] {
     return place;
   });
   const walls = c.small === 'fort' || !!c.own?.buildings.some((x) => /wall|castle|ostrog/.test(x));
-  if (walls && era < 5) put('cities/walls', 0, 0, 0);
+  const ringed = walls && (era < 5 || c.small === 'fort');
+  if (ringed) put('cities/walls', 0, 0, 0);
   const count = Math.min(spots.length, 5 + Math.round(c.size * (c.small ? 1 : 1.9)));
   spots.slice(0, count).forEach((s, i) => {
     if (kept.some((k) => Math.abs(k.x - s.x) < 3.6 && Math.abs(k.y - s.y) < 3.5)) return;
-    if (walls && era < 5 && Math.hypot(s.x, s.y) > 8.2) return;
+    if (ringed && Math.hypot(s.x, s.y) > 8.2) return;
     const x = s.x + (random() - 0.5) * 0.7;
     const y = s.y + (random() - 0.5) * 0.7;
     const roll = random();
     const facing = Math.round((Math.atan2(-x, -y) + (random() - 0.5) * 0.4) / 0.3) * 0.3;
     const scale = 0.86 + roll * 0.3;
     // Old quarters stay while newer districts replace some of them.
-    const modern = random();
+    // A small town keeps its old houses.
+    const modern = c.small ? 1 : random();
     if (era >= 8 && modern < 0.6)
       later(roll < 0.5 ? 'cities/future/tower-a' : 'cities/future/tower-b', x, y, scale);
     else if (era >= 7 && modern < 0.6)

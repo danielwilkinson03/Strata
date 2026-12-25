@@ -17,7 +17,7 @@ import { resourceDef, terrainDef } from './content/terrain.ts';
 import { districtsOf, type Land } from './districts.ts';
 import { disc, distance, type Grid } from './hex.ts';
 import { CITY_RADIUS, eraOf, scaled } from './rules.ts';
-import type { City, GameState, Player, Tile, ViewTile } from './types.ts';
+import type { City, GameState, Player, Tile, View, ViewCity, ViewTile } from './types.ts';
 
 /** A small town's job, and the first turn on which it brings anything. */
 export interface Small {
@@ -124,3 +124,9 @@ export const fedByForts = (state: Pick<GameState, 'cities' | 'turn'>, p: Pick<Pl
     const role = c.owner === p.seat ? roleNow(c, state.turn) : null;
     return sum + (role ? (roleDef(role).fort?.soldiers ?? 0) : 0);
   }, 0);
+
+/** A city that makes nothing and could. A small town never does, nor does a city about to become one. */
+export const isIdleCity = (view: View, c: ViewCity): boolean => {
+  const plan = view.you.plan.roles[c.id];
+  return !!c.own && !c.own.making && !c.own.small && (!plan || plan.to === 'city');
+};
