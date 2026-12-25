@@ -38,7 +38,10 @@ export const landSoldiers = (techs: readonly TechId[], ranged: boolean): UnitTyp
   const known = (id: UnitTypeId) => !UNITS[id].tech || techs.includes(UNITS[id].tech);
   return UNIT_IDS.filter((id) => {
     const u = UNITS[id];
-    return SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known);
+    // Raiders and towns belong to no country, so they never field one's own soldiers.
+    return (
+      !u.civ && SOLDIERS.includes(u.role) && !u.ranged === !ranged && known(id) && !upgradesOf(id).some(known)
+    );
   });
 };
 

@@ -1,4 +1,5 @@
 import { bury, tell } from '../combat.ts';
+import { plainBuilding } from '../content/buildings.ts';
 import { UNITS } from '../content/units.ts';
 import { disc, distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
@@ -17,7 +18,8 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
   for (const u of unitsAt(state, city.at)) if (u.owner === from && isMilitary(u)) bury(state, u);
   city.owner = by.owner;
   city.size = Math.max(1, city.size - 1);
-  city.buildings = city.buildings.filter(() => rng() < 0.6);
+  // Whoever takes a city has no use for the ways of its old country, so its own buildings become ordinary.
+  city.buildings = city.buildings.filter(() => rng() < 0.6).map(plainBuilding);
   city.hp = Math.round(cityMaxHp(state, city) / 2);
   city.making = null;
   city.queue = [];
@@ -49,6 +51,7 @@ export function captureCity(state: GameState, city: City, by: Unit, rng: Rng): v
 export function cedeCity(state: GameState, city: City, to: number): void {
   const from = city.owner;
   city.owner = to;
+  city.buildings = city.buildings.map(plainBuilding);
   Object.assign(city, { making: null, queue: [], stock: {}, specialists: {}, trade: null, route: null });
   delete city.paid;
   for (const t of state.tiles)

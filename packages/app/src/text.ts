@@ -4,6 +4,9 @@ import {
   BELIEFS,
   type Bond,
   BUILDINGS,
+  type BuildingId,
+  buildingFor,
+  type CivId,
   DISASTERS,
   type DisasterKind,
   digsTrenches,
@@ -27,6 +30,7 @@ import {
   ownerLook,
   PACTS,
   PEOPLE,
+  PERKS,
   PLAIN_FEATS,
   type PlaceKind,
   type PlainFeat,
@@ -50,6 +54,7 @@ import {
   UNITS,
   type UnitDef,
   type UnitTypeId,
+  unitFor,
   type View,
   type ViewUnit,
   VOWS,
@@ -78,13 +83,13 @@ export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): stri
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". */
-export function featText(feat: Feat, n: number): string {
+/** What a feat asks for, as an instruction: "Have 3 cities beside the sea". Names a country’s own version of things. */
+export function featText(feat: Feat, n: number, civ?: CivId): string {
   const [kind, id] = feat.split(':');
   if (kind === 'building')
-    return `Have ${article(BUILDINGS[id as keyof typeof BUILDINGS].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
+    return `Have ${article(BUILDINGS[buildingFor(civ, id as BuildingId)].name)} in ${n === 1 ? 'a city' : `${n} cities`}`;
   if (kind === 'unit') {
-    const { name, upgrade }: UnitDef = UNITS[id as UnitTypeId];
+    const { name, upgrade }: UnitDef = UNITS[unitFor(civ, id as UnitTypeId)];
     return `Have ${n === 1 ? article(name) : `${n} units: ${name}`}${upgrade ? ' or better' : ''}`;
   }
   if (kind === 'land') {
@@ -107,7 +112,7 @@ export function taskText(view: View, tech: TechId): string | null {
   const have = view.you.feats.tasks[tech];
   const task = taskOf(tech, view.speed);
   return task && have !== undefined
-    ? `${featText(task.feat, task.n)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
+    ? `${featText(task.feat, task.n, view.players[view.seat]!.civ)}${task.n > 1 ? ` (${Math.min(have, task.n)} of ${task.n})` : ''}`
     : null;
 }
 
@@ -866,6 +871,7 @@ export function strengthText(type: UnitTypeId, needs = true): string {
         ...(u.guardsAir ? ['fights aircraft'] : []),
         ...(u.hidden ? ['hard to spot'] : []),
       ];
+  for (const p of u.knows ?? []) parts.push(PERKS[p].name.toLowerCase());
   if (needs && u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
   return parts.join(', ');
 }

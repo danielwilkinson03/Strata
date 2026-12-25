@@ -192,6 +192,9 @@ Daniel can change any of these.
 | When does a wonder get a film? | When you finish one yourself, after the battles of that turn. It lasts 16 seconds, can be skipped, and can be watched again from the city's overview. A rival's wonder is only news, because its place may be secret. With "Less movement" on, the story appears without a film. |
 | What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
+| What makes a country special? | One ability, one unit and one building each. The own unit and building take the place of an ordinary one at the same price and time, only better, so nobody has to choose them. |
+| Do strengths follow a captured city? | No. A building of its old country's own becomes the ordinary one. |
+| Do matches that already began get them? | Yes, from their next turn, for every country at once. |
 | Who can write to whom? | Every real player in a running match, also before their countries have met. They are friends in real life. |
 | How do beliefs travel? | Along trade routes with other countries, both ways, and with pilgrims, who cost faith and also visit towns. A city shares a country’s beliefs once 40% of its people do. That brings 1 gold and 1 culture a turn, and 1 culture to the city itself, so being visited never hurts. War and embargoes stop it. |
 | What happens to faith after the last belief? | Enough for one group of pilgrims is saved. The rest adds to culture, as before. |
@@ -211,7 +214,7 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 17 | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
+| 17 ✓ | Country strengths | One ability, one unit and one building of its own for each of the 20 countries, from its real history, with sources | `content/civs.ts`, `units.ts`, `buildings.ts`, `effects.ts` | nothing |
 | 18 ✓ | Lists and units that work alone | What a city makes next, a distant technology to work towards, Scouts that explore and Workers that improve land until called back | `actions.ts`, `CityPanel`, `Research`, `UnitCard` | nothing |
 | 19 ✓ | Roads and railways | Trade routes and Workers leave roads. Faster movement, railways later, drawn on the map | `turn/movement.ts`, `turn/trade.ts`, `map/land.ts` | nothing |
 | 20 ✓ | Peace terms and reputation | Cities, payments and promises in peace deals, reasons for war, countries that remember, embargoes and public statements | `diplomacy.ts`, `turn/deals.ts`, `Talk`, `Rivals` | nothing |

@@ -54,7 +54,7 @@ import {
   SCHOOL_POINTS,
   treasuresIn,
 } from '../society.ts';
-import type { City, GameState, Item, Player } from '../types.ts';
+import type { City, GameState, Item, Player, Unit } from '../types.ts';
 import { isSeat } from '../world/owners.ts';
 import { hasFreshWater } from '../world/rivers.ts';
 import { townGifts } from '../world/towns.ts';
@@ -101,7 +101,7 @@ export function cityReport(
   const held = heldByEnemy(state, city.owner);
   const land = disc(state.grid, city.at, CITY_RADIUS)
     .filter((i) => i !== city.at && state.tiles[i]!.c === city.id && !held.has(i))
-    .map((i) => tileYields(state.tiles[i]!, techs))
+    .map((i) => tileYields(state.tiles[i]!, techs, empire.society.land))
     // Nobody is sent to bare rock or ice that gives nothing.
     .filter((y) => worth(y) > 0)
     .sort((a, b) => worth(b) - worth(a));
@@ -117,11 +117,11 @@ export function cityReport(
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
   const end = city.route ? state.cities[city.route] : undefined;
-  if (end)
-    addYields(
-      total,
-      routeYields(end.owner !== city.owner, end.size, era, empire.merchants, empire.roads.get(city.id)),
-    );
+  if (end) {
+    const { merchants, roads, society } = empire;
+    const foreign = end.owner !== city.owner;
+    addYields(total, routeYields(foreign, end.size, era, merchants, roads.get(city.id), society.abroad));
+  }
   total.gold += (empire.incoming.get(city.id) ?? 0) * HOST_GOLD;
   addYields(total, empire.everywhere);
   total.culture += HOST_CULTURE * sharedIn(city).length;
@@ -168,12 +168,15 @@ function homeOf(state: GameState, seat: number): string | undefined {
   return (mine.find((c) => c.capital) ?? mine[0])?.id;
 }
 
-export function upkeep(state: GameState, seat: number): number {
-  // Soldiers for rent were paid in advance.
-  const army = Object.values(state.units).filter(
-    (u) => u.owner === seat && isMilitary(u) && u.until === undefined,
+/** The soldiers a country pays for. Those for rent were paid in advance. */
+const paidArmy = (state: GameState, seat: number): Unit[] =>
+  Object.values(state.units).filter(
+    (u) => u.owner === seat && isMilitary(u) && u.until === undefined && !UNITS[u.type].unpaid,
   );
-  const free = FREE_UNITS + effectsOf(state.players[seat]!.society, state.turn).freeUnits;
+
+export function upkeep(state: GameState, seat: number): number {
+  const army = paidArmy(state, seat);
+  const free = FREE_UNITS + effectsOf(state.players[seat]!, state.turn).freeUnits;
   let cost = Math.max(0, army.length - free) * (1 + eraOf(state.players[seat]!.techs) * 0.5);
   if (lawOn(state, 'arms-limits')) cost *= 1 + LAW_NUMBERS.arms / 100;
   cost += lawDues(state, seat);
@@ -219,12 +222,12 @@ export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<
     t.gold += y.gold;
     t.science += y.science;
     grow(state, city, surplus);
-    t.gold += build(state, city, y.production, society.making, rng, { wonders, projects });
+    t.gold += build(state, city, y.production, society, rng, { wonders, projects });
     city.culture = round1(city.culture + y.culture);
   }
   resolveWonders(state, wonders, rng);
   resolveProjects(state, projects, rng);
-  for (const { city } of shuffle(rng, all)) expand(state, city);
+  for (const { city } of shuffle(rng, all)) expand(state, city, empires[city.owner]!.society);
   for (const p of state.players) {
     if (!p.alive) continue;
     p.gold = round1(p.gold + totals[p.seat]!.gold - upkeep(state, p.seat));
@@ -253,7 +256,7 @@ function build(
   state: GameState,
   city: City,
   production: number,
-  faster: Empire['society']['making'],
+  society: Empire['society'],
   rng: Rng,
   finished: { wonders: { city: City; wonder: WonderId }[]; projects: { city: City; project: ProjectId }[] },
 ): number {
@@ -275,7 +278,7 @@ function build(
     return production * WEALTH_RATE;
   }
   const cost = itemCost(item, state.speed);
-  const done = (city.stock[item] ?? 0) + paceOf(production, item, faster);
+  const done = (city.stock[item] ?? 0) + paceOf(production, item, society.making);
   city.stock[item] = round1(done);
   if (done < cost) return 0;
   const { unit, building, wonder, project } = parseItem(item);
@@ -300,7 +303,7 @@ function build(
     });
     // No room to deploy: the unit stays ready and appears as soon as a space opens.
     if (at === undefined) return 0;
-    const made = makeUnit(rng, unit, city.owner, at, trainingOf(city, unit));
+    const made = makeUnit(rng, unit, city.owner, at, trainingOf(city, unit, society.training));
     state.units[made.id] = made;
     if (def.population) city.size = Math.max(1, city.size - def.population);
   } else city.buildings.push(building!);
@@ -311,13 +314,13 @@ function build(
 }
 
 /** What a new unit has learned before its first fight. */
-const trainingOf = (city: City, unit: UnitTypeId): number =>
+const trainingOf = (city: City, unit: UnitTypeId, extra: number): number =>
   UNITS[unit].kind === 'military' && !UNITS[unit].nuke
-    ? city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].xp ?? 0), 0)
+    ? city.buildings.reduce((sum, b) => sum + (BUILDINGS[b].xp ?? 0), extra)
     : 0;
 
-function expand(state: GameState, city: City): void {
-  const need = cultureNeeded(city.claimed, state.speed);
+function expand(state: GameState, city: City, { borders, land }: Empire['society']): void {
+  const need = cultureNeeded(city.claimed, state.speed, borders);
   if (city.culture < need) return;
   const techs = state.players[city.owner]!.techs;
   const options = disc(state.grid, city.at, CITY_RADIUS).filter(
@@ -326,7 +329,7 @@ function expand(state: GameState, city: City): void {
   );
   if (!options.length) return;
   const value = (i: number) =>
-    worth(tileYields(state.tiles[i]!, techs)) +
+    worth(tileYields(state.tiles[i]!, techs, land)) +
     (state.tiles[i]!.r ? 2 : 0) -
     distance(state.grid, city.at, i) * 1.5;
   const pick = options.reduce((a, b) => (value(b) > value(a) ? b : a));
@@ -340,10 +343,8 @@ function expand(state: GameState, city: City): void {
 export function goBroke(state: GameState, p: Player): void {
   if (p.gold >= 0) return;
   p.gold = 0;
-  const army = Object.values(state.units).filter(
-    (u) => u.owner === p.seat && isMilitary(u) && u.until === undefined,
-  );
-  if (army.length <= FREE_UNITS + effectsOf(p.society, state.turn).freeUnits) return;
+  const army = paidArmy(state, p.seat);
+  if (army.length <= FREE_UNITS + effectsOf(p, state.turn).freeUnits) return;
   const weakest = army.reduce((a, b) => (UNITS[b.type].cost < UNITS[a.type].cost ? b : a));
   bury(state, weakest);
   tell(state, p.seat, { type: 'broke', unit: weakest.type } as never);

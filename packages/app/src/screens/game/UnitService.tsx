@@ -9,6 +9,7 @@ import {
   levelOf,
   PERKS,
   perkChoices,
+  perksOf,
   previewFight,
   resourceDef,
   UNITS,
@@ -99,6 +100,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
   const [choosing, setChoosing] = useState(false);
   const def = UNITS[unit.type];
   if (def.kind !== 'military') return null;
+  const skills = perksOf(unit);
   const xp = unit.xp ?? 0;
   const next = LEVELS[levelOf(xp)];
   const choices = perkChoices({ type: unit.type, xp, perks: unit.perks });
@@ -112,7 +114,7 @@ export function UnitService({ view, unit, locked, send }: Props) {
       {!def.nuke && (
         <p>
           {next ? `Experience ${xp}/${next}` : 'Fully trained'}
-          {unit.perks.length > 0 && ` · ${unit.perks.map((p) => PERKS[p].name).join(', ')}`}
+          {skills.length > 0 && ` · ${skills.map((p) => PERKS[p].name).join(', ')}`}
         </p>
       )}
       {def.resource && !def.nuke && unit.until === undefined && supply && supply.used > supply.have && (

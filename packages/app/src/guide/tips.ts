@@ -103,6 +103,13 @@ export const TIPS: readonly Tip[] = [
     done: (m) => cities(m).some((c) => c.own!.making),
   },
   {
+    id: 'strengths',
+    text: ({ view }) =>
+      `${CIVS[view.players[view.seat]!.civ].name} has an ability, a unit and a building that no other country has. Open Country, then Strengths, to plan around them.`,
+    hint: 'country',
+    when: (m) => m.view.turn >= 3 && cities(m).length > 0,
+  },
+  {
     id: 'losing-gold',
     text: 'You are spending more gold than you earn. If it runs out, soldiers start to leave. Markets and fewer units both help.',
     hint: 'country',

@@ -712,7 +712,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
-  return used < routeLimit(p.techs, cities, effectsOf(p.society, state.turn).routes) ? null : 'no-routes';
+  return used < routeLimit(p.techs, cities, effectsOf(p, state.turn).routes) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
@@ -800,7 +800,10 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       // Gold and resources already promised elsewhere this turn are spoken for.
       const others = ownUnits(state, u.owner).filter((o) => o !== u);
       const supply = supplyLeft(others, supplyOf(state, u.owner));
-      const options = upgradesFor({ techs: p.techs, supply, onOwnLand: tile.o === u.owner }, u.type);
+      const options = upgradesFor(
+        { civ: p.civ, techs: p.techs, supply, onOwnLand: tile.o === u.owner },
+        u.type,
+      );
       if (!options.includes(order.into)) return 'not-allowed';
       const cost = upgradeCost(u.type, order.into, state.speed);
       return freeGold(p, others, state.speed) >= cost ? null : 'too-poor';

@@ -2,6 +2,7 @@
  * What a fight would probably look like, worked out only from what the player is shown. Whether a rival is
  * dug in is secret, so the ranges allow for it.
  */
+import { prowessOf } from './combat.ts';
 import { ERAS } from './content/eras.ts';
 import { techDef } from './content/techs.ts';
 import { UNITS, type UnitTypeId } from './content/units.ts';
@@ -64,10 +65,13 @@ export function visibleTarget(
 const sceneOf = (view: View, u: ViewUnit) => {
   const { resource } = UNITS[u.type];
   const s = u.owner === view.seat && resource ? view.you.supply[resource] : undefined;
+  const tile = view.tiles[u.at] ?? { t: 'grassland' as const };
   return {
-    tile: view.tiles[u.at] ?? { t: 'grassland' as const },
+    tile,
     era: view.you.era,
     short: !!s && u.until === undefined && s.used > s.have,
+    prowess: prowessOf(view.players, u.owner),
+    home: 'o' in tile && tile.o === u.owner,
   };
 };
 
@@ -114,7 +118,12 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const role = target.unit && UNITS[target.unit.type].role;
   const river = shooting ? 1 : crossing(view.grid, u, at, view.tiles[u.at], view.tiles[at]);
   const flank = shooting || !target.unit ? 0 : flankersSeen(view, u, at, target.unit.owner);
-  const power = powerOf(u, scene, shooting ? 'shoot' : 'attack', role ?? 'city') * river * flankBonus(flank);
+  const strength = (home: boolean) =>
+    powerOf(u, { ...scene, home }, shooting ? 'shoot' : 'attack', role ?? 'city') * river * flankBonus(flank);
+  // From further away it fights from the last tile on its way there, which may be on either side of a border.
+  const walks = !shooting && def.domain !== 'air' && distance(view.grid, u.at, at) > 1;
+  const least = strength(scene.home && !walks);
+  const most = strength(scene.home || walks);
   const stance: Stance = shooting ? 'defend-shot' : 'defend';
   let [weak, strong] = target.city ? cityPower(view, target.city) : [0, 0];
   if (target.unit) {
@@ -125,10 +134,10 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   }
   const share = shooting && target.city ? SHOT_AT_CITY : 1;
   const dealt: [number, number] = [
-    Math.round(damageAt(power, strong, 0) * share),
-    Math.round(damageAt(power, weak, 1) * share),
+    Math.round(damageAt(least, strong, 0) * share),
+    Math.round(damageAt(most, weak, 1) * share),
   ];
-  const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, power, 0), damageAt(strong, power, 1)];
+  const taken: [number, number] = shooting ? [0, 0] : [damageAt(weak, most, 0), damageAt(strong, least, 1)];
   if (def.domain === 'air') taken[1] = airRisk(view, u, at, enemies ?? enemiesOf(view));
   const hp = target.city?.hp ?? target.unit!.hp;
   const land = !!target.unit && UNITS[target.unit.type].domain === 'land';
