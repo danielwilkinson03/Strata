@@ -3,6 +3,7 @@
  * empty object: anything not added here on purpose stays secret.
  */
 import { buyPrice, chosenJobs, empireOf, routeLimit, slotsOf } from './cities.ts';
+import { carbonOf, climateFor } from './climate.ts';
 import { coalitionsFor } from './coalitions.ts';
 import { AIMS } from './content/aims.ts';
 import { yearOf } from './content/eras.ts';
@@ -75,6 +76,7 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.rd) out.rd = memory.rd;
   if (memory.q) out.q = memory.q;
   if (memory.qw) out.qw = 1;
+  if (memory.fl) out.fl = 1;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -363,6 +365,7 @@ export function viewFor(state: GameState, seat: number): View {
         const near = tiles.filter((i) => seen[i]);
         return near.length ? [{ kind, tiles: near, strikes }] : [];
       }),
+    climate: climateFor(state, seat),
     you: {
       confirmed: p.confirmed,
       gold: p.gold,
@@ -421,6 +424,8 @@ export function viewFor(state: GameState, seat: number): View {
       feats: featsFor(state, seat),
       making: { ...empire.society.making },
       supply,
+      grid: structuredClone(empire.grid),
+      carbon: carbonOf(state, seat, empire.grid),
       events: p.events.map((e) => ({ ...e })),
     },
     wonders: WONDER_IDS.flatMap((id) => {

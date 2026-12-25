@@ -54,6 +54,17 @@ export const isAnnounced = (s: Pick<GameState, 'turn' | 'turnLimit'>, session: n
 export const lawScale = (s: Pick<GameState, 'turn' | 'turnLimit'>): number =>
   1 + 0.4 * calendarEra(s.turn, s.turnLimit);
 
+/** What a country pays into the carbon tax, less its share of what everyone pays. Below zero, it gains. */
+function carbonDues(
+  carbon: readonly number[],
+  seat: number,
+  { players }: Pick<GameState, 'players'>,
+): number {
+  const alive = players.filter((p) => p.alive).map((p) => p.seat);
+  const owed = (s: number) => Math.max(0, carbon[s]!) * LAW_NUMBERS.carbon;
+  return owed(seat) - alive.reduce((sum, s) => sum + owed(s), 0) / Math.max(1, alive.length);
+}
+
 /** Gold a country pays each turn because of the laws in force. */
 export function lawDues(state: GameState, seat: number): number {
   let sum = 0;
@@ -64,6 +75,7 @@ export function lawDues(state: GameState, seat: number): number {
     for (const [r, n] of Object.entries(sources))
       if (n > 0 && resourceDef(r as keyof typeof sources).kind === 'luxury') sum += LAW_NUMBERS.luxuryTax;
   }
+  if (lawOn(state, 'carbon-tax') && state.climate) sum += carbonDues(state.climate.carbon, seat, state);
   return Math.round(sum * lawScale(state) * 10) / 10;
 }
 

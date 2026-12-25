@@ -777,7 +777,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       return enemy ? null : 'no-target';
     }
     case 'found': {
-      if (!def.can?.includes('found') || terrainDef(tile.t).water) return 'not-allowed';
+      if (!def.can?.includes('found') || terrainDef(tile.t).water || tile.fl) return 'not-allowed';
       if (tile.o !== undefined && tile.o !== u.owner) return 'not-allowed';
       // A city the player has not discovered is not mentioned here. The order simply fails at turn end.
       const close = disc(state.grid, u.at, CITY_SPACING - 1).some((i) => {

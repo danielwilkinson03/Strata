@@ -13,6 +13,7 @@ import { deliverGifts, resolveTowns } from '../world/towns.ts';
 import { findLandings, resolveAirMoves } from './air.ts';
 import { resolveAuto } from './auto.ts';
 import { checkEliminated } from './capture.ts';
+import { resolveClimate } from './climate.ts';
 import { finishPeace, resolveDeals } from './deals.ts';
 import { checkEnding, resolveDiplomacy } from './diplomacy.ts';
 import { brewDisasters, easeDroughts, strikeDisasters } from './disasters.ts';
@@ -88,6 +89,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveHired(state, rng);
   easeDroughts(state);
   repairDistricts(state);
+  resolveClimate(state);
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);

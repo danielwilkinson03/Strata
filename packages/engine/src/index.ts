@@ -3,12 +3,14 @@ export { LEADERS, MANNERS, type Manner, type MannerId } from './bots/leaders.ts'
 export { siteValues } from './bots/settling.ts';
 export * from './bots/skill.ts';
 export * from './cities.ts';
+export * from './climate.ts';
 export * from './coalitions.ts';
 export * from './content/aims.ts';
 export * from './content/beliefs.ts';
 export * from './content/buildings.ts';
 export * from './content/calls.ts';
 export * from './content/civs.ts';
+export * from './content/climate.ts';
 export * from './content/deeds.ts';
 export * from './content/disasters.ts';
 export * from './content/districts.ts';

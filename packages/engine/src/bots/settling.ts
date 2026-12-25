@@ -43,7 +43,7 @@ export function siteValues(
   tiles.forEach((t, i) => {
     if (!t || tooClose.has(i) || refused.has(i) || (t.o !== undefined && t.o !== view.seat)) return;
     const terrain = terrainDef(t.t);
-    if (terrain.water || terrain.impassable || t.t === 'snow') return;
+    if (terrain.water || terrain.impassable || t.t === 'snow' || t.fl) return;
     let sum = t.rv ? 2 : 0;
     // The ring next to the city is its own from the first day. The rest takes time to claim.
     for (const n of disc(grid, i, 2)) sum += worth[n]! * (distance(grid, n, i) < 2 ? 1.25 : 0.85);
