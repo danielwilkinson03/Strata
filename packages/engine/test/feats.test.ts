@@ -81,7 +81,7 @@ describe('the feats that help with technologies', () => {
     };
     for (const t of TECH_IDS) {
       const tech = TASKS[t] && needs(TASKS[t][0]);
-      if (tech) expect(pathTo(tech, []), `${t} needs ${tech}`).not.toContain(t);
+      if (tech) expect(pathTo(tech, [], null), `${t} needs ${tech}`).not.toContain(t);
     }
   });
 
@@ -371,7 +371,7 @@ describe('matches that began before feats existed', () => {
       const count = featCounter(s, p.seat);
       const due = openTasks(p).filter((t) => count(TASKS[t]![0]) >= taskOf(t, s.speed)!.n);
       expect(due).toEqual([]);
-      for (const t of p.feats.waiting) expect(canResearch(p.techs, t)).toBe(false);
+      for (const t of p.feats.waiting) expect(canResearch(p.techs, t, null)).toBe(false);
       expect(p.techs.length).toBeLessThan(known[p.seat]! + 4);
     }
     expect(s.players.filter((p) => Object.keys(p.feats.starts).length).length).toBeGreaterThan(2);

@@ -111,7 +111,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
   const warming = !!view.climate;
-  const book = useMemo(() => buildBook(view.speed, warming), [view.speed, warming]);
+  const book = useMemo(() => buildBook(view.speed, warming, view.tree), [view.speed, warming, view.tree]);
   const { alive } = view.players[view.seat]!;
   /** Their country has just fallen, and everyone waits for them to choose a town to lead. */
   const choosing = !alive && !!you.lead && !you.confirmed;

@@ -10,6 +10,7 @@ import {
   buildingFor,
   CIVS,
   type CivId,
+  calendarEra,
   DILEMMAS,
   DISASTERS,
   DISTRICTS,
@@ -20,6 +21,7 @@ import {
   ERAS,
   FAIRS,
   type Feat,
+  firstTurn,
   type Gain,
   type GameEvent,
   GENERALS,
@@ -42,6 +44,7 @@ import {
   lawOn,
   lawScale,
   loanTurns,
+  type MatchRules,
   MISSIONS,
   type MissionId,
   NATURAL_WONDERS,
@@ -56,6 +59,8 @@ import {
   type PlaceKind,
   type PlainFeat,
   POLICIES,
+  POWER_NAMES,
+  type PowerLevel,
   PROJECTS,
   parseItem,
   parseVow,
@@ -68,6 +73,7 @@ import {
   resourceDef,
   roleDef,
   type SpeedId,
+  shiftOf,
   stepAt,
   TECHS,
   type TechId,
@@ -421,6 +427,26 @@ const broughtText = (gain: Gain): string => {
 export function twiceText(id: DilemmaId, answer: string, view: View): string | null {
   const twice = twiceFor(answerDef(id, answer), view.speed);
   return twice && lowerFirst(featText(twice.feat, twice.n, view.players[view.seat]!.civ));
+}
+
+/** "a superpower", for a sentence. */
+export const powerName = (level: PowerLevel): string => `a ${lowerFirst(POWER_NAMES[level])}`;
+
+/** What was changed for a match, one sentence each. Empty with the usual rules. */
+export function rulesText(rules: MatchRules, turnLimit: number): string[] {
+  const from = firstTurn(rules, turnLimit);
+  return [
+    ...(rules.era
+      ? [
+          `Starts in the ${ERAS[rules.era]!.name}, on turn ${from}. That leaves ${turnLimit - from + 1} turns.`,
+        ]
+      : []),
+    ...(rules.nukes ? [] : ['No nuclear weapons.']),
+    ...(rules.raiders ? ['More raiders.'] : []),
+    ...(rules.shuffled ? ['A shuffled technology tree.'] : []),
+    ...(rules.homes ? ['Every country starts in its real place.'] : []),
+    ...(rules.power ? ['Realistic power, so this match isn’t fair.'] : []),
+  ];
 }
 
 export function newsFor(e: GameEvent, view: View): News | null {
@@ -1049,6 +1075,23 @@ function newsOf(e: GameEvent, view: View): News | null {
       return {
         text: `${gone}${RULERS[e.ruler].name} now leads ${e.seat === view.seat ? 'your country' : landOf(view.players[e.seat]!.civ)}.`,
         tone: e.seat === view.seat ? 'good' : 'plain',
+      };
+    }
+    case 'power': {
+      const rose = e.to > e.from;
+      if (e.seat !== view.seat) {
+        const land = landOf(view.players[e.seat]!.civ);
+        return { text: `${land} is ${rose ? 'now' : 'no longer'} a superpower.`, tone: 'plain' };
+      }
+      const people = shiftOf(e.from, { level: e.to, era: calendarEra(e.turn + 1, view.turnLimit) }).people;
+      const moved = !people
+        ? ''
+        : rose
+          ? ' People move to your cities, and Settlers and soldiers gather at your capital.'
+          : ' People are leaving your cities.';
+      return {
+        text: `A new era: your country is now ${powerName(e.to)}.${moved}`,
+        tone: rose ? 'good' : 'bad',
       };
     }
     case 'aim-offer':

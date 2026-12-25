@@ -1,4 +1,13 @@
-import { CIVS, isWhole, MEDALS, medalText, TOWNS, type VictoryId, type View } from '@strata/engine';
+import {
+  CIVS,
+  firstTurn,
+  isWhole,
+  MEDALS,
+  medalText,
+  TOWNS,
+  type VictoryId,
+  type View,
+} from '@strata/engine';
 import { useState } from 'react';
 import { finished } from '../../story/board.ts';
 import { Icon } from '../../ui/Icon.tsx';
@@ -49,7 +58,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
       <p className="lead">
         {won ? 'You' : `${winner.name} of ${CIVS[winner.civ].name}`}{' '}
         {ending.reason === 'time'
-          ? `${won ? 'have' : 'has'} the highest score after ${view.turn} turns.`
+          ? `${won ? 'have' : 'has'} the highest score after turn ${view.turn}.`
           : ending.reason === 'conquest'
             ? `${won ? 'are' : 'is'} the last country standing.`
             : `${won ? 'have' : 'has'} won on turn ${view.turn}: ${HOW[ending.reason]}`}
@@ -61,7 +70,7 @@ export function EndingSheet({ view, onLeave, ...place }: Place & { view: View; o
         <button type="button" className="big watch" onClick={() => place.open({ at: 'story' })}>
           Watch the story
           <small>
-            {isWhole(film.story)
+            {isWhole(film.story, firstTurn(view.rules, view.turnLimit))
               ? 'The whole match in about a minute'
               : `The match from turn ${film.story.frames[0]!.t}, in about a minute`}
           </small>

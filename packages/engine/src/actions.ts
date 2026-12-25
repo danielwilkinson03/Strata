@@ -393,7 +393,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       p.confirmed = true;
       return OK;
     case 'research':
-      if (!canStudy(p, action.tech)) return no('not-allowed');
+      if (!canStudy(p, action.tech, state.tree)) return no('not-allowed');
       p.research = action.tech;
       return OK;
     case 'goal': {
@@ -401,8 +401,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (tech && p.techs.includes(tech)) return no('not-allowed');
       p.goal = tech;
       // Anything already being studied for this goal is as good a start as any.
-      if (tech && !(p.research && pathTo(tech, p.techs).includes(p.research)))
-        p.research = firstStep(tech, p.techs, state.speed) ?? p.research;
+      if (tech && !(p.research && pathTo(tech, p.techs, state.tree).includes(p.research)))
+        p.research = firstStep(tech, p.techs, state.speed, state.tree) ?? p.research;
       return OK;
     }
     case 'aim': {
@@ -981,6 +981,7 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
 function checkNuke(state: GameState, u: Unit, to: number): ActionError | null {
   const { nuke } = UNITS[u.type];
   if (!nuke) return 'not-allowed';
+  if (!state.rules.nukes) return 'not-allowed';
   if (lawOn(state, 'no-nukes')) return 'law';
   if (!inGrid(state.grid, to) || distance(state.grid, u.at, to) > nuke.range) return 'cannot-reach';
   const p = state.players[u.owner]!;

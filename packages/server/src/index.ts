@@ -1,8 +1,10 @@
 /** The game server's front door: checks who is asking, then passes the request to the right match. */
 import {
   DEFAULT_DIFFICULTY,
+  DEFAULT_RULES,
   DEFAULT_WORLD,
   isDifficulty,
+  parseRules,
   parseVictories,
   parseWorld,
   randomId,
@@ -181,16 +183,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const matchId = id ?? randomId(secureRng(), MATCH_ID_LENGTH);
     const match = env.MATCHES.getByName(matchId);
     if (!id && !isSpeed(body.speed)) return fail('bad-request', 400);
-    // Apps from before there was a choice of map, bots, ways to win or disasters do not send one.
+    // Apps from before there was a choice of map, bots, ways to win disasters or rules do not send one.
     const world = body.world === undefined ? DEFAULT_WORLD : parseWorld(body.world);
     const bots = body.bots ?? DEFAULT_DIFFICULTY;
     const wins = body.wins === undefined ? VICTORY_IDS : parseVictories(body.wins);
     const disasters = body.disasters ?? true;
-    if (!world || !wins || !isDifficulty(bots) || typeof disasters !== 'boolean')
+    const rules = body.rules === undefined ? DEFAULT_RULES : parseRules(body.rules);
+    if (!world || !wins || !rules || !isDifficulty(bots) || typeof disasters !== 'boolean')
       return fail('bad-request', 400);
     const reply =
       isSpeed(body.speed) && !id
-        ? await match.create(matchId, uid, name, civ, ruler, body.speed, world, bots, wins, disasters)
+        ? await match.create(matchId, uid, name, civ, ruler, body.speed, world, bots, wins, disasters, rules)
         : await match.join(uid, name, civ, ruler);
     if (reply.result.ok) {
       // If this is cut short, joining again finishes it.

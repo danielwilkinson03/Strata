@@ -10,13 +10,16 @@ import {
   coverSeat,
   createMatch,
   DEFAULT_DIFFICULTY,
+  DEFAULT_RULES,
   DEFAULT_WORLD,
   type Difficulty,
   deserialize,
+  fitRules,
   foundersOf,
   type GameEvent,
   type GameState,
   isRuler,
+  type MatchRules,
   NewerSave,
   nextStep,
   parseAction,
@@ -54,7 +57,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 9;
+const META_VERSION = 10;
 
 interface Seat {
   uid: string;
@@ -81,6 +84,7 @@ interface Meta {
   wins: VictoryId[];
   /** Whether nature strikes in this match. */
   disasters: boolean;
+  rules: MatchRules;
   seats: SavedSeat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
@@ -100,12 +104,13 @@ interface Meta {
 function readMeta(json: string): Meta {
   const saved = JSON.parse(json) as Omit<
     Meta,
-    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'night' | 'end'
+    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'rules' | 'night' | 'end'
   > & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
     disasters?: boolean;
+    rules?: MatchRules;
     night?: Night | null;
     end?: Meta['end'];
     seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
@@ -114,7 +119,8 @@ function readMeta(json: string): Meta {
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
   // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
   // neither match nights nor days away, before version 7 no natural disasters, before version 8 nothing
-  // was noted about the end, which `noteEnd` makes up for, and before version 9 no choice of ruler.
+  // was noted about the end, which `noteEnd` makes up for, before version 9 no choice of ruler, and before
+  // version 10 no rules to change.
   return {
     ...saved,
     version: META_VERSION,
@@ -122,6 +128,7 @@ function readMeta(json: string): Meta {
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
     disasters: saved.disasters ?? false,
+    rules: saved.rules ?? DEFAULT_RULES,
     night: saved.night ?? null,
     end: saved.end ?? null,
     seats: saved.seats.map((s) => ({
@@ -156,6 +163,7 @@ export interface Lobby {
   bots: Difficulty;
   wins: VictoryId[];
   disasters: boolean;
+  rules: MatchRules;
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null; ruler: RulerId | null }[];
@@ -354,6 +362,7 @@ export class Room {
     bots: Difficulty = DEFAULT_DIFFICULTY,
     wins: VictoryId[] = VICTORY_IDS,
     disasters = true,
+    rules: MatchRules = DEFAULT_RULES,
   ): RoomResult {
     if (this.meta) return no('already-started');
     this.change(() => {
@@ -366,6 +375,7 @@ export class Room {
         bots,
         wins,
         disasters,
+        rules: fitRules(rules, world),
         seats: [{ ...host, away: false, holiday: null }],
         deadline: null,
         active: false,
@@ -608,6 +618,7 @@ export class Room {
           bots: meta.bots,
           wins: meta.wins,
           disasters: meta.disasters,
+          rules: meta.rules,
         },
         this.rng,
       );
@@ -806,6 +817,7 @@ export class Room {
         bots: meta.bots,
         wins: [...meta.wins],
         disasters: meta.disasters,
+        rules: { ...meta.rules },
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ, ruler }) => ({ name, civ, ruler: ruler ?? null })),

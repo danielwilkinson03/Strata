@@ -461,10 +461,11 @@ export function goBroke(state: GameState, p: Player): void {
 function study(state: GameState, p: Player, science: number): void {
   const left = (t: TechId) => researchCost(t, state.speed) - (p.progress[t] ?? 0);
   const quickest = (): TechId | null =>
-    studyOptions(p).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
+    studyOptions(p, state.tree).reduce<TechId | null>((a, b) => (a && left(a) <= left(b) ? a : b), null);
   // Nobody loses science by forgetting to choose: the option closest to done is studied until they do.
-  const next = (): TechId | null => (p.goal ? (firstStep(p.goal, p.techs, state.speed) ?? null) : quickest());
-  if (!p.research || !canStudy(p, p.research)) p.research = next();
+  const next = (): TechId | null =>
+    p.goal ? (firstStep(p.goal, p.techs, state.speed, state.tree) ?? null) : quickest();
+  if (!p.research || !canStudy(p, p.research, state.tree)) p.research = next();
   const tech = p.research;
   if (!tech) return;
   const pool = p.spareScience + science;
@@ -490,7 +491,7 @@ function learn(state: GameState, p: Player, tech: TechId): void {
   p.techs.push(tech);
   delete p.progress[tech];
   if (p.goal === tech) p.goal = null;
-  useHeadStarts(p, state.speed);
+  useHeadStarts(p, state.speed, state.tree);
   tell(state, p.seat, { type: 'learned', tech } as never);
   if (techDef(tech).era > before) tell(state, p.seat, { type: 'era', era: techDef(tech).era } as never);
 }

@@ -2,6 +2,7 @@
  * Bots of two kinds play each other in the same matches, taking turns at each seat, to see which is better.
  * Usage: npm run duel -- <a> <b> [speed] [matches] [map] [first match]
  * `a` and `b` are difficulty levels, or the folder of another copy of this repository, to compare its bots.
+ * Those play at Hard, unless a level follows: ../old@normal.
  */
 import { resolve } from 'node:path';
 import {
@@ -28,9 +29,11 @@ let refused = 0;
 let planned = 0;
 
 async function planner(name: string): Promise<Planner> {
-  if (name.includes('/'))
-    return (await import(resolve(name, 'packages/engine/src/bots/index.ts'))).planTurn as Planner;
-  return (view, rng, mode) => planTurn({ ...view, bots: name as Difficulty } as View, rng, mode);
+  const [folder, level] = name.includes('/') ? name.split('@') : [null, name];
+  const plan: Planner = folder
+    ? (await import(resolve(folder, 'packages/engine/src/bots/index.ts'))).planTurn
+    : planTurn;
+  return (view, rng, mode) => plan({ ...view, bots: (level ?? 'hard') as Difficulty } as View, rng, mode);
 }
 const sides = [await planner(a), await planner(b)] as const;
 const total = [0, 0];

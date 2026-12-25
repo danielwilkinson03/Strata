@@ -5,6 +5,7 @@ import {
   displayYields,
   GOVERNMENTS,
   type GovernmentId,
+  governsAtOnce,
   isCollected,
   isSeat,
   MOST_BELIEFS,
@@ -161,8 +162,9 @@ function Rule({ view, locked, send, about }: Shared) {
         <details>
           <summary>Change government ({governments.length})</summary>
           <p className="note">
-            A new government takes over when the turn ends. Its own strengths start{' '}
-            {plural(settlingTurns(view.speed), 'turn')} later. Your policies stay.
+            {governsAtOnce(view)
+              ? 'On the first turn of this match you can change without waiting: a new government and its strengths start when the turn ends. Later on, strengths take a while.'
+              : `A new government takes over when the turn ends. Its own strengths start ${plural(settlingTurns(view.speed), 'turn')} later. Your policies stay.`}
           </p>
           {[...governments].reverse().map((g) => (
             <Pick
