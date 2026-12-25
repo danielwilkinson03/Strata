@@ -32,7 +32,7 @@ export const sceneryOf = (t: Tile | ViewTile): SceneryKind | null =>
 
 /** Whether nobody has built here, and there is nothing to dig up that this country knows of. */
 function isWild(t: Tile | ViewTile, techs: readonly TechId[]): boolean {
-  if (t.i || t.q || t.x || t.pk) return false;
+  if (t.i || t.q || t.x || t.fl || t.pk) return false;
   const need = t.r && resourceDef(t.r).revealedBy;
   return !t.r || (!!need && !techs.includes(need));
 }
@@ -63,9 +63,9 @@ export const beautyOf = (land: Land, tiles: readonly number[]): number =>
 export const parkOf = (land: Land, city: Place): number[] =>
   disc(land.grid, city.at, CITY_RADIUS).filter((i) => land.tiles[i]?.pk && land.tiles[i]!.c === city.id);
 
-/** The part of a park that people can visit: not under fallout, and not where an enemy stands. */
+/** The part of a park that people can visit: not under fallout or water, and not where an enemy stands. */
 export const openTo = (land: Land, tiles: readonly number[], held?: ReadonlySet<number>): number[] =>
-  tiles.filter((i) => !land.tiles[i]!.x && !held?.has(i));
+  tiles.filter((i) => !land.tiles[i]!.x && !land.tiles[i]!.fl && !held?.has(i));
 
 /** What these tiles bring as a park. */
 export function parkGains(

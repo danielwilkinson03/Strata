@@ -7,12 +7,14 @@ import {
   IN_FORT,
   isFloodplain,
   isVolcano,
+  lowAt,
   NATURAL_WONDERS,
   ownerLook,
   RESOURCES,
   ROADS,
   resourceDef,
   roadOf,
+  SEA_STEPS,
   terrainDef,
   tileYields,
   type View,
@@ -88,6 +90,7 @@ export function TileCard(props: {
   const resource = tile.r && resourceDef(tile.r);
   const coming = view.disasters?.filter((d) => d.tiles.includes(props.at)) ?? [];
   const fits = resource && resource.improvement;
+  const low = view.climate && view.climate.warmth >= 0.05 ? lowAt(view, props.at) : 0;
   return (
     <section className="card">
       <CardHead
@@ -155,6 +158,19 @@ export function TileCard(props: {
       )}
       {view.disasters && isVolcano(tile) && (
         <p>A volcano. Its ash can wreck the land around it, and leaves richer soil.</p>
+      )}
+      {tile.fl ? (
+        <p data-tone="bad">
+          Under water since the sea rose. Nothing can be built here until it is dry again. Sea Walls in its
+          city drain it.
+        </p>
+      ) : (
+        low > 0 && (
+          <p>
+            Low land. It floods when the sea rises {low === 1 ? 'for the first time' : 'further'}, at +
+            {SEA_STEPS[low - 1]} °C, unless its city has Sea Walls.
+          </p>
+        )
       )}
       {!!tile.dr && (
         <p data-tone="bad">Drought: the land gives a third less food for {plural(tile.dr, 'more turn')}.</p>

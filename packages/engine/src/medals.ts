@@ -1,9 +1,11 @@
 /** Who earned which medal in a match that is over. These rules only read the match, and chance plays no part. */
+import { firstTurn } from './content/matchrules.ts';
 import { MEDAL_IDS, MEDALS, type MedalId } from './content/medals.ts';
 import { featCounter, scaledCount } from './feats.ts';
 import { trustOf } from './standing.ts';
 import { isWhole, longestPeace, type Moment } from './story.ts';
 import type { GameState } from './types.ts';
+import { inRace } from './world/owners.ts';
 
 export interface Award {
   medal: MedalId;
@@ -18,12 +20,21 @@ const MOST_SHARED = 2;
 const COMEBACK_FROM = 1 / 3;
 const CLOSE = 0.03;
 
-/** Every seat, best first. The winner comes first whatever the scores say. */
-export function placesOf(state: Pick<GameState, 'ending' | 'players'>): number[] {
+/** How many turns the match lasts if nobody wins early. */
+const lengthOf = (s: Pick<GameState, 'rules' | 'turnLimit'>): number =>
+  s.turnLimit - firstTurn(s.rules, s.turnLimit) + 1;
+
+/** Every seat, best first. The winner comes first whatever the scores say, and towns come after countries. */
+export function placesOf(state: Pick<GameState, 'ending' | 'players' | 'cities'>): number[] {
   const { winner, scores } = state.ending!;
   return state.players
     .map((p) => p.seat)
-    .sort((a, b) => Number(b === winner) - Number(a === winner) || scores[b]! - scores[a]!);
+    .sort(
+      (a, b) =>
+        Number(b === winner) - Number(a === winner) ||
+        Number(inRace(state, b)) - Number(inRace(state, a)) ||
+        scores[b]! - scores[a]!,
+    );
 }
 
 /** What each country did for each medal. Null where that is not known, or where it does not count. */
@@ -32,21 +43,23 @@ export type Marks = Record<MedalId, (number | null)[]>;
 export function marksOf(state: GameState): Marks {
   const { players, story, history, turn, turnLimit } = state;
   const ending = state.ending!;
+  const start = firstTurn(state.rules, turnLimit);
+  const whole = isWhole(story, start);
   const counts = players.map((p) => featCounter(state, p.seat));
   const each = (of: (seat: number) => number | null) => players.map((p) => of(p.seat));
   /** Counts moments. Half a story would say too little about a country, so then there is no answer. */
   const moments = (is: (m: Moment, seat: number) => boolean) =>
-    each((seat) => (isWhole(story) ? story.moments.filter((m) => is(m, seat)).length : null));
+    each((seat) => (whole ? story.moments.filter((m) => is(m, seat)).length : null));
   /** A match from before stories may also have begun before these were counted, and half a count is no count. */
   const tallied = (feat: Parameters<(typeof counts)[number]>[0]) =>
-    each((seat) => (isWhole(story) ? counts[seat]!(feat) : null));
+    each((seat) => (whole ? counts[seat]!(feat) : null));
   const peace = longestPeace(state);
   const places = placesOf(state);
 
   /** The last turn on which the winner was behind every other country still in the match. */
   const lastAsLast = (): number | null => {
     const first = turn - history.length + 1;
-    for (let i = history.length - 1; i >= 0 && first + i > turnLimit * COMEBACK_FROM; i--) {
+    for (let i = history.length - 1; i >= 0 && first + i - start + 1 > lengthOf(state) * COMEBACK_FROM; i--) {
       const scores = history[i]!;
       const others = scores.filter((s, seat) => seat !== ending.winner && s > 0);
       if (others.length > 1 && others.every((s) => s > scores[ending.winner]!)) return first + i;
@@ -89,7 +102,7 @@ export function medalsOf(state: GameState): Award[] {
   const marks = marksOf(state);
   return MEDAL_IDS.flatMap((medal) => {
     const { least, paced, turns } = MEDALS[medal];
-    const enough = turns ? least * state.turnLimit : paced ? scaledCount(least, state.speed) : least;
+    const enough = turns ? least * lengthOf(state) : paced ? scaledCount(least, state.speed) : least;
     const best = Math.max(...marks[medal].map((n) => n ?? -1));
     if (best < enough || best < 0) return [];
     const winners = marks[medal].flatMap((n, seat) => (n === best ? [{ medal, seat, value: n }] : []));

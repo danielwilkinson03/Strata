@@ -137,6 +137,13 @@ describe('national parks', () => {
     const held = cityReport(s, s.cities.a!).yields.culture;
     delete s.units.u0;
     expect(cityReport(s, s.cities.a!).yields.culture - held).toBeCloseTo(1);
+    // Forest under the sea brings nobody either, and nothing new can be protected there.
+    const [low] = WOODS(s) as [number];
+    s.tiles[low]!.fl = 1;
+    expect(parkGains(s, tiles, []).culture).toBe(full - 1);
+    for (const i of tiles) delete s.tiles[i]!.pk;
+    expect(parkAt(s, s.cities.a!, PEAK, ['photography'])).not.toContain(low);
+    delete s.tiles[low]!.fl;
     s.tiles[PEAK]!.x = 5;
     expect(parkGains(s, tiles, []).culture).toBe(full - 2);
     for (const i of tiles) s.tiles[i]!.x = 5;

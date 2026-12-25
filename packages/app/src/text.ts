@@ -1,6 +1,7 @@
 import {
   AIMS,
   ageDef,
+  answerDef,
   autoTask,
   BELIEFS,
   type Bond,
@@ -9,19 +10,29 @@ import {
   buildingFor,
   CIVS,
   type CivId,
+  COMPANIES,
+  calendarEra,
+  DILEMMAS,
   DISASTERS,
   DISTRICTS,
+  type DilemmaId,
   type DisasterKind,
   type DistrictId,
   digsTrenches,
   ERAS,
+  FAIRS,
   type Feat,
+  firstTurn,
+  type Gain,
   type GameEvent,
+  GENERALS,
+  type GeneralId,
   GLORIES,
   type Glory,
   type GloryId,
   GOVERNMENTS,
   GUARD_NEAR,
+  gainOf,
   governorDef,
   guardTurns,
   IMPROVEMENTS,
@@ -34,10 +45,12 @@ import {
   lawOn,
   lawScale,
   loanTurns,
+  type MatchRules,
   MISSIONS,
   type MissionId,
   NATURAL_WONDERS,
   type NamedKind,
+  type Occasion,
   type Order,
   ownerLook,
   PACTS,
@@ -47,11 +60,14 @@ import {
   type PlaceKind,
   type PlainFeat,
   POLICIES,
+  POWER_NAMES,
+  type PowerLevel,
   PROJECTS,
   parseItem,
   parseVow,
   placeTitle,
   RAIDERS,
+  RESOURCES,
   type ResourceId,
   ROADS,
   type RoadId,
@@ -59,6 +75,7 @@ import {
   resourceDef,
   roleDef,
   type SpeedId,
+  shiftOf,
   stepAt,
   TECHS,
   type TechId,
@@ -67,6 +84,7 @@ import {
   TRENCH_TURNS,
   type TreasureId,
   taskOf,
+  twiceFor,
   UNITS,
   type UnitDef,
   type UnitTypeId,
@@ -104,6 +122,11 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const generalTitle = (who?: GeneralId): string => (who ? GENERALS[who].name : 'the general');
+/** A unit's name on its card and in lists. Generals are real people with names of their own. */
+export const unitName = (u: Pick<ViewUnit, 'type' | 'who'>): string =>
+  u.who ? GENERALS[u.who].name : UNITS[u.type].name;
 
 /** What a town asks for, and how to do it. Names a country’s own version of things. */
 export function wishText(wish: Wish, speed: SpeedId, civ?: CivId): string {
@@ -225,7 +248,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
     case 'move':
-      return 'Moving when the turn ends';
+      return order.march ? 'Marching with the army' : 'Moving when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
     case 'nuke':
@@ -286,6 +309,8 @@ export function lawPrice(view: View, law: LawId): string | null {
   if (law === 'relief') return gold(LAW_NUMBERS.reliefDues);
   if (law === 'open-science')
     return `${gold(LAW_NUMBERS.scienceDues)} for ${Math.round(LAW_NUMBERS.scienceGift * scale)} science`;
+  if (law === 'carbon-tax')
+    return `${Math.round(LAW_NUMBERS.carbon * scale * 10) / 10} gold for each point of carbon`;
   if (law !== 'luxury-tax') return null;
   const kinds = Object.entries(view.you.sources).filter(
     ([r, n]) => n > 0 && resourceDef(r as ResourceId).kind === 'luxury',
@@ -387,16 +412,64 @@ export function parkName(view: View, tiles: readonly number[], city?: string): s
   return name ? `${name} National Park` : 'a national park';
 }
 
+/** A player's or country's name in a sentence. Bots go by their country, because their rulers change. */
+const nameIn = (view: View, seat: number): string => {
+  const p = view.players[seat];
+  return p?.kind === 'bot' ? landOf(p.civ) : ownerLook(view, seat).name;
+};
+/** Fills in where a moment from history happens, and with whom. */
+export const inPlace = (text: string, { city, seat }: Occasion, view: View): string =>
+  text
+    .replaceAll('{city}', () => city)
+    .replaceAll('{rival}', () => (seat === undefined ? 'another country' : nameIn(view, seat)))
+    .replace(/(^|[.!?] )the /g, (_, before: string) => `${before}The `);
+/** What an answer brings at once: "+120 science, 40 gold". Prices are left out. */
+export function lumpText(gain: Gain): string {
+  const { gold = 0, towns = 0 } = gain;
+  return [
+    ...(gold > 0 ? [`+${gold} gold`] : []),
+    ...(['science', 'culture', 'faith'] as const).flatMap((k) => (gain[k] ? [`+${gain[k]} ${k}`] : [])),
+    ...(towns ? [`+${towns} standing with every independent town you know`] : []),
+  ].join(', ');
+}
+/** The end of news about an answer: what came of it, in brackets. */
+const broughtText = (gain: Gain): string => {
+  const parts = [lumpText(gain), gain.turns ? `lasts ${plural(gain.turns, 'turn')}` : ''].filter(Boolean);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+};
+/** What doubles what is still to come: "Twice as much if you have 2 libraries by then". */
+export function twiceText(id: DilemmaId, answer: string, view: View): string | null {
+  const twice = twiceFor(answerDef(id, answer), view.speed);
+  return twice && lowerFirst(featText(twice.feat, twice.n, view.players[view.seat]!.civ));
+}
+
+/** "a superpower", for a sentence. */
+export const powerName = (level: PowerLevel): string => `a ${lowerFirst(POWER_NAMES[level])}`;
+
+/** What was changed for a match, one sentence each. Empty with the usual rules. */
+export function rulesText(rules: MatchRules, turnLimit: number): string[] {
+  const from = firstTurn(rules, turnLimit);
+  return [
+    ...(rules.era
+      ? [
+          `Starts in the ${ERAS[rules.era]!.name}, on turn ${from}. That leaves ${turnLimit - from + 1} turns.`,
+        ]
+      : []),
+    ...(rules.nukes ? [] : ['No nuclear weapons.']),
+    ...(rules.raiders ? ['More raiders.'] : []),
+    ...(rules.shuffled ? ['A shuffled technology tree.'] : []),
+    ...(rules.homes ? ['Every country starts in its real place.'] : []),
+    ...(rules.power ? ['Realistic power, so this match isn’t fair.'] : []),
+  ];
+}
+
 export function newsFor(e: GameEvent, view: View): News | null {
   const news = newsOf(e, view);
   return news?.text.startsWith('the ') ? { ...news, text: capital(news.text) } : news;
 }
 function newsOf(e: GameEvent, view: View): News | null {
   // Bots go by their country, because their ruler may have changed since it happened.
-  const who = (owner: number) => {
-    const p = view.players[owner];
-    return p?.kind === 'bot' ? landOf(p.civ) : ownerLook(view, owner).name;
-  };
+  const who = (owner: number) => nameIn(view, owner);
   const youOr = (owner: number) => (owner === view.seat ? 'you' : who(owner));
   const whose = (owner: number) => (owner === RAIDERS ? "the raiders'" : `${who(owner)}'s`);
   switch (e.type) {
@@ -436,6 +509,15 @@ function newsOf(e: GameEvent, view: View): News | null {
     case 'found-failed':
       return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
     case 'war':
+      if (e.town) {
+        const { name } = TOWNS[e.town];
+        return {
+          text: e.byMe
+            ? `${name} was at war with ${who(e.seat)}, so now you are.`
+            : `${who(e.seat)} took over ${name}, so your war with the town is now with them.`,
+          tone: 'bad',
+        };
+      }
       return e.byMe
         ? { text: `You are now at war with ${who(e.seat)}.`, tone: 'plain' }
         : { text: `${who(e.seat)} declared war on you. They can attack when this turn ends.`, tone: 'bad' };
@@ -470,7 +552,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     case 'level':
-      return { text: `Your ${UNITS[e.unit].name} has earned a promotion.`, tone: 'good', at: e.at };
+      return {
+        text: `${e.who ? generalTitle(e.who) : `Your ${UNITS[e.unit].name}`} has earned a promotion.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'routed':
+      return {
+        text: `Enemies caught ${generalTitle(e.who)} without guards. The general got away to ${e.city}, badly wounded, and the army has no leader.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'drove-off':
+      return {
+        text: `You caught ${generalTitle(e.who)} of ${who(e.seat)} without guards. The general fled, badly wounded.`,
+        tone: 'good',
+        at: e.at,
+      };
     case 'upgraded':
       return { text: `Your ${UNITS[e.from].name} became a ${UNITS[e.to].name}.`, tone: 'good', at: e.at };
     case 'upgrade-failed':
@@ -628,6 +726,7 @@ function newsOf(e: GameEvent, view: View): News | null {
         hire: `hire a ${who}`,
         stay: `keep a hired ${who}`,
         raiders: 'pay raiders',
+        company: 'found a company',
         city: `make ${e.city} a full city`,
         park: `open a national park at ${e.city}`,
       }[e.what];
@@ -697,6 +796,44 @@ function newsOf(e: GameEvent, view: View): News | null {
     }
     case 'hire-over':
       return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
+    case 'company':
+      return e.seat === view.seat
+        ? { text: `Your ${COMPANIES[e.good].name} has opened in ${e.city}.`, tone: 'good', at: e.at }
+        : { text: `${who(e.seat)} founded a ${COMPANIES[e.good].name}.`, tone: 'plain' };
+    case 'company-failed':
+      return {
+        text: `Your ${COMPANIES[e.good].name} could not open: its city or its sources were lost. Your ${e.gold} gold came back.`,
+        tone: 'bad',
+      };
+    case 'company-grew':
+      return {
+        text: `Your ${COMPANIES[e.good].name} has grown to size ${e.size}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'company-idle':
+      return {
+        text: `Your ${COMPANIES[e.good].name} is at a standstill: too few of its sources are left in use.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'company-fled':
+      return {
+        text: `Your ${COMPANIES[e.good].name} lost its city. It is now run from ${e.city}${e.shrank ? ', and is one size smaller' : ''}.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'monopoly': {
+      const good = RESOURCES[e.good].name.toLowerCase();
+      if (e.seat === view.seat)
+        return e.on
+          ? { text: `You hold a monopoly on ${good}! Your company earns double.`, tone: 'good' }
+          : { text: `You no longer hold a monopoly on ${good}.`, tone: 'bad' };
+      return {
+        text: `${who(e.seat)} ${e.on ? 'now holds' : 'no longer holds'} a monopoly on ${good}.`,
+        tone: 'plain',
+      };
+    }
     case 'sacked':
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
@@ -711,12 +848,54 @@ function newsOf(e: GameEvent, view: View): News | null {
         tone: 'good',
         at: e.at,
       };
+    case 'dilemma':
+      return {
+        text: `${DILEMMAS[e.dilemma].name}. Your people in ${e.city} are waiting for your decision.`,
+        tone: 'plain',
+      };
+    case 'dilemma-settled': {
+      const { name, text, now } = answerDef(e.dilemma, e.answer);
+      const late = e.alone ? 'You did not decide in time. ' : '';
+      return {
+        text: `${DILEMMAS[e.dilemma].name}: ${lowerFirst(name)}. ${late}${inPlace(text, e, view)}${broughtText(gainOf(now, e.era, view.speed))}`,
+        tone: 'plain',
+      };
+    }
+    case 'dilemma-back': {
+      const { later } = answerDef(e.dilemma, e.answer);
+      const gain = gainOf(later?.gives, e.era, view.speed, e.twice);
+      return {
+        text: `${inPlace(later?.text ?? '', e, view)}${e.twice ? ' It brings twice as much, because you were ready for it.' : ''}${broughtText(gain)}`,
+        // Speculation is the only thing that can come back to hurt.
+        tone: JSON.stringify(gain.effects ?? {}).includes('-') ? 'bad' : 'good',
+      };
+    }
     case 'town-fell':
       return { text: `The independent town of ${TOWNS[e.town].name} has fallen.`, tone: 'plain' };
     case 'town-ally':
       return e.on
         ? { text: `${TOWNS[e.town].name} is now your ally.`, tone: 'good', at: e.at }
         : { text: `${TOWNS[e.town].name} is no longer your ally.`, tone: 'bad', at: e.at };
+    case 'town-lead': {
+      const { name } = TOWNS[e.town];
+      const back = e.seat === view.seat;
+      return {
+        text: back
+          ? `You now lead ${name}.`
+          : `${view.players[e.seat]!.name} is back, and now leads the town of ${name}.`,
+        tone: back ? 'good' : 'plain',
+        ...(e.at === undefined ? {} : { at: e.at }),
+      };
+    }
+    case 'lead-failed':
+      return { text: 'You could not take over that town. You can choose another one.', tone: 'bad' };
+    case 'town-friend': {
+      const { name } = TOWNS[e.town];
+      const { name: leader } = view.players[e.seat]!;
+      return e.on
+        ? { text: `${name}, led by ${leader}, stands by you now.`, tone: 'good' }
+        : { text: `${name}, led by ${leader}, no longer stands by you.`, tone: 'bad' };
+    }
     case 'town-asks':
       return {
         text: `${TOWNS[e.town].name} asks for help. ${wishText(e.wish, view.speed, view.players[view.seat]!.civ)}`,
@@ -956,6 +1135,23 @@ function newsOf(e: GameEvent, view: View): News | null {
         at: e.at,
       };
     }
+    case 'sea-warning':
+      return {
+        text: `The ice is melting. The sea will rise when turn ${e.on} ends, and flood low land beside it.`,
+        tone: 'bad',
+      };
+    case 'sea':
+      return e.up
+        ? { text: 'The sea has risen. Low land on every coast is under water.', tone: 'bad' }
+        : { text: 'The world has cooled, and the sea has fallen again.', tone: 'good' };
+    case 'flooded':
+      return e.dry
+        ? {
+            text: `${plural(e.tiles.length, 'tile')} of your land ${e.tiles.length === 1 ? 'is' : 'are'} dry again.`,
+            tone: 'good',
+            at: e.at,
+          }
+        : { text: `The sea took ${plural(e.tiles.length, 'tile')} of your land.`, tone: 'bad', at: e.at };
     case 'head-start': {
       const names = e.techs.map((t) => TECHS[t].name);
       const last = names.length > 1 && names.length < 4 ? names.pop() : undefined;
@@ -975,6 +1171,23 @@ function newsOf(e: GameEvent, view: View): News | null {
       return {
         text: `${gone}${RULERS[e.ruler].name} now leads ${e.seat === view.seat ? 'your country' : landOf(view.players[e.seat]!.civ)}.`,
         tone: e.seat === view.seat ? 'good' : 'plain',
+      };
+    }
+    case 'power': {
+      const rose = e.to > e.from;
+      if (e.seat !== view.seat) {
+        const land = landOf(view.players[e.seat]!.civ);
+        return { text: `${land} is ${rose ? 'now' : 'no longer'} a superpower.`, tone: 'plain' };
+      }
+      const people = shiftOf(e.from, { level: e.to, era: calendarEra(e.turn + 1, view.turnLimit) }).people;
+      const moved = !people
+        ? ''
+        : rose
+          ? ' People move to your cities, and Settlers and soldiers gather at your capital.'
+          : ' People are leaving your cities.';
+      return {
+        text: `A new era: your country is now ${powerName(e.to)}.${moved}`,
+        tone: rose ? 'good' : 'bad',
       };
     }
     case 'aim-offer':
@@ -1002,6 +1215,25 @@ function newsOf(e: GameEvent, view: View): News | null {
         text: `The ${era} begins as ${article(name.toLowerCase())} for your country.${e.kind === 'steady' ? '' : ' Choose its focus under Country, Age.'}`,
         tone: e.kind === 'dark' ? 'bad' : e.kind === 'steady' ? 'plain' : 'good',
       };
+    }
+    case 'fair-open': {
+      const { name } = FAIRS[e.fair];
+      return {
+        text: `Preparations for the ${name} have begun. Every country can give work until turn ${e.until} ends. Open More, then Fairs and Games.`,
+        tone: 'plain',
+      };
+    }
+    case 'fair-over': {
+      const { name } = FAIRS[e.fair];
+      const winner =
+        e.winner === undefined
+          ? 'Nobody gave enough to win'
+          : `${e.winner === null ? 'A country you have not met' : who(e.winner)} won`;
+      const text =
+        e.medal === 'gold'
+          ? 'You won gold, ahead of everyone else'
+          : `${winner} gold${e.medal ? `, and you won ${e.medal}` : ''}`;
+      return { text: `The ${name} came to an end. ${text}.`, tone: e.medal ? 'good' : 'plain' };
     }
     case 'agenda':
       return {
@@ -1066,7 +1298,7 @@ export const ERRORS: Record<ClientError, string> = {
   'wrong-turn': 'The turn had already ended, so that was not used.',
   'already-confirmed': 'You have already ended this turn.',
   'match-over': 'This match is over.',
-  eliminated: 'Your country is out of this match.',
+  eliminated: 'Your country has fallen. You can only choose a town to lead.',
   'not-yours': 'That is no longer yours.',
   'not-allowed': 'You cannot do that there.',
   'cannot-reach': 'There is no way to get there.',

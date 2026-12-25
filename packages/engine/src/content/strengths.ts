@@ -24,6 +24,8 @@ export interface AbilityDef {
   /** What each new city starts with. */
   founding?: {
     building?: BuildingId;
+    /** What they get in its place, in this order, where a later start gives every city that building. */
+    instead?: readonly BuildingId[];
     /** Percentage of the food for its second citizen. */
     food?: number;
   };
@@ -43,7 +45,7 @@ export const ABILITIES: Record<CivId, AbilityDef> = {
     story:
       'A Roman colonia was a settlement of citizens, first planted in conquered towns as a garrison. Augustus had to settle more than 100,000 veterans after his civil wars.',
     effects: {},
-    founding: { building: 'monument' },
+    founding: { building: 'monument', instead: ['walls', 'amphitheatre'] },
     sources: wiki('Colonia_(Roman)'),
   },
   mali: {

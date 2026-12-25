@@ -1,6 +1,7 @@
 /**
  * Puts a staged match into the built app at the Pixel 9 Pro's size, turns on every map view, and makes, changes,
- * shows and removes marks by tapping. Pictures go to shots/. Usage: npm run build && npm run map-check
+ * shows and removes marks by tapping. Then it does the same with a late match in which the sea has risen.
+ * Pictures go to shots/. Usage: npm run build && npm run map-check
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   type City,
   createMatch,
+  DEFAULT_WORLD,
   disc,
   type GameState,
   neighbours,
@@ -61,7 +63,23 @@ function stage(): GameState {
   return s;
 }
 
+/** A late match on islands, just after the sea took its first low land. */
+function drowned(): GameState {
+  const rng = seededRng(35);
+  const s = createMatch({ speed: 'quick', seats: [], world: { ...DEFAULT_WORLD, type: 'islands' } }, rng);
+  while (s.turn < 110) runStep(s, nextStep(s)!, rng);
+  Object.assign(s.climate!, { warmth: 1.4, rises: s.turn });
+  const home = Object.values(s.cities).find((c) => c.owner === 0 && c.capital) as City;
+  for (const b of ['factory', 'data-centre', 'power-station', 'oil-power-station'] as const)
+    if (!home.buildings.includes(b)) home.buildings.push(b);
+  while (s.turn < 111) runStep(s, nextStep(s)!, rng);
+  Object.assign(s.players[0]!, { kind: 'human', name: 'Ann', proposals: {} });
+  Object.assign(s.climate!, { warmth: 1.95 });
+  return s;
+}
+
 const scene = stage();
+const sunk = drowned();
 const capital = Object.values(scene.cities).find((c) => c.owner === 0 && c.capital)!;
 const foe = disc(scene.grid, capital.at, 3).find((i) =>
   Object.values(scene.units).some((u) => u.owner === 2 && u.at === i),
@@ -200,6 +218,40 @@ try {
   await shot('80-map-panel-largest');
   await page.locator('.sheet .row', { hasText: 'Danger' }).tap();
   await shot('81-danger-largest');
+  await page.evaluate(() => localStorage.removeItem('strata.settings'));
+
+  // The late match: what the sea took, whose carbon it was, and what is next.
+  const late = { ...meta, seats: [{ uid: 'me', name: 'Ann', civ: sunk.players[0]!.civ }] };
+  await page.evaluate(
+    (all: string) => localStorage.setItem('strata.practice.practice', all),
+    JSON.stringify({ meta: JSON.stringify(late), state: serialize(sunk) }),
+  );
+  await page.reload();
+  await button(/^Continue practice/).tap();
+  await page.locator('.views').waitFor();
+  await page.waitForTimeout(1500);
+  if (await page.locator('.moment').isVisible()) await button('Continue').tap();
+  await shot('82-sea-news');
+  for (const close of ['Close', 'Close news', 'Deselect'])
+    while (await button(close).isVisible()) await button(close).tap();
+  await button(/^Country/).tap();
+  await page.locator('.sheet .row', { hasText: 'Power and climate' }).tap();
+  await page.getByText('Your carbon each turn').waitFor();
+  await shot('83-power');
+  await page.getByText('Who gives off the carbon').scrollIntoViewIfNeeded();
+  await shot('84-climate');
+  await button('Show low land on the map').tap();
+  await page.locator('.legend', { hasText: 'Rising sea' }).waitFor();
+  await shot('85-view-rising-sea');
+  await button('Turn off this map view').tap();
+  const wet = Math.max(
+    sunk.tiles.findIndex((t) => t.fl && t.o === 0),
+    0,
+  );
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  const at = await page.evaluate((i: number) => (globalThis as any).strataTest.screenOf(i), wet);
+  await page.touchscreen.tap(at.x, at.y);
+  await shot('86-flooded-land');
 } catch (error) {
   problems.push(String(error));
   await browser

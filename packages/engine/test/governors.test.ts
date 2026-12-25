@@ -188,7 +188,8 @@ describe('what governors do', () => {
     const item = viewFor(s, 0)
       .cities.find((c) => c.id === 'a')!
       .own!.options.find(
-        (o) => o.item.startsWith('unit:') && !['unit:settler', 'unit:worker'].includes(o.item),
+        (o) =>
+          o.item.startsWith('unit:') && !['unit:settler', 'unit:worker', 'unit:general'].includes(o.item),
       )!.item;
     act(s, 0, { type: 'produce', city: 'a', item });
     s.cities.a!.stock[item] = 9999;

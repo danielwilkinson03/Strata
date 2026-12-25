@@ -1,12 +1,19 @@
 import {
+  armyOf,
   autoTask,
   bestRoad,
   CIVS,
+  COMPANY_SOURCES,
+  canServe,
   DISASTERS,
   digsTrenches,
+  distance,
+  GATHER_REACH,
+  type GoodId,
   heirNeeded,
   heldTiles,
   hostile,
+  isGeneral,
   isIdleCity,
   isWalled,
   knowsPact,
@@ -14,14 +21,17 @@ import {
   parkPlots,
   pilgrimGoals,
   RAIDERS,
+  RESOURCES,
   rescueInTime,
   terrainDef,
   tradePartners,
+  turnsPlayed,
   UNITS,
   type View,
   type ViewCity,
   type ViewUnit,
 } from '@strata/engine';
+import { powerName } from '../text.ts';
 import { recall, remember } from '../ui/storage.ts';
 
 export interface Moment {
@@ -45,6 +55,8 @@ export interface Tip {
 
 const mine = (m: Moment) => m.view.units.filter((u) => u.owner === m.view.seat);
 const cities = (m: Pick<Moment, 'view'>) => m.view.cities.filter((c) => c.own);
+/** Which turn of the match this is, wherever the count began. */
+const turn = (m: Moment) => turnsPlayed(m.view) + 1;
 const can = (m: Moment, what: 'found' | 'improve') => !!m.unit && !!UNITS[m.unit.type].can?.includes(what);
 const rivals = (m: Moment) => m.view.players.filter((p) => p.seat !== m.view.seat && p.alive);
 
@@ -56,13 +68,19 @@ const openGround = (view: View, at: number) => {
   );
 };
 
+/** A luxury the player could found a company for now. */
+const foundable = ({ you }: View): GoodId | undefined =>
+  you.companies.used < you.companies.room
+    ? you.companies.open.find((o) => o.sources >= COMPANY_SOURCES)?.good
+    : undefined;
+
 /** The first match teaches itself: the first tip here that fits the moment is shown. */
 export const TIPS: readonly Tip[] = [
   {
     id: 'welcome',
     text: ({ view }) =>
-      `You lead ${CIVS[view.players[view.seat]!.civ].name}, starting with a few people and an empty map. You have ${view.turnLimit} turns to build a great country. Drag to look around, and pinch to zoom.`,
-    when: (m) => m.view.turn === 1 && !cities(m).length,
+      `You lead ${CIVS[view.players[view.seat]!.civ].name}, starting with a few people and an empty map. You have ${view.turnLimit - view.turn + 1} turns to build a great country. Drag to look around, and pinch to zoom.`,
+    when: (m) => turn(m) === 1 && !cities(m).length,
   },
   {
     id: 'found',
@@ -70,6 +88,11 @@ export const TIPS: readonly Tip[] = [
     hint: 'found',
     when: (m) => can(m, 'found') && !m.unit!.order && !cities(m).length,
     done: (m) => cities(m).length > 0 || mine(m).some((u) => u.order?.do === 'found'),
+  },
+  {
+    id: 'late-start',
+    text: 'This match starts in a later era, so you have several Settlers. Spread them out: every city needs land of its own. Your people have saved up culture for policies too.',
+    when: (m) => m.view.rules.era > 0 && turn(m) < 4 && cities(m).length > 0,
   },
   {
     id: 'research',
@@ -88,7 +111,7 @@ export const TIPS: readonly Tip[] = [
     id: 'explore',
     text: 'A Scout can also explore alone. Tap here, and it finds its own way every turn until you call it back.',
     hint: 'alone',
-    when: (m) => m.view.turn > 1 && !!m.unit && !m.unit.order && autoTask(m.unit.type) === 'explore',
+    when: (m) => turn(m) > 1 && !!m.unit && !m.unit.order && autoTask(m.unit.type) === 'explore',
     done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'explore'),
   },
   {
@@ -101,8 +124,8 @@ export const TIPS: readonly Tip[] = [
     id: 'end',
     text: 'All set. Everyone plays the same turn at once, and nothing moves until it ends. Check your plans first: an ended turn cannot be reopened.',
     hint: 'next',
-    when: (m) => m.ready && m.view.turn === 1,
-    done: (m) => m.view.turn > 1,
+    when: (m) => m.ready && turn(m) === 1,
+    done: (m) => turn(m) > 1,
   },
   {
     id: 'produce',
@@ -116,7 +139,14 @@ export const TIPS: readonly Tip[] = [
     text: ({ view }) =>
       `${CIVS[view.players[view.seat]!.civ].name} has an ability, a unit and a building that no other country has. Open Country, then Strengths, to plan around them.`,
     hint: 'country',
-    when: (m) => m.view.turn >= 3 && cities(m).length > 0,
+    when: (m) => turn(m) >= 3 && cities(m).length > 0,
+  },
+  {
+    id: 'realistic-power',
+    text: ({ view }) =>
+      `In this match, countries are as strong as they were in real history. Yours is ${powerName(view.players[view.seat]!.power!.level)} in this era, and that will change. Open Country, then Strengths, and tap your power to see what comes.`,
+    hint: 'country',
+    when: (m) => turn(m) > 1 && !!m.view.players[m.view.seat]!.power,
   },
   {
     id: 'losing-gold',
@@ -130,6 +160,12 @@ export const TIPS: readonly Tip[] = [
     when: (m) => cities(m).some((c) => c.own!.happiness.total < 0),
   },
   {
+    id: 'moment',
+    text: 'Moments from real history now and then ask you to decide. Some answers bring something many turns later. Open More, then Events from history, to see what is still to come.',
+    hint: 'more',
+    when: (m) => m.view.you.fate.coming.length > 0,
+  },
+  {
     id: 'policy',
     text: 'Your people have enough culture for a policy. Policies help the whole country, and your government decides how many you can use at once.',
     hint: 'society',
@@ -141,7 +177,7 @@ export const TIPS: readonly Tip[] = [
     id: 'name',
     text: 'You were the first to find a place, so your people gave it a name. Open More, then Discoveries, if you would like another one.',
     hint: 'more',
-    when: (m) => m.view.turn > 2 && m.view.places.some((p) => p.options && p.options.length > 1),
+    when: (m) => turn(m) > 2 && m.view.places.some((p) => p.options && p.options.length > 1),
     done: (m) => Object.keys(m.view.you.plan.names).length > 0,
   },
   {
@@ -192,6 +228,14 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.routes.used > 0,
   },
   {
+    id: 'company',
+    text: ({ view }) =>
+      `You have enough ${RESOURCES[foundable(view)!].name.toLowerCase()} to found a company. It earns more the longer it lasts. Open Country, then Companies.`,
+    hint: 'country',
+    when: ({ view }) => !!foundable(view) && view.you.gold >= view.you.companies.cost,
+    done: ({ view }) => view.you.companies.own.length > 0 || Object.keys(view.you.plan.companies).length > 0,
+  },
+  {
     id: 'war',
     text: 'You are at war. Red tiles are ones you can attack. Units on hills, in forests or fortified are harder to beat.',
     when: (m) => rivals(m).some((p) => p.atWar),
@@ -223,6 +267,30 @@ export const TIPS: readonly Tip[] = [
     done: (m) => mine(m).some((u) => !!u.dug),
   },
   {
+    id: 'general',
+    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one tap on the map moves everyone together.',
+    hint: 'army',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !armyOf(view.units, unit).length &&
+      view.units.some(
+        (u) => u.owner === view.seat && canServe(u) && distance(view.grid, u.at, unit.at) <= GATHER_REACH,
+      ),
+    done: (m) => mine(m).some((u) => !!u.army),
+  },
+  {
+    id: 'guard-general',
+    text: 'Your general stands alone. Keep a soldier on the same tile, because anyone who catches a general without a guard drives them off.',
+    when: ({ view, unit }) =>
+      !!unit &&
+      isGeneral(unit) &&
+      !unit.order &&
+      view.players.some((p) => p.atWar) &&
+      !view.cities.some((c) => c.at === unit.at) &&
+      !view.units.some((u) => u.owner === view.seat && u.at === unit.at && canServe(u)),
+  },
+  {
     id: 'fort',
     text: 'Your Workers can build forts. Put one in a pass or on a border and keep a soldier in it, and it is very hard to get past.',
     hint: 'fort',
@@ -231,7 +299,7 @@ export const TIPS: readonly Tip[] = [
       !m.unit!.order &&
       m.view.you.techs.includes('masonry') &&
       rivals(m).some((p) => p.met) &&
-      m.view.turn > 25,
+      turn(m) > 25,
     done: (m) => m.view.tiles.some((t) => t?.i === 'fort' && t.o === m.view.seat),
   },
   {
@@ -292,7 +360,7 @@ export const TIPS: readonly Tip[] = [
     id: 'chat',
     text: 'You are playing with friends. Tap here to write to everyone, or to one of them in private.',
     hint: 'chat',
-    when: (m) => m.view.turn > 1 && m.view.players.some((p) => p.kind === 'human' && p.seat !== m.view.seat),
+    when: (m) => turn(m) > 1 && m.view.players.some((p) => p.kind === 'human' && p.seat !== m.view.seat),
   },
   {
     id: 'offer',
@@ -366,13 +434,25 @@ export const TIPS: readonly Tip[] = [
     id: 'winning',
     text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
     hint: 'rivals',
-    when: (m) => m.view.wins.length > 0 && m.view.turn > m.view.turnLimit / 2,
+    when: (m) => m.view.wins.length > 0 && turn(m) > 5 && m.view.turn > m.view.turnLimit / 2,
   },
   {
     id: 'disaster',
     text: ({ view }) =>
       `Nature gives a warning: ${DISASTERS[view.disasters![0]!.kind].name.toLowerCase()} is coming. The marked land is in danger. Move units off it, or into a city, before it strikes.`,
     when: (m) => !!m.view.disasters?.length,
+  },
+  {
+    id: 'power',
+    text: 'Factories need power, and give only half without it. Any city can build a power station, and all your cities share what it makes. Open Country, then Power and climate, to see how much you need.',
+    hint: 'country',
+    when: (m) => !!m.view.climate && m.view.you.grid.share < 1,
+  },
+  {
+    id: 'sea',
+    text: 'The world is warming, because of the coal and oil that countries burn. Once it is warm enough, the sea rises and floods low land. Open Map, then Rising sea, to see where. Sea Walls keep a city’s land dry.',
+    hint: 'map',
+    when: (m) => !!m.view.climate && (m.view.climate.warmth >= 0.6 || m.view.climate.rises !== null),
   },
   {
     id: 'worker',
@@ -390,7 +470,7 @@ export const TIPS: readonly Tip[] = [
     id: 'work-alone',
     text: 'Workers can look after your land alone. Tap Work alone, and this one chooses its own jobs until you call it back.',
     hint: 'alone',
-    when: (m) => can(m, 'improve') && !m.unit!.order && m.view.turn > 20,
+    when: (m) => can(m, 'improve') && !m.unit!.order && turn(m) > 20,
     done: (m) => mine(m).some((u) => u.auto && autoTask(u.type) === 'improve'),
   },
   {
@@ -403,7 +483,7 @@ export const TIPS: readonly Tip[] = [
     id: 'goal',
     text: 'Research can follow a plan. Open the technology tree, tap something far away and choose Work towards this.',
     hint: 'research',
-    when: (m) => m.view.turn > 12,
+    when: (m) => turn(m) > 12,
     done: (m) => m.view.you.goal !== null,
   },
   {
@@ -434,18 +514,35 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.you.society.age.focus.length > 0,
   },
   {
+    id: 'fair',
+    text: 'Every country can take part in this event. Open More, then Fairs and Games, and choose how much of your production to give. Even a small country can win a medal.',
+    hint: 'more',
+    when: (m) => !!m.view.fairs.now && cities(m).length > 0,
+    done: (m) => !!m.view.fairs.now?.share,
+  },
+  {
     id: 'head-start',
     text: 'What you do can speed up research. Open Research to see the small task that gives a head start on each technology.',
     hint: 'research',
-    when: (m) => m.view.turn > 6,
+    when: (m) => turn(m) > 6,
     done: (m) => m.view.you.feats.starts.length > 3,
   },
   {
     id: 'map-views',
     text: 'The map can show more. Tap here to colour it by resources, good places for cities, danger or trade, or to put a mark on it for later.',
     hint: 'map',
-    when: (m) => m.view.turn > 6 && cities(m).length > 0,
+    when: (m) => turn(m) > 6 && cities(m).length > 0,
     done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
+  },
+  {
+    id: 'town-friend',
+    text: 'Your town can stand by one country, which then gets what its allies used to get. Open Rivals, then Your town, to choose.',
+    hint: 'rivals',
+    when: (m) => {
+      const me = m.view.players[m.view.seat]!;
+      return m.view.you.holdsTown && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
+    },
+    done: (m) => m.view.players[m.view.seat]!.friend !== undefined || m.view.you.plan.friend != null,
   },
   {
     id: 'hurt',
@@ -455,14 +552,15 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'expand',
     text: 'One city is a start. Make a Settler to found another, before someone else takes the land.',
-    when: (m) => cities(m).length === 1 && cities(m)[0]!.size > 1 && m.view.turn > 8,
+    when: (m) =>
+      cities(m).length === 1 && cities(m)[0]!.size > 1 && turn(m) > 8 && !m.view.players[m.view.seat]!.leads,
     done: (m) => cities(m).length > 1,
   },
   {
     id: 'book',
     text: 'Want to know more about anything? The encyclopedia under More explains every unit, building and rule.',
     hint: 'more',
-    when: (m) => m.view.turn > 5,
+    when: (m) => turn(m) > 5,
   },
 ];
 
@@ -476,4 +574,6 @@ export const saveTips = (read: readonly string[]): void => remember('tips', read
 export const learned = (m: Moment, read: readonly string[]): string[] =>
   TIPS.filter((t) => !read.includes(t.id) && t.done?.(m)).map((t) => t.id);
 export const tipFor = (m: Moment, read: readonly string[]): Tip | undefined =>
-  m.view.you.confirmed || m.view.ending ? undefined : TIPS.find((t) => !read.includes(t.id) && t.when(m));
+  m.view.you.confirmed || m.view.ending || !m.view.players[m.view.seat]!.alive
+    ? undefined
+    : TIPS.find((t) => !read.includes(t.id) && t.when(m));

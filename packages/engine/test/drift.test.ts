@@ -197,12 +197,24 @@ describe('cities that change sides', () => {
     ];
     const old = JSON.parse(serialize(s));
     const field = Object.keys(old).find((k) => old[k] === SAVE_VERSION)!;
-    old[field] = 25;
+    old[field] = 32;
     for (const p of old.players) delete p.plan.parks;
     const now = deserialize(JSON.stringify(old));
     expect(now.players[0]!.plan.parks).toEqual({});
     const welcome = now.players[0]!.ages.glories.filter((g) => g.id === 'welcome');
     expect(welcome).toMatchObject([{ of: 'rome', fame: 0 }]);
+  });
+
+  it('treats a town led by a defeated player like a country, and never takes that town itself', () => {
+    const s = border();
+    s.players[1]!.leads = { town: 'cahokia', friend: null } as never;
+    // The town they lead is their capital. A city can still choose them.
+    const need = driftNeeded(s.speed);
+    s.cities.a!.drift = { to: 1, n: need - 1 };
+    s.cities.rome!.drift = { to: 0, n: need };
+    next(s);
+    expect(s.cities.a!.owner).toBe(1);
+    expect(s.cities.rome!.owner).toBe(1);
   });
 
   it('takes only one city of a country in a turn, and never its last', () => {

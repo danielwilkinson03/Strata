@@ -1,4 +1,4 @@
-import { seededRng, TURN_LIMIT_MS } from '@strata/engine';
+import { DEFAULT_RULES, seededRng, TURN_LIMIT_MS } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIONS_PER_TURN,
@@ -140,6 +140,40 @@ describe('lobby', () => {
       expect(restored.start('a').ok).toBe(true);
       expect(view(restored, 'a').disasters).toBeNull();
     }
+  });
+
+  it('keeps the rules that were chosen, and has the usual ones in a lobby saved before there was a choice', () => {
+    const store = new MemoryStore();
+    const open = () => new Room(store, seededRng(1), () => T0);
+    const rules = { ...DEFAULT_RULES, era: 2, nukes: false, shuffled: true, power: true };
+    open().create(
+      'm',
+      { uid: 'a', name: 'A', civ: null },
+      'blitz',
+      { type: 'earth', size: 'small' },
+      undefined,
+      undefined,
+      true,
+      rules,
+    );
+    const room = open();
+    expect(room.updateFor('a')).toMatchObject({ kind: 'lobby', rules });
+    const { rules: _, ...old } = JSON.parse(store.read('meta')!);
+    expect(room.start('a').ok).toBe(true);
+    const mine = view(open(), 'a');
+    expect(mine.rules).toEqual(rules);
+    expect(mine.turn).toBeGreaterThan(1);
+    expect(mine.tree).not.toBeNull();
+    // The clock and the turn number of a later start work like those of any other match.
+    expect(room.act('a', { id: 'too-early', turn: 1, action: { type: 'confirm' } }).ok).toBe(false);
+    expect(room.act('a', { id: 'on-time-1', turn: mine.turn, action: { type: 'confirm' } }).ok).toBe(true);
+
+    const before = new MemoryStore();
+    before.write('meta', JSON.stringify({ ...old, version: 9 }));
+    const restored = new Room(before, seededRng(1), () => T0);
+    expect(restored.updateFor('a')).toMatchObject({ kind: 'lobby', rules: DEFAULT_RULES });
+    expect(restored.start('a').ok).toBe(true);
+    expect(view(restored, 'a')).toMatchObject({ rules: DEFAULT_RULES, turn: 1 });
   });
 
   it('hands the lobby on when the host leaves, and closes it after the last player', () => {
@@ -361,5 +395,83 @@ describe('turns', () => {
       room.advance();
     }
     expect([...store.snapshots.keys()].sort()).toEqual([5, 6, 7, 8, 9]);
+  });
+});
+
+describe('a player whose country has fallen', () => {
+  /** Ann's country falls as the first turn ends. */
+  function fall(players: string[]) {
+    const all = setup(players);
+    const state = JSON.parse(all.store.read('state')!);
+    for (const [id, u] of Object.entries<{ owner: number }>(state.units))
+      if (u.owner === 0) delete state.units[id];
+    all.store.write('state', JSON.stringify(state));
+    const room = all.open();
+    for (const p of players) confirm(room, p);
+    room.advance();
+    return { ...all, room };
+  }
+
+  it('is waited for once, with the usual time limit, and can then lead a town', () => {
+    const { room, clock } = fall(['ann', 'ben']);
+    const update = () => room.updateFor('ann') as MatchUpdate;
+    expect(update()).toMatchObject({ waitingFor: [0, 1], here: [0, 1], deadline: T0 + TURN_LIMIT_MS });
+    expect(room.summaryFor('ann')!.yourMove).toBe(true);
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ann').turn).toBe(2);
+    clock.now += TURN_LIMIT_MS;
+    room.advance();
+    // Time ran out without a choice, so from now on nobody waits.
+    expect(view(room, 'ann').turn).toBe(3);
+    expect(update()).toMatchObject({ waitingFor: [1], here: [1] });
+    expect(room.summaryFor('ann')!.yourMove).toBe(false);
+
+    const { towns, any } = view(room, 'ann').you.lead!;
+    expect(send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] })).toEqual({ ok: true });
+    expect(send(room, 'ann', { type: 'lead-town', town: null }, 2)).toEqual({
+      ok: false,
+      error: 'wrong-turn',
+    });
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ann').players[0]!.alive).toBe(true);
+    expect(update().waitingFor).toEqual([0, 1]);
+  });
+
+  it('keeps a match alone against bots waiting for the choice, instead of playing it to its end', () => {
+    const { room } = fall(['ann']);
+    expect(view(room, 'ann')).toMatchObject({ turn: 2, ending: null });
+    const { towns, any } = view(room, 'ann').you.lead!;
+    send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] });
+    confirm(room, 'ann');
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 3, ending: null });
+    expect(view(room, 'ann').cities.filter((c) => c.own)).toHaveLength(1);
+  });
+
+  it('is not kept waiting for a town by friends who are away', () => {
+    const { room } = fall(['ann', 'ben']);
+    room.leave('ben');
+    confirm(room, 'ann');
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 3, ending: null });
+    expect(room.updateFor('ann')).toMatchObject({ here: [], deadline: null });
+    const { towns, any } = view(room, 'ann').you.lead!;
+    send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] });
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 4, ending: null });
+    expect(view(room, 'ann').players[0]!.alive).toBe(true);
+  });
+
+  it('does not hold up friends while away, and can still choose after coming back', () => {
+    const { room } = fall(['ann', 'ben']);
+    room.leave('ann');
+    confirm(room, 'ben');
+    room.advance();
+    expect(view(room, 'ben').turn).toBe(3);
+    expect(send(room, 'ann', { type: 'lead-town', town: 'any' })).toEqual({ ok: false, error: 'away' });
+    room.join({ uid: 'ann', name: 'Ann', civ: null });
+    expect(view(room, 'ann').you.lead!.open).toBe(true);
   });
 });

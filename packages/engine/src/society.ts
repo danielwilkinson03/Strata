@@ -8,15 +8,19 @@ import { BELIEF_IDS, BELIEFS, type BeliefId } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
 import type { CivId } from './content/civs.ts';
 import { type Effects, sumEffects, type Totals } from './content/effects.ts';
+import { FAIR_PRIZES, FAIRS } from './content/fairs.ts';
 import { GOVERNMENT_IDS, GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { PEOPLE, PERSON_KIND_IDS, PERSON_KINDS, type PersonId, type PersonKind } from './content/people.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
+import { type Might, powerEffects } from './content/power.ts';
 import type { RulerId } from './content/rulers.ts';
 import { SPEEDS, type SpeedId } from './content/speeds.ts';
 import { ABILITIES } from './content/strengths.ts';
 import type { TechId } from './content/techs.ts';
 import { addYields, noYields, type Yields } from './content/terrain.ts';
 import { TREASURES, type TreasureId } from './content/treasures.ts';
+import { type Boon, boonEffects, boonsOn } from './dilemmas.ts';
+import type { FairWin } from './fairs.ts';
 import { nextSuccession, type Reign, reignEffects } from './rulers.ts';
 import type { City, GameState, View } from './types.ts';
 
@@ -56,10 +60,16 @@ export interface Society {
   honours: Honour[];
   /** Everyone who has led the country in this match. The last one does now. */
   reigns: Reign[];
+  /** What answers to moments from history brought, for as long as it lasts. */
+  boons: Boon[];
   /** Who the player wants to follow. Nobody else is told. */
   heir: RulerId | null;
   /** The age the country is in. */
   age: CountryAge;
+  /** Medals won at World's Fairs and Olympic Games, oldest first. */
+  medals: FairWin[];
+  /** How strong the country is in this era. Null in a match without realistic power. */
+  power: Might | null;
 }
 /** A goal reached. Its reward lasts for the rest of the match. */
 export interface Honour {
@@ -88,8 +98,11 @@ export const newSociety = (): Society => ({
   guests: [],
   honours: [],
   reigns: [],
+  boons: [],
   heir: null,
   age: newAge(),
+  medals: [],
+  power: null,
 });
 
 const scaled = (n: number, speed: SpeedId): number => Math.max(1, Math.round(n * SPEEDS[speed].cost));
@@ -124,7 +137,19 @@ export const beliefOptions = (held: readonly BeliefId[]): BeliefId[] =>
 /** What decides how a country is run. */
 export interface Run {
   civ: CivId;
-  society: Pick<Society, 'government' | 'settled' | 'active' | 'beliefs' | 'honours' | 'reigns' | 'age'>;
+  society: Pick<
+    Society,
+    | 'government'
+    | 'settled'
+    | 'active'
+    | 'beliefs'
+    | 'honours'
+    | 'medals'
+    | 'reigns'
+    | 'age'
+    | 'boons'
+    | 'power'
+  >;
 }
 
 /** Everything at work in a country on this turn. */
@@ -142,6 +167,9 @@ export function effectsOf(
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
     ...s.reigns.slice(-1).map(reignEffects),
     ...ageEffects(s.age),
+    ...boonsOn(s.boons, turn).map(boonEffects),
+    ...s.medals.filter((x) => turn <= x.until).map((x) => FAIR_PRIZES[FAIRS[x.fair].kind][x.medal]),
+    ...(s.power ? [powerEffects(s.power)] : []),
   ];
   if (turn >= s.settled) all.push(GOVERNMENTS[s.government].effects);
   return sumEffects(all);
@@ -157,6 +185,7 @@ export function defenceOf({ society: s, civ }: Run, turn: number, allies: readon
   for (const h of s.honours) sum += aimReward(h.aim, h.stage).defence ?? 0;
   for (const r of s.reigns.slice(-1)) sum += reignEffects(r).defence ?? 0;
   for (const e of ageEffects(s.age)) sum += e.defence ?? 0;
+  for (const b of boonsOn(s.boons, turn)) sum += boonEffects(b).defence ?? 0;
   return sum;
 }
 

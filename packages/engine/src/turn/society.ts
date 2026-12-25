@@ -1,6 +1,7 @@
 /** Everything about how a country is run that changes as a turn ends. */
-import { tell, train } from '../combat.ts';
+import { gainXp, tell } from '../combat.ts';
 import { GOVERNMENTS } from '../content/governments.ts';
+import { governsAtOnce } from '../content/matchrules.ts';
 import { PEOPLE, PERSON_IDS, PERSON_KIND_IDS, type PersonId, type PersonKind } from '../content/people.ts';
 import { TREASURES, type TreasureId } from '../content/treasures.ts';
 import { type Rng, randomInt, shuffle } from '../rng.ts';
@@ -32,11 +33,14 @@ export interface Harvest {
   culture: number;
   faith: number;
   points: Record<PersonKind, number>;
+  /** Production given to a World's Fair or Olympic Games. */
+  given: number;
 }
 export const noHarvest = (): Harvest => ({
   culture: 0,
   faith: 0,
   points: { scientist: 0, engineer: 0, merchant: 0, artist: 0, commander: 0 },
+  given: 0,
 });
 
 /** Great people do what was asked of them, in time for their help to count this turn. */
@@ -82,7 +86,7 @@ function giveAll(state: GameState, p: Player, id: PersonId, city: City | undefin
     for (const u of Object.values(state.units))
       if (u.owner === p.seat && isMilitary(u)) {
         u.hp = MAX_HP;
-        train(state, u, gift.xp ?? 0);
+        gainXp(state, u, gift.xp ?? 0);
       }
   return true;
 }
@@ -137,7 +141,7 @@ function changeGovernment(state: GameState, p: Player): void {
   s.next = null;
   if (!next || !governmentOptions(p.techs, s.government).includes(next)) return;
   s.government = next;
-  s.settled = state.turn + 1 + settlingTurns(state.speed);
+  s.settled = state.turn + 1 + (governsAtOnce(state) ? 0 : settlingTurns(state.speed));
   tell(state, p.seat, { type: 'government', government: next } as never);
 }
 

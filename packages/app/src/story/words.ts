@@ -22,6 +22,7 @@ const ICONS: Record<Moment['what'], IconName> = {
   given: 'city',
   joined: 'people',
   fallen: 'remove',
+  return: 'city',
   war: 'strength',
   peace: 'done',
   era: 'up',
@@ -64,6 +65,8 @@ function textOf(m: Moment, cast: Cast): string {
       return cast.players[m.seat]!.kind === 'bot'
         ? `${who} falls, and is out of the match`
         : `${CIVS[cast.players[m.seat]!.civ].name} falls, and ${who} is out of the match`;
+    case 'return':
+      return `${who} comes back as the leader of ${TOWNS[m.town].name}`;
     case 'war':
       return m.both
         ? `War breaks out between ${who} and ${nameIn(cast, m.on)}`

@@ -4,11 +4,11 @@ import {
   firstStep,
   HEAD_START,
   headStart,
+  needsOf,
   pathTo,
   researchCost,
   TECHS,
   type TechId,
-  techDef,
   type View,
 } from '@strata/engine';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +31,9 @@ const stateOf = (view: View, tech: TechId): State =>
         : 'later';
 
 const unlockText = (view: View, book: Book, tech: TechId): string => {
-  const names = unlockedBy(tech, view.players[view.seat]!.civ).map((id) => book.get(id)?.name);
+  const names = unlockedBy(tech, view.players[view.seat]!.civ, !!view.climate).map(
+    (id) => book.get(id)?.name,
+  );
   return names.length ? `Unlocks ${names.join(', ')}` : 'Leads to later discoveries';
 };
 
@@ -140,12 +142,12 @@ const SPOKEN: Record<State, string> = {
 };
 
 function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
-  const tree = useMemo(() => layoutTree(), []);
+  const tree = useMemo(() => layoutTree(view.tree), [view.tree]);
   const box = useRef<HTMLDivElement>(null);
   const x = (col: number) => col * (W + GAP) + 0.5;
   const y = (row: number) => row * ROW + TOP;
   const { goal } = view.you;
-  const way = new Set(goal ? pathTo(goal, view.you.techs) : []);
+  const way = new Set(goal ? pathTo(goal, view.you.techs, view.tree) : []);
   // Opens on what the player is working towards now.
   const focus = view.you.research ?? view.you.choices[0]?.tech ?? view.you.techs.at(-1);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the tree opens
@@ -157,7 +159,7 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
   const width = x(tree.cols) - GAP + 0.5;
   const height = y(tree.rows);
   const lines = [...tree.spots.values()].flatMap((to) =>
-    techDef(to.tech).needs.map((need) => {
+    needsOf(to.tech, view.tree).map((need) => {
       const from = tree.spots.get(need)!;
       const [x1, y1, x2, y2] = [x(from.col) + W, y(from.row) + H / 2, x(to.col), y(to.row) + H / 2];
       const bend = Math.min((x2 - x1) / 2, 2);
@@ -215,10 +217,10 @@ function Tree({ view, open }: { view: View; open: (id: EntryId) => void }) {
 /** "3 technologies away: about 12 turns at your current pace." */
 function distanceTo(view: View, tech: TechId): string {
   const { science } = view.you.income;
-  const path = pathTo(tech, view.you.techs);
+  const path = pathTo(tech, view.you.techs, view.tree);
   const { progress, feats } = view.you;
   // A head start counts from when the technology can be studied, and is already part of the work after that.
-  const waiting = (t: TechId) => feats.starts.includes(t) && !canResearch(view.you.techs, t);
+  const waiting = (t: TechId) => feats.starts.includes(t) && !canResearch(view.you.techs, t, view.tree);
   const total = path.reduce(
     (sum, t) =>
       sum + researchCost(t, view.speed) - (progress[t] ?? 0) - (waiting(t) ? headStart(t, view.speed) : 0),
@@ -282,10 +284,10 @@ export function studyPanel(
       ),
     };
   if (state === 'studying') return { extra };
-  const path = pathTo(tech, techs);
+  const path = pathTo(tech, techs, view.tree);
   // Something begun before the tree changed can be studied, even if it now needs more.
   const now = path.length === 1 || state === 'open';
-  const step = research && path.includes(research) ? research : firstStep(tech, techs, view.speed);
+  const step = research && path.includes(research) ? research : firstStep(tech, techs, view.speed, view.tree);
   return {
     extra: (
       <>

@@ -9,10 +9,13 @@ import {
   type DistrictId,
   districtDef,
   type Effects,
+  FUELS,
+  type Gain,
   type Gains,
   giftOf,
   type Item,
   type LandKind,
+  type Might,
   NEARBY_KINDS,
   PERKS,
   PERSON_KINDS,
@@ -25,6 +28,8 @@ import {
   type Prowess,
   parseItem,
   type personGift,
+  powerEffects,
+  powerProwess,
   type RoleId,
   type RulerId,
   resourceDef,
@@ -41,8 +46,10 @@ import {
   type WonderId,
   type Yields,
 } from '@strata/engine';
-import { capital, lowerFirst, plural, signed, strengthText } from '../text.ts';
+import { capital, lowerFirst, lumpText, plural, signed, strengthText } from '../text.ts';
 
+/** "15% faster", or "15% slower". */
+const pace = (n: number): string => `${Math.abs(n)}% ${n < 0 ? 'slower' : 'faster'}`;
 export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
   Object.entries(y ?? {})
     .filter(([, n]) => n)
@@ -50,7 +57,8 @@ export const bonus = (y: Partial<Yields> | undefined, mark = ''): string[] =>
 const plus = (n: number | undefined, what: string): string[] => (n ? [`${signed(n)} ${what}`] : []);
 const routes = (n: number | undefined): string[] => (n ? [`+${plural(n, 'trade route')}`] : []);
 
-export function buildingEffects(id: BuildingId): string {
+/** `climate` is false in a match from before power and climate change, where buildings need no power. */
+export function buildingEffects(id: BuildingId, climate = true): string {
   const b = BUILDINGS[id];
   return [
     ...bonus(b.yields),
@@ -61,6 +69,12 @@ export function buildingEffects(id: BuildingId): string {
     ...(b.displays ? [`room for ${plural(b.displays, 'treasure')}`] : []),
     ...plus(b.xp, 'experience for new units'),
     ...routes(b.routes),
+    ...(climate && b.power
+      ? [b.fuel ? `${b.power} power from ${FUELS[b.fuel].name.toLowerCase()}` : `${b.power} clean power`]
+      : []),
+    ...(climate && b.uses ? [`needs ${b.uses} power`] : []),
+    ...(climate && b.captures ? [`takes ${b.captures} carbon out of the air`] : []),
+    ...(b.seawall ? ['keeps the sea off the land of the city'] : []),
     ...(b.guards ? [`safe from ${DISASTERS[b.guards].name.toLowerCase()}s`] : []),
     ...SPECIALIST_IDS.flatMap((k) =>
       b.slots?.[k] ? [`room for ${plural(b.slots[k], SPECIALISTS[k].name.toLowerCase())}`] : [],
@@ -156,7 +170,7 @@ export function effectText(e: Effects): string {
     ...bonus(e.everywherePercent, '%'),
     ...plus(e.happiness, 'happiness'),
     ...plus(e.defence, 'defence'),
-    ...(e.growth ? [`${e.growth}% faster growth`] : []),
+    ...(e.growth ? [`${pace(e.growth)} growth`] : []),
   ];
   const capitalOnly = bonus(e.capital);
   const parts = [
@@ -166,10 +180,10 @@ export function effectText(e: Effects): string {
       ([k, y]) =>
         `Each ${SPECIALISTS[k as keyof typeof SPECIALISTS].name.toLowerCase()}: ${bonus(y).join(', ')}`,
     ),
-    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${n}% faster`),
+    ...Object.entries(e.making ?? {}).map(([k, n]) => `${capital(k)}s are made ${pace(n)}`),
     ...routes(e.routes),
     ...(e.freeUnits ? [`${plural(e.freeUnits, 'more soldier')} without upkeep`] : []),
-    ...(e.people ? [`Great people come ${e.people}% faster`] : []),
+    ...(e.people ? [`Great people come ${pace(e.people)}`] : []),
     ...(e.treasures ? [`Each treasure on display: +${e.treasures} culture`] : []),
     ...(e.land ?? []).map(
       ({ on, yields }) => `Each citizen working ${LAND_NAMES[on]}: ${bonus(yields).join(', ')}`,
@@ -179,6 +193,13 @@ export function effectText(e: Effects): string {
     ...(e.borders ? [`Cities claim land for ${e.borders}% less culture`] : []),
   ];
   return parts.join('. ');
+}
+
+/** All an answer to a moment from history brings, apart from its price. */
+export function gainText(gain: Gain): string {
+  const { effects, turns } = gain;
+  const lasting = effects && turns ? `For ${plural(turns, 'turn')}, ${lowerFirst(effectText(effects))}` : '';
+  return [lumpText(gain), lasting].filter(Boolean).join('. ');
 }
 
 const prowessText = (prowess: Prowess | undefined) => [
@@ -194,7 +215,8 @@ export function abilityText(civ: CivId): string {
   return sentences([
     effectText(effects),
     ...prowessText(prowess),
-    founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
+    founding?.building &&
+      `New cities start with a ${BUILDINGS[founding.building].name}${founding.instead ? `, or where every city has one already, with ${founding.instead.map((b) => BUILDINGS[b].name).join(' or an ')}` : ''}`,
     founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
   ]);
 }
@@ -204,6 +226,10 @@ export function reignText(ruler: RulerId, stage: number): string {
   const { effects, prowess } = giftOf(ruler);
   return sentences([effectText(effects[stage]!), ...prowessText(prowess?.[stage])]);
 }
+
+/** What a level of realistic power gives a country in one era. */
+export const powerText = (power: Might): string =>
+  sentences([effectText(powerEffects(power)), ...prowessText(powerProwess(power))]) || 'No help, and no harm';
 
 export const ownUnit = (civ: CivId): UnitTypeId => UNIT_IDS.find((u) => UNITS[u].civ === civ)!;
 export const ownBuilding = (civ: CivId): BuildingId => BUILDING_IDS.find((b) => BUILDINGS[b].civ === civ)!;
@@ -256,7 +282,7 @@ export const projectText = (id: ProjectId): string =>
     : `Step ${PROJECT_IDS.indexOf(id) + 1} of ${PROJECT_IDS.length} to a science victory`;
 
 /** One line on what an item does, for the list of things to make. */
-export function itemBlurb(item: Item): string {
+export function itemBlurb(item: Item, climate = true): string {
   const { unit, building, district, wonder, project } = parseItem(item);
   const plain = unit ? UNITS[unit].replaces : building && BUILDINGS[building].replaces;
   // Only a player of that country is ever offered one.
@@ -266,7 +292,10 @@ export function itemBlurb(item: Item): string {
   if (wonder) return wonderEffects(wonder);
   if (building) {
     const { upkeep } = BUILDINGS[building];
-    return mine + [buildingEffects(building), ...(upkeep ? [`costs ${upkeep} gold a turn`] : [])].join(', ');
+    return (
+      mine +
+      [buildingEffects(building, climate), ...(upkeep ? [`costs ${upkeep} gold a turn`] : [])].join(', ')
+    );
   }
   const u = UNITS[unit!];
   if (u.can?.includes('found')) return 'Founds a new city. Uses 1 citizen.';

@@ -157,7 +157,7 @@ export function CityPark({
         <h4>National park</h4>
         <div className="row">
           <strong>{parkName(view, tiles, city.name)}</strong>
-          <em>{benefits(view, tiles) || 'Closed to visitors because of fallout'}</em>
+          <em>{benefits(view, tiles) || 'Closed to visitors until its land recovers'}</em>
         </div>
       </>
     );
@@ -195,7 +195,7 @@ export function ParkNote({ view, at }: { view: View; at: number }) {
   return (
     <p data-tone="good">
       Part of {parkName(view, tiles, city?.name)}. Nothing can be built here.
-      {city?.own && ` It brings ${city.name} ${benefits(view, tiles) || 'nothing while there is fallout'}.`}
+      {city?.own && ` It brings ${city.name} ${benefits(view, tiles) || 'nothing until its land recovers'}.`}
     </p>
   );
 }

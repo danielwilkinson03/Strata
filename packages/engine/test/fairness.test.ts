@@ -52,6 +52,7 @@ describe('hidden information', () => {
         t.q = 'market';
         t.qw = 3;
         t.pk = 1;
+        t.fl = 1;
         delete t.o;
         delete t.w;
       }
@@ -90,8 +91,16 @@ describe('hidden information', () => {
         };
         p.spies = [{ id: `x${p.seat}`, ...spy }];
         p.recruits = [70];
+        p.fate = {
+          part: 3,
+          open: { id: 'eclipse', era: 1, city: mine.name, seat: 0, until: 99, answer: 'wait', paid: 0 },
+          coming: [{ id: 'comet', answer: 'watch', era: 1, city: mine.name, due: 70 }],
+          past: [{ id: 'comet', answer: 'watch', city: mine.name, turn: 50 }],
+        };
         Object.assign(p.plan, { camps: { 5: { gold: 9, against: 0 } }, stay: { x: 9 } });
         p.plan.hire = [{ city: mine.id, unit: 'warrior', gold: 9 }];
+        p.plan.companies = { tea: { do: 'found', city: mine.id, gold: 9 } };
+        p.giving = 50;
       }
     for (const p of s.players) if (p.seat !== 0) p.wonders = ['uluru'];
     for (const p of s.players)
@@ -103,6 +112,7 @@ describe('hidden information', () => {
           goal: 'coinage',
           met: 9,
           heir: 'solon',
+          boons: [{ id: 'comet', answer: 'calm', later: false, until: 999 }],
         });
     s.sites = s.sites!.filter((x) => view.tiles[x.at]?.v);
     for (const t of s.towns) if (!t.met.includes(0)) t.standing = [0, 99, 3, 0, 0];
@@ -126,9 +136,20 @@ describe('hidden information', () => {
     const v = viewFor(s, 0);
     for (const u of v.units)
       if (u.owner !== 0) {
+        // A general's name is on the map for everyone. Which soldiers belong to an army is not.
+        const name = u.type === 'general' ? ['who'] : [];
         // A finished trench can be seen. That someone has only started to dig is their secret.
         const trench = inTrench(u) ? ['dug'] : [];
-        expect(Object.keys(u).sort()).toEqual(['at', ...trench, 'hp', 'id', 'owner', 'perks', 'type']);
+        expect(Object.keys(u).sort()).toEqual([
+          'at',
+          ...trench,
+          'hp',
+          'id',
+          'owner',
+          'perks',
+          'type',
+          ...name,
+        ]);
       }
     for (const c of v.cities) if (c.owner !== 0) expect(c.own).toBeUndefined();
     for (const p of v.players)
@@ -173,6 +194,7 @@ describe('hidden information', () => {
                 'government',
                 'age',
                 'race',
+                'companies',
                 'allies',
                 'wars',
                 'pacts',
@@ -184,6 +206,9 @@ describe('hidden information', () => {
           )
           .sort(),
       ).toEqual(['alive', 'atWar', 'civ', 'kind', 'met', 'name', 'offersPeace', 'reign', 'seat']);
+    // Its companies are heard of, but not where they are run from, what they earn or how many sources they use.
+    for (const c of v.players.flatMap((p) => p.companies ?? []))
+      expect(Object.keys(c).sort()).toEqual(['good', 'size', 'sole']);
   });
 
   it('hides resources until the technology that reveals them is known', () => {
@@ -279,6 +304,8 @@ describe('turn rules', () => {
       { type: 'pay-raiders', camp: 5, on: true },
       { type: 'hire', city: 'abc', unit: 'constructor', on: true },
       { type: 'keep-hired', unit: '__proto__', on: true },
+      { type: 'company', good: 'constructor', want: { do: 'close' } },
+      { type: 'company', good: 'tea', want: { do: 'move', city: '__proto__' } },
     ])
       expect(parseAction(bad)).toBeNull();
     expect(parseAction({ type: 'confirm', extra: 1 })).toEqual({ type: 'confirm' });

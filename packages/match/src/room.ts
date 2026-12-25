@@ -10,13 +10,16 @@ import {
   coverSeat,
   createMatch,
   DEFAULT_DIFFICULTY,
+  DEFAULT_RULES,
   DEFAULT_WORLD,
   type Difficulty,
   deserialize,
+  fitRules,
   foundersOf,
   type GameEvent,
   type GameState,
   isRuler,
+  type MatchRules,
   NewerSave,
   nextStep,
   parseAction,
@@ -28,6 +31,7 @@ import {
   type SpeedId,
   serialize,
   TURN_LIMIT_MS,
+  takesTurn,
   VICTORY_IDS,
   type VictoryId,
   type View,
@@ -53,7 +57,7 @@ export const IDLE_TURNS_BEFORE_PAUSE = 3;
  * matches share. Ending the turn is always possible.
  */
 export const ACTIONS_PER_TURN = 1000;
-const META_VERSION = 9;
+const META_VERSION = 10;
 
 interface Seat {
   uid: string;
@@ -80,6 +84,7 @@ interface Meta {
   wins: VictoryId[];
   /** Whether nature strikes in this match. */
   disasters: boolean;
+  rules: MatchRules;
   seats: SavedSeat[];
   /** When the current turn runs out, in milliseconds, or null while the clock is stopped. */
   deadline: number | null;
@@ -99,12 +104,13 @@ interface Meta {
 function readMeta(json: string): Meta {
   const saved = JSON.parse(json) as Omit<
     Meta,
-    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'night' | 'end'
+    'seats' | 'world' | 'bots' | 'wins' | 'disasters' | 'rules' | 'night' | 'end'
   > & {
     world?: World;
     bots?: Difficulty;
     wins?: VictoryId[];
     disasters?: boolean;
+    rules?: MatchRules;
     night?: Night | null;
     end?: Meta['end'];
     seats: (Seat & { away?: boolean; holiday?: Holiday | null })[];
@@ -113,7 +119,8 @@ function readMeta(json: string): Meta {
   // Version 1 had no way to leave a running match, before version 3 there was only one kind of map,
   // before version 4 only one kind of bot, before version 5 no choice of ways to win, before version 6
   // neither match nights nor days away, before version 7 no natural disasters, before version 8 nothing
-  // was noted about the end, which `noteEnd` makes up for, and before version 9 no choice of ruler.
+  // was noted about the end, which `noteEnd` makes up for, before version 9 no choice of ruler, and before
+  // version 10 no rules to change.
   return {
     ...saved,
     version: META_VERSION,
@@ -121,6 +128,7 @@ function readMeta(json: string): Meta {
     bots: saved.bots ?? DEFAULT_DIFFICULTY,
     wins: saved.wins ?? VICTORY_IDS,
     disasters: saved.disasters ?? false,
+    rules: saved.rules ?? DEFAULT_RULES,
     night: saved.night ?? null,
     end: saved.end ?? null,
     seats: saved.seats.map((s) => ({
@@ -155,6 +163,7 @@ export interface Lobby {
   bots: Difficulty;
   wins: VictoryId[];
   disasters: boolean;
+  rules: MatchRules;
   host: boolean;
   you: number;
   seats: { name: string; civ: CivId | null; ruler: RulerId | null }[];
@@ -353,6 +362,7 @@ export class Room {
     bots: Difficulty = DEFAULT_DIFFICULTY,
     wins: VictoryId[] = VICTORY_IDS,
     disasters = true,
+    rules: MatchRules = DEFAULT_RULES,
   ): RoomResult {
     if (this.meta) return no('already-started');
     this.change(() => {
@@ -365,6 +375,7 @@ export class Room {
         bots,
         wins,
         disasters,
+        rules: fitRules(rules, world),
         seats: [{ ...host, away: false, holiday: null }],
         deadline: null,
         active: false,
@@ -468,7 +479,7 @@ export class Room {
     this.catchUp();
     const { game } = this;
     if (game?.ending) return no('match-over');
-    if (game && !game.players[seat]!.alive) return no('eliminated');
+    if (game && !takesTurn(game.players[seat]!)) return no('eliminated');
     if (game && this.isAbsent(seat)) return no('away');
     const { night } = meta;
     if (change.do === 'propose') {
@@ -517,7 +528,20 @@ export class Room {
   /** The real players taking part at the moment. Before the match starts, that is everyone in the lobby. */
   private present(): number[] {
     if (!this.game) return this.meta!.seats.map((_, i) => i);
-    return this.meta!.seats.flatMap((_, i) => (this.isAbsent(i) || !this.game!.players[i]!.alive ? [] : [i]));
+    return this.meta!.seats.flatMap((_, i) =>
+      this.isAbsent(i) || !takesTurn(this.game!.players[i]!) ? [] : [i],
+    );
+  }
+  /**
+   * Whether the match has someone to go on for: a player taking part, or one without a country who has chosen
+   * a town and gets it as soon as this turn ends.
+   */
+  private anyone(): boolean {
+    const { players } = this.game!;
+    return (
+      this.present().length > 0 ||
+      this.meta!.seats.some((_, i) => !this.isAbsent(i) && players[i]!.plan.lead !== null)
+    );
   }
   /** How long a turn lasts now. */
   private limit(): number | null {
@@ -553,7 +577,7 @@ export class Room {
     this.coverAway();
     if (
       meta.deadline === null &&
-      this.present().length > 0 &&
+      this.anyone() &&
       meta.idleTurns < IDLE_TURNS_BEFORE_PAUSE &&
       this.limitMs !== null &&
       !nextStep(game)
@@ -564,7 +588,7 @@ export class Room {
   private coverAway(): void {
     const game = this.game!;
     if (game.ending) return;
-    if (this.present().length === 0) {
+    if (!this.anyone()) {
       this.meta!.deadline = null;
       return;
     }
@@ -594,6 +618,7 @@ export class Room {
           bots: meta.bots,
           wins: meta.wins,
           disasters: meta.disasters,
+          rules: meta.rules,
         },
         this.rng,
       );
@@ -648,6 +673,8 @@ export class Room {
       if (meta.night) delete meta.night.missed[uid];
       const limit = this.limit();
       if (meta.deadline === null && limit !== null) meta.deadline = this.now() + limit;
+      // Someone back in the match may find nobody else here, and then bots play for the others.
+      if (action.type === 'lead-town') this.arrange();
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });
@@ -678,7 +705,7 @@ export class Room {
     const over = meta.seats.some((s) => s.holiday && this.now() >= s.holiday.to);
     const begun = meta.seats.some((_, i) => {
       const p = game.players[i]!;
-      return this.onHoliday(i) && p.alive && !p.confirmed;
+      return this.onHoliday(i) && takesTurn(p) && !p.confirmed;
     });
     // With nobody here the clock is stopped and nothing is covered, so there is nothing left to do.
     if (!over && !(begun && (this.present().length > 0 || meta.deadline !== null))) return;
@@ -749,7 +776,7 @@ export class Room {
     if (game) {
       if (meta.deadline !== null) moments.push(meta.deadline);
       meta.seats.forEach(({ holiday }, i) => {
-        if (holiday && game.players[i]!.alive)
+        if (holiday && takesTurn(game.players[i]!))
           moments.push(this.now() < holiday.from ? holiday.from : holiday.to);
       });
     }
@@ -773,7 +800,7 @@ export class Room {
   /** The seats of real players who still have to confirm this turn. */
   private unconfirmed(): number[] {
     const players = this.game?.players ?? [];
-    return players.filter((p) => p.kind === 'human' && p.alive && !p.confirmed).map((p) => p.seat);
+    return players.filter((p) => p.kind === 'human' && takesTurn(p) && !p.confirmed).map((p) => p.seat);
   }
 
   /** Everything one player's app is allowed to know, or null if they are not in this match. */
@@ -790,6 +817,7 @@ export class Room {
         bots: meta.bots,
         wins: [...meta.wins],
         disasters: meta.disasters,
+        rules: { ...meta.rules },
         host: seat === 0,
         you: seat,
         seats: meta.seats.map(({ name, civ, ruler }) => ({ name, civ, ruler: ruler ?? null })),
@@ -821,7 +849,7 @@ export class Room {
       players: meta.seats.map((s) => s.name),
       turn: game?.turn ?? 0,
       turnLimit: SPEEDS[meta.speed].turns,
-      yourMove: !!me && me.alive && !me.confirmed && !game?.ending && !this.isAbsent(seat),
+      yourMove: !!me && takesTurn(me) && !me.confirmed && !game?.ending && !this.isAbsent(seat),
       waitingFor: game?.ending
         ? []
         : this.unconfirmed()

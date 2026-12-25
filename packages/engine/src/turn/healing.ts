@@ -1,3 +1,4 @@
+import { careOf } from '../generals.ts';
 import { distance } from '../hex.ts';
 import { lawOn } from '../laws.ts';
 import { cityMaxHp, isAircraft, MAX_HP } from '../rules.ts';
@@ -23,6 +24,7 @@ export function resolveHealing(
     const rate = cityTiles.has(u.at) ? 20 : owner === u.owner || isAircraft(u) ? 15 : 8;
     const helped = Math.max(
       healingOf(u),
+      careOf(state, u),
       ...medics
         .filter((m) => m !== u && m.owner === u.owner && distance(state.grid, m.at, u.at) <= 1)
         .map(medicOf),

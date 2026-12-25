@@ -33,17 +33,19 @@ export function siteValues(
     view.you.events.flatMap((e) => (e.type === 'found-failed' ? disc(grid, e.at, 1) : [])),
   );
   const owned = new Set(tiles.flatMap((t) => (t?.o === view.seat && t.r ? [t.r] : [])));
+  /** More of these makes a company richer, and may bring a monopoly. */
+  const trading = new Set<string>(view.you.companies.own.map((c) => c.good));
   const worth = tiles.map((t) => {
     if (!t || (t.o !== undefined && t.o !== view.seat)) return 0;
     const y = tileYields(t, view.you.techs, ABILITIES[view.players[view.seat]!.civ].effects.land);
     const r = t.r && resourceDef(t.r);
-    const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : owned.has(t.r!) ? 1.5 : 4;
+    const treasure = !r ? 0 : r.kind === 'food' ? 1.5 : trading.has(t.r!) ? 3.5 : owned.has(t.r!) ? 1.5 : 4;
     return y.food * 1.2 + y.production * 1.6 + y.gold * 0.5 + y.science * 0.8 + y.culture * 0.5 + treasure;
   });
   tiles.forEach((t, i) => {
     if (!t || tooClose.has(i) || refused.has(i) || (t.o !== undefined && t.o !== view.seat)) return;
     const terrain = terrainDef(t.t);
-    if (terrain.water || terrain.impassable || t.t === 'snow') return;
+    if (terrain.water || terrain.impassable || t.t === 'snow' || t.fl) return;
     let sum = t.rv ? 2 : 0;
     // The ring next to the city is its own from the first day. The rest takes time to claim.
     for (const n of disc(grid, i, 2)) sum += worth[n]! * (distance(grid, n, i) < 2 ? 1.25 : 0.85);
@@ -92,21 +94,35 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
     for (const i of disc(grid, at, CITY_SPACING - 1)) taken.add(i);
   };
   let idle = 0;
-  for (const u of m.mine) {
-    if (u.type !== 'settler' || !m.free(u)) continue;
-    const settled = m.myCities.length > 0;
-    const here = sites.get(u.at) ?? null;
+  let settled = m.myCities.length > 0;
+  const settlers = m.mine.filter((u) => u.type === 'settler');
+  // Whoever stands best makes the first city, and the others leave that to it.
+  if (!settled) settlers.sort((a, b) => (sites.get(b.at) ?? 0) - (sites.get(a.at) ?? 0));
+  for (const u of settlers) {
+    if (!m.free(u)) continue;
+    const others = new Set(settled ? [] : settlers.filter((o) => o !== u).map((o) => o.at));
+    const here = taken.has(u.at) ? null : (sites.get(u.at) ?? null);
     if (settled && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     // The first city matters most and every lost turn hurts, so settle close to the start.
     const pick = (range: number) =>
       best
-        .filter((s) => !taken.has(s.at) && !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
+        .filter(
+          (s) =>
+            !taken.has(s.at) &&
+            !others.has(s.at) &&
+            !m.claimed.has(s.at) &&
+            distance(grid, u.at, s.at) <= range,
+        )
         .filter((s) => !settled || !inDanger(m, s.at))
-        .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? 1.2 : 4) }))
+        .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? m.skill.haste : 4) }))
         .sort((a, b) => b.v - a.v)
         .slice(0, 6)
         .find((s) => s.at === u.at || m.reach(u, s.at, avoid));
-    const site = pick(settled ? NEARBY : 2) ?? (settled ? pick(NEARBY * 2) : undefined);
+    // With more to come, a turn saved is worth more than a slightly better place.
+    const atOnce = !settled && settlers.length > 1 && (here ?? 0) > GOOD_ENOUGH;
+    const site = atOnce
+      ? undefined
+      : (pick(settled ? NEARBY : 2) ?? (settled ? pick(NEARBY * 2) : undefined));
     if (here !== null && (!site || site.at === u.at || here >= site.v)) {
       m.order(u, { do: 'found' });
       claimSite(u.at);
@@ -115,10 +131,11 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
       if (u.order?.do === 'move') m.convoys.push(u.order.to);
     } else {
       idle++;
-      if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
+      if (!m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
 
       m.order(u, { do: 'wait' });
     }
+    settled = true;
   }
   return idle;
 }

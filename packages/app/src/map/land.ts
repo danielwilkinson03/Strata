@@ -819,7 +819,7 @@ export class Land {
         if (cities.has(i)) flags |= LIT;
         // A natural wonder or volcano is a model of its own, so the ground under it stays low.
         if ((extra?.n || t.vo) && kind === 8) kind = 3;
-        woes[i] = (t.dr ? 1 : 0) | (t.rs ? 2 : 0) | (water.has(i) ? 4 : 0) | (ash.has(i) ? 8 : 0);
+        woes[i] = (t.dr ? 1 : 0) | (t.rs ? 2 : 0) | (water.has(i) || t.fl ? 4 : 0) | (ash.has(i) ? 8 : 0);
       }
       // The numbers for the owner and the rivers leave two bits free each, which say what nature has done.
       const owner = t?.o === undefined ? 0 : slot(t.o);

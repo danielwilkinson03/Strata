@@ -1,7 +1,7 @@
 /**
  * Plays many bot matches at once and shows who wins them, to find a country, start or choice with an edge.
- * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match]
- * Speeds and maps are names with commas between them, or `all`. Example: npm run balance -- blitz,quick 40 all
+ * Usage: npm run balance -- [speeds] [matches each] [maps] [size] [difficulty] [first match] [match rules]
+ * Speeds and maps are names with commas between them, or `all`, and match rules are words such as `era=3,homes,power`. Example: npm run balance -- blitz,quick 40 all
  */
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -16,6 +16,7 @@ import {
   type GovernmentId,
   MAP_TYPES,
   type MapTypeId,
+  type MatchRules,
   nextStep,
   RULERS,
   type RulerId,
@@ -28,12 +29,14 @@ import {
   tileYields,
   type World,
 } from '@strata/engine';
+import { readRules } from './rules.ts';
 
 interface Job {
   speed: SpeedId;
   map: MapTypeId;
   size: string;
   bots: Difficulty;
+  rules: MatchRules;
   n: number;
 }
 interface SeatResult {
@@ -89,7 +92,13 @@ function startOf(s: GameState, seat: number): Pick<SeatResult, 'land' | 'room' |
 function play(job: Job): Result {
   const rng = seededRng(job.n * 7919);
   const s = createMatch(
-    { speed: job.speed, seats: [], world: { type: job.map, size: job.size } as World, bots: job.bots },
+    {
+      speed: job.speed,
+      seats: [],
+      world: { type: job.map, size: job.size } as World,
+      bots: job.bots,
+      rules: job.rules,
+    },
     rng,
   );
   const starts = s.players.map((p) => startOf(s, p.seat));
@@ -254,14 +263,21 @@ function report(results: readonly Result[]): void {
 }
 
 if (isMainThread) {
-  const [speeds = 'all', each = '20', maps = 'continents', size = 'standard', bots = 'hard', first = '1'] =
-    process.argv.slice(2);
+  const [
+    speeds = 'all',
+    each = '20',
+    maps = 'continents',
+    size = 'standard',
+    bots = 'hard',
+    first = '1',
+    words,
+  ] = process.argv.slice(2);
   const pick = (given: string, all: object) => (given === 'all' ? Object.keys(all) : given.split(','));
   const jobs: Job[] = pick(speeds, SPEEDS).flatMap((speed) =>
     pick(maps, MAP_TYPES).flatMap((map) =>
       Array.from(
         { length: Number(each) },
-        (_, i) => ({ speed, map, size, bots, n: Number(first) + i }) as Job,
+        (_, i) => ({ speed, map, size, bots, rules: readRules(words), n: Number(first) + i }) as Job,
       ),
     ),
   );

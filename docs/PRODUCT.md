@@ -16,6 +16,7 @@ Five countries start in an early era and grow through history into the future ov
 - Match nights are the one exception. Players who sit down together can agree on a few minutes a turn, 5 unless they choose otherwise. Every real player taking part has to agree, and any of them can end it, after which the next turn has 12 hours again.
 - Players can mark days on which they are away. A bot then plays for them in all their matches, so nobody waits, and they take over again from the first turn after those days. They can come back early.
 - A confirmed turn cannot be reopened.
+- A player whose country has fallen can take over an independent town, and help or trouble the others from there. Nobody has to stop playing while the match goes on.
 - Players may take several turns spread through a day, or sit down together and play turns back-to-back. Both must work well, so the next turn should start promptly after the last player confirms.
 
 ## Match speed
@@ -28,7 +29,7 @@ Five countries start in an early era and grow through history into the future ov
 When two ideas conflict, the one higher on this list wins.
 
 1. **Progress is sacred.** A match is never lost, whatever happens to a phone, the app or the server.
-2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. When two players' moves clash in the same turn, who tapped first must not decide it.
+2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. The one exception is realistic power, which Daniel asked for: it is off unless chosen, says plainly that it isn't fair, and does not count in the hall of fame. When two players' moves clash in the same turn, who tapped first must not decide it.
 3. **What's done is done.** Players live with their results. There are no do-overs.
 4. **Real history beats invention.** Use real landmarks, artifacts, people and eras. The future era has no history to draw on, so build it from real science and plausible technology. <!-- verify -->
 5. **Room to build beats a quick finish.** Players need time to develop a country. Even the fastest speed must keep every era and the full set of features. <!-- verify -->

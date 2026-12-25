@@ -6,11 +6,13 @@ import {
   type RulerId,
   SEATS,
   SPEEDS,
+  startQuarter,
   VICTORIES,
 } from '@strata/engine';
 import type { Lobby as LobbyState } from '@strata/match';
 import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
+import { rulesText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { invite } from './invite.ts';
 import { NightChoice, type SetNight } from './Night.tsx';
@@ -43,6 +45,8 @@ export function Lobby(props: {
         <Countries
           chosen={me.civ}
           ruler={me.ruler}
+          power={lobby.rules.power}
+          stage={startQuarter(lobby.rules, SPEEDS[lobby.speed].turns)}
           taken={lobby.seats.flatMap((s, i) => (s.civ && i !== lobby.you ? [s.civ] : []))}
           onChoose={(civ, ruler) => props.onChange(me.name, civ, ruler)}
         />
@@ -65,7 +69,8 @@ export function Lobby(props: {
         {lobby.wins.length
           ? `Ways to win early: ${lobby.wins.map((w) => VICTORIES[w].name.toLowerCase()).join(', ')}.`
           : 'Only conquest can end it early.'}{' '}
-        {lobby.disasters ? 'With natural disasters.' : 'No natural disasters.'} Friends join with this code:
+        {lobby.disasters ? 'With natural disasters.' : 'No natural disasters.'}
+        {rulesText(lobby.rules, SPEEDS[lobby.speed].turns).map((t) => ` ${t}`)} Friends join with this code:
       </p>
       <p className="code">{lobby.id}</p>
       <button type="button" className="big quiet" onClick={() => void invite(lobby.id).then(setCopied)}>

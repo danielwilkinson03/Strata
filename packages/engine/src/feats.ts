@@ -14,6 +14,7 @@ import { UNITS, type UnitTypeId, upgradesOf } from './content/units.ts';
 import { neighbours } from './hex.ts';
 import { canResearch, isMilitary, researchCost } from './rules.ts';
 import { sourcesOf } from './supply.ts';
+import type { Tree } from './techtree.ts';
 import type { GameState, Player } from './types.ts';
 import { FRIEND } from './world/towns.ts';
 
@@ -139,12 +140,12 @@ export const openTasks = (p: Pick<Player, 'techs' | 'feats'>): TechId[] =>
  * Adds head starts to the work on every technology that can now be studied. Until then they wait, because
  * work already done on a technology opens it for study.
  */
-export function useHeadStarts(p: Player, speed: SpeedId): void {
+export function useHeadStarts(p: Player, speed: SpeedId, tree: Tree): void {
   const { feats } = p;
   for (const tech of feats.waiting)
-    if (canResearch(p.techs, tech))
+    if (canResearch(p.techs, tech, tree))
       p.progress[tech] = Math.round(((p.progress[tech] ?? 0) + headStart(tech, speed)) * 10) / 10;
-  feats.waiting = feats.waiting.filter((t) => !p.techs.includes(t) && !canResearch(p.techs, t));
+  feats.waiting = feats.waiting.filter((t) => !p.techs.includes(t) && !canResearch(p.techs, t, tree));
 }
 
 // ---- Personal goals ----

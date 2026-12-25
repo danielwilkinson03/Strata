@@ -16,6 +16,7 @@ import {
   type PactId,
   parseVow,
   type ResourceId,
+  RULERS,
   resourceDef,
   sameVote,
   type Terms,
@@ -28,6 +29,9 @@ import {
   type VowKey,
 } from '@strata/engine';
 import { useState } from 'react';
+import { lineOf } from '../../portraits/lines.ts';
+import { momentOf, moodOf } from '../../portraits/mood.ts';
+import { Portrait } from '../../portraits/Portrait.tsx';
 import { bondName, lowerFirst, plural, vowName } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import type { Place, Send } from './shared.ts';
@@ -239,6 +243,7 @@ export function Talk({
     const lead = view.players.filter(
       (o) =>
         o.alive &&
+        !o.outOfRace &&
         (o.seat === seat || (mine ? o.met && o.seat !== view.seat : o.seat === view.seat || o.met)),
     );
     const first = mine ? seat : view.seat;
@@ -301,6 +306,15 @@ export function Talk({
         )
       }
     >
+      {p.reign && p.alive && (
+        <div className="host">
+          <Portrait ruler={p.reign.ruler} mood={moodOf(view, seat)} live />
+          <div>
+            {p.kind === 'human' && <strong>{RULERS[p.reign.ruler].name}</strong>}
+            <blockquote>“{lineOf(p.reign.ruler, momentOf(view, seat, true))}”</blockquote>
+          </div>
+        </div>
+      )}
       <p className="note">
         {CIVS[p.civ].name}
         {p.atWar && ', at war with you'}. Offers are seen when the turn ends, and answered during the next

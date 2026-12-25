@@ -6,8 +6,10 @@ import { changeSettings } from '../../settings.ts';
 import { plural } from '../../text.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { climateLine, hasClimate } from './Climate.tsx';
 import { Countdown } from './Countdown.tsx';
-import type { Panel, Place } from './shared.ts';
+import { fairLine } from './Fair.tsx';
+import { momentNeeds, type Panel, type Place } from './shared.ts';
 import { undecided } from './undecided.ts';
 
 export function More({
@@ -59,6 +61,16 @@ export function More({
         )}
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
+      {row('wonder', 'Fairs and Games', fairLine(view), to({ at: 'fair' }))}
+      {row(
+        'culture',
+        'Events from history',
+        momentNeeds(view)
+          ? 'One of them is waiting for your decision'
+          : 'What you decided, and what is still to come of it',
+        to({ at: 'moments' }),
+      )}
+      {hasClimate(view) && row('storm', 'Power and climate', climateLine(view), to({ at: 'climate' }))}
       {row(
         'land',
         'Discoveries',
@@ -125,27 +137,6 @@ export function EndCheck({ view, onEnd, ...place }: Place & { view: View; onEnd:
       >
         End turn and stop asking me
       </button>
-    </Sheet>
-  );
-}
-
-export function Fallen({ onLeave, ...place }: Place & { onLeave: () => void }) {
-  return (
-    <Sheet
-      {...place}
-      title="Your country has fallen"
-      foot={
-        <div className="pair">
-          <button type="button" className="big quiet" onClick={place.onClose}>
-            Look at the map
-          </button>
-          <button type="button" className="big" onClick={onLeave}>
-            Leave match
-          </button>
-        </div>
-      }
-    >
-      <p className="lead">Your last city and settler are gone, so you are out of this match.</p>
     </Sheet>
   );
 }

@@ -6,7 +6,7 @@ import { CITY_HP_PER_DEFENCE, cityMaxHp } from './rules.ts';
 import { digTurns } from './society.ts';
 import { sightOf } from './strength.ts';
 import type { City, CityGlimpse, GameState, Site, TileMemory, Unit } from './types.ts';
-import { isSeat, isTown, townOf } from './world/owners.ts';
+import { isSeat, isTown, ledFriends, townOf } from './world/owners.ts';
 
 /** Only its own country knows who governs a city, so others do not see what a governor adds to its walls. */
 const healthSeen = (state: GameState, c: City, seat: number): Pick<CityGlimpse, 'hp' | 'maxHp'> => {
@@ -49,8 +49,12 @@ export function visibleTo(state: GameState, seat: number): Uint8Array {
     if (t.ally !== null && eyes.has(t.ally) && city?.owner === t.owner)
       for (const n of disc(state.grid, city.at, 3)) seen[n] = 1;
   }
+  for (const eye of eyes)
+    for (const { city } of ledFriends(state, eye))
+      for (const n of disc(state.grid, state.cities[city]!.at, 3)) seen[n] = 1;
   // Only the country a spy works for sees what the spy sees. Allies are not told.
-  for (const spy of state.players[seat]?.spies ?? []) {
+  const own = state.players[seat];
+  for (const spy of own?.alive ? own.spies : []) {
     const city = spy.city ? state.cities[spy.city] : undefined;
     if (city) for (const n of disc(state.grid, city.at, 2)) seen[n] = 1;
   }
@@ -96,6 +100,7 @@ function remember(state: GameState, seat: number, i: number, cities: Map<number,
   if (t.q) m.q = t.q;
   if (t.qw) m.qw = 1;
   if (t.pk) m.pk = 1;
+  if (t.fl) m.fl = 1;
   const city = cities.get(i);
   if (city) m.city = glimpse(state, city, seat);
   if (state.camps.some((c) => c.at === i)) m.camp = 1;

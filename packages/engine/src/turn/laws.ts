@@ -70,7 +70,13 @@ function propose(state: GameState, rng: Rng): void {
   const before = state.laws.last?.results.map((r) => r.law) ?? [];
   const share = turn / state.turnLimit;
   const fit = LAW_IDS.filter(
-    (id) => share >= LAWS[id].from && !before.includes(id) && (id !== 'free-towns' || state.towns.length > 0),
+    (id) =>
+      share >= LAWS[id].from &&
+      !before.includes(id) &&
+      (id !== 'free-towns' || state.towns.length > 0) &&
+      (id !== 'carbon-tax' || !!state.climate) &&
+      // Where there are none, a ban would change nothing.
+      (id !== 'no-nukes' || state.rules.nukes),
   );
   const picked = shuffle(rng, fit).slice(0, PROPOSALS);
   if (!picked.length) return;
