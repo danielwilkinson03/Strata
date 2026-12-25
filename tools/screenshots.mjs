@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=9`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=11`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -248,7 +248,7 @@ try {
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 20 && turn % 3 === 0 && (await quarter.count())
+          : next === 'Choose production' && turn > 20 && districts < 2 && (await quarter.count())
             ? quarter.first()
             : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
               ? jobs
@@ -276,6 +276,7 @@ try {
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
       if (await buildHere.isVisible()) {
+        // This player needs its soldiers more than a third district.
         if (!districts++) await comparePlaces();
         await buildHere.tap();
         await buildHere.waitFor({ state: 'detached' });
@@ -414,14 +415,15 @@ try {
   await shot('34-overview');
   await close();
   // Where one stands, its card tells what it does.
+  if (await button('Close news').isVisible()) await button('Close news').tap();
   const seen = await view();
   const quarterAt = seen.tiles.findIndex(
-    (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
+    (t, i) => t?.q && t.v && t.o === seen.seat && !seen.units.some((u) => u.at === i),
   );
   if (quarterAt < 0) throw new Error('No district stands on the map');
-  if (await button('Close news').isVisible()) await button('Close news').tap();
-  await page.evaluate((id) => window.strataTest.open(id), seen.tiles[quarterAt].c);
-  await page.waitForTimeout(400);
+  while (await button('Deselect').isVisible()) await button('Deselect').tap();
+  await page.evaluate((t) => window.strataTest.look(t), quarterAt);
+  await page.waitForTimeout(800);
   await tapTile(quarterAt);
   await page.getByText(/ gains \+|In ruins/).waitFor();
   await page.waitForTimeout(400);

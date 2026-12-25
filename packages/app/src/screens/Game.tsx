@@ -216,6 +216,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           screenOf: (t: number) => m.screenOf(t),
           view: () => latest.current,
           open: (id: string) => setSelection({ city: id }),
+          look: (t: number) => m.centreOn(t),
           send: (a: Action) => sender.current(a),
         },
       });
