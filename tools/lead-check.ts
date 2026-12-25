@@ -128,7 +128,8 @@ try {
     .first()
     .waitFor();
   await shot('62-your-town');
-  await page.locator('.sheet button.row:not([disabled])').last().tap();
+  // The town may stand by its old ally already, so this picks another country.
+  await page.locator('.sheet button.row[aria-pressed="false"]:not([disabled])').last().tap();
   await until('standing by a country', (v) => typeof v.you.plan.friend === 'number');
   await shot('63-stands-by');
   await page.getByRole('button', { name: 'Close', exact: true }).last().tap();

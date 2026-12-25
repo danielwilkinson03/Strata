@@ -146,6 +146,8 @@ async function play(kind: CrisisKind) {
   await shot(`73-${kind}-card`);
 
   const clearMap = async () => {
+    // An event from history may have opened by itself, on top of the map.
+    await closeAll();
     for (const name of ['Deselect', 'Close news', 'Close']) {
       const b = page.getByRole('button', { name, exact: true }).last();
       if (await b.isVisible()) await b.tap();
