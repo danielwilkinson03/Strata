@@ -275,7 +275,7 @@ export function CitySheet({
           <h4>Small town</h4>
           <p className="note">
             {own.obstacles.length
-              ? `${city.name} is a city for good, because ${whyNot(own)}.`
+              ? `${city.name} cannot become a small town, because ${whyNot(own)}.`
               : 'A small town does one job and needs no care.'}
           </p>
           {own.obstacles.length === 0 && (
