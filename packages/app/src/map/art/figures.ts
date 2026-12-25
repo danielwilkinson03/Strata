@@ -416,6 +416,12 @@ const FIGURES: Partial<Record<string, Draw>> = {
       .bar([-20, -3, -8, -4], 1.2, t, false);
     wheel(p, -14, 8, 6);
   },
+  general: (p, m, t) => {
+    // A banner behind the rider, so that this is not one more horseman.
+    p.bar([-8, 4, -8, -27], 1.5, WOOD).poly([-8, -27, -20, -25, -16.6, -20, -20, -14.4, -8, -15.4], m);
+    p.dot(-13, -20.6, 2.1, 0xe2b347, false).dot(-8, -27.6, 1.5, 0xe2b347);
+    rider(p, { coat: m, trim: t, head: 'plume', hold: 'sword', mail: 0xd9a441 }, 0xe4dccb);
+  },
   horseman: (p, m, t) => rider(p, { coat: m, trim: t, head: 'helm', hold: 'spear' }, 0x9b6a40),
   knight: (p, m, t) =>
     rider(p, { coat: m, trim: t, head: 'great', hold: 'pike', shield: 'kite', mail: STEEL }, 0xd9d2c6, true),

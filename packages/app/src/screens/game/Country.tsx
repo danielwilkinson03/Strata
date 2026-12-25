@@ -1,7 +1,7 @@
-import { CIVS, MOODS, type ScoreParts, UNITS, type View } from '@strata/engine';
+import { CIVS, MOODS, type ScoreParts, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, signed, unitText } from '../../text.ts';
+import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Goals } from './Goals.tsx';
 import { aimNeeds, type CountryTab, type Place, type Send } from './shared.ts';
@@ -101,7 +101,7 @@ export function Country({
         (units.length ? (
           units.map((u) => (
             <button type="button" key={u.id} className="row" onClick={() => go({ unit: u.id }, u.at)}>
-              <strong>{UNITS[u.type].name}</strong>
+              <strong>{unitName(u)}</strong>
               <span>
                 {u.hp < 100 && `${u.hp}/100 health · `}
                 {unitText(u)}

@@ -30,7 +30,21 @@ export const DRESS: Partial<Record<CivId, string>> = {
 };
 
 /** The model for a unit in its country's dress, or for the closest kind of unit that has one. */
-export function unitModel(type: string, civ?: CivId): string | null {
+/**
+ * How a general travels, from which era on. A rival's era is secret, so this goes by the calendar, which everyone
+ * knows, and never by what a country has learned.
+ */
+const GENERAL_LOOKS = [
+  [0, 'general'],
+  [3, 'general-officer'],
+  [5, 'general-car'],
+] as const;
+
+export function unitModel(type: string, civ?: CivId, era = 0): string | null {
+  if (type === 'general') {
+    const look = [...GENERAL_LOOKS].reverse().find(([from, id]) => era >= from && hasModel(`units/${id}`));
+    if (look) return `units/${look[1]}`;
+  }
   const dress = civ && DRESS[civ];
   for (const id of [type, ...standInFor(type)]) {
     if (dress && hasModel(`units/${dress}/${id}`)) return `units/${dress}/${id}`;

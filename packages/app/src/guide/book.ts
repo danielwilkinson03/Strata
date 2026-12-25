@@ -8,6 +8,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ARMY_ROOM,
   BELIEFS,
   BUILDINGS,
   BUY_RATE,
@@ -28,11 +29,15 @@ import {
   ERAS,
   FEATURES,
   FIERY_WONDERS,
+  FIT_TO_LEAD,
   FLANK,
   FORTIFIED,
   FRIEND,
   featureDef,
   flightTurns,
+  GATHER_REACH,
+  GENERAL_IDS,
+  GENERALS,
   GOVERNMENTS,
   GUARD_ODDS,
   HEAD_START,
@@ -43,12 +48,15 @@ import {
   IMPROVEMENTS,
   IN_FORT,
   IN_TRENCH,
+  isGeneral,
   isSeat,
   isTown,
   itemCost,
   joinTurns,
   LAWS,
+  LEAD_REACH,
   LEADERS,
+  LEADERSHIP,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
@@ -70,6 +78,8 @@ import {
   PACTS,
   type PactDef,
   PEOPLE,
+  PERK_IDS,
+  PERKS,
   PERSON_KINDS,
   PILGRIM_SHARE,
   POLICIES,
@@ -132,6 +142,7 @@ export const SECTIONS = [
   ['guide', 'How to play', 'book'],
   ['tech', 'Technologies', 'science'],
   ['unit', 'Units', 'strength'],
+  ['general', 'Famous generals', 'shield'],
   ['building', 'Buildings', 'city'],
   ['wonder', 'World wonders', 'wonder'],
   ['improvement', 'Improvements', 'production'],
@@ -189,6 +200,7 @@ const sources = (def: object): readonly string[] =>
 const ROLE_NAMES = {
   city: 'cities',
   civilian: 'civilians',
+  general: 'generals',
   recon: 'scouts',
   melee: 'foot soldiers',
   spear: 'spears and pikes',
@@ -362,6 +374,22 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `Digging in: Fortify gives ${percent(FORTIFIED)} defence at once. Keep a unit on foot or a gun dug in for ${TRENCH_TURNS} turns and it has trenches, which give ${percent(IN_TRENCH)} instead and last until it moves, even while it shoots. Everyone who sees the unit can see its trenches.`,
       `Forts: with ${techDef(IMPROVEMENTS.fort.tech!).name}, Workers can build a fort on your own land or on land nobody owns, where there is no resource. Any land soldier inside has ${percent(IN_FORT)} defence at once and cannot be flanked. That goes for an enemy who gets in first, so keep someone there. Enemies can wreck an empty fort.`,
       'Only the best of these three counts. Hills and forests help on top of it.',
+    ],
+  ],
+  [
+    'generals',
+    'Generals and armies',
+    [
+      `With ${techDef('bronze-working').name}, your cities can train a General. Each one is a real person from your country's history. You can have one at a time, two from the ${ERAS[2]!.name} and three from the ${ERAS[4]!.name}.`,
+      `Help in battle: your soldiers on land within ${LEAD_REACH} tiles of a general fight ${LEADERSHIP}% stronger, in attack and defence. Two generals do not add up: the better one counts. The attack preview says when a general helps, on either side.`,
+      `An army: select a general and tap Form an army to gather up to ${ARMY_ROOM} soldiers from ${GATHER_REACH} tiles around. From then on one tap sends everyone. They march at the speed of the slowest and keep around their general, with shooters behind. Tap an enemy to attack together: archers and guns shoot, and the others strike. You can still give any soldier an order of its own.`,
+      `Skills: a general learns from the fights of soldiers nearby, and chooses a skill at each new level. ${PERK_IDS.filter(
+        (p) => (PERKS[p].roles as readonly string[]).includes('general'),
+      )
+        .map((p) => PERKS[p].name)
+        .join(', ')} are all there is to learn.`,
+      `Danger: a general has no weapons. If an enemy walks in or shoots while no soldier stands guard on the same tile, the general flees to your nearest city, badly wounded, and the army has no leader. Below ${FIT_TO_LEAD} health a general helps nobody, so rest first. With no city left to flee to, the general is lost.`,
+      "Everyone who sees a general can see who it is and what they have learned. Which soldiers belong to an army is their player's secret.",
     ],
   ],
   [
@@ -794,7 +822,9 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ? 'Founds new cities'
         : d.can?.includes('improve')
           ? 'Improves the land'
-          : capital(strengthText(id)),
+          : isGeneral({ type: id })
+            ? 'Leads an army and helps it fight'
+            : capital(strengthText(id)),
       body: story(d),
       facts: known([
         ['Strength', d.strength > 0 && !d.nuke && `${d.strength}`],
@@ -822,8 +852,23 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Needs', [...tech(d.tech), ...(d.resource ? [`resource:${d.resource}` as const] : [])]],
         ['Becomes', d.upgrade ? [`unit:${d.upgrade}` as const] : []],
         ['Outdated by', tech(d.obsolete)],
+        ['How it works', isGeneral({ type: id }) ? ['guide:generals'] : []],
+        ['Who they were', isGeneral({ type: id }) ? GENERAL_IDS.map((g) => `general:${g}` as const) : []],
       ]),
       sources: sources(d),
+    });
+
+  for (const [id, d] of listOf(GENERALS))
+    add({
+      id: `general:${id}`,
+      name: d.name,
+      brief: `Led armies of ${CIVS[d.civ].name}`,
+      body: [d.story],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:generals']],
+      ],
+      sources: d.sources,
     });
 
   for (const [id, d] of listOf(BUILDINGS)) {

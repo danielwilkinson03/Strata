@@ -105,6 +105,12 @@ export const armyOf = <T extends { army?: string; owner: number }>(
   g: { id: string; owner: number },
 ): T[] => units.filter((u) => u.army === g.id && u.owner === g.owner);
 
+/** Whether a soldier leaves it to its general to ask for orders. One who is left idle by a resting army asks itself. */
+export const followsGeneral = (view: View, u: ViewUnit): boolean => {
+  const g = u.army && view.units.find((o) => o.id === u.army);
+  return !!g && (!g.order || g.order.do === 'move');
+};
+
 /** How far an army marches in a turn: as far as the slowest soldier who keeps up with the general. */
 export function marchOf(grid: Grid, g: Led, army: readonly (Skilled & Pick<Led, 'type' | 'at'>)[]): number {
   const together = army.filter((u) => distance(grid, u.at, g.at) < STRAGGLER);

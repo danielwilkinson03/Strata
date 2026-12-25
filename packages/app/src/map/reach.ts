@@ -1,4 +1,5 @@
 import {
+  armyOf,
   bestRoad,
   distance,
   enemiesOf,
@@ -9,6 +10,7 @@ import {
   lineFor,
   MOVE_PARTS,
   type Mover,
+  marchOf,
   movesOf,
   neighbours,
   pathTo,
@@ -140,6 +142,9 @@ function spread(
   },
 ): number[] {
   const { own, closed, held, line, barred } = way;
+  // An army is as fast as its slowest soldier.
+  const army = armyOf(view.units, u);
+  const moves = army.length ? marchOf(view.grid, u, army) : movesOf(u);
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
@@ -154,7 +159,7 @@ function spread(
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
       if (cost === null || barred.has(n)) continue;
       const total = spent.get(at)! + cost;
-      if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
+      if (total > moves * MOVE_PARTS && at !== u.at) continue;
       if (closed(tile?.o)) continue;
       if (total >= (spent.get(n) ?? Number.POSITIVE_INFINITY)) continue;
       spent.set(n, total);
@@ -180,6 +185,18 @@ export function targets(view: View, u: ViewUnit): number[] {
         distance(view.grid, u.at, x.at) <= range,
     )
     .map((x) => x.at);
+}
+
+/** Enemies this unit could attack this turn. For a general: what the army could, shooting or on foot. */
+export function strikes(view: View, u: ViewUnit): number[] {
+  const army = armyOf(view.units, u);
+  if (!army.length) return targets(view, u);
+  const foes = new Set(
+    [...view.units, ...view.cities]
+      .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
+      .map((x) => x.at),
+  );
+  return army.flatMap((s) => (rangeOf(s) ? targets(view, s) : reachable(view, s).filter((t) => foes.has(t))));
 }
 
 /** The route shown for a move order. The server works out the real one when the turn ends. */

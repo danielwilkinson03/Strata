@@ -10,6 +10,7 @@ import {
   type GameEvent,
   type Grid,
   hostile,
+  isGeneral,
   MOVE_PARTS,
   type Mover,
   stepCost,
@@ -185,12 +186,19 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
   );
 
   const moves: Move[] = [];
+  const fled: ViewUnit[] = [];
   const gone: { id: string; died: boolean; at: number }[] = [];
   for (const u of before.units) {
     const next = now.get(u.id);
     const fight = told.find((f) => f.attacker?.id === u.id && !f.ranged);
     if (next && next.at !== u.at) {
       const path = pathOf(after, u, next.at);
+      // A general who was driven off is gone here and turns up in a city, instead of flying across the map.
+      if (isGeneral(u) && path.length === 1 && distance(grid, u.at, next.at) > 1) {
+        gone.push({ id: u.id, died: false, at: u.at });
+        fled.push(next);
+        continue;
+      }
       moves.push({ id: u.id, path, waits: fightTiles.has(next.at) });
     } else if (!next) {
       const from = fight?.attacker?.from;
@@ -208,7 +216,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
       gone.push({ id: u.id, died: fight ? fight.killedAttacker : fell, at: fight?.at ?? u.at });
     }
   }
-  const fresh = after.units.filter((u) => !then.has(u.id));
+  const fresh = [...after.units.filter((u) => !then.has(u.id)), ...fled];
   const founded = after.cities.filter((c) =>
     news.some((e) => e.type === 'founded' && e.at === c.at && c.owner === seat),
   );
