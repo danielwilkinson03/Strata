@@ -40,7 +40,7 @@ export function voteForLeader(m: Mind): void {
   // Not voting keeps a promise by itself.
   if (promised(m).some((v) => v.kind === 'elect')) return;
   const best = view.players
-    .filter((p) => p.alive && p.met)
+    .filter((p) => p.alive && p.met && !p.outOfRace)
     .map((p) => ({ seat: p.seat, value: regard(m, p) }))
     .sort((a, b) => b.value - a.value)[0];
   if (best) m.add({ type: 'vote', seat: best.seat });

@@ -1,4 +1,4 @@
-import { CIVS, RULERS, type View } from '@strata/engine';
+import { CIVS, RULERS, TOWNS, type View } from '@strata/engine';
 import { useEffect, useRef } from 'react';
 import { type Audience, said } from '../../portraits/mood.ts';
 import { Portrait } from '../../portraits/Portrait.tsx';
@@ -40,7 +40,7 @@ export function AudienceMoment(props: {
       <p>{news}</p>
       <Portrait ruler={now.ruler} mood={mood} live />
       <h2>{name}</h2>
-      <p className="note">{CIVS[p.civ].name}</p>
+      <p className="note">{p.leads ? TOWNS[p.leads].name : CIVS[p.civ].name}</p>
       <blockquote>“{line}”</blockquote>
       <div className="answers">
         <button type="button" className="big" onClick={() => onNext()}>

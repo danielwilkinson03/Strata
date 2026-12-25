@@ -243,6 +243,7 @@ export function Talk({
     const lead = view.players.filter(
       (o) =>
         o.alive &&
+        !o.outOfRace &&
         (o.seat === seat || (mine ? o.met && o.seat !== view.seat : o.seat === view.seat || o.met)),
     );
     const first = mine ? seat : view.seat;

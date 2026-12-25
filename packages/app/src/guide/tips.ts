@@ -446,6 +446,16 @@ export const TIPS: readonly Tip[] = [
     done: (m) => m.view.pins.some((p) => p.by === m.view.seat),
   },
   {
+    id: 'town-friend',
+    text: 'Your town can stand by one country, which then gets what its allies used to get. Open Rivals, then Your town, to choose.',
+    hint: 'rivals',
+    when: (m) => {
+      const me = m.view.players[m.view.seat]!;
+      return m.view.you.holdsTown && me.friend === undefined && rivals(m).some((p) => p.met && !p.atWar);
+    },
+    done: (m) => m.view.players[m.view.seat]!.friend !== undefined || m.view.you.plan.friend != null,
+  },
+  {
     id: 'hurt',
     text: 'This unit is hurt. Units heal when they stay still and out of a fight, fastest inside a city.',
     when: (m) => !!m.unit && m.unit.hp < 60,
@@ -453,7 +463,11 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'expand',
     text: 'One city is a start. Make a Settler to found another, before someone else takes the land.',
-    when: (m) => cities(m).length === 1 && cities(m)[0]!.size > 1 && m.view.turn > 8,
+    when: (m) =>
+      cities(m).length === 1 &&
+      cities(m)[0]!.size > 1 &&
+      m.view.turn > 8 &&
+      !m.view.players[m.view.seat]!.leads,
     done: (m) => cities(m).length > 1,
   },
   {
@@ -474,4 +488,6 @@ export const saveTips = (read: readonly string[]): void => remember('tips', read
 export const learned = (m: Moment, read: readonly string[]): string[] =>
   TIPS.filter((t) => !read.includes(t.id) && t.done?.(m)).map((t) => t.id);
 export const tipFor = (m: Moment, read: readonly string[]): Tip | undefined =>
-  m.view.you.confirmed || m.view.ending ? undefined : TIPS.find((t) => !read.includes(t.id) && t.when(m));
+  m.view.you.confirmed || m.view.ending || !m.view.players[m.view.seat]!.alive
+    ? undefined
+    : TIPS.find((t) => !read.includes(t.id) && t.when(m));

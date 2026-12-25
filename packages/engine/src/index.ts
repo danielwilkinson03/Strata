@@ -82,6 +82,7 @@ export {
   type Wish,
 } from './world/asks.ts';
 export { bargainTurns, JOB_RANGE, raiderPrice } from './world/bargains.ts';
+export { takesTurn } from './world/leads.ts';
 export * from './world/owners.ts';
 export { TRADE_REACH } from './world/pirates.ts';
 export { placeTitle } from './world/places.ts';
