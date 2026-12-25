@@ -309,8 +309,10 @@ export interface ImprovementDef {
   yields: Partial<Yields>;
   /** Extra yields once a later technology is known. */
   later?: { tech: TechId; yields: Partial<Yields> };
+  story?: string;
+  sources?: readonly string[];
 }
-export type ImprovementId = 'farm' | 'mine' | 'pasture' | 'plantation' | 'quarry' | 'hunting-camp';
+export type ImprovementId = 'farm' | 'mine' | 'pasture' | 'plantation' | 'quarry' | 'hunting-camp' | 'fort';
 export const IMPROVEMENTS: Record<ImprovementId, ImprovementDef> = {
   farm: { name: 'Farm', turns: 4, yields: { food: 1 }, later: { tech: 'fertilizer', yields: { food: 2 } } },
   mine: {
@@ -347,5 +349,15 @@ export const IMPROVEMENTS: Record<ImprovementId, ImprovementDef> = {
     tech: 'archery',
     yields: { food: 1, gold: 1 },
     later: { tech: 'economics', yields: { gold: 2 } },
+  },
+  // It feeds nobody. What it does for soldiers is in strength.ts.
+  fort: {
+    name: 'Fort',
+    turns: 5,
+    tech: 'masonry',
+    yields: {},
+    story:
+      'Egypt probably built the fortress of Buhen under Senusret III, in around 1860 BC. It was one of several that set a new border in Nubia, with walls about 5 metres thick and 10 metres high.',
+    sources: ['https://en.wikipedia.org/wiki/Buhen'],
   },
 };

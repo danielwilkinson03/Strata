@@ -6,6 +6,7 @@ import {
   BUILDINGS,
   DISASTERS,
   type DisasterKind,
+  digsTrenches,
   ERAS,
   type Feat,
   type GameEvent,
@@ -13,6 +14,7 @@ import {
   IMPROVEMENTS,
   type ImprovementId,
   type Item,
+  inTrench,
   LAW_NUMBERS,
   LAWS,
   type LawId,
@@ -42,6 +44,7 @@ import {
   type TechId,
   TOWNS,
   TREASURES,
+  TRENCH_TURNS,
   type TreasureId,
   taskOf,
   UNITS,
@@ -141,9 +144,17 @@ export function orderText(order: Order | null | undefined): string {
   }
 }
 
+/** How far a unit that holds its ground has come with its trenches. Null if that is not what it is doing. */
+function digText(u: Pick<ViewUnit, 'type' | 'order' | 'dug'>): string | null {
+  if (u.order?.do !== 'fortify' || !digsTrenches(u.type) || !u.dug) return null;
+  return inTrench(u)
+    ? 'Holding its trenches'
+    : `Digging trenches: ${plural(TRENCH_TURNS - u.dug, 'more turn')}`;
+}
+
 /** What a unit of your own is doing, and whether it chose that by itself. */
-export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto'>): string {
-  if (!u.auto) return orderText(u.order);
+export function unitText(u: Pick<ViewUnit, 'type' | 'order' | 'auto' | 'dug'>): string {
+  if (!u.auto) return digText(u) ?? orderText(u.order);
   const working = ['improve', 'dig', 'road'].includes(u.order?.do ?? '');
   if (autoTask(u.type) === 'explore')
     return `Exploring alone${u.order?.do === 'fortify' ? ': resting until it is fit again' : ''}`;
@@ -266,11 +277,16 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'met':
       return { text: `You met ${who(e.seat)}.`, tone: 'plain' };
     case 'fight': {
+      const pirates = e.seat === RAIDERS && !!e.theirs && UNITS[e.theirs].domain === 'sea';
       const mine = e.mine ? `Your ${UNITS[e.mine].name}` : 'Your city';
-      const theirs = e.theirs ? `${whose(e.seat)} ${UNITS[e.theirs].name}` : `${whose(e.seat)} city`;
+      const theirs = pirates
+        ? `a pirate ${UNITS[e.theirs!].name}`
+        : e.theirs
+          ? `${whose(e.seat)} ${UNITS[e.theirs].name}`
+          : `${whose(e.seat)} city`;
       const end = e.lost ? ' and was lost' : e.won ? ' and won' : '';
       return {
-        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.`,
+        text: `${mine} fought ${theirs}${end}. Dealt ${e.dealt} damage, took ${e.taken}.${e.flank ? ' The attack came from more than one side.' : ''}`,
         tone: e.lost ? 'bad' : e.won ? 'good' : 'plain',
         at: e.at,
       };
@@ -331,7 +347,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${workName(e.what).toLowerCase()} belonging to ${who(e.seat)}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
+        text: `You wrecked a ${workName(e.what).toLowerCase()}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
@@ -417,11 +433,72 @@ export function newsFor(e: GameEvent, view: View): News | null {
       };
     }
     case 'camp-cleared':
-      return { text: `You cleared a raider camp and took ${e.gold} gold.`, tone: 'good', at: e.at };
+      return {
+        text: `You cleared a raider camp and took ${e.gold} gold.${e.by === undefined ? '' : ` Among the loot was proof that ${who(e.by)} had paid them to attack you.`}`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'raid-deal':
+      return {
+        text:
+          e.seat === undefined
+            ? `Raiders took ${e.gold} gold and leave you alone until turn ${e.until}.`
+            : `Raiders took ${e.gold} gold to bother ${who(e.seat)} until turn ${e.until}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'raid-refused':
+      return {
+        text: e.gone
+          ? 'The raiders you wanted to pay are gone. You kept your gold.'
+          : 'The raiders turned your offer down. You kept your gold.',
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'raid-over': {
+      const what = e.seat === undefined ? 'peace with raiders' : `raiders you sent against ${who(e.seat)}`;
+      const text = {
+        time:
+          e.seat === undefined
+            ? 'Your peace with a raider camp has run out.'
+            : `The ${what} have finished their work.`,
+        early: `The ${what} stopped early.`,
+        gone: e.seat === undefined ? 'The raider camp you paid is gone.' : `The camp of the ${what} is gone.`,
+      }[e.why];
+      return { text, tone: e.why === 'time' && e.seat !== undefined ? 'plain' : 'bad', at: e.at };
+    }
+    case 'plundered':
+      return {
+        text: `Pirates robbed the trade between ${e.city} and ${e.to} of ${e.gold} gold.`,
+        tone: 'bad',
+        at: e.at,
+      };
+    case 'hired':
+      return {
+        text: `A hired ${UNITS[e.unit].name} reported to ${e.city}, and stays until turn ${e.until}.`,
+        tone: 'good',
+        at: e.at,
+      };
+    case 'hire-failed':
+      return {
+        text: `A hired ${UNITS[e.unit].name} found no room in ${e.city}. Your ${e.gold} gold came back.`,
+        tone: 'bad',
+      };
+    case 'unpaid': {
+      const who = e.unit ? UNITS[e.unit].name : '';
+      const what = { hire: `hire a ${who}`, stay: `keep a hired ${who}`, raiders: 'pay raiders' }[e.what];
+      return { text: `You no longer had the ${e.gold} gold to ${what} when the turn ended.`, tone: 'bad' };
+    }
+    case 'hire-over':
+      return { text: `A hired ${UNITS[e.unit].name} served its time and left.`, tone: 'plain', at: e.at };
     case 'sacked':
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
-      return { text: `Raiders wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`, tone: 'bad', at: e.at };
+      return {
+        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        tone: 'bad',
+        at: e.at,
+      };
     case 'town-met':
       return {
         text: `You met the independent town of ${TOWNS[e.town].name}. ${TOWNS[e.town].story}`,
@@ -741,6 +818,7 @@ export const ERRORS: Record<ClientError, string> = {
   'no-target': 'There is no enemy there.',
   'at-peace': 'You are at peace with them. Declare war first.',
   embargo: 'There is an embargo between you.',
+  'paid-off': 'You paid these raiders to leave you alone, so neither of you may attack the other.',
   law: 'A rule of the World Council forbids that.',
   treaty: 'A treaty with them does not allow that.',
   'too-poor': 'You do not have enough gold.',
@@ -767,11 +845,13 @@ export const ERRORS: Record<ClientError, string> = {
   offline: 'No connection. Nothing was lost. Please try again.',
 };
 
+/** A strength factor as people read it: 1.25 is +25%. */
+export const percent = (factor: number): string => `+${Math.round((factor - 1) * 100)}%`;
 export const range = ([low, high]: readonly [number, number]): string =>
   low === high ? `${low}` : `${low} to ${high}`;
 
 /** One line on what a unit does, for its card and the production list. */
-export function strengthText(type: UnitTypeId): string {
+export function strengthText(type: UnitTypeId, needs = true): string {
   const u = UNITS[type];
   const parts = u.nuke
     ? [`nuclear weapon, used once`, `range ${u.nuke.range}`, `blast ${plural(u.nuke.blast, 'tile')}`]
@@ -786,6 +866,6 @@ export function strengthText(type: UnitTypeId): string {
         ...(u.guardsAir ? ['fights aircraft'] : []),
         ...(u.hidden ? ['hard to spot'] : []),
       ];
-  if (u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
+  if (needs && u.resource) parts.push(`needs ${resourceDef(u.resource).name.toLowerCase()}`);
   return parts.join(', ');
 }

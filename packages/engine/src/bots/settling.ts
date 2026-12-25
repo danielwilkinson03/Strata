@@ -6,6 +6,7 @@ import { disc, distance, neighbours } from '../hex.ts';
 import { canPave, linkBetween, missingLinks, networkOf, roadsIn } from '../roads.ts';
 import { CITY_SPACING, canImprove, tileYields } from '../rules.ts';
 import type { View, ViewUnit } from '../types.ts';
+import { buildForts } from './forts.ts';
 import type { Mind } from './mind.ts';
 
 export interface Site {
@@ -147,13 +148,15 @@ export function jobsLeft(m: Mind): Job[] {
 }
 const nearHome = (m: Mind, at: number, within: number): boolean =>
   m.myCities.some((c) => distance(m.view.grid, c.at, at) <= within);
-const KINDS = Object.keys(IMPROVEMENTS) as ImprovementId[];
+/** Forts are placed with care, in `forts.ts`. */
+const KINDS = (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter((k) => k !== 'fort');
 
 export function commandWorkers(m: Mind, view: View = m.view): void {
   const workers = m.mine.filter((u) => u.type === 'worker' && m.free(u));
   if (!workers.length) return;
   const avoid = m.skill.teamwork ? m.perilous : undefined;
   const jobs = jobsLeft(m).filter((j) => !inDanger(m, j.at));
+  buildForts(m, workers);
   joinCities(m, workers, jobs.length);
   for (const u of workers) {
     if (!m.free(u)) continue;

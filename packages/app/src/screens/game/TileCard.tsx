@@ -2,6 +2,7 @@ import {
   DISASTERS,
   FEATURES,
   IMPROVEMENTS,
+  IN_FORT,
   isFloodplain,
   isVolcano,
   NATURAL_WONDERS,
@@ -17,12 +18,12 @@ import {
   VOLCANOES,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { plural, threatText, workName } from '../../text.ts';
+import { percent, plural, threatText, workName } from '../../text.ts';
 import { Yields } from '../../ui/Sheet.tsx';
 import { pinTitle } from './MapViews.tsx';
 import { creditOf, nameOf } from './Places.tsx';
 import type { Panel } from './shared.ts';
-import { CardHead } from './UnitCard.tsx';
+import { CampNote, CardHead } from './UnitCard.tsx';
 
 /** The marks on a tile, and a way to add one. */
 export function Pins({
@@ -148,7 +149,7 @@ export function TileCard(props: {
       {tile.find && (
         <p>The first to get here learns something, or finds gold or a map. Send a Scout or any other unit.</p>
       )}
-      {tile.camp && <p>Send a soldier here to clear it out for gold.</p>}
+      {tile.camp && <CampNote view={view} at={props.at} open={props.open} />}
       {view.places
         .filter((p) => p.tiles.includes(props.at))
         .map((p) => (
@@ -164,7 +165,12 @@ export function TileCard(props: {
           </button>
         ))}
       {!!tile.rv && <p>{isFloodplain(tile) ? 'Rich soil beside a river' : 'Beside a river'}</p>}
-      {tile.i && <p>{IMPROVEMENTS[tile.i].name}</p>}
+      {tile.i && (
+        <p>
+          {IMPROVEMENTS[tile.i].name}
+          {tile.i === 'fort' && `. Soldiers here defend with ${percent(IN_FORT)} strength`}
+        </p>
+      )}
       {tile.rd && <p>{ROADS[roadOf(tile.rd)].name}</p>}
       {tile.w && (
         <p>

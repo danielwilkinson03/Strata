@@ -2,6 +2,9 @@
 import {
   type Action,
   enemiesOf,
+  flankBonus,
+  hireCost,
+  hireTurns,
   LEVELS,
   levelOf,
   PERKS,
@@ -14,7 +17,8 @@ import {
   type ViewUnit,
 } from '@strata/engine';
 import { useState } from 'react';
-import { plural, range } from '../../text.ts';
+import { percent, plural, range } from '../../text.ts';
+import { spareGold } from './Camps.tsx';
 
 type Order = Extract<Action, { type: 'order' }>['order'];
 interface Props {
@@ -59,7 +63,35 @@ function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
           : ' and take nothing.'}
       {p.wins && (target.city ? ' That breaks its defences.' : ' That destroys it.')}
       {p.risky && ' Your unit may be lost.'}
+      {p.flank > 0 && ` Flanking: ${percent(flankBonus(p.flank))} strength.`}
+      {p.shelter && ` It is in ${p.shelter === 'fort' ? 'a fort' : 'trenches'}, which helps it hold.`}
     </p>
+  );
+}
+
+/** How long a hired soldier stays, and what it costs to keep it. */
+function Contract({ view, unit, until, locked, send }: Props & { until: number }) {
+  const paid = view.you.plan.stay[unit.id];
+  const cost = hireCost(unit.type, view.speed);
+  const turns = plural(hireTurns(view.speed), 'more turn');
+  return (
+    <>
+      <p>
+        Hired until turn {until}
+        {paid !== undefined && `, and paid for ${turns}`}
+      </p>
+      {!view.ending && (
+        <div className="actions">
+          <button
+            type="button"
+            disabled={locked || (paid === undefined && spareGold(view) < cost)}
+            onClick={() => send({ type: 'keep-hired', unit: unit.id, on: paid === undefined })}
+          >
+            {paid === undefined ? `Keep for ${turns} for ${cost} gold` : `Cancel payment of ${paid}`}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -83,11 +115,12 @@ export function UnitService({ view, unit, locked, send }: Props) {
           {unit.perks.length > 0 && ` · ${unit.perks.map((p) => PERKS[p].name).join(', ')}`}
         </p>
       )}
-      {def.resource && !def.nuke && supply && supply.used > supply.have && (
+      {def.resource && !def.nuke && unit.until === undefined && supply && supply.used > supply.have && (
         <p data-tone="bad">
           Short of {resourceDef(def.resource).name.toLowerCase()}: fights at three quarters strength.
         </p>
       )}
+      {unit.until !== undefined && <Contract {...{ view, unit, locked, send }} until={unit.until} />}
       <FightPreview view={view} unit={unit} />
       {unit.pick ? (
         <div className="actions">
@@ -133,7 +166,8 @@ export function ServiceOrders({
   const offer = upgradeOffer(view, unit);
   const wreckable = !!tile.i || (!!tile.rd && !view.cities.some((c) => c.at === unit.at));
   const canPillage =
-    def.domain === 'land' && wreckable && tile.o !== undefined && enemiesOf(view).has(tile.o);
+    def.domain === 'land' &&
+    (tile.o === undefined ? tile.i === 'fort' : wreckable && enemiesOf(view).has(tile.o));
   return (
     <>
       {def.domain === 'air' && def.guardsAir && (
@@ -141,7 +175,7 @@ export function ServiceOrders({
           Patrol
         </button>
       )}
-      <button type="button" disabled={locked} onClick={() => order({ do: 'fortify' })}>
+      <button type="button" data-hint="fortify" disabled={locked} onClick={() => order({ do: 'fortify' })}>
         {def.domain === 'air' ? 'Stand by' : 'Fortify'}
       </button>
       {canPillage && (

@@ -74,6 +74,9 @@ export const freeGold = (
   Object.values(p.plan.accept).reduce((sum, g) => sum + g, 0) -
   Object.values(p.plan.deals).reduce((sum, d) => sum + d.give.gold, 0) -
   p.plan.pledged -
+  Object.values(p.plan.camps).reduce((sum, c) => sum + c.gold, 0) -
+  p.plan.hire.reduce((sum, h) => sum + h.gold, 0) -
+  Object.values(p.plan.stay).reduce((sum, g) => sum + g, 0) -
   upgrades(units).reduce((sum, { from, into }) => sum + upgradeCost(from, into, speed), 0);
 
 /** For the app and the bots: what an upgrade would give and cost, from what the player is shown. */
@@ -81,6 +84,7 @@ export function upgradeOffer(
   view: View,
   u: ViewUnit,
 ): { to: UnitTypeId; cost: number; affordable: boolean } | null {
+  if (u.until !== undefined) return null;
   const others = view.units.filter((o) => o.owner === view.seat && o.id !== u.id);
   const to = upgradesFor(
     {
@@ -120,15 +124,16 @@ export function resolveUpgrades(state: GameState): void {
   }
 }
 
-/** Soldiers may wreck what an enemy built on the land they stand on. City streets cannot be wrecked. */
+/** Soldiers may wreck what an enemy built on the land they stand on, and forts nobody owns. City streets cannot be wrecked. */
 export const canPillage = (state: GameState, u: Unit): boolean => {
   const tile = state.tiles[u.at]!;
   return (
     isMilitary(u) &&
     UNITS[u.type].domain === 'land' &&
-    (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
-    tile.o !== undefined &&
-    atWar(state, u.owner, tile.o)
+    (tile.o === undefined
+      ? tile.i === 'fort'
+      : (!!tile.i || (!!tile.rd && !Object.values(state.cities).some((c) => c.at === u.at))) &&
+        atWar(state, u.owner, tile.o))
   );
 };
 
@@ -140,15 +145,23 @@ export function resolvePillage(state: GameState): void {
     const tile = state.tiles[u.at]!;
     // Whatever stands there goes first, and the road the next time. There is nothing to loot on a road.
     const what = tile.i ?? roadOf(tile.rd!);
-    const seat = tile.o!;
-    const gold = tile.i ? scaled(25, state.speed) : 0;
-    if (tile.i) u.hp = Math.min(MAX_HP, u.hp + 20);
+    const seat = tile.o;
+    // There is nothing to gain from forts on nobody's land, or people would build them to loot them.
+    const loot = !!tile.i && seat !== undefined;
+    const gold = loot ? scaled(25, state.speed) : 0;
+    if (loot) u.hp = Math.min(MAX_HP, u.hp + 20);
     if (tile.i) delete tile.i;
     else delete tile.rd;
     delete tile.w;
     const p = state.players[u.owner];
     if (p) p.gold = Math.round((p.gold + gold) * 10) / 10;
-    tell(state, u.owner, { type: 'wrecked', what, at: u.at, seat, gold } as never);
-    tell(state, seat, { type: 'lost-land', what, at: u.at, seat: u.owner } as never);
+    tell(state, u.owner, {
+      type: 'wrecked',
+      what,
+      at: u.at,
+      ...(seat === undefined ? {} : { seat }),
+      gold,
+    } as never);
+    if (seat !== undefined) tell(state, seat, { type: 'lost-land', what, at: u.at, seat: u.owner } as never);
   }
 }

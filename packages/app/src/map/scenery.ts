@@ -123,7 +123,8 @@ export function signFor(t: ViewTile): Sign | null {
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
 
-export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
+/** `dug` is set where soldiers have finished their trenches. */
+export function itemsOnTile(view: View, i: number, city: boolean, dug = false): Item[] {
   const t = view.tiles[i] as AnyTile | null;
   if (!t) return [];
   const out: Item[] = [];
@@ -138,7 +139,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
   const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
   // What people build never turns its back on the player.
   const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
-  const built = !!t.i || !!t.camp || !!t.find;
+  const built = !!t.i || !!t.camp || !!t.find || dug;
   if (t.n) put(`natural/${t.n}`);
   if (t.vo) put('natural/volcano', 0, 0, front * 0.4);
   const extra = extras.get(i);
@@ -185,6 +186,7 @@ export function itemsOnTile(view: View, i: number, city: boolean): Item[] {
     for (const p of strew(random, 6, 2.4, built ? 7.1 : 5))
       put('nature/palm', p.x * 0.85, p.y * 0.85, random() * 6.28, 0.8 + random() * 0.4);
   }
+  if (dug) put('improvements/trenches', 0, 0, sixth);
   if (t.i) place(`improvements/${t.i}`, front);
   if (t.w) put('improvements/building-site', 3.5, 2, 0.4);
   if (t.camp) put('improvements/raider-camp', 0, 0, front);

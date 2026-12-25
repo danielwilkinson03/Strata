@@ -1,9 +1,12 @@
 import {
   bestRoad,
   distance,
+  enemiesOf,
   fastestStep,
   findPath,
+  heldTiles,
   hostile,
+  lineFor,
   MOVE_PARTS,
   type Mover,
   movesOf,
@@ -41,6 +44,13 @@ export const openTo = (view: View): Set<number> =>
       .map((p) => p.seat),
   );
 
+/** Tiles with raiders who took this player's money. Neither may attack the other. */
+export const paidCamps = (view: View): Set<number> =>
+  new Set([
+    ...view.camps.filter((c) => c.truce !== undefined || c.job).map((c) => c.at),
+    ...view.units.filter((u) => u.truce).map((u) => u.at),
+  ]);
+
 /** Tells whose land a unit may not enter. */
 function closedTo(view: View, u: ViewUnit): (owner: number | undefined) => boolean {
   const open = openTo(view);
@@ -53,6 +63,18 @@ function closedTo(view: View, u: ViewUnit): (owner: number | undefined) => boole
     !UNITS[u.type].crossesBorders &&
     !open.has(o);
 }
+
+/** Where enemy soldiers in sight stop whoever comes by. */
+function heldIn(view: View): Set<number> {
+  const enemies = enemiesOf(view);
+  return heldTiles(
+    view.grid,
+    (i) => view.tiles[i],
+    view.units.filter((o) => enemies.has(o.owner) && !o.truce),
+  );
+}
+const foeAt = (view: View, at: number): boolean =>
+  [...view.units, ...view.cities].some((x) => x.at === at && hostile(view, x.owner));
 
 /** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit): number[] {
@@ -67,13 +89,21 @@ export function reachable(view: View, u: ViewUnit): number[] {
   const held = new Set(
     [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
   );
-  return spread(view, u, m, { own: ownCityAt(view), closed: closedTo(view, u), held });
+  // Where enemy soldiers would stop it.
+  const line = lineFor(u, heldIn(view), false)?.held;
+  return spread(view, u, m, {
+    own: ownCityAt(view),
+    closed: closedTo(view, u),
+    held,
+    line,
+    barred: paidCamps(view),
+  });
 }
 
 /**
  * Tiles an enemy could walk or sail to, as far as this player can tell. Their technologies are secret, so they are
  * taken to know as much as the player, and whatever this unit itself gives away. Whoever stands in the way may fall
- * first, so nobody blocks them.
+ * first, so nobody blocks or stops them.
  */
 export function threatened(view: View, u: ViewUnit): number[] {
   const cities = new Set(view.cities.map((c) => c.at));
@@ -84,7 +114,12 @@ export function threatened(view: View, u: ViewUnit): number[] {
   if (here === 'ocean') techs.push('navigation');
   if (here && terrainDef(here).water) techs.push('sailing');
   const m: Mover = { def, techs, shut: (o) => o === view.seat };
-  return spread(view, u, m, { own: (i) => cities.has(i), closed: () => false, held: new Set() });
+  return spread(view, u, m, {
+    own: (i) => cities.has(i),
+    closed: () => false,
+    held: new Set(),
+    barred: new Set(),
+  });
 }
 
 /** Every tile that the moves of one turn are enough for. */
@@ -98,19 +133,26 @@ function spread(
     closed: (owner: number | undefined) => boolean;
     /** Tiles that can be entered, but not passed. */
     held: ReadonlySet<number>;
+    /** Tiles where this unit has to stop. */
+    line?: ReadonlySet<number> | undefined;
+    /** Tiles that cannot be entered at all. */
+    barred: ReadonlySet<number>;
   },
 ): number[] {
-  const { own, closed, held } = way;
+  const { own, closed, held, line, barred } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
     queue.sort((a, b) => spent.get(b)! - spent.get(a)!);
     const at = queue.pop()!;
     if (at !== u.at && held.has(at)) continue;
+    // Beside an enemy soldier it can only stop or attack.
+    const halted = at !== u.at && !!line?.has(at);
     for (const n of neighbours(view.grid, at)) {
+      if (halted && !foeAt(view, n)) continue;
       const tile = view.tiles[n];
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
-      if (cost === null) continue;
+      if (cost === null || barred.has(n)) continue;
       const total = spent.get(at)! + cost;
       if (total > movesOf(u) * MOVE_PARTS && at !== u.at) continue;
       if (closed(tile?.o)) continue;
@@ -133,6 +175,7 @@ export function targets(view: View, u: ViewUnit): number[] {
       (x) =>
         x.owner !== view.seat &&
         hostile(view, x.owner) &&
+        !('truce' in x) &&
         (nuke || view.tiles[x.at]?.v) &&
         distance(view.grid, u.at, x.at) <= range,
     )
@@ -150,9 +193,12 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
   if (UNITS[u.type].domain === 'air') return [to];
   const m = mover(view, u);
   if (byLand) m.techs = m.techs.filter((t) => t !== 'sailing');
-  const held = new Set(
-    [...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map((x) => x.at),
-  );
+  const held = new Set([
+    ...paidCamps(view),
+    ...[...view.units.filter((o) => o.owner !== u.owner), ...view.cities.filter((c) => !c.own)].map(
+      (x) => x.at,
+    ),
+  ]);
   const closed = closedTo(view, u);
   return (
     findPath({
@@ -162,6 +208,7 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       from: u.at,
       to,
       ownCity: ownCityAt(view),
+      line: lineFor(u, heldIn(view), foeAt(view, to)),
       fastest: fastestStep(view.tiles),
       blocked: (i) => held.has(i) || closed(view.tiles[i]?.o),
     }) ?? []

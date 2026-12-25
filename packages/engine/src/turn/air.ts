@@ -6,10 +6,11 @@ import { bury, damage, reportFight, roleOf, tell, train, XP } from '../combat.ts
 import { UNITS, type UnitTypeId } from '../content/units.ts';
 import { distance } from '../hex.ts';
 import { type Rng, shuffle } from '../rng.ts';
-import { atWar, isAircraft, unitsAt } from '../rules.ts';
+import { isAircraft, unitsAt } from '../rules.ts';
 import { airDefencePower, airGuardPower, rangeOf } from '../strength.ts';
 import { isShort } from '../supply.ts';
 import type { GameState, Unit } from '../types.ts';
+import { mayFight } from '../world/truces.ts';
 
 export const CITY_AIR_SPACE = 5;
 
@@ -70,8 +71,7 @@ export function resolveInterception(
     const s = shuffle(
       rng,
       strikes.filter(
-        ({ u, at }) =>
-          atWar(state, u.owner, guard.owner) && distance(state.grid, guard.at, at) <= guardsAir.range,
+        ({ u, at }) => mayFight(state, u, guard) && distance(state.grid, guard.at, at) <= guardsAir.range,
       ),
     )[0];
     if (!s) continue;
