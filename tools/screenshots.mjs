@@ -138,13 +138,17 @@ try {
   let policies = 0;
   let goals = 0;
   let rulers = 0;
+  let rulersMet = 0;
   const close = () => button('Close').last().tap();
-  // A new era and a finished wonder each open a panel at the start of a turn.
+  // A new era, a finished wonder and a ruler with something to say each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       if (await page.locator('.moment').isVisible()) {
         if (!eras++) await shot('08-new-era');
+        await button('Continue').tap();
+      } else if (await page.locator('.audience').isVisible()) {
+        if (!rulersMet++) await shot('60-audience');
         await button('Continue').tap();
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
@@ -283,6 +287,7 @@ try {
   await shot('09-turn-90');
   if (!eras) throw new Error('Reaching a new era was never celebrated');
   await celebrate();
+  if (!rulersMet) throw new Error('No ruler ever stepped forward');
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
   if (!goals) throw new Error('No goal was ever offered');
@@ -453,12 +458,12 @@ try {
     localStorage.setItem('strata.settings', '{}');
     localStorage.setItem('strata.visits', JSON.stringify([['practice', 80]]));
   });
-  // A new era or a wonder finished in those turns is announced first, on top.
+  // A new era, a wonder or a ruler with something to say in those turns comes first, on top.
   const away = page.getByText('While you were away');
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment');
+  const era = page.locator('.moment, .audience');
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
     if (await era.isVisible()) await button('Continue').tap();
     else await button('Close').last().tap();

@@ -11,6 +11,7 @@ import {
   type WonderId,
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
+import type { Audience } from '../../portraits/mood.ts';
 import { plural } from '../../text.ts';
 
 export type Send = (action: Action) => Promise<boolean>;
@@ -54,6 +55,8 @@ export type Panel =
   | { at: 'night' }
   | { at: 'news'; since: number; away?: boolean }
   | { at: 'era'; era: number }
+  /** Rulers with something to say, one after another. */
+  | { at: 'audience'; all: Audience[] }
   | { at: 'book' }
   | { at: 'entry'; id: EntryId }
   | { at: 'settings' }

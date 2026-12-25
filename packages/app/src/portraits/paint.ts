@@ -25,7 +25,8 @@ const n = (v: number): string => String(Math.round(v * 10) / 10);
 /** A smooth line through every point, except where a point is a corner. */
 export function line(pts: readonly Pt[], closed = false): string {
   const count = pts.length;
-  const at = (i: number): Pt => (closed ? pts[(i + count) % count]! : pts[Math.max(0, Math.min(count - 1, i))]!);
+  const at = (i: number): Pt =>
+    closed ? pts[(i + count) % count]! : pts[Math.max(0, Math.min(count - 1, i))]!;
   let d = `M${n(pts[0]![0])} ${n(pts[0]![1])}`;
   for (let i = 0; i < (closed ? count : count - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
@@ -73,7 +74,9 @@ export class Defs {
   }
   private stops = (colours: readonly string[]): string =>
     colours
-      .map((c, i) => el('stop', { offset: String(Math.round((i / (colours.length - 1)) * 100) / 100), 'stop-color': c }))
+      .map((c, i) =>
+        el('stop', { offset: String(Math.round((i / (colours.length - 1)) * 100) / 100), 'stop-color': c }),
+      )
       .join('');
   /** Colours along a line from one point to another. */
   along(from: Pt, to: Pt, ...colours: string[]): string {
@@ -141,9 +144,7 @@ export function strands(
     );
     paths[Math.floor(roll() * colours.length)] += line(pts);
   }
-  return paths
-    .map((d, i) => (d ? stroke(d, colours[i]!, width, { opacity: String(opacity) }) : ''))
-    .join('');
+  return paths.map((d, i) => (d ? stroke(d, colours[i]!, width, { opacity: String(opacity) }) : '')).join('');
 }
 
 /** Points at even steps along a smooth line. */
@@ -166,7 +167,16 @@ export function trace(pts: readonly Pt[], count: number): Pt[] {
   for (let i = 1; i < fine.length; i++)
     far.push(far[i - 1]! + Math.hypot(fine[i]![0] - fine[i - 1]![0], fine[i]![1] - fine[i - 1]![1]));
   const step = far.at(-1)! / Math.max(1, count - 1);
-  return Array.from({ length: count }, (_, i): Pt => fine[Math.max(0, far.findIndex((f) => f >= i * step - 0.01))]!);
+  return Array.from(
+    { length: count },
+    (_, i): Pt =>
+      fine[
+        Math.max(
+          0,
+          far.findIndex((f) => f >= i * step - 0.01),
+        )
+      ]!,
+  );
 }
 
 /** The area between two lines that run the same way. */
@@ -197,7 +207,10 @@ export function solid(
         : d.along([from, 0], [to, 20], k(0.05), l(0.17), colour, k(0.3), k(0.55));
   return (
     fill(path, paint) +
-    d.inside(path, inside + soft(stroke(path, k(0.75), 7, { opacity: shine(colour) > 0.8 ? '0.2' : '0.35' }), 4)) +
+    d.inside(
+      path,
+      inside + soft(stroke(path, k(0.75), 7, { opacity: shine(colour) > 0.8 ? '0.2' : '0.35' }), 4),
+    ) +
     stroke(path, k(0.72), 1.1, { opacity: '0.65' })
   );
 }

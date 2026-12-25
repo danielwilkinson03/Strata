@@ -361,6 +361,13 @@ try {
   await endTurn();
   await page.getByText(new RegExp(`^Turn ${before.turn + 1}/`)).waitFor();
   await page.waitForTimeout(500);
+  // The ruler who made peace says so.
+  await page.locator('.audience').waitFor();
+  await shot('57z-peace-made');
+  while (await page.locator('.audience').isVisible()) {
+    await button('Continue').tap();
+    await page.waitForTimeout(100);
+  }
   const after = await view();
   if (!after.players[2].pacts.some((p: { kind: string }) => p.kind === 'research'))
     throw new Error('The deal was not carried out');

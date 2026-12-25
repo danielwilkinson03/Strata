@@ -2,7 +2,21 @@
  * The face. Every head is turned a little to the left of the picture and lit from there, so hats, hair and
  * beards drawn for one head fit all of them.
  */
-import { type Defs, dark, dice, fill, group, light, line, mix, oval, type Pt, shape, soft, stroke } from './paint.ts';
+import {
+  type Defs,
+  dark,
+  dice,
+  fill,
+  group,
+  light,
+  line,
+  mix,
+  oval,
+  type Pt,
+  shape,
+  soft,
+  stroke,
+} from './paint.ts';
 
 export const MOODS = ['calm', 'pleased', 'wary', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
@@ -105,14 +119,13 @@ function eye(d: Defs, f: Face, m: Look, e: (typeof EYES)[number], shut: boolean)
     out,
   ];
   const low = 3.9 + eyes * 0.6 - m.squint;
-  const down: Pt[] = [
-    out,
-    [x + side * half * 0.4, y + low],
-    [x - side * half * 0.3, y + low * 0.95],
-    inn,
-  ];
+  const down: Pt[] = [out, [x + side * half * 0.4, y + low], [x - side * half * 0.3, y + low * 0.95], inn];
   const lid = (off: number): string =>
-    line(up(1).map(([px, py], i): Pt => [px + (i === 4 ? side * 1.5 : 0), py - off * [0.5, 1, 1.05, 0.9, 0.3][i]!]));
+    line(
+      up(1).map(
+        ([px, py], i): Pt => [px + (i === 4 ? side * 1.5 : 0), py - off * [0.5, 1, 1.05, 0.9, 0.3][i]!],
+      ),
+    );
   if (shut) {
     const closed: Pt[] = [inn, [x - side * half * 0.4, y + 3.4], [x + side * half * 0.4, y + 3.6], out];
     return (
@@ -129,7 +142,13 @@ function eye(d: Defs, f: Face, m: Look, e: (typeof EYES)[number], shut: boolean)
   const seen =
     fill(ball, d.along([x, y - 8], [x, y + 5], '#a59488', '#efe6da', '#e8dacb')) +
     oval(gx, gy, r, r, dark(iris, 0.55)) +
-    oval(gx, gy, r - 0.9, r - 0.9, d.around(gx - 0.5, gy + 2.5, r, light(iris, 0.35), iris, dark(iris, 0.4))) +
+    oval(
+      gx,
+      gy,
+      r - 0.9,
+      r - 0.9,
+      d.around(gx - 0.5, gy + 2.5, r, light(iris, 0.35), iris, dark(iris, 0.4)),
+    ) +
     oval(gx, gy, 2.5, 2.5, '#0d0709') +
     soft(stroke(line(up(1)), '#2a1512', 3.4, { opacity: '0.55' }), 2) +
     oval(gx - 2.1, gy - 2.2, 1.45, 1.35, '#fffdf6') +
@@ -198,16 +217,96 @@ function nose(f: Face): string {
   return (
     // The side away from the light, and the shadow the nose throws.
     soft(fill(line(side, true), s, { opacity: '0.42' }), 2) +
-    soft(fill(shape([116 - w * 0.6, y + 1], [128, y + 6], [146 + w, y + 2], [143, y + 10], [128, y + 11], [118, y + 7]), s, { opacity: '0.5' }), 2) +
-    soft(stroke(line([[128 - h, 156], [126 - h * 0.7, 168], [124.5, 180 + noseLong * 3]]), light(skin, 0.75), 4.2, { opacity: '0.55' }), 2) +
+    soft(
+      fill(
+        shape(
+          [116 - w * 0.6, y + 1],
+          [128, y + 6],
+          [146 + w, y + 2],
+          [143, y + 10],
+          [128, y + 11],
+          [118, y + 7],
+        ),
+        s,
+        { opacity: '0.5' },
+      ),
+      2,
+    ) +
+    soft(
+      stroke(
+        line([
+          [128 - h, 156],
+          [126 - h * 0.7, 168],
+          [124.5, 180 + noseLong * 3],
+        ]),
+        light(skin, 0.75),
+        4.2,
+        { opacity: '0.55' },
+      ),
+      2,
+    ) +
     soft(oval(123.5, y - 5.5, 3.6, 3.2, light(skin, 0.85), { opacity: '0.7' }), 2) +
     // The far edge, tip and wings.
-    stroke(line([[122.5 - h * 0.4, 153], [120.5 - h * 1.5, 164], [117.5 - h * 0.4, 177 + noseLong * 3], [115.6 - w * 0.5, y - 5], [118.5 - w * 0.4, y + 0.5]]), dark(skin, 0.62), 1.15, { opacity: '0.62' }) +
-    stroke(line([[118.5 - w * 0.4, y + 0.5], [124, y + 1.4], [129, y + 4], [134.5, y + 1.6]]), dark(skin, 0.72), 1.3, { opacity: '0.7' }) +
-    stroke(line([[140.5 + w, y - 9], [146 + w, y - 4.5], [145.5 + w, y + 0.6], [139 + w * 0.6, y + 1.8]]), dark(skin, 0.72), 1.4, { opacity: '0.75' }) +
-    fill(shape([134 + w * 0.4, y + 1.2], [138 + w * 0.7, y - 1.5], [142 + w * 0.8, y + 0.4], [138 + w * 0.6, y + 2.4]), dark(skin, 0.85), { opacity: '0.85' }) +
-    fill(shape([118.5 - w * 0.3, y + 0.4], [121.5, y - 0.8], [124, y + 1.2], [121, y + 1.8]), dark(skin, 0.85), { opacity: '0.7' }) +
-    (age > 0.75 ? stroke(line([[127, 146], [131, 149]]), dark(skin, 0.6), 1, { opacity: '0.4' }) : '')
+    stroke(
+      line([
+        [122.5 - h * 0.4, 153],
+        [120.5 - h * 1.5, 164],
+        [117.5 - h * 0.4, 177 + noseLong * 3],
+        [115.6 - w * 0.5, y - 5],
+        [118.5 - w * 0.4, y + 0.5],
+      ]),
+      dark(skin, 0.62),
+      1.15,
+      { opacity: '0.62' },
+    ) +
+    stroke(
+      line([
+        [118.5 - w * 0.4, y + 0.5],
+        [124, y + 1.4],
+        [129, y + 4],
+        [134.5, y + 1.6],
+      ]),
+      dark(skin, 0.72),
+      1.3,
+      { opacity: '0.7' },
+    ) +
+    stroke(
+      line([
+        [140.5 + w, y - 9],
+        [146 + w, y - 4.5],
+        [145.5 + w, y + 0.6],
+        [139 + w * 0.6, y + 1.8],
+      ]),
+      dark(skin, 0.72),
+      1.4,
+      { opacity: '0.75' },
+    ) +
+    fill(
+      shape(
+        [134 + w * 0.4, y + 1.2],
+        [138 + w * 0.7, y - 1.5],
+        [142 + w * 0.8, y + 0.4],
+        [138 + w * 0.6, y + 2.4],
+      ),
+      dark(skin, 0.85),
+      { opacity: '0.85' },
+    ) +
+    fill(
+      shape([118.5 - w * 0.3, y + 0.4], [121.5, y - 0.8], [124, y + 1.2], [121, y + 1.8]),
+      dark(skin, 0.85),
+      { opacity: '0.7' },
+    ) +
+    (age > 0.75
+      ? stroke(
+          line([
+            [127, 146],
+            [131, 149],
+          ]),
+          dark(skin, 0.6),
+          1,
+          { opacity: '0.4' },
+        )
+      : '')
   );
 }
 
@@ -218,19 +317,71 @@ function mouth(d: Defs, f: Face, m: Look): string {
   const colour = f.rouge ?? mix(skin, '#a03a35', woman ? 0.42 : 0.27);
   const l: Pt = [112.5 - m.wide * 0.7, y - m.corner, 1];
   const r: Pt = [155 + m.wide, y + 0.4 - m.corner, 1];
-  const seam: Pt[] = [l, [121, y - m.corner * 0.2], [131, y + 1 + m.corner * 0.12], [143, y - m.corner * 0.15], r];
-  const upper = line([l, [121, y - 4.6 * full], [127, y - 5.9 * full], [130.5, y - 4.7 * full], [135, y - 5.7 * full], [145, y - 3.6 * full], r, ...seam.slice(1, 4).reverse()], true);
-  const lower = line([l, ...seam.slice(1, 4), r, [146, y + 6 * full], [132, y + 8.4 * full], [120, y + 5.4 * full]], true);
+  const seam: Pt[] = [
+    l,
+    [121, y - m.corner * 0.2],
+    [131, y + 1 + m.corner * 0.12],
+    [143, y - m.corner * 0.15],
+    r,
+  ];
+  const upper = line(
+    [
+      l,
+      [121, y - 4.6 * full],
+      [127, y - 5.9 * full],
+      [130.5, y - 4.7 * full],
+      [135, y - 5.7 * full],
+      [145, y - 3.6 * full],
+      r,
+      ...seam.slice(1, 4).reverse(),
+    ],
+    true,
+  );
+  const lower = line(
+    [l, ...seam.slice(1, 4), r, [146, y + 6 * full], [132, y + 8.4 * full], [120, y + 5.4 * full]],
+    true,
+  );
   const s = dark(skin, 0.5);
   return (
-    soft(fill(shape([118, y + 9 * full], [132, y + 12 * full], [149, y + 8 * full], [140, y + 15 * full], [125, y + 15 * full]), s, { opacity: '0.5' }), 2) +
+    soft(
+      fill(
+        shape(
+          [118, y + 9 * full],
+          [132, y + 12 * full],
+          [149, y + 8 * full],
+          [140, y + 15 * full],
+          [125, y + 15 * full],
+        ),
+        s,
+        { opacity: '0.5' },
+      ),
+      2,
+    ) +
     fill(lower, d.along([120, y], [146, y + 9], light(colour, 0.12), colour, dark(colour, 0.25))) +
     fill(upper, d.along([118, y], [150, y], dark(colour, 0.16), dark(colour, 0.36))) +
     soft(oval(127, y + 4.4 * full, 5.5, 1.5, light(colour, 0.75), { opacity: '0.6' }), 2) +
     stroke(line(seam), dark(colour, 0.75), 1.6) +
     // The corners fold when a mouth smiles or turns down.
-    stroke(line([[r[0] + 0.5, r[1] - 2.4], [r[0] + 2.2, r[1] + 0.4], [r[0] + 0.8, r[1] + 3]]), dark(skin, 0.6), 1.1, { opacity: String(0.3 + Math.min(0.4, Math.abs(m.corner) * 0.09)) }) +
-    stroke(line([[l[0] - 0.4, l[1] - 2], [l[0] - 1.6, l[1] + 0.6], [l[0] - 0.4, l[1] + 2.6]]), dark(skin, 0.6), 1, { opacity: '0.4' })
+    stroke(
+      line([
+        [r[0] + 0.5, r[1] - 2.4],
+        [r[0] + 2.2, r[1] + 0.4],
+        [r[0] + 0.8, r[1] + 3],
+      ]),
+      dark(skin, 0.6),
+      1.1,
+      { opacity: String(0.3 + Math.min(0.4, Math.abs(m.corner) * 0.09)) },
+    ) +
+    stroke(
+      line([
+        [l[0] - 0.4, l[1] - 2],
+        [l[0] - 1.6, l[1] + 0.6],
+        [l[0] - 0.4, l[1] + 2.6],
+      ]),
+      dark(skin, 0.6),
+      1,
+      { opacity: '0.4' },
+    )
   );
 }
 
@@ -239,34 +390,134 @@ function lines(f: Face, m: Look): string {
   const c = dark(skin, 0.58);
   const out: string[] = [];
   const put = (pts: Pt[], width: number, opacity: number) =>
-    opacity > 0.04 && out.push(stroke(line(pts), c, width, { opacity: String(Math.round(Math.min(0.75, opacity) * 100) / 100) }));
+    opacity > 0.04 &&
+    out.push(
+      stroke(line(pts), c, width, { opacity: String(Math.round(Math.min(0.75, opacity) * 100) / 100) }),
+    );
   const smile = Math.max(0, m.corner) / 5;
   const cross = Math.max(0, -m.inner) / 6;
   // From the nose to the mouth.
   const fold = 0.08 + age * 0.4 + smile * 0.35 + cross * 0.2;
-  put([[149, 184], [157 + smile * 2, 194], [160.5 + smile * 3, 207]], 1.5, fold);
-  put([[113, 188], [106 - smile * 2, 197], [105.5 - smile * 2, 208]], 1.2, fold * 0.8);
+  put(
+    [
+      [149, 184],
+      [157 + smile * 2, 194],
+      [160.5 + smile * 3, 207],
+    ],
+    1.5,
+    fold,
+  );
+  put(
+    [
+      [113, 188],
+      [106 - smile * 2, 197],
+      [105.5 - smile * 2, 208],
+    ],
+    1.2,
+    fold * 0.8,
+  );
   // Under the eyes, and beside them.
-  put([[153, 163.5], [163, 166.5], [173, 163]], 1.2, age * 0.55 + smile * 0.25);
-  put([[106, 163.5], [113, 166], [121, 163]], 1.1, age * 0.5 + smile * 0.25);
+  put(
+    [
+      [153, 163.5],
+      [163, 166.5],
+      [173, 163],
+    ],
+    1.2,
+    age * 0.55 + smile * 0.25,
+  );
+  put(
+    [
+      [106, 163.5],
+      [113, 166],
+      [121, 163],
+    ],
+    1.1,
+    age * 0.5 + smile * 0.25,
+  );
   if (age > 0.55 || smile) {
     const o = (age - 0.45) * 0.7 + smile * 0.25;
-    put([[181, 150], [187, 147.5]], 0.9, o);
-    put([[181.5, 153.5], [188.5, 154]], 0.9, o);
-    put([[180.5, 157], [187, 160]], 0.9, o);
+    put(
+      [
+        [181, 150],
+        [187, 147.5],
+      ],
+      0.9,
+      o,
+    );
+    put(
+      [
+        [181.5, 153.5],
+        [188.5, 154],
+      ],
+      0.9,
+      o,
+    );
+    put(
+      [
+        [180.5, 157],
+        [187, 160],
+      ],
+      0.9,
+      o,
+    );
   }
   // Across the forehead, and between the eyebrows.
-  put([[108, 124], [130, 121], [160, 122], [182, 126]], 1.1, (age - 0.45) * 0.7);
-  put([[112, 115], [135, 112], [165, 113], [178, 116]], 1, (age - 0.6) * 0.7);
-  put([[131, 132], [132.5, 139], [131, 144]], 1.4, cross * 0.65 + (age - 0.5) * 0.4);
-  put([[141, 131], [139.5, 138], [142, 144]], 1.4, cross * 0.65 + (age - 0.5) * 0.4);
+  put(
+    [
+      [108, 124],
+      [130, 121],
+      [160, 122],
+      [182, 126],
+    ],
+    1.1,
+    (age - 0.45) * 0.7,
+  );
+  put(
+    [
+      [112, 115],
+      [135, 112],
+      [165, 113],
+      [178, 116],
+    ],
+    1,
+    (age - 0.6) * 0.7,
+  );
+  put(
+    [
+      [131, 132],
+      [132.5, 139],
+      [131, 144],
+    ],
+    1.4,
+    cross * 0.65 + (age - 0.5) * 0.4,
+  );
+  put(
+    [
+      [141, 131],
+      [139.5, 138],
+      [142, 144],
+    ],
+    1.4,
+    cross * 0.65 + (age - 0.5) * 0.4,
+  );
   // Hollow cheeks.
   const hollow = Math.max(0, -cheeks);
   return (
     out.join('') +
     (hollow
-      ? soft(fill(shape([190, 178], [176, 192], [168, 212], [180, 208], [196, 190]), dark(skin, 0.5), { opacity: String(0.5 * hollow) }), 4) +
-        soft(fill(shape([96, 182], [103, 193], [106, 207], [99, 200]), dark(skin, 0.5), { opacity: String(0.45 * hollow) }), 4)
+      ? soft(
+          fill(shape([190, 178], [176, 192], [168, 212], [180, 208], [196, 190]), dark(skin, 0.5), {
+            opacity: String(0.5 * hollow),
+          }),
+          4,
+        ) +
+        soft(
+          fill(shape([96, 182], [103, 193], [106, 207], [99, 200]), dark(skin, 0.5), {
+            opacity: String(0.45 * hollow),
+          }),
+          4,
+        )
       : '')
   );
 }
@@ -276,9 +527,32 @@ export function ear(f: Face): string {
   const x = (f.wide ?? 0) * WIDE;
   const { skin } = f;
   return group(
-    fill(shape([206, 150], [213, 141], [223, 143], [225, 156], [219, 172], [212, 183], [206, 180]), mix(skin, dark(skin, 0.5), 0.32)) +
-      stroke(line([[210, 150], [217, 147], [220, 156], [215, 168], [211, 174]]), dark(skin, 0.62), 1.4, { opacity: '0.7' }) +
-      stroke(line([[211, 158], [215, 162], [211, 168]]), dark(skin, 0.68), 1.6, { opacity: '0.6' }),
+    fill(
+      shape([206, 150], [213, 141], [223, 143], [225, 156], [219, 172], [212, 183], [206, 180]),
+      mix(skin, dark(skin, 0.5), 0.32),
+    ) +
+      stroke(
+        line([
+          [210, 150],
+          [217, 147],
+          [220, 156],
+          [215, 168],
+          [211, 174],
+        ]),
+        dark(skin, 0.62),
+        1.4,
+        { opacity: '0.7' },
+      ) +
+      stroke(
+        line([
+          [211, 158],
+          [215, 162],
+          [211, 168],
+        ]),
+        dark(skin, 0.68),
+        1.6,
+        { opacity: '0.6' },
+      ),
     { transform: `translate(${x - 2.5} 0)` },
   );
 }
@@ -306,9 +580,49 @@ export function neck(d: Defs, f: Face): string {
     fill(base, d.along([100, 240], [215, 260], skin, mix(skin, dark(skin, 0.5), 0.3), dark(skin, 0.42))) +
     d.inside(
       base,
-      soft(fill(shape([112, 226], [136, 246 + chin], [168, 247 + chin], [206, 214], [214, 262], [186, 268], [150, 262 + chin], [122, 256]), dark(skin, 0.62), { opacity: '0.72' }), 4) +
-        soft(stroke(line([[196, 214], [178, 246], [158, 284]]), dark(skin, 0.5), 5, { opacity: '0.35' }), 2) +
-        soft(stroke(line([[96, 285], [122, 280], [150, 288]]), light(skin, 0.5), 4, { opacity: '0.3' }), 2),
+      soft(
+        fill(
+          shape(
+            [112, 226],
+            [136, 246 + chin],
+            [168, 247 + chin],
+            [206, 214],
+            [214, 262],
+            [186, 268],
+            [150, 262 + chin],
+            [122, 256],
+          ),
+          dark(skin, 0.62),
+          { opacity: '0.72' },
+        ),
+        4,
+      ) +
+        soft(
+          stroke(
+            line([
+              [196, 214],
+              [178, 246],
+              [158, 284],
+            ]),
+            dark(skin, 0.5),
+            5,
+            { opacity: '0.35' },
+          ),
+          2,
+        ) +
+        soft(
+          stroke(
+            line([
+              [96, 285],
+              [122, 280],
+              [150, 288],
+            ]),
+            light(skin, 0.5),
+            4,
+            { opacity: '0.3' },
+          ),
+          2,
+        ),
     )
   );
 }
@@ -326,23 +640,79 @@ export function face(d: Defs, f: Face, mood: Mood, seed: number, shut = false): 
   const warm = mix(skin, '#c0392f', 0.42);
   const shade =
     // The side away from the light, from the temple past the cheekbone to the jaw.
-    soft(fill(shape([192, 62], [186, 116], [184, 146], [192, 168], [182, 190], [170, 214], [160, 250], [240, 250], [240, 60]), deep, { opacity: '0.5' }), 9) +
-    soft(fill(shape([204, 80], [201, 130], [203, 170], [190, 206], [168, 232], [150, 244], [230, 250], [240, 80]), deep, { opacity: '0.5' }), 4) +
+    soft(
+      fill(
+        shape(
+          [192, 62],
+          [186, 116],
+          [184, 146],
+          [192, 168],
+          [182, 190],
+          [170, 214],
+          [160, 250],
+          [240, 250],
+          [240, 60],
+        ),
+        deep,
+        { opacity: '0.5' },
+      ),
+      9,
+    ) +
+    soft(
+      fill(
+        shape([204, 80], [201, 130], [203, 170], [190, 206], [168, 232], [150, 244], [230, 250], [240, 80]),
+        deep,
+        { opacity: '0.5' },
+      ),
+      4,
+    ) +
     // Below the jaw and lower lip, and in the hollows of the eyes.
-    soft(fill(shape([100, 218], [122, 236], [150, 241], [182, 226], [190, 250], [100, 250]), deep, { opacity: '0.4' }), 4) +
+    soft(
+      fill(shape([100, 218], [122, 236], [150, 241], [182, 226], [190, 250], [100, 250]), deep, {
+        opacity: '0.4',
+      }),
+      4,
+    ) +
     soft(oval(116, 147, 14, 7.5, deep, { opacity: '0.4' }), 4) +
     soft(oval(161, 146, 17, 7.5, deep, { opacity: '0.46' }), 4) +
-    soft(fill(shape([124, 142], [132, 139], [142, 142], [139, 156], [127, 156]), deep, { opacity: '0.3' }), 4) +
+    soft(
+      fill(shape([124, 142], [132, 139], [142, 142], [139, 156], [127, 156]), deep, { opacity: '0.3' }),
+      4,
+    ) +
     // Blood in the cheeks, nose and chin.
     soft(oval(106, 183, 10, 9, warm, { opacity: woman ? '0.5' : '0.32' }), 9) +
     soft(oval(172, 184, 15, 11, warm, { opacity: woman ? '0.55' : '0.36' }), 9) +
     soft(oval(126, 183, 9, 7, warm, { opacity: '0.28' }), 4) +
     // Light on the forehead, cheekbones, upper lip and chin.
     soft(oval(126, 108, 22, 17, light(skin, 0.7), { opacity: '0.55' }), 9) +
-    soft(fill(shape([98, 166], [106, 170], [113, 176], [104, 180], [96, 176]), light(skin, 0.8), { opacity: '0.55' }), 4) +
-    soft(fill(shape([152, 171], [166, 172], [180, 166], [172, 179], [158, 180]), light(skin, 0.8), { opacity: '0.42' }), 4) +
+    soft(
+      fill(shape([98, 166], [106, 170], [113, 176], [104, 180], [96, 176]), light(skin, 0.8), {
+        opacity: '0.55',
+      }),
+      4,
+    ) +
+    soft(
+      fill(shape([152, 171], [166, 172], [180, 166], [172, 179], [158, 180]), light(skin, 0.8), {
+        opacity: '0.42',
+      }),
+      4,
+    ) +
     soft(oval(130, 229 + (f.chin ?? 0) * 5, 9, 5, light(skin, 0.7), { opacity: '0.42' }), 4) +
-    soft(stroke(line([[97, 110], [95, 134], [98, 150], [94, 170], [100, 200]]), light(skin, 0.85), 3, { opacity: '0.5' }), 2);
+    soft(
+      stroke(
+        line([
+          [97, 110],
+          [95, 134],
+          [98, 150],
+          [94, 170],
+          [100, 200],
+        ]),
+        light(skin, 0.85),
+        3,
+        { opacity: '0.5' },
+      ),
+      2,
+    );
   const head =
     fill(edge, d.along([92, 120], [212, 180], light(skin, 0.14), skin, mix(skin, deep, 0.35))) +
     d.inside(edge, shade + lines(f, m)) +

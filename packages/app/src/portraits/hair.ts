@@ -1,6 +1,21 @@
 /** Hair, wigs, beards and moustaches, drawn for the head in `face.ts`. */
 import { type Face, WIDE } from './face.ts';
-import { between, curls, type Defs, dark, fill, light, line, type Pt, ribbon, shape, shine, soft, strands, stroke } from './paint.ts';
+import {
+  between,
+  curls,
+  type Defs,
+  dark,
+  fill,
+  light,
+  line,
+  type Pt,
+  ribbon,
+  shape,
+  shine,
+  soft,
+  strands,
+  stroke,
+} from './paint.ts';
 
 /** What lies behind the head, and what lies on it. */
 export interface Layers {
@@ -28,8 +43,10 @@ export function mass(
   const xs = guides.flat().map((p) => p[0]);
   const fall = strands(guides, count, tones(colour), { width, seed, loose: 2, opacity: 0.7 });
   return (
-    fill(path, d.along([Math.min(...xs), 0], [Math.max(...xs), 20], light(colour, 0.08), colour, dark(colour, 0.5))) +
-    d.inside(path, soft(stroke(path, dark(colour, 0.7), 8, { opacity: '0.4' }), 4) + fall)
+    fill(
+      path,
+      d.along([Math.min(...xs), 0], [Math.max(...xs), 20], light(colour, 0.08), colour, dark(colour, 0.5)),
+    ) + d.inside(path, soft(stroke(path, dark(colour, 0.7), 8, { opacity: '0.4' }), 4) + fall)
   );
 }
 
@@ -175,15 +192,93 @@ export const long =
 /** A great wig of long curls, parted in the middle. */
 export const wig =
   (colour: string): Draw =>
-  (d) => {
-    const fall = (pts: Pt[], seed: number): string => fill(line(pts, true), dark(colour, 0.5)) + curls(pts, 11, colour, seed);
-    const behind: Pt[] = [[90, 100], [56, 170], [44, 250], [66, 318], [120, 326], [200, 326], [262, 316], [270, 244], [250, 160], [214, 96]];
-    const left: Pt[] = [[146, 58], [112, 42], [78, 62], [58, 112], [50, 180], [44, 250], [62, 300], [88, 290], [92, 232], [90, 176], [95, 128], [116, 96], [140, 84]];
-    const right: Pt[] = [[140, 58], [176, 38], [220, 56], [248, 104], [262, 176], [272, 250], [256, 306], [222, 296], [214, 232], [210, 176], [206, 128], [184, 96], [152, 84]];
-    const part = strands([[[142, 88], [140, 62], [112, 48]], [[144, 88], [150, 60], [182, 46]]], 26, tones(colour), { width: 2 });
+  (_d) => {
+    const fall = (pts: Pt[], seed: number): string =>
+      fill(line(pts, true), dark(colour, 0.5)) + curls(pts, 11, colour, seed);
+    const behind: Pt[] = [
+      [90, 100],
+      [56, 170],
+      [44, 250],
+      [66, 318],
+      [120, 326],
+      [200, 326],
+      [262, 316],
+      [270, 244],
+      [250, 160],
+      [214, 96],
+    ];
+    const left: Pt[] = [
+      [146, 58],
+      [112, 42],
+      [78, 62],
+      [58, 112],
+      [50, 180],
+      [44, 250],
+      [62, 300],
+      [88, 290],
+      [92, 232],
+      [90, 176],
+      [95, 128],
+      [116, 96],
+      [140, 84],
+    ];
+    const right: Pt[] = [
+      [140, 58],
+      [176, 38],
+      [220, 56],
+      [248, 104],
+      [262, 176],
+      [272, 250],
+      [256, 306],
+      [222, 296],
+      [214, 232],
+      [210, 176],
+      [206, 128],
+      [184, 96],
+      [152, 84],
+    ];
+    const part = strands(
+      [
+        [
+          [142, 88],
+          [140, 62],
+          [112, 48],
+        ],
+        [
+          [144, 88],
+          [150, 60],
+          [182, 46],
+        ],
+      ],
+      26,
+      tones(colour),
+      { width: 2 },
+    );
     return {
-      back: fill(line(behind, true), dark(colour, 0.55)) + soft(stroke(line(behind, true), dark(colour, 0.7), 8, { opacity: '0.5' }), 4),
-      front: soft(stroke(line([[96, 170], [98, 128], [118, 98], [144, 88], [182, 98], [202, 128], [206, 180]]), '#24100f', 8, { opacity: '0.45' }), 4) + fall(left, 6) + fall(right, 7) + part,
+      back:
+        fill(line(behind, true), dark(colour, 0.55)) +
+        soft(stroke(line(behind, true), dark(colour, 0.7), 8, { opacity: '0.5' }), 4),
+      front:
+        soft(
+          stroke(
+            line([
+              [96, 170],
+              [98, 128],
+              [118, 98],
+              [144, 88],
+              [182, 98],
+              [202, 128],
+              [206, 180],
+            ]),
+            '#24100f',
+            8,
+            { opacity: '0.45' },
+          ),
+          4,
+        ) +
+        fall(left, 6) +
+        fall(right, 7) +
+        part,
     };
   };
 
@@ -201,7 +296,18 @@ interface BeardShape {
   thin?: number;
 }
 export const beard =
-  (colour: string, { long: l = 0, wide = 0, tip = 'round', curled = false, chin = false, lip = false, thin = 0 }: BeardShape = {}): Draw =>
+  (
+    colour: string,
+    {
+      long: l = 0,
+      wide = 0,
+      tip = 'round',
+      curled = false,
+      chin = false,
+      lip = false,
+      thin = 0,
+    }: BeardShape = {},
+  ): Draw =>
   (d, f) => {
     const w = (f.wide ?? 0) * WIDE;
     const j = (f.jaw ?? 0) * 5;
@@ -239,7 +345,13 @@ export const beard =
                 [178 + v * 0.7, 230 + c + l * 40],
               ];
     const outer: Pt[] = chin
-      ? [[112, 217], [110 - v * 0.3, 230 + c], ...ends.slice(ends.length > 3 ? 1 : 0, ends.length > 3 ? -1 : undefined), [160 + v * 0.3, 230 + c], [158, 216]]
+      ? [
+          [112, 217],
+          [110 - v * 0.3, 230 + c],
+          ...ends.slice(ends.length > 3 ? 1 : 0, ends.length > 3 ? -1 : undefined),
+          [160 + v * 0.3, 230 + c],
+          [158, 216],
+        ]
       : [
           [93 - w, 146],
           [91 - w - j * 0.4, 186],
@@ -278,7 +390,14 @@ export const beard =
     const low = nine(outer);
     const top = chin
       ? low.map((_, i): Pt => [114 + i * 5.4, 218])
-      : low.map((_, i): Pt => [96 + i * 13.2, (lip ? [170, 202, 218, 226, 228, 226, 218, 202, 166] : [170, 198, 206, 212, 214, 212, 206, 194, 166])[i]!]);
+      : low.map(
+          (_, i): Pt => [
+            96 + i * 13.2,
+            (lip
+              ? [170, 202, 218, 226, 228, 226, 218, 202, 166]
+              : [170, 198, 206, 212, 214, 212, 206, 194, 166])[i]!,
+          ],
+        );
     const guides = top.map((p, i) => {
       const q = low[i]!;
       return [p, [(p[0] + q[0]) / 2 + (i < 4 ? -2 : 2), (p[1] + q[1]) / 2 + 3] as Pt, q];
@@ -364,10 +483,53 @@ export const whiskers =
       [186 + w - big * 4, 192],
       [196 + w - big * 3, 176],
     );
-    const far = shape([93 - w, 140], [98 - w, 172], [105 - w, 200 + big * 6], [97 - w - big * 2, 206 + big * 5], [90 - w - big * 2, 178], [90 - w, 150]);
+    const far = shape(
+      [93 - w, 140],
+      [98 - w, 172],
+      [105 - w, 200 + big * 6],
+      [97 - w - big * 2, 206 + big * 5],
+      [90 - w - big * 2, 178],
+      [90 - w, 150],
+    );
     return {
       front:
-        mass(d, colour, near, [[[204 + w, 142], [198 + w, 180], [184 + w, 208 + big * 5]], [[212 + w, 146], [214 + w + big * 4, 186], [200 + w, 214 + big * 8]]], 40, 21) +
-        mass(d, colour, far, [[[93 - w, 142], [92 - w, 176], [98 - w, 206 + big * 5]], [[97 - w, 144], [99 - w, 176], [104 - w, 202 + big * 5]]], 20, 22),
+        mass(
+          d,
+          colour,
+          near,
+          [
+            [
+              [204 + w, 142],
+              [198 + w, 180],
+              [184 + w, 208 + big * 5],
+            ],
+            [
+              [212 + w, 146],
+              [214 + w + big * 4, 186],
+              [200 + w, 214 + big * 8],
+            ],
+          ],
+          40,
+          21,
+        ) +
+        mass(
+          d,
+          colour,
+          far,
+          [
+            [
+              [93 - w, 142],
+              [92 - w, 176],
+              [98 - w, 206 + big * 5],
+            ],
+            [
+              [97 - w, 144],
+              [99 - w, 176],
+              [104 - w, 202 + big * 5],
+            ],
+          ],
+          20,
+          22,
+        ),
     };
   };

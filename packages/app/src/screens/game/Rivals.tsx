@@ -2,6 +2,9 @@ import { CIVS, GOVERNMENTS, MANNERS, RULERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { reignText } from '../../guide/effects.ts';
+import { lineOf } from '../../portraits/lines.ts';
+import { momentOf, moodOf } from '../../portraits/mood.ts';
+import { Portrait } from '../../portraits/Portrait.tsx';
 import { bondName, plural } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Sheet, Tabs } from '../../ui/Sheet.tsx';
@@ -137,9 +140,18 @@ function Countries({
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
             {p.reign && p.alive && (
-              <p className="note">
-                {`${RULERS[p.reign.ruler].name} rules. ${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
-              </p>
+              <div className="ruled">
+                <Portrait ruler={p.reign.ruler} mood={moodOf(view, p.seat)} />
+                <div>
+                  {p.kind === 'human' && <strong>{RULERS[p.reign.ruler].name}</strong>}
+                  <p className="note">
+                    {`${RULERS[p.reign.ruler].title}: ${reignText(p.reign.ruler, p.reign.stage)}.`}
+                  </p>
+                  {!you && !view.ending && (
+                    <blockquote>“{lineOf(p.reign.ruler, momentOf(view, p.seat))}”</blockquote>
+                  )}
+                </div>
+              </div>
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
             {bonds.length > 0 && (

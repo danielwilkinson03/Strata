@@ -11,6 +11,7 @@ import { type LensId, lensOf } from '../map/lenses.ts';
 import { MapView, type Selection } from '../map/MapView.ts';
 import { targets } from '../map/reach.ts';
 import { NightOffer, type SetNight } from '../online/Night.tsx';
+import { audiences } from '../portraits/mood.ts';
 import { settings, useSettings } from '../settings.ts';
 import { signed, yearText } from '../text.ts';
 import { feel } from '../touch.ts';
@@ -19,6 +20,7 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
+import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
@@ -265,6 +267,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       if (view.turn - since > 1) opening.push({ at: 'news', since, away: true });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
+      const rulers = audiences(view, since);
+      if (rulers.length) opening.push({ at: 'audience', all: rulers });
       // Last, because the era screen covers everything else until it is closed.
       if (era !== null) opening.push({ at: 'era', era });
     }
@@ -488,6 +492,22 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       case 'era':
         return (
           <EraMoment key={key} era={panel.era} book={book} onClose={() => setPanels((p) => p.slice(0, i))} />
+        );
+      case 'audience':
+        return (
+          <AudienceMoment
+            key={key}
+            view={view}
+            all={panel.all}
+            covered={rest.covered}
+            onNext={(talk) =>
+              setPanels((p) => [
+                ...p.slice(0, i),
+                ...(panel.all.length > 1 ? [{ at: 'audience' as const, all: panel.all.slice(1) }] : []),
+                ...(talk ? [{ at: 'talk' as const, seat: panel.all[0]!.seat }] : []),
+              ])
+            }
+          />
         );
       case 'book':
         return <BookIndex key={key} {...rest} book={book} open={explain} />;
