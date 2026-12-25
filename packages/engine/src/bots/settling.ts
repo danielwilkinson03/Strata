@@ -22,7 +22,7 @@ export const NEARBY = 14;
 export const findSites = (m: Mind): Map<number, number> => siteValues(m.view);
 /** The same for any player's view. The app colours its map of city places by it. */
 export function siteValues(
-  view: Pick<View, 'grid' | 'tiles' | 'cities' | 'seat' | 'you'>,
+  view: Pick<View, 'grid' | 'tiles' | 'cities' | 'players' | 'seat' | 'you'>,
 ): Map<number, number> {
   const { grid, tiles } = view;
   const out = new Map<number, number>();
