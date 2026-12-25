@@ -121,7 +121,7 @@ function cueFor(e: GameEvent, seat: number): Cue | null {
     case 'promise':
       return e.kept ? null : 'warning';
     case 'pact-ending':
-      return e.byMe && !('town' in e) ? null : 'warning';
+      return e.byMe ? null : 'warning';
     case 'sharing':
       return e.by !== seat ? null : e.on ? 'learned' : 'warning';
     case 'pilgrims':
