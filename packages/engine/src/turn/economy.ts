@@ -311,9 +311,13 @@ function build(
   if (unit) {
     const def = UNITS[unit];
     const slot = slotOf({ type: unit });
-    const spots = slot === 'air' ? [] : [city.at, ...neighbours(state.grid, city.at)];
-    if (slot === 'sea')
-      spots.push(...districtsOf(state, city).flatMap((d) => (d.id === 'port' ? [d.at] : [])));
+    const beside = neighbours(state.grid, city.at);
+    const spots = slot === 'air' ? [] : [city.at, ...beside];
+    if (slot === 'sea') {
+      // A ship cannot leave a city away from the shore, except through its port.
+      if (!beside.some((i) => terrainDef(state.tiles[i]!.t).water)) spots.length = 0;
+      for (const d of districtsOf(state, city)) if (d.id === 'port' && d.runs) spots.push(d.at);
+    }
     if (slot === 'air' && hasAirRoom(state, city.owner, city.at, unit)) spots.push(city.at);
     const at = spots.find((i) => {
       const terrain = terrainDef(state.tiles[i]!.t);

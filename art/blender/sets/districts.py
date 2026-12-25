@@ -401,7 +401,7 @@ def arts_old():
     custom(verts, faces, seat)
     for a in (45, 90, 135):
         with group() as way:
-            stairs(0.5, 2.45, 5.78, 0.2, 2.9, marble, 9)
+            stairs(0.5, 2.3, 5.78, 0.2, 3.05, marble, 9)
         moved(way.parts, (0, -0.6, 0), a - 90)
     slab([(math.cos(math.tau * k / 16) * 2.35, -0.5 + math.sin(math.tau * k / 16) * 2.35) for k in range(16)], 0.18, M.stone("#cfae8a", 2.0))
     # The stage building.
@@ -573,7 +573,7 @@ def port_steam():
 def sanctuary_steam():
     lime, wall = M.stone("#dccfb0", 2.2), M.plaster("#e9dfc6")
     floor(6.6, 6.4, (0, 0), paving("#cabd9f"), z=0.1)
-    # A domed hall between four slim towers, with a cloister before it.
+    # A domed hall between four corner turrets, with a cloister before it.
     copper = M.bronze("#5f9a85")
     box((5.4, 3.6, 0.8), (0, 3.0, 0.1), lime, bevel=0)
     stairs(2.6, 0.5, 1.2, 0, 0.5, lime, 4)
@@ -589,7 +589,9 @@ def sanctuary_steam():
     windows((-1.6, 1.6), 1.6, 1.7, 0.5, 1.2, dark("#5a7f94"))
     for s in (-1, 1):
         for y in (1.6, 4.6):
-            lathe([(0.42, -0.3), (0.36, 3.7), (0.5, 3.8), (0.5, 3.95), (0.3, 3.98), (0.28, 4.6), (0.36, 4.65), (0, 5.5)], lime if y > 2 else wall, sides=8, at=(s * 2.85, y, 0))
+            box((0.95, 0.95, 3.5), (s * 2.45, y, 1.45), lime, bevel=0)
+            box((1.05, 1.05, 0.12), (s * 2.45, y, 3.2), wall, bevel=0)
+            dome(s * 2.45, y, 3.25, 0.46, copper, 1.0, 8, M.gold())
         banner(s * 0.95, 1.5, 2.7, 1.6, 0.4)
         # The cloister.
         box((1.1, 4.6, 1.7), (s * 4.6, -1.6, 0.55), wall, bevel=0)

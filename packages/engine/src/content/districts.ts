@@ -80,7 +80,7 @@ export const DISTRICTS = {
     cost: 80,
     tech: 'writing',
     upkeep: 1,
-    gains: { science: 1 },
+    gains: { science: 2 },
     main: 'science',
     place: [{ by: 'mountain', each: 1 }, { by: 'landmark', each: 2 }, { by: 'river', each: 1 }, NEIGHBOURS],
     buildings: [
@@ -104,7 +104,7 @@ export const DISTRICTS = {
     tech: 'sailing',
     upkeep: 0,
     water: true,
-    gains: { food: 1, gold: 1 },
+    gains: { food: 1, gold: 2 },
     main: 'gold',
     place: [{ by: 'catch', each: 1 }, { by: 'centre', each: 1 }, NEIGHBOURS],
     buildings: ['lighthouse', 'harbour', 'shipyard'],
@@ -151,7 +151,7 @@ export const DISTRICTS = {
     cost: 110,
     tech: 'currency',
     upkeep: 0,
-    gains: { gold: 2 },
+    gains: { gold: 3 },
     main: 'gold',
     place: [
       { by: 'river', each: 1 },
@@ -161,7 +161,7 @@ export const DISTRICTS = {
       NEIGHBOURS,
     ],
     buildings: ['weavers', 'market', 'caravanserai', 'bank', 'stock-exchange', 'logistics-hub'],
-    perBuilding: { gold: 1 },
+    perBuilding: { gold: 2 },
     story:
       'The Grand Bazaar of Istanbul began in the winter of 1455, soon after the Ottomans took the city, as a hall for trade in textiles and jewels. It grew to 61 covered streets.',
     sources: wiki('Grand_Bazaar,_Istanbul'),
@@ -171,7 +171,7 @@ export const DISTRICTS = {
     cost: 110,
     tech: 'engineering',
     upkeep: 1,
-    gains: { production: 1 },
+    gains: { production: 2 },
     main: 'production',
     place: [{ by: 'works', each: 1 }, { by: 'river', each: 1 }, { by: 'woods', each: 0.5 }, NEIGHBOURS],
     buildings: [
@@ -193,8 +193,8 @@ export const DISTRICTS = {
     name: 'Arts Quarter',
     cost: 110,
     tech: 'philosophy',
-    upkeep: 1,
-    gains: { culture: 1 },
+    upkeep: 0,
+    gains: { culture: 2 },
     main: 'culture',
     place: [
       { by: 'wonders', each: 1, most: 3 },
@@ -211,7 +211,7 @@ export const DISTRICTS = {
       'cinema',
       'science-museum',
     ],
-    perBuilding: { culture: 1 },
+    perBuilding: { culture: 1, gold: 1 },
     story:
       'Around 1900 many artists lived in Montmartre in Paris, where rents were low. Picasso and Modigliani worked in a building there called Le Bateau-Lavoir, and Picasso painted “Les Demoiselles d’Avignon” in it.',
     sources: wiki('Montmartre'),

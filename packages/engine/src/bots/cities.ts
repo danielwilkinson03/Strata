@@ -9,8 +9,8 @@ import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { WONDERS, type WonderDef } from '../content/wonders.ts';
 import { districtGains, districtsOf, helpersOf, hostOf, plotOf } from '../districts.ts';
-import { distance } from '../hex.ts';
-import { parseItem, tileYields } from '../rules.ts';
+import { disc, distance } from '../hex.ts';
+import { CITY_RADIUS, parseItem, tileYields } from '../rules.ts';
 import type { Item, ViewCity } from '../types.ts';
 import { featWorth } from './feats.ts';
 import type { Mind } from './mind.ts';
@@ -67,10 +67,11 @@ function districtWorth(m: Mind, city: ViewCity, id: DistrictId, defence: number)
   if (at === undefined) return 0;
   const { buildings, perBuilding, upkeep } = districtDef(id);
   const gains = districtGains(view, host, id, at, techs);
-  const toCome = Math.min(2, buildings.length - helpersOf(host, id)) * (1 - m.progress);
+  const toCome = Math.min(3, buildings.length - helpersOf(host, id)) * (1 - m.progress);
   addGains(gains, perBuilding, toCome * 0.6);
-  // A city rarely has the people to work all its land, so a lost tile costs only part of what it gives.
-  const lost = worth(m, tileYields(view.tiles[at]!, techs)) * 0.35;
+  // Land that nobody works yet costs little to give up.
+  const land = disc(view.grid, city.at, CITY_RADIUS).filter((i) => view.tiles[i]?.c === city.id).length;
+  const lost = worth(m, tileYields(view.tiles[at]!, techs)) * (land > city.size + 3 ? 0.15 : 0.6);
   return gainsWorth(m, city, gains, defence) - lost - upkeep * 1.1;
 }
 
