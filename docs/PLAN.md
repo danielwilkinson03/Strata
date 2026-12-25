@@ -157,6 +157,10 @@ Cities can train a general, a real commander from the country's own history. One
 
 A light bulb on the map opens an advisor. It lists what to watch out for, where a Settler should found a city, what idle cities could make and what to study, each with the reason, and most of it can be followed with one tap. It can also be asked about one city, or about research alone. It only speaks when asked and knows only what the player can see. See "The advisor" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 53, second balance and release check
+
+Several hundred bot matches at all four speeds with everything in. Later eras now take longer, so matches use most of their turns and the World Council gets to meet: they usually end about nine tenths of the way in. Also evened out: five countries, four governments, the Arts Quarter and when the sea first rises. Whole online matches with the server cut off again and again, one of them with a real defeat. What only a real phone can show is on a list for Daniel.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -370,7 +374,7 @@ Daniel can change any of these.
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
 | 52 ✓ | Advisor | Suggestions with reasons for building, research and danger, from what the player can see | `bots/advisor.ts`, `guide/advice.ts`, `Advisor` | all of waves 4 to 7 |
-| 53 | Second balance and release check | Balance, bots, tips, encyclopedia, long matches, speed and battery with everything switched on | everywhere | all others |
+| 53 ✓ | Second balance and release check | Balance, bots, tips, encyclopedia, long matches, speed and battery with everything switched on | everywhere | all others |
 
 ### Extra rules for this round
 

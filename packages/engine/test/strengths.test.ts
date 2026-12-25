@@ -292,7 +292,10 @@ describe('abilities', () => {
     a.route = 'b';
     expect(report(state).yields.gold).toBeCloseTo(before + offer.yields.gold!, 0);
     ann.civ = 'egypt';
-    expect(report(state).yields.gold).toBeCloseTo(before + offer.yields.gold! - 3, 0);
+    expect(report(state).yields.gold).toBeCloseTo(
+      before + offer.yields.gold! - ABILITIES.mali.effects.abroad!.gold!,
+      0,
+    );
   });
 
   it('change a fight, and the preview allows for it', () => {

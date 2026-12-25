@@ -259,6 +259,9 @@ Each country's tune and chords are in `tools/audio/countries.ts`, with the instr
 
 - A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
+- One change needs more matches than fit in one run. `BALANCE_LOG=file npm run balance -- ...` adds each match to a file as it ends, and `npm run balance -- read file [file ...]` adds up such files. Use other match numbers for the proof than for finding the numbers.
+- Aim for matches between Hard bots that usually end after 85 to 92% of their turns. The World Council first votes at 80%, so ending sooner leaves out the diplomatic victory. More expensive research alone hardly helps, because science grows faster than its price: the later eras and the space projects have to cost more too.
+- The report also shows when the sea first rose (`CARBON_PER_DEGREE` in `content/climate.ts`), how many medals there were (4 to 12 is the aim) and which districts were built.
 - How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
 - Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.
 - A feat should be done in time for about half the technologies. Counts are for Standard, and `feats` in `content/speeds.ts` scales them.

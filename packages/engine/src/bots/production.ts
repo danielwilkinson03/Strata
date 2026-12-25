@@ -73,8 +73,8 @@ export function assess(m: Mind, sites: readonly Site[], idle: number): Needs {
     const { domain, role, kind } = UNITS[type];
     if (type === 'settler') count.settlers += n;
     else if (type === 'worker') count.workers += n;
-    else if (kind !== 'military' || role === 'recon') return;
     else if (role === 'general') count.generals += n;
+    else if (kind !== 'military' || role === 'recon') return;
     else if (role === 'missile') count.nukes += n;
     else if (role === 'carrier') count.carriers += n;
     else if (domain === 'sea') count.navy += n;

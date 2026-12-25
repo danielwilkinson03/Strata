@@ -8,6 +8,7 @@ import {
   isAircraft,
   noTerms,
   parseAction,
+  researchCost,
   seededRng,
   serialize,
   slotOf,
@@ -340,7 +341,7 @@ describe('nothing is wasted or stuck', () => {
     const { state } = arena([]);
     act(state, 0, { type: 'research', tech: 'mining' });
     state.cities.a = { ...city('a', 0, 1000), size: 3 };
-    state.players[0]!.progress = { mining: 27.9 };
+    state.players[0]!.progress = { mining: researchCost('mining', state.speed) - 0.1 };
     endTurn(state);
     const p = state.players[0]!;
     expect(p.techs).toContain('mining');
