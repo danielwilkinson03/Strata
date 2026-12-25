@@ -390,7 +390,9 @@ describe('ages in a full match', () => {
         // One entry for each great deed, and never the same one twice.
         const keys = p.ages.glories.map((g) => `${g.id}:${g.of}`);
         expect(new Set(keys).size).toBe(keys.length);
-        if (p.alive && ageDef(p.society.age.kind).picks)
+        // A match can end just as an era does, and then nobody gets to choose a focus for the next one.
+        const { kind, era } = p.society.age;
+        if (p.alive && ageDef(kind).picks && eraEnds(era - 1, s.turnLimit) !== s.turn)
           expect(p.society.age.focus.length).toBeGreaterThan(0);
       }
     }

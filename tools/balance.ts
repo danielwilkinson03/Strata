@@ -54,6 +54,8 @@ interface SeatResult {
   /** Place by score, 1 to 5, halfway through. */
   halfway: number;
   ages: string[];
+  /** How it handled each crisis, as "plague well". */
+  crises: string[];
 }
 interface Result extends Job {
   turns: number;
@@ -126,6 +128,9 @@ function play(job: Job): Result {
       rulers: p.society.reigns.map((r) => r.ruler),
       gold: Math.round(p.gold),
       ages: p.ages.past,
+      crises: (s.crises?.past ?? []).flatMap((c) =>
+        c.grades[p.seat] ? [`${c.kind} ${c.grades[p.seat]}`] : [],
+      ),
       halfway: half.length ? place(half, p.seat) : 3,
     })),
   };
@@ -184,6 +189,16 @@ function report(results: readonly Result[]): void {
   const share = (kind: string) => ((100 * ages.filter((k) => k === kind).length) / ages.length).toFixed(0);
   console.log(
     `\nAges: golden ${share('golden')}%, renewal ${share('renewal')}%, dark ${share('dark')}%, steady ${share('steady')}%`,
+  );
+  const handled = Map.groupBy(
+    results.flatMap((r) => r.seats.flatMap((s) => s.crises)),
+    (c) => c,
+  );
+  console.log(
+    `Crises: ${[...handled]
+      .sort()
+      .map(([what, all]) => `${what} ${all.length}`)
+      .join(', ')}`,
   );
   table('Seat', rows, (x) => `seat ${x.r.seats.indexOf(x.s)}`);
   // A country has several rulers in a match, so it counts once for each of them.

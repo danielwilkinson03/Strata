@@ -79,6 +79,15 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A bot that stands in for a player never answers. The free answer happens if the player stays away too long.
 - To add one: add an entry with sources, whose `story` states only what they say. Give no answer a drawback without a matching gain, and keep the free one worth about half of the others. The encyclopedia page and the news follow by themselves.
 
+## Crises
+- A plague, or peoples on the move, comes at the end of some eras (`CRISIS_ERAS`). `content/crises.ts` holds the stories and every number, `crises.ts` the rules that only read a match, and `turn/crises.ts` what happens as a turn ends. `state.crises` is null in a match without them, and stays so in one that began before there were any.
+- The dates follow from the calendar alone (`crisisDates`), and each country's share only from the number of its cities. Chance picks the kind, the cities and the places.
+- `City.ill` stays until the crisis is over, so that nobody falls ill twice. Everyone who sees a city sees that it is ill or closed, but only its owner for how long. The wish to close the gates (`shut`) is a plan. They follow (`closed`) after the plague has spread that turn, so a city always takes one more turn's risk.
+- Peoples on the move are units of the raiders with a `folk` part. `atWar` would call them enemies, so `world/truces.ts` always says no, and raiders, camps and capture leave them alone. Offers of a home are a plan. The nearest city wins, and chance decides between equals.
+- `Crisis.tally` counts what each country has to deal with and how it goes. Nobody hears of another country's. When a city, or a people, becomes someone else's concern, it moves to their count, and `leaveCrisis` does so for a player who takes over a town.
+- The reward is a boon, like those of events from history.
+- To add a kind: add it to `CRISES` and `RELIEF`, give it a branch in `begin`, `resolveCrises` and `settle`, teach `bots/crises.ts`, and show it in `Crises.tsx`. The encyclopedia follows by itself.
+
 ## The story, medals and hall of fame
 - `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
 - A match from before save version 20 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.

@@ -118,7 +118,7 @@ export const FOLK_STEPS = 2;
 export const WELCOME_RANGE = 4;
 export const WELCOME_SIZE = 2;
 /** Part of `AMOUNTS.gold` that a home for them costs. */
-export const WELCOME_PRICE = 0.8;
+export const WELCOME_PRICE = 1.5;
 /** Turns beside a soldier until they have been seen safely on, and turns without help until they rise up. */
 export const GUIDE_TURNS = [3, 2] as const;
 export const PATIENCE = [5, 3] as const;
