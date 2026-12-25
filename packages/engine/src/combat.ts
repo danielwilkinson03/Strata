@@ -70,8 +70,8 @@ export function bury(state: GameState, u: Unit): void {
   for (const plane of unitsAt(state, u.at)) if (isAircraft(plane)) delete state.units[plane.id];
 }
 
-/** Generals learn a third of what the soldiers near them do. */
-const TAUGHT = 3;
+/** Generals learn half of what the soldiers near them do. */
+const TAUGHT = 2;
 
 /** Gives experience for a fight, also to the generals nearby. */
 export function train(state: GameState, u: Unit, xp: number): void {
