@@ -5,6 +5,8 @@ import {
   DISASTERS,
   knowsPact,
   missingLinks,
+  pilgrimGoals,
+  rescueInTime,
   tradePartners,
   UNITS,
   type View,
@@ -197,6 +199,23 @@ export const TIPS: readonly Tip[] = [
     hint: 'rivals',
     when: (m) => m.view.you.spies.length > 0,
     done: (m) => m.view.you.spies.some((s) => s.next || s.city),
+  },
+  {
+    id: 'pilgrims',
+    text: 'You have enough faith to send pilgrims. Open Culture, then Beliefs, to win over a city abroad. It brings you gold and culture once enough people there share your beliefs.',
+    hint: 'society',
+    when: (m) =>
+      m.view.you.society.faith >= m.view.you.society.pilgrimCost && pilgrimGoals(m.view).length > 0,
+    done: (m) => m.view.you.plan.pilgrims !== null,
+  },
+  {
+    id: 'held-spy',
+    text: 'One of your spies was caught and is held abroad. Another spy can free them: open Rivals, then Spies.',
+    hint: 'rivals',
+    when: (m) =>
+      m.view.you.spies.some((s) => rescueInTime(s, m.view.turn, m.view.speed)) &&
+      m.view.you.spies.some((s) => !s.held),
+    done: (m) => m.view.you.spies.some((s) => s.next && s.next !== 'home' && s.next.mission === 'rescue'),
   },
   {
     id: 'coalition',

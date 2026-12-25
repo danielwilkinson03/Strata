@@ -25,6 +25,7 @@ export const newPlan = (): Plan => ({
   join: {},
   laws: {},
   pledged: 0,
+  pilgrims: null,
   vote: null,
   names: {},
 });
