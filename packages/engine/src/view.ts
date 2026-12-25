@@ -29,6 +29,7 @@ import {
   scoreParts,
   studyOptions,
 } from './rules.ts';
+import { pilgrimCost } from './sharing.ts';
 import {
   beliefCost,
   beliefOptions,
@@ -162,6 +163,17 @@ function raceOf(state: GameState, seat: number, other: number): Race {
   };
 }
 
+/** Whose beliefs people in a city follow. Its ruler knows all of it, and others only who follows theirs. */
+function followersIn(state: GameState, seat: number, id: string): NonNullable<ViewCity['followers']> {
+  const city = state.cities[id];
+  const { met } = state.players[seat]!;
+  return Object.entries(city?.followers ?? {})
+    .map(([by, share]) => ({ seat: Number(by), share: share! }))
+    .filter((f) => f.seat === seat || city!.owner === seat)
+    .sort((a, b) => b.share - a.share)
+    .map((f) => ({ ...f, seat: f.seat === seat || met.includes(f.seat) ? f.seat : null }));
+}
+
 function featsFor(state: GameState, seat: number): ViewFeats {
   const p = state.players[seat]!;
   const { starts, stage, offer, aim } = p.feats;
@@ -268,6 +280,10 @@ export function viewFor(state: GameState, seat: number): View {
     const report = reports.get(c.id);
     if (report) c.spied = structuredClone(report);
   }
+  for (const c of cities) {
+    const followers = followersIn(state, seat, c.id);
+    if (followers.length) c.followers = followers;
+  }
   const next = nextCouncil(state);
 
   return {
@@ -349,7 +365,8 @@ export function viewFor(state: GameState, seat: number): View {
       sources: sourcesOf(state, seat),
       goods: goodsOf(state, seat),
       spies: p.spies.map(({ report: _, ...spy }) => {
-        const at = spy.city ? p.known.findIndex((k) => k && k.city?.id === spy.city) : -1;
+        const place = spy.city ?? spy.held?.city;
+        const at = place ? p.known.findIndex((k) => k && k.city?.id === place) : -1;
         const seen = p.known[at];
         return {
           ...structuredClone(spy),
@@ -364,6 +381,8 @@ export function viewFor(state: GameState, seat: number): View {
         beliefCost: beliefCost(p.society.beliefs.length, state.speed),
         personCost: personCost(p.society.met, state.speed),
         faithIncome: faith,
+        pilgrimCost: pilgrimCost(eraOf(p.techs), state.speed),
+        sharedBy: empire.shared,
         pointsIncome: points,
         governments: governmentOptions(p.techs, p.society.government),
         policyChoices: policyOptions(p.techs, p.society.policies),

@@ -3,6 +3,7 @@
 import { tell } from '../combat.ts';
 import type { MissionId } from '../content/missions.ts';
 import type { TechId } from '../content/techs.ts';
+import type { TreasureId } from '../content/treasures.ts';
 import {
   allied,
   MOST_SKILL,
@@ -15,34 +16,59 @@ import {
 } from '../diplomacy.ts';
 import { type Rng, randomId, randomInt, shuffle } from '../rng.ts';
 import { atWar, eraOf, itemCost, researchable, researchCost, scaled } from '../rules.ts';
+import { treasuresIn } from '../society.ts';
 import { vowBetween } from '../standing.ts';
 import type { City, GameState, Item, Player } from '../types.ts';
 import { isSeat, isTown, townOf } from '../world/owners.ts';
 import { cityReport } from './economy.ts';
+import { arrangeTreasures } from './society.ts';
 import { breakVow, recordDeed } from './standing.ts';
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 /** Chance in a hundred that a spy whose mission fails is caught. */
 const CAUGHT = 50;
 
-/** Whether a mission can be carried out in a city that belongs to `owner`. */
-export function missionFits(state: GameState, seat: number, mission: MissionId, owner: number): boolean {
+/** Whether a mission can be carried out in a city, given who owns it. */
+export function missionFits(
+  state: GameState,
+  seat: number,
+  mission: MissionId,
+  { id, owner }: Pick<City, 'id' | 'owner'>,
+): boolean {
   switch (mission) {
     case 'guard':
       return owner === seat;
     case 'sway':
       return isTown(owner) && !!townOf(state, owner)?.met.includes(seat) && !atWar(state, seat, owner);
+    case 'rescue':
+      return state.players[seat]!.spies.some((s) => s.held?.city === id && s.held.by === owner);
     default:
       return isSeat(owner) && owner !== seat && !allied(state, seat, owner);
   }
 }
 
 export function resolveSpies(state: GameState, rng: Rng): void {
+  freeHeld(state);
   const working = state.players.filter((p) => p.alive).flatMap((p) => p.spies.map((spy) => ({ p, spy })));
   // Two spies may be after the same gold, so chance decides who gets to it first.
   for (const { p, spy } of shuffle(rng, working)) work(state, p, spy, rng);
   for (const { p, spy } of working) sendOut(state, p, spy);
   for (const p of state.players) if (p.alive) recruit(state, p, rng);
+}
+
+/** Spies who were caught come home if nobody holds them any more. */
+function freeHeld(state: GameState): void {
+  for (const p of state.players) {
+    if (!p.alive) continue;
+    for (const spy of p.spies) {
+      if (!spy.held) continue;
+      const { city: id, by } = spy.held;
+      const city = state.cities[id];
+      if (city?.owner === by && !allied(state, p.seat, by)) continue;
+      delete spy.held;
+      tell(state, p.seat, { type: 'spy-free', city: city?.name ?? '' } as never);
+    }
+  }
 }
 
 function goHome(state: GameState, p: Player, spy: Spy, name: string): void {
@@ -54,7 +80,7 @@ function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
   if (!spy.city || !spy.mission) return;
   const city = state.cities[spy.city];
   // The city may have changed hands, or become an ally's.
-  if (!city || !missionFits(state, p.seat, spy.mission, city.owner)) {
+  if (!city || !missionFits(state, p.seat, spy.mission, city)) {
     goHome(state, p, spy, city?.name ?? '');
     return;
   }
@@ -67,7 +93,7 @@ function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
     spy.skill = Math.min(MOST_SKILL, spy.skill + 1);
     tell(state, p.seat, { type: 'spy-done', ...place, ...loot } as never);
     // Whoever lost something notices, but not who took it.
-    if (loot.tech || loot.amount)
+    if (loot.tech || loot.amount || loot.treasure || mission === 'rumour' || mission === 'rescue')
       tell(state, city.owner, { type: 'spied', ...place, worked: true, ...loot } as never);
   } else {
     const caught = isSeat(city.owner) && randomInt(rng, 100) < CAUGHT;
@@ -77,8 +103,8 @@ function work(state: GameState, p: Player, spy: Spy, rng: Rng): void {
       const vow = vowBetween(state, p.seat, city.owner, 'no-spies');
       if (vow) breakVow(state, vow);
       else recordDeed(state, p.seat, city.owner, 'spy-caught');
-      p.spies = p.spies.filter((o) => o !== spy);
-      p.recruits.push(state.turn + recruitTurns(state.speed));
+      const held = { city: city.id, by: city.owner, until: state.turn + recruitTurns(state.speed) };
+      Object.assign(spy, { city: null, mission: null, due: null, next: null, report: null, held });
       return;
     }
   }
@@ -94,7 +120,7 @@ function succeed(
   city: City,
   mission: MissionId,
   rng: Rng,
-): { tech?: TechId; amount?: number; item?: Item } {
+): { tech?: TechId; amount?: number; item?: Item; treasure?: TreasureId } {
   const victim = state.players[city.owner];
   switch (mission) {
     case 'plans': {
@@ -127,6 +153,26 @@ function succeed(
       town.standing[p.seat] = round1(town.standing[p.seat]! + SWAY);
       return { amount: SWAY };
     }
+    case 'rumour': {
+      recordDeed(state, city.owner, null, 'rumour');
+      for (const o of state.players)
+        if (o.alive && o !== p && o !== victim && o.met.includes(city.owner))
+          tell(state, o.seat, { type: 'rumour', seat: city.owner } as never);
+      return {};
+    }
+    case 'heist': {
+      const shown = treasuresIn(state, city.id);
+      const treasure = shown[randomInt(rng, shown.length)];
+      if (!treasure) return {};
+      state.treasures[treasure] = { owner: p.seat, city: null };
+      arrangeTreasures(state, p.seat);
+      return { treasure };
+    }
+    case 'rescue': {
+      const freed = p.spies.find((s) => s.held?.city === city.id);
+      if (freed) delete freed.held;
+      return {};
+    }
     default:
       return {};
   }
@@ -145,6 +191,7 @@ export function writeReports(state: GameState): void {
               cost: city.making ? itemCost(city.making, state.speed) : 0,
               buildings: [...city.buildings],
               yields: cityReport(state, city).yields,
+              treasures: treasuresIn(state, city.id),
             }
           : null;
     }
@@ -154,13 +201,13 @@ export function writeReports(state: GameState): void {
 function sendOut(state: GameState, p: Player, spy: Spy): void {
   const { next } = spy;
   spy.next = null;
-  if (!next || !p.spies.includes(spy)) return;
+  if (!next || spy.held) return;
   if (next === 'home') {
     if (spy.city) Object.assign(spy, { city: null, mission: null, due: null });
     return;
   }
   const city = state.cities[next.city];
-  if (!city || !missionFits(state, p.seat, next.mission, city.owner)) {
+  if (!city || !missionFits(state, p.seat, next.mission, city)) {
     goHome(state, p, spy, city?.name ?? '');
     return;
   }
@@ -171,6 +218,8 @@ function sendOut(state: GameState, p: Player, spy: Spy): void {
 }
 
 function recruit(state: GameState, p: Player, rng: Rng): void {
+  // Only now, so that a rescue on the very last turn still counts.
+  p.spies = p.spies.filter((s) => !s.held || s.held.until > state.turn);
   p.recruits = p.recruits.filter((turn) => turn > state.turn);
   while (p.spies.length + p.recruits.length < spiesAllowed(p.techs)) {
     p.spies.push({
