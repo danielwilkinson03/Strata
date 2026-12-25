@@ -1506,3 +1506,21 @@ summary {
   display: grid;
   gap: 10px;
 }
+.shares {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.shares th,
+.shares td {
+  padding: 8px 0 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.shares :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.shares [data-you] {
+  font-weight: 700;
+}

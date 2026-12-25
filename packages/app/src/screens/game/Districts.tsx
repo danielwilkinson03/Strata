@@ -150,6 +150,7 @@ export function DistrictNote({
   id: DistrictId;
 }) {
   const city = view.cities.find((c) => c.own && c.id === tile.c);
+  if (tile.fl) return <p data-tone="bad">Under water, and gives nothing until the land is dry again.</p>;
   if (tile.qw)
     return (
       <p data-tone="bad">

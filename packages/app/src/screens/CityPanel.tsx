@@ -21,6 +21,7 @@ import {
   PEOPLE,
   paceOf,
   parseItem,
+  runsAt,
   SETTINGS,
   SHARED_FROM,
   SPECIALIST_IDS,
@@ -695,7 +696,9 @@ function About({
           <em>
             {d.runs
               ? gainsText(districtGains(view, hostOf(city), d.id, d.at, view.you.techs))
-              : 'In ruins, and being repaired'}
+              : view.tiles[d.at]?.fl
+                ? 'Under water'
+                : 'In ruins, and being repaired'}
           </em>
         </div>
       ))}
@@ -704,7 +707,12 @@ function About({
       {own.buildings.map((b) => (
         <div key={b} className="row">
           <strong>{BUILDINGS[b].name}</strong>
-          <em>{itemBlurb(`building:${b}`)}</em>
+          <em>
+            {itemBlurb(`building:${b}`)}
+            {BUILDINGS[b].uses && view.you.grid.share < 1 && (
+              <>. Works at {Math.round(runsAt(b, view.you.grid.share) * 100)}% for lack of power</>
+            )}
+          </em>
         </div>
       ))}
     </>

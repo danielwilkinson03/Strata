@@ -40,6 +40,8 @@ export type Panel =
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'places' }
+  /** Power, carbon and the sea. */
+  | { at: 'climate' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */

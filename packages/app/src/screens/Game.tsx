@@ -28,6 +28,7 @@ import { Amount, Progress } from '../ui/Sheet.tsx';
 import { BookIndex, BookPage } from './Book.tsx';
 import { CityCard, CitySheet, WonderSheet } from './CityPanel.tsx';
 import { CampSheet } from './game/Camps.tsx';
+import { ClimateSheet } from './game/Climate.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
@@ -485,6 +486,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         return <PinSheet key={key} {...rest} {...{ view, locked, send }} at={panel.tile} />;
       case 'night':
         return onNight ? <NightSheet key={key} {...rest} {...{ match, onNight }} /> : null;
+      case 'climate':
+        return (
+          <ClimateSheet
+            key={key}
+            {...rest}
+            view={view}
+            onMap={() => {
+              setLens('sea');
+              close();
+            }}
+          />
+        );
       case 'places':
         return <Places key={key} {...rest} view={view} />;
       case 'place':

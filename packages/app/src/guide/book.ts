@@ -39,6 +39,7 @@ import {
   FLANK,
   FORTIFIED,
   FRIEND,
+  FUELS,
   featureDef,
   flightTurns,
   GOVERNMENTS,
@@ -98,6 +99,8 @@ import {
   reasonTurns,
   researchCost,
   resourceDef,
+  SEA_NOTICE,
+  SEA_STEPS,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
@@ -123,6 +126,7 @@ import {
   UNIT_IDS,
   UNITS,
   UNITS_PER_SOURCE,
+  UNPOWERED,
   VICTORIES,
   type View,
   VOLCANOES,
@@ -650,6 +654,30 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'power',
+    'Power',
+    [
+      `Factories and many later buildings need power. Without any they give ${UNPOWERED * 100}% of what they could, and the more power they have, the more they give. All your cities share one supply, so a power station helps everywhere, whichever city builds it.`,
+      'Coal and oil power stations are the cheapest way to begin. They need a mine on coal or oil somewhere in your country, or a trade that brings it, and stand idle without. They also warm the world.',
+      'Dams, wind farms, solar farms and nuclear, fusion and orbital power are clean. Most cost more to build. Clean power is always used first, so every clean station burns less coal and oil by itself. You never have to tear anything down.',
+      'Factories without power run on steam engines of their own, which burn coal as well. Country, then Power and climate, shows what you need, what you make, and what you burn.',
+    ],
+  ],
+  [
+    'climate',
+    'The climate',
+    [
+      'Burning coal and oil gives off carbon, and so do tanks, aircraft and ships that run on them. The carbon of all countries together warms the world, whoever it came from. Everyone can see who gives off how much.',
+      `At ${SEA_STEPS.map((n) => `+${n}`).join(', ')} °C the sea rises a step, and you are warned ${plural(SEA_NOTICE, 'turn')} ahead at standard speed. Flat land beside the sea then floods: first where water is on three or more sides, then on two, then on one. The city itself, hills and roads stay above the water.`,
+      'Flooded land gives only 1 food. Its farm or mine is lost, and a district there stops working until the land is dry. Sea Walls keep all the land of a city dry, and drain what has already flooded.',
+      'With each degree, floods, droughts, sandstorms and above all hurricanes come more often, if the match has natural disasters.',
+      'Nature slowly undoes the warming. If countries burn less and build Carbon Capture Plants, the world cools and the sea falls again. The World Council can also vote for a tax on carbon.',
+      'Between 1901 and 2018 the sea really rose by 15 to 25 centimetres. Most of the rise since 1993 came from melting ice, and from water that takes up more room as it warms.',
+      'A match that began before power and climate change were added goes on without them.',
+    ],
+    wiki('Sea_level_rise'),
+  ],
+  [
     'winning',
     'Winning the match',
     [
@@ -911,10 +939,26 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Gives', effect],
         ['Cost', `${itemCost(`building:${id}`, speed)} production`],
         ['Upkeep', d.upkeep && `${d.upkeep} gold a turn`],
-        ['Where', d.coastal ? 'Cities beside water' : d.river && 'Cities beside a river'],
+        [
+          'Where',
+          d.coastal
+            ? 'Cities beside water'
+            : d.seawall
+              ? 'Cities with low land beside the sea'
+              : d.river && 'Cities beside a river',
+        ],
+        [
+          'Carbon',
+          d.power && d.fuel && `Up to ${Math.round(d.power * FUELS[d.fuel].carbon * 10) / 10} a turn`,
+        ],
         ['Only for', d.civ && CIVS[d.civ].name],
       ]),
       links: some([
+        [
+          'How it works',
+          d.power || d.uses ? ['guide:power'] : d.seawall || d.captures ? ['guide:climate'] : [],
+        ],
+        ['Uses', d.fuel ? [`resource:${d.fuel}` as const] : []],
         ['Needs', [...tech(d.tech), ...(d.needs ? [`building:${d.needs}` as const] : [])]],
         [
           'Leads to',

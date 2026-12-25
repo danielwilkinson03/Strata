@@ -6,6 +6,7 @@ import { changeSettings } from '../../settings.ts';
 import { plural } from '../../text.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { climateLine, hasClimate } from './Climate.tsx';
 import { Countdown } from './Countdown.tsx';
 import type { Panel, Place } from './shared.ts';
 import { undecided } from './undecided.ts';
@@ -59,6 +60,7 @@ export function More({
         )}
       {view.ending && row('country', 'Final scores', 'Who won, and how the match went', to({ at: 'ending' }))}
       {row('news', 'What happened', 'News from the last few turns', to({ at: 'news', since: 0 }))}
+      {hasClimate(view) && row('storm', 'Power and climate', climateLine(view), to({ at: 'climate' }))}
       {row(
         'land',
         'Discoveries',
