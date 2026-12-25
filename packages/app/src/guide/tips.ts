@@ -18,6 +18,7 @@ import {
   isWalled,
   knowsPact,
   missingLinks,
+  parkPlots,
   pilgrimGoals,
   RAIDERS,
   RESOURCES,
@@ -327,6 +328,20 @@ export const TIPS: readonly Tip[] = [
     hint: 'country',
     when: ({ view }) => view.you.offices > view.you.governors.length && cities({ view }).length > 0,
     done: ({ view }) => view.you.governors.length > 0 || Object.keys(view.you.plan.governors).length > 0,
+  },
+  {
+    id: 'drift',
+    text: 'One of your cities is unhappy and looks to a neighbour whose culture is stronger. It may join them. Select it to see how long you have, and make it happier with luxuries or buildings such as an Amphitheatre.',
+    when: (m) => cities(m).some((c) => !!c.own!.drift?.n),
+    done: (m) => m.view.you.events.some((e) => e.type === 'drift' && e.owner === m.view.seat && !e.on),
+  },
+  {
+    id: 'parks',
+    text: 'There is beautiful land near this city. Protect it as a national park, and it brings culture and visitors for good.',
+    hint: 'park',
+    when: ({ view, city }) => !!city?.own && parkPlots(view, city, view.you.techs).length > 0,
+    done: ({ view }) =>
+      Object.keys(view.you.plan.parks).length > 0 || view.tiles.some((t) => !!t?.pk && t.o === view.seat),
   },
   {
     id: 'met',

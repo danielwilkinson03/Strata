@@ -166,6 +166,7 @@ const GLORY_DEFS = {
   coalition: { text: 'Succeed with a coalition', fame: 3 },
   goal: { text: 'Reach a personal goal', fame: 3 },
   conquest: { text: 'Capture a city that was never yours', fame: 3 },
+  welcome: { text: 'Have a city that was never yours join you by choice', fame: 3 },
   landmark: { text: 'Find a natural wonder', fame: 2 },
   person: { text: 'Attract a great person', fame: 2, first: 1 },
   era: { text: 'Enter a new era', fame: 2 },

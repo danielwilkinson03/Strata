@@ -2,3 +2,5 @@
 export const WONDER_RENOWN = 1.8;
 export const ON_DISPLAY_RENOWN = 1.8;
 export const RESIDENT_RENOWN = 1.8;
+/** For each point of beauty of a national park. */
+export const PARK_RENOWN = 0.3;

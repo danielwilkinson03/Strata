@@ -44,6 +44,10 @@ import {
   DISTRICT_IDS,
   DISTRICT_REPAIR,
   DISTRICTS,
+  DRIFT_REACH,
+  DRIFT_SOURCES,
+  DRIFT_STORY,
+  DRIFT_TURNS,
   dealTurns,
   deedTurns,
   districtDef,
@@ -73,6 +77,7 @@ import {
   GOVERNMENTS,
   GOVERNOR_IDS,
   GUARD_ODDS,
+  GUARD_TIES,
   governorDef,
   HEAD_START,
   HELP_STEP,
@@ -96,6 +101,7 @@ import {
   LEADERSHIP,
   LEAST_MEMBERS,
   LIST_LIMIT,
+  LURE,
   lawTurns,
   MANNERS,
   MARKET_GOLD,
@@ -122,6 +128,14 @@ import {
   ON_DISPLAY,
   PACT_IDS,
   PACTS,
+  PARK_BEAUTY,
+  PARK_EACH,
+  PARK_FLIGHT,
+  PARK_GAINS,
+  PARK_SOURCES,
+  PARK_STORY,
+  PARK_TECH,
+  PARK_TILES,
   type PactDef,
   PEOPLE,
   PERK_IDS,
@@ -158,6 +172,7 @@ import {
   resourceDef,
   roleDef,
   rulersOf,
+  SCENERY,
   SEA_NOTICE,
   SEA_STEPS,
   SETTINGS,
@@ -203,6 +218,7 @@ import {
   wordTurns,
   type Yields,
 } from '@strata/engine';
+
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
 import { OLD_TUNES } from '../audio/themes.ts';
 import {
@@ -857,6 +873,32 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'drift',
+    'Cities that change sides',
+    [
+      `An unhappy city may leave its country for one whose culture it admires, without a fight. It looks to cities up to ${DRIFT_REACH} tiles away: large ones, close ones, capitals and those with wonders draw it most, and more so the more culture their country has made.`,
+      `Your own cities hold it in the same way, and soldiers in the city make those ties ${GUARD_TIES}% stronger. While a foreign culture is stronger, the city also loses up to ${LURE.most} happiness.`,
+      `A city that is unhappy and drawn abroad leaves after ${DRIFT_TURNS} turns at standard speed, or half that if it is in unrest. You are told when this starts and again just before the end. Make it content and it calms down.`,
+      'A city that changes sides keeps its people, buildings and wonders. Your soldiers and treasures come home. It never happens to a capital, to your last full city, or between countries at war, and never to more than one of your cities in a turn.',
+      'Select a city to see whether its people look abroad. If a foreign city wants to join you, you hear of it too, and its card shows how far it has come.',
+      DRIFT_STORY,
+    ],
+    DRIFT_SOURCES,
+  ],
+  [
+    'parks',
+    'National parks',
+    [
+      `Once you know ${techDef(PARK_TECH).name}, a city can protect the most beautiful land around it as a national park. Select the city and tap Open a national park.`,
+      `A park grows from one place into the wild land beside it. It needs at least ${PARK_TILES} tiles and ${PARK_BEAUTY} beauty. A natural wonder counts for ${SCENERY.landmark.beauty}, a mountain for ${SCENERY.mountain.beauty}, and a forest, rainforest, marsh, oasis or tile of sea round a natural wonder for ${SCENERY.wild.beauty}. Land with an improvement, a district or a resource you know of cannot be part of it.`,
+      `Each point of beauty brings the city ${gainsText(PARK_EACH)}, and the park as a whole ${gainsText(PARK_GAINS)}. After ${techDef(PARK_FLIGHT.tech).name}, visitors bring ${PARK_FLIGHT.gold} gold more for each point. Parks also add to your renown abroad.`,
+      'Protected land stays wild for good. Nobody can build on it, not even a new road, though your citizens can still live from it. If the city changes hands, the park goes with it. A city can have one park.',
+      'Visitors stay away from tiles where an enemy stands or that are flooded or under fallout.',
+      PARK_STORY,
+    ],
+    PARK_SOURCES,
+  ],
+  [
     'power',
     'Power',
     [
@@ -903,7 +945,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'renown',
     'Winning by culture',
     [
-      `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display and settled great artists make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
+      `Once you know ${techDef(RENOWN_TECH).name}, your wonders, treasures on display, settled great artists and national parks make renown in every other country. ${RENOWN_BOOSTS.map((b) => techDef(b.tech).name).join(', ')} carry it further.`,
       `Renown grows ${RENOWN_TIES.borders}% faster where you have open borders, ${RENOWN_TIES.route}% faster along a trade route, and ${RENOWN_TIES.government}% faster under the same government. War halves it.`,
       `When your renown in a country passes all the culture that country ever made, your culture is its favourite. You win once that is true in every other country still in the match and you know ${techDef(RENOWN_WIN_TECH).name}. Making a lot of culture yourself is the best defence.`,
     ],

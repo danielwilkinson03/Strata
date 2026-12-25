@@ -48,6 +48,8 @@ export interface Happiness {
     society: number;
     laws: number;
     governor: number;
+    /** Its people look to a stronger culture abroad. */
+    abroad: number;
   };
 }
 /** `work` changes production, gold, science and culture. `growth` multiplies spare food. */
@@ -153,8 +155,8 @@ export function empireOf(state: GameState, seat: number): Empire {
   return out;
 }
 
-/** `districts` is what the city's districts add, and `governor` what its governor does. */
-export function happinessOf(city: City, empire: Empire, districts = 0, governor = 0): Happiness {
+/** `districts` is what the city's districts, park and job add, `governor` what its governor does, and `lure` what a foreign culture takes away. */
+export function happinessOf(city: City, empire: Empire, districts = 0, governor = 0, lure = 0): Happiness {
   const parts = {
     base: BASE_HAPPINESS,
     luxuries: empire.luxuries,
@@ -166,6 +168,7 @@ export function happinessOf(city: City, empire: Empire, districts = 0, governor 
     society: empire.society.happiness,
     laws: empire.laws,
     governor,
+    abroad: -lure,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total, mood: moodAt(total), parts };

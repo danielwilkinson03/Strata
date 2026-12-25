@@ -81,6 +81,7 @@ export function placeTowns(state: GameState, rng: Rng): void {
       route: null,
       followers: {},
       small: null,
+      drift: null,
     };
     city.hp = cityMaxHp(state, city);
     state.cities[city.id] = city;

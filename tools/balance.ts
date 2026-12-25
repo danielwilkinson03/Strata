@@ -64,6 +64,9 @@ interface Result extends Job {
   winner: number;
   wars: number;
   captures: number;
+  /** Cities that chose another country, and national parks at the end. */
+  joined: number;
+  parks: number;
   seats: SeatResult[];
 }
 
@@ -103,6 +106,7 @@ function play(job: Job): Result {
   let half: number[] = [];
   let wars = 0;
   let captures = 0;
+  let joined = 0;
   for (let step = nextStep(s); step; step = nextStep(s)) {
     const before = new Set(Object.keys(s.wars));
     const at = s.turn;
@@ -112,6 +116,7 @@ function play(job: Job): Result {
     if (at === Math.round(s.turnLimit / 2)) half = s.players.map((p) => scoreOf(s, p));
     for (const p of s.players) {
       captures += p.events.filter((e) => e.turn === at && e.type === 'took-city').length;
+      joined += p.events.filter((e) => e.turn === at && e.type === 'joined-city' && e.to === p.seat).length;
       const key = `${eraOf(p.techs)} ${p.society.government}`;
       if (p.alive) ruled[p.seat]![key] = (ruled[p.seat]![key] ?? 0) + 1;
     }
@@ -123,6 +128,8 @@ function play(job: Job): Result {
     winner: s.ending!.winner,
     wars,
     captures,
+    joined,
+    parks: new Set(s.tiles.flatMap((t) => (t.pk ? [t.c] : []))).size,
     seats: s.players.map((p) => ({
       civ: p.civ,
       alive: p.alive,
@@ -178,7 +185,7 @@ function report(results: readonly Result[]): void {
     const seats = list.flatMap((r) => r.seats);
     const avg = (f: (r: Result) => number) => (list.reduce((n, r) => n + f(r), 0) / list.length).toFixed(1);
     console.log(
-      `\n${speed}: ${list.length} matches of ${SPEEDS[speed].turns} turns, wars ${avg((r) => r.wars)}, cities taken ${avg((r) => r.captures)}`,
+      `\n${speed}: ${list.length} matches of ${SPEEDS[speed].turns} turns, wars ${avg((r) => r.wars)}, cities taken ${avg((r) => r.captures)}, joined another country ${avg((r) => r.joined)}, national parks ${avg((r) => r.parks)}`,
       `\n  ends: ${[...ends]
         .map(([k, l]) => {
           const t = l.map((r) => r.turns).sort((a, b) => a - b);

@@ -29,6 +29,8 @@ export type Moment = { turn: number; seat: number; at?: number } & (
   | { what: 'capital'; city: string }
   | { what: 'took'; city: string; from: number }
   | { what: 'given'; city: string; from: number }
+  /** A city chose this country. */
+  | { what: 'joined'; city: string; from: number }
   | { what: 'fallen' }
   /** A player whose country had fallen took over an independent town. */
   | { what: 'return'; town: TownId; at: number }
@@ -182,6 +184,8 @@ function momentIn(e: GameEvent, seat: number): Told<Moment> | null {
       return { what: 'took', city: e.city, from: e.from, at: e.at };
     case 'ceded':
       return e.to === seat ? { what: 'given', city: e.city, from: e.from, at: e.at } : null;
+    case 'joined-city':
+      return e.to === seat ? { what: 'joined', city: e.city, from: e.from, at: e.at } : null;
     case 'eliminated':
       return e.seat === seat ? { what: 'fallen' } : null;
     case 'town-lead':

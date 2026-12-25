@@ -2,6 +2,7 @@
 import {
   colOf,
   type DistrictId,
+  disc,
   ERAS,
   neighbourIn,
   type RoleId,
@@ -136,6 +137,13 @@ export function signFor(t: ViewTile): Sign | null {
   return t.i && !hasModel(`improvements/${t.i}`) ? 'works' : null;
 }
 
+/** Whether this tile has the lodge of its city's park. */
+const parkLodge = (view: View, i: number): boolean => {
+  const mine = (t: ViewTile | null | undefined) => !!t?.pk && t.c === view.tiles[i]!.c;
+  const roomy = (t: ViewTile) => t.t !== 'mountain' && !t.n && !t.vo && t.t !== 'coast' && t.t !== 'ocean';
+  return !disc(view.grid, i, 2).some((n) => n < i && mine(view.tiles[n]) && roomy(view.tiles[n]!));
+};
+
 /** `dug` is set where soldiers have finished their trenches. */
 export function itemsOnTile(view: View, i: number, city: boolean, dug = false): Item[] {
   const t = view.tiles[i] as AnyTile | null;
@@ -152,7 +160,7 @@ export function itemsOnTile(view: View, i: number, city: boolean, dug = false): 
   const sixth = (Math.floor(roll * 6) * Math.PI) / 3;
   // What people build never turns its back on the player.
   const front = ((Math.floor(roll * 3) - 1) * Math.PI) / 3;
-  const built = !!t.i || !!t.q || !!t.camp || !!t.find || dug;
+  const built = !!t.i || !!t.pk || !!t.q || !!t.camp || !!t.find || dug;
   if (t.n) put(`natural/${t.n}`);
   if (t.vo) put('natural/volcano', 0, 0, front * 0.4);
   const extra = extras.get(i);
@@ -198,6 +206,14 @@ export function itemsOnTile(view: View, i: number, city: boolean, dug = false): 
     if (!built) place('nature/oasis', sixth);
     for (const p of strew(random, 6, 2.4, built ? 7.1 : 5))
       put('nature/palm', p.x * 0.85, p.y * 0.85, random() * 6.28, 0.8 + random() * 0.4);
+  }
+  if (t.pk) {
+    // One lodge for visitors, on the first tile with room for it. The others get a lookout, or a sign at the foot of a peak.
+    const full = !!t.n || !!t.vo || t.t === 'mountain';
+    if (t.t !== 'coast' && t.t !== 'ocean') {
+      if (full) put('improvements/park-sign', front * 2.4, -7.2, front * 0.3);
+      else place(parkLodge(view, i) ? 'improvements/park-lodge' : 'improvements/park-lookout', front * 0.5);
+    }
   }
   if (dug) put('improvements/trenches', 0, 0, sixth);
   if (t.i) place(`improvements/${t.i}`, front);

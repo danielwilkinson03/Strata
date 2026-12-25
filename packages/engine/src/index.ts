@@ -19,6 +19,7 @@ export * from './content/deeds.ts';
 export * from './content/dilemmas.ts';
 export * from './content/disasters.ts';
 export * from './content/districts.ts';
+export * from './content/drift.ts';
 export * from './content/effects.ts';
 export * from './content/eras.ts';
 export * from './content/fairs.ts';
@@ -35,6 +36,7 @@ export * from './content/missions.ts';
 export * from './content/names.ts';
 export * from './content/natural.ts';
 export * from './content/pacts.ts';
+export * from './content/parks.ts';
 export * from './content/people.ts';
 export * from './content/perks.ts';
 export * from './content/policies.ts';
@@ -56,6 +58,7 @@ export * from './content/wonders.ts';
 export * from './dilemmas.ts';
 export * from './diplomacy.ts';
 export * from './districts.ts';
+export * from './drift.ts';
 export * from './fairs.ts';
 export * from './feats.ts';
 export * from './generals.ts';
@@ -64,11 +67,21 @@ export * from './hex.ts';
 export * from './laws.ts';
 export * from './match.ts';
 export * from './medals.ts';
+export * from './parks.ts';
 export * from './pins.ts';
 export * from './preview.ts';
 export * from './queue.ts';
 export * from './rng.ts';
-export { canPave, layRoad, linkBetween, missingLinks, networkOf, roadGoals, roadsIn } from './roads.ts';
+export {
+  canPave,
+  isRoadless,
+  layRoad,
+  linkBetween,
+  missingLinks,
+  networkOf,
+  roadGoals,
+  roadsIn,
+} from './roads.ts';
 export * from './roles.ts';
 export * from './rulers.ts';
 export * from './rules.ts';

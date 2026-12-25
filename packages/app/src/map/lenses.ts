@@ -8,6 +8,8 @@ import {
   holdsSea,
   hostOf,
   lowAt,
+  parkAt,
+  parkPlots,
   plotsFor,
   rangeOf,
   resourceDef,
@@ -43,7 +45,7 @@ export type Shade = keyof typeof SHADES;
 export const SHADE_IDS = Object.keys(SHADES) as Shade[];
 
 export interface Lens {
-  id: LensId | 'district';
+  id: LensId | 'district' | 'park';
   tiles: ReadonlyMap<number, Shade>;
   /** Small signs over tiles. */
   labels: readonly { at: number; text: string }[];
@@ -257,6 +259,25 @@ export function plotLens(view: View, city: ViewCity, id: DistrictId, chosen: num
       at: p.at,
       text: `${p.at === chosen ? '★ ' : ''}${p.bonus ? '+' : ''}${p.bonus}`,
     })),
+    unnamed: city.id,
+    lines: [],
+    key: [],
+    empty: '',
+  };
+}
+
+/** Where a city's national park could be, how beautiful each would be, and all the land of the one chosen. */
+export function parkLens(view: View, city: ViewCity, chosen: number | undefined): Lens {
+  const { techs } = view.you;
+  const plots = parkPlots(view, city, techs);
+  const top = Math.max(1, ...plots.map((p) => p.beauty));
+  const tiles = new Map<number, Shade>(plots.map((p) => [p.at, p.beauty >= top * 0.6 ? 'good' : 'fair']));
+  const taken = chosen === undefined ? null : parkAt(view, city, chosen, techs);
+  for (const i of taken ?? []) tiles.set(i, 'best');
+  return {
+    id: 'park',
+    tiles,
+    labels: plots.map((p) => ({ at: p.at, text: `${p.at === chosen ? '★ ' : ''}${p.beauty}` })),
     unnamed: city.id,
     lines: [],
     key: [],

@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -331,6 +331,26 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     ...old,
     companies: [],
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, companies: {} } })),
+  }),
+  // Cities that change sides, and national parks. No city is on its way out yet, and no land is protected.
+  32: (old) => ({
+    ...old,
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, drift: null }]),
+    ),
+    players: (old.players as { plan: object; ages: { glories: { id: string; fame: number }[] } }[]).map(
+      (p) => ({
+        ...p,
+        plan: { ...p.plan, parks: {} },
+        // A city that once was theirs is no great deed when it comes back, whichever way it does.
+        ages: {
+          ...p.ages,
+          glories: p.ages.glories.flatMap((g) =>
+            g.id === 'conquest' && !g.fame ? [g, { ...g, id: 'welcome' }] : [g],
+          ),
+        },
+      }),
+    ),
   }),
 };
 

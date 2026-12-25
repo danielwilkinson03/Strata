@@ -45,6 +45,7 @@ import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
 import type { Answered, Fate, Occasion, ViewFate } from './dilemmas.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
+import type { Drift, ViewDrift } from './drift.ts';
 import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
 import type { Governor } from './governors.ts';
@@ -98,6 +99,8 @@ export interface Tile {
   q?: DistrictId;
   /** The district is in ruins, and the turns until it works again */
   qw?: number;
+  /** Part of the national park of the city that works this tile. Protected for good. */
+  pk?: 1;
   /** Low land under water since the sea rose */
   fl?: 1;
 }
@@ -122,6 +125,8 @@ export interface TileMemory {
   q?: DistrictId;
   /** The district lay in ruins */
   qw?: 1;
+  /** National park */
+  pk?: 1;
   fl?: 1;
   city?: CityGlimpse;
   /** A raider camp stood here */
@@ -234,6 +239,8 @@ export interface City {
   paid?: number;
   /** Set for a small town, which does one job and makes nothing itself. Null for a full city. */
   small: Small | null;
+  /** Set while its people want to leave for another country. */
+  drift: Drift | null;
   capital?: true;
 }
 
@@ -389,11 +396,22 @@ export type GameEvent = { turn: number } & (
   /** There was too little gold left when the turn ended, so nothing was paid. */
   | {
       type: 'unpaid';
-      what: 'hire' | 'stay' | 'raiders' | 'city' | 'company';
+      what: 'hire' | 'stay' | 'raiders' | 'city' | 'park' | 'company';
       unit?: UnitTypeId;
       city?: string;
       gold: number;
     }
+  /** A city chose to join another country. Told to both sides. */
+  | { type: 'joined-city'; city: string; from: number; to: number; at: number }
+  /**
+   * A city of `owner` wants to leave for `to`, or has changed its mind. Told to both. Only its owner hears in
+   * how many turns it could go.
+   */
+  | { type: 'drift'; city: string; at: number; owner: number; to: number; on: boolean; turns?: number }
+  /** A national park was opened. */
+  | { type: 'park'; city: string; tiles: number; at: number }
+  /** The land had changed too much for one. No gold was spent. */
+  | { type: 'park-failed'; city: string; at: number }
   /** A settlement took up a job as a small town, or became a full city. `free` if that was not its owner's choice. */
   | { type: 'role'; city: string; role: RoleId | null; free?: true; at: number }
   /** A governor has no city any more. */
@@ -597,6 +615,8 @@ export interface Plan {
   roles: Record<string, { to: RoleId | 'city'; gold: number }>;
   /** Governors to send, and the city each goes to. */
   governors: Partial<Record<GovernorId, string>>;
+  /** Land to protect as a national park, by city: the tile it grows from, and what it costs. */
+  parks: Record<string, { at: number; gold: number }>;
   /** Without a country: the town to take over, or any at all for someone who knows none. */
   lead: number | 'any' | null;
   /** Leading a town: the country it should stand by from now on. Left out to change nothing. */
@@ -762,6 +782,8 @@ export type Action =
   | { type: 'trade'; city: string; to: string | null }
   /** Make a small town of a settlement, change its job or make it a full city. Null takes back this turn's choice. */
   | { type: 'role'; city: string; to: RoleId | 'city' | null }
+  /** Protect land round this tile as a city's national park. Null takes back this turn's choice. */
+  | { type: 'park'; city: string; at: number | null }
   /** Send a governor to a city, or take back this turn's choice. */
   | { type: 'appoint'; governor: GovernorId; city: string | null }
   | { type: 'declare-war'; seat: number; on: boolean }
@@ -861,6 +883,8 @@ export interface ViewTile {
   q?: DistrictId;
   /** The district lies in ruins. On own tiles, the turns until it works again. */
   qw?: number;
+  /** National park */
+  pk?: 1;
   /** Under water */
   fl?: 1;
   camp?: 1;
@@ -907,6 +931,8 @@ export interface ViewCity extends CityGlimpse {
    * yours. `seat` is null for a country not met yet. Left out when there are none.
    */
   followers?: { seat: number | null; share: number }[];
+  /** Set for a city abroad whose people want to join this player: how far they have come, in percent. */
+  drawn?: number;
   /** Own cities only. */
   own?: {
     food: number;
@@ -930,6 +956,8 @@ export interface ViewCity extends CityGlimpse {
     small: (Small & { sends: Goods | null; to: string | null }) | null;
     /** What comes in from small towns. Already part of its yields. */
     received: Goods;
+    /** A foreign culture that is stronger here, and how close the city is to leaving. */
+    drift: ViewDrift | null;
     /** What keeps it from becoming a small town. */
     obstacles: Obstacle[];
     /** Percentage added to production of each kind of thing, by its country and its governor. */

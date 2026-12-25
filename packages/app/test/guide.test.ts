@@ -477,7 +477,7 @@ describe('small things', () => {
     s.cities[id] = {
       ...{ id: id, name: 'Ostia', owner: 0, at: 500, size: 2, hp: 100, food: 0, culture: 0, claimed: 0 },
       ...{ making: null, queue: [], plots: {}, stock: {}, buildings: [], wonders: [], people: [] },
-      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null },
+      ...{ specialists: {}, trade: null, route: null, followers: {}, small: null, drift: null },
     };
     s.players[0]!.known[500] = { city: { id: id, name: 'Ostia', owner: 0, size: 2, hp: 100, maxHp: 100 } };
     const asked = () => undecided(viewFor(s, 0)).join(' ').includes('Ostia');
@@ -610,6 +610,15 @@ describe('small things', () => {
       { type: 'unpaid', what: 'stay', unit: 'archer', gold: 9 },
       { type: 'unpaid', what: 'raiders', gold: 9 },
       { type: 'unpaid', what: 'city', city: 'Rome', gold: 90 },
+      { type: 'unpaid', what: 'park', city: 'Rome', gold: 90 },
+      { type: 'joined-city', from: seat, to: 0, ...place },
+      { type: 'joined-city', from: 0, to: seat, ...place },
+      { type: 'drift', owner: 0, to: seat, on: true, turns: 5, ...place },
+      { type: 'drift', owner: 0, to: seat, on: false, ...place },
+      { type: 'drift', owner: seat, to: 0, on: true, ...place },
+      { type: 'drift', owner: seat, to: 0, on: false, ...place },
+      { type: 'park', tiles: 4, ...place },
+      { type: 'park-failed', ...place },
       { type: 'role', role: 'mining', ...place },
       { type: 'role', role: null, ...place },
       { type: 'role', role: null, free: true, ...place },

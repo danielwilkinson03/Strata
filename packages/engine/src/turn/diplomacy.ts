@@ -34,6 +34,7 @@ export const newPlan = (): Plan => ({
   stay: {},
   roles: {},
   governors: {},
+  parks: {},
   lead: null,
 });
 

@@ -145,6 +145,10 @@ A country with two or more sources of one luxury in use can found a company that
 
 A settlement can be a small town with one job: farming, mining, trade, a fort, a college or a holy place. It needs no care, counts as half a city for unhappiness, and can become a full city for gold. A country can also appoint up to five of seven governors, more with later eras. Each has one speciality, improves with time in office, and can be sent to another city. Bots use both. See "Small towns and governors" in `docs/ARCHITECTURE.md`, and look at it with `npm run towns-check`.
 
+## Done: piece 50, cities that change sides, and national parks
+
+An unhappy city that lives close to a stronger foreign culture may leave and join that country. Its owner is warned well before, and can keep it with happiness, soldiers or more culture. From Photography on, a city can protect beautiful land around it as a national park, which brings culture, gold from visitors, happiness and renown, and can never be built on. Bots use both. See "Cities that change sides" and "National parks" in `docs/ARCHITECTURE.md`, and look at them with `npm run parks-check`.
+
 ## Done: piece 43, generals
 
 Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
@@ -283,6 +287,12 @@ Daniel can change any of these.
 | What does a small town cost? | Nothing, but its new job takes 3 turns to learn at standard speed. Turning it into a full city costs gold, more in later eras, so nobody switches back and forth. |
 | Where does a small town's food go? | Half of what a farming town can spare goes to the nearest full city. A mining town sends all its production. Other towns sell their production for gold. |
 | How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
+| When does a city change sides? | When it is unhappy and a foreign culture is stronger there than its own, for 15 turns at standard speed, or half that in unrest. No luck is involved. |
+| What makes a foreign culture stronger? | All the culture that country ever made, and large, close cities, wonders and a capital within 10 tiles. The country's own cities hold it in the same way, and soldiers in the city add 25%. |
+| Which cities never leave? | Capitals, a country's last full city, and the city that guides a ship to Mars. Nobody joins an enemy, and a country loses one city a turn at most. Allies do draw each other's cities, because nearly all neighbours are allies by then. |
+| Who is told? | The owner, at the start and near the end, with the number of turns. The country it looks to hears that it wants to come, but not how long that takes. |
+| What does a national park need? | Photography, gold, and at least three tiles of mountain, forest, rainforest, marsh, oasis or natural wonder that nobody has built on. A city can have one, and it is for good. |
+| Can a park be lost? | Only with its city. An enemy can keep visitors away but not destroy it. |
 | Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 | How does power work? | All cities of a country share it. Factories and later buildings give half without it. Clean power is used first, so building it cuts carbon by itself. |
@@ -343,7 +353,7 @@ Daniel can change any of these.
 | --- | --- | --- | --- | --- |
 | 48 | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | new `turn/crises.ts` | 34, 39, 40 |
 | 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
-| 50 | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | `cities.ts`, `content/renown.ts`, `turn/society.ts` | 39, 41 |
+| 50 ✓ | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | new `drift.ts`, `parks.ts`, `Parks` | 39, 41 |
 | 51 ✓ | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
 
 ### Wave 8: finishing
