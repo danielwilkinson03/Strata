@@ -1,3 +1,4 @@
+import { withdrawPins } from '../pins.ts';
 import type { Rng } from '../rng.ts';
 import { scoreOf } from '../rules.ts';
 import { recordStory } from '../story.ts';
@@ -94,6 +95,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   const elected = resolveCouncil(state);
   resolveLaws(state, rng);
   resolveDiplomacy(state);
+  withdrawPins(state);
   endClosedRoutes(state);
   syncVision(state);
   findPlaces(state, rng);

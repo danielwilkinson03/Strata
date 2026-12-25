@@ -1,0 +1,87 @@
+/* Map views and marks. */
+.views {
+  margin-left: auto;
+}
+.views + .talk {
+  margin-left: 0;
+}
+.views[data-on] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.legend {
+  display: flex;
+  align-items: flex-start;
+  max-width: 100%;
+  padding: 6px 2px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  font-size: 0.875rem;
+}
+.legend > div {
+  padding-top: 4px;
+}
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 4px;
+  background: var(--shade);
+}
+.legend button {
+  flex: none;
+  margin: -4px 0 -6px;
+}
+.placing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pinkinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+.pinkinds button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  background: var(--panel);
+  font-size: 0.9375rem;
+}
+.pinkinds i {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--shade);
+  color: #101a23;
+}
+.pinnote {
+  display: block;
+  margin-top: 14px;
+}
+
+.list > section + .note,
+.pinnote ~ .note {
+  margin-top: 12px;
+}

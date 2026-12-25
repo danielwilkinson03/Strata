@@ -195,6 +195,8 @@ Daniel can change any of these.
 | Which matches count in the hall of fame? | Those with at least two real players. A match alone against bots is listed only. Someone who had left when a match ended gets no win, medal or record from it. |
 | Who sees the hall of fame? | Everyone on the friends list. It shows names, countries, scores and medals of all finished online matches. |
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
+| When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
+| What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -224,7 +226,7 @@ Daniel can change any of these.
 | 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
 | 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 ✓ | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
-| 36 | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
+| 36 ✓ | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |
 | 37 ✓ | Home screen widget | Whose turn it is and the time left, on Android, and in the iPhone app once that can be installed | `packages/app/android`, `packages/app/ios` | 21 |
 
 ### Wave 6

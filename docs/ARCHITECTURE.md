@@ -47,7 +47,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 
 ## The story, medals and hall of fame
 - `GameState.story` remembers the whole match for the film at its end: which land and cities changed on each turn, and the great moments. `recordStory` in `story.ts` writes it last of all as a turn ends, and never decides anything. To add a moment, add it to `momentIn` there, then give it words in the app's `story/words.ts` and a weight in `story/board.ts`.
-- A match from before save version 17 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
+- A match from before save version 18 starts its story late. `isWhole` tells, and medals that need the whole story are then not given.
 - The story covers the whole world, so `viewFor` sends it, the land and the medals only once the match is over.
 - The film is planned in `story/board.ts` from the story alone: up to a minute, with about 20 stops. `story/draw.ts` can draw any moment by itself, on screen or as a picture. It uses a flat canvas and not the 3D map, so it works on every phone.
 - `content/medals.ts` names the medals and what is too little for one, and `medals.ts` measures them. They only read a finished match.
@@ -106,6 +106,12 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 
 ## Vibration
 `packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
+
+### Map views and marks
+- `lenses.ts` works out what each map view colours, from the player's own view alone. The shader `LENS` in `glsl.ts` greys out the rest and tints the ground and what stands on it. To add a view, add it there and to `VIEWS` in `screens/game/MapViews.tsx`. Every colour needs a name in its key.
+- "City places" asks the same question as the bots' settlers (`siteValues`). "Danger" takes enemies to know what the player knows, because their technologies are secret.
+- Marks are in `engine/src/pins.ts`, and saved with the match. No rule and no bot may read them. A mark is a message and not a move, so the allies it is meant for see it at once, like chat. It holds only what its author typed, may lie on land they have never seen, and says nothing about that land.
+- An ally stops seeing a mark when the alliance ends, and nobody is told whom else it was shown to. The app hides the marks of a player who is muted in the chat.
 
 ## Bots
 - `engine/src/bots/index.ts` lists what a bot thinks about, in order. Each part is a file with a function that reads the `Mind` (what the bot knows and has decided this turn) and adds actions. To teach bots a new system, add a file and call it there.

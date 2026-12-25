@@ -15,6 +15,7 @@ import { WONDER_IDS } from './content/wonders.ts';
 import { type Deal, dealIncome, partnersOf, spiesAllowed } from './diplomacy.ts';
 import { aimTarget, featCounter, nextOffer, openTasks, stageEnd } from './feats.ts';
 import { medalsOf } from './medals.ts';
+import { pinsFor } from './pins.ts';
 import { listOnly } from './queue.ts';
 import {
   atWar,
@@ -335,6 +336,7 @@ export function viewFor(state: GameState, seat: number): View {
     }),
     towns: townsFor(state, seat),
     places: placesFor(state, seat),
+    pins: pinsFor(state, seat),
     disasters:
       state.disasters &&
       state.disasters.coming.flatMap(({ kind, tiles, strikes }) => {
