@@ -8,6 +8,7 @@ import { useBack } from '../ui/back.ts';
 import { IN_BROWSER } from '../web/browser.ts';
 import type { PhoneAlerts } from './alerts.ts';
 import { untilText } from './days.ts';
+import { Fame } from './Fame.tsx';
 import { HolidayPage, holidayText } from './Holiday.tsx';
 import { DOWNLOAD } from './invite.ts';
 import { Notifications, OfferNotifications } from './Notifications.tsx';
@@ -35,7 +36,9 @@ export function Online(props: {
   const { session, client, alerts, widget, onOpen, onBack } = props;
   useBack(onBack);
   const [state, setState] = useState<State>({ is: 'loading' });
-  const [page, setPage] = useState<'create' | 'join' | 'people' | 'notifications' | 'holiday' | null>(null);
+  const [page, setPage] = useState<
+    'create' | 'join' | 'people' | 'notifications' | 'holiday' | 'fame' | null
+  >(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -83,7 +86,7 @@ export function Online(props: {
   };
   const open = async (match: Summary) => {
     if (match.away) {
-      const back = await client.join(match.id, { name: name || 'Player', civ: null });
+      const back = await client.join(match.id, { name: name || 'Player', civ: null, ruler: null });
       if (!back.ok) return setProblem(ERRORS[back.error]);
     }
     onOpen(match.id);
@@ -96,6 +99,7 @@ export function Online(props: {
   };
 
   if (page === 'people') return <People client={client} onBack={() => setPage(null)} />;
+  if (page === 'fame') return <Fame client={client} onBack={() => setPage(null)} />;
   if (page === 'notifications')
     return <Notifications alerts={alerts} widget={widget} onBack={() => setPage(null)} />;
   if (page === 'holiday' && state.is === 'ready')
@@ -168,6 +172,12 @@ export function Online(props: {
           >
             Join with a code
           </button>
+          {state.member && (
+            <button type="button" className="big quiet" onClick={() => setPage('fame')}>
+              Hall of fame
+              <small>Wins, medals and records of all your friends</small>
+            </button>
+          )}
           {state.member && (
             <button type="button" className="big quiet" onClick={() => setPage('notifications')}>
               Notifications

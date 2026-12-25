@@ -401,7 +401,7 @@ export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number 
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
   city: City,
 ): number => 100 + 3 * cityDefence(state, city);
 

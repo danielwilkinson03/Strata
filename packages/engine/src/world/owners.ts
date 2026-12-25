@@ -4,6 +4,7 @@
  * looking one up.
  */
 import { CIVS } from '../content/civs.ts';
+import type { Effects } from '../content/effects.ts';
 import { ERAS } from '../content/eras.ts';
 import { TECH_IDS, type TechId, techDef } from '../content/techs.ts';
 import { TOWNS } from '../content/towns.ts';
@@ -19,6 +20,12 @@ export const isTown = (owner: number): boolean => owner >= FIRST_TOWN;
 
 export const townOf = (state: Pick<GameState, 'towns'>, owner: number): Town | undefined =>
   state.towns.find((t) => t.owner === owner);
+
+/** What a country gets from the towns allied to it, as long as they still rule themselves. */
+export const allyEffects = (state: Pick<GameState, 'towns' | 'cities'>, seat: number): Effects[] =>
+  state.towns
+    .filter((t) => t.ally === seat && state.cities[t.city]?.owner === t.owner)
+    .map((t) => TOWNS[t.id].ally.effects);
 
 /**
  * The era an average country is in by now. Raiders and towns keep up with the calendar instead of with real

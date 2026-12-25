@@ -9,6 +9,7 @@ import {
   AIM_SCORE,
   AIMS,
   ALLY,
+  ASK_THANKS,
   BELIEFS,
   BUILDING_IDS,
   BUILDINGS,
@@ -29,6 +30,7 @@ import {
   COMPANY_TECHS,
   coalitionTurns,
   companyDef,
+  DARK_FAME,
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
@@ -43,10 +45,12 @@ import {
   FEATURES,
   FIERY_WONDERS,
   FLANK,
+  FOCUSES,
   FORTIFIED,
   FRIEND,
   featureDef,
   flightTurns,
+  foundersOf,
   GOOD_IDS,
   GOVERNMENTS,
   GUARD_ODDS,
@@ -65,12 +69,12 @@ import {
   itemCost,
   joinTurns,
   LAWS,
-  LEADERS,
   LEAST_MEMBERS,
   LIST_LIMIT,
   lawTurns,
   MANNERS,
   MARKET_GOLD,
+  MEDALS,
   MISSIONS,
   MONOPOLY,
   MOST_BELIEFS,
@@ -97,6 +101,7 @@ import {
   PROJECTS,
   PROPOSALS,
   plainBuilding,
+  REIGNS,
   RENOWN_BOOSTS,
   RENOWN_TECH,
   RENOWN_TIES,
@@ -104,9 +109,11 @@ import {
   RESOURCES,
   RICHEST_SOIL,
   ROADS,
+  RULERS,
   reasonTurns,
   researchCost,
   resourceDef,
+  rulersOf,
   SETTINGS,
   SHARED_FROM,
   SHARED_GIFT,
@@ -145,7 +152,17 @@ import {
   type Yields,
 } from '@strata/engine';
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
-import { capital, featName, featText, listed, percent, plural, strengthText, threatText } from '../text.ts';
+import {
+  capital,
+  featName,
+  featText,
+  listed,
+  lowerFirst,
+  percent,
+  plural,
+  strengthText,
+  threatText,
+} from '../text.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import {
   abilityText,
@@ -157,6 +174,7 @@ import {
   ownUnit,
   placeText,
   projectText,
+  reignText,
   settleText,
   unitEdge,
   wonderEffects,
@@ -178,6 +196,7 @@ export const SECTIONS = [
   ['disaster', 'Natural disasters', 'storm'],
   ['government', 'Governments', 'country'],
   ['policy', 'Policies', 'news'],
+  ['age', 'Focuses of an age', 'wonder'],
   ['belief', 'Beliefs', 'culture'],
   ['person', 'Great people', 'people'],
   ['treasure', 'Treasures', 'wonder'],
@@ -189,6 +208,7 @@ export const SECTIONS = [
   ['victory', 'Ways to win', 'done'],
   ['project', 'Space projects', 'science'],
   ['civ', 'Countries', 'country'],
+  ['ruler', 'Rulers', 'people'],
   ['town', 'Independent towns', 'city'],
   ['era', 'Eras', 'culture'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
@@ -470,6 +490,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'ages',
+    'Golden and dark ages',
+    [
+      'Great deeds bring your country fame: a wonder, a great person, a personal goal reached, a natural wonder found, or a voyage all the way round the world. Country, then Age, lists everything that counts.',
+      'When the calendar reaches a new era, the fame of the era before decides what comes next. A lot of it brings a golden age, with happier cities and a focus of your choice. Very little brings a dark age, with less happiness, gold and culture. Anything between is a steady age. After that, fame starts from nothing again.',
+      `A dark age is also a chance. You choose how your people get through it, every great deed brings ${DARK_FAME} more fame, and it takes less to rise again. If you go straight from a dark age to a golden one, it is an age of renewal, with two focuses instead of one.`,
+      'How much fame it takes is settled as an era begins. A large country needs more than a small one, and after a great era your people expect more. The focus of your last golden age cannot be chosen again for the next.',
+      'Everyone who has met a country knows whether it is in a golden or a dark age. How much fame it has stays its own secret.',
+    ],
+  ],
+  [
     'moving',
     'Moving units',
     [
@@ -647,8 +678,10 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'towns',
     'Independent towns',
     [
-      `Towns rule themselves and never attack. Win them over with gifts of gold, or by clearing raider camps near them. With standing ${FRIEND} a town is your friend and sends something every turn.`,
-      `The best friend with at least ${ALLY} standing becomes its only ally, gains more, and sees what the town sees. Standing fades with time, so friends need looking after.`,
+      `Towns rule themselves and never attack. Win them over by doing what they ask, by clearing raider camps near them, or with gifts of gold. With standing ${FRIEND} a town is your friend and sends something every turn.`,
+      `Now and then a town asks for help: a trade route, a luxury on loan, a building, a great person, a soldier to keep watch, or the end of a raider camp. Every country it knows gets the same request. Doing it in time is worth ${ASK_THANKS} standing, even if others do it too, and for a while your standing there fades half as fast. Nothing happens if you leave it.`,
+      `The best friend with at least ${ALLY} standing becomes its only ally. The ally gains more, sees what the town sees, and gets something no other town gives. Standing fades with time, so friends need looking after.`,
+      'Gifts buy less goodwill as the eras pass, so doing what towns ask matters more and more. Your cities can also send trade routes to towns, which pay like any foreign route.',
       `You can also conquer a town. Declaring war costs all your standing with it, and it stays too angry for peace for ${TOWN_WAR_TURNS} turns.`,
     ],
   ],
@@ -739,11 +772,44 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     ],
   ],
   [
+    'rulers',
+    'Rulers',
+    [
+      `Every country has ${REIGNS} rulers in a match, one after another. Each is a real person from its history and is good at something else, which helps the whole country while they lead it.`,
+      'You choose the first of them together with your country. After each quarter of the match a new one follows, in every country on the same turn, so luck plays no part.',
+      'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
+      'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
+      'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',
+    ],
+  ],
+  [
     'speeds',
     'Match speeds',
     [
       'Speed is chosen when a match is made. A faster match has fewer turns, and everything costs less to match, so every speed runs from the ancient world to the future.',
       ...Object.values(SPEEDS).map((s) => `${s.name}: ${s.turns} turns. ${s.blurb}.`),
+    ],
+  ],
+  [
+    'story',
+    'The story of a match',
+    [
+      'When a match is over, everyone can watch it again from the first turn to the last in about a minute: how every country grew, and its great moments. Nobody can see it earlier, because it shows the whole world.',
+      'Open it with Watch the story on the final scores. Drag the bar to any turn, or use the arrows to go from one moment to the next.',
+      'Save as pictures keeps the moment you are looking at, or the whole story in a few pictures. You see them first, and choose whether to save or share them.',
+      'A match that began before stories were kept starts its story at a later turn.',
+    ],
+  ],
+  [
+    'medals',
+    'Medals and the hall of fame',
+    [
+      'Medals are given when a match is over, for unusual feats. They are for fun and add nothing to your score. If more than two countries did equally well, nobody gets that medal.',
+      `All the medals there are: ${Object.values(MEDALS)
+        .map((m) => `${m.name} (${lowerFirst(m.blurb)})`)
+        .join(', ')}.`,
+      'The hall of fame is under Play with friends. It shows the wins, favourite countries, medals and records of all your friends, and how every match ended.',
+      'Matches with at least two real players count. A match alone against bots is listed, but adds no wins, medals or records. Neither does a match you had left when it ended.',
     ],
   ],
   [
@@ -763,7 +829,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     [
       'Bots take the seats nobody else does. They follow the same rules as you and see no more than you would in their place. A harder bot only plays better. It gets no extra gold or help, and it never cares whether a rival is a person or a bot.',
       ...Object.values(DIFFICULTIES).map((d) => `${d.name}: ${d.blurb}`),
-      'Each leader also has a manner of their own. It is shown under Rivals and changes what they prefer, never what they are given.',
+      'Each ruler also has a manner of their own. It is shown under Rivals and changes what a bot prefers, never what it is given. So a rival can change its ways when a new ruler takes over.',
       ...Object.values(MANNERS).map((m) => `${m.name}: ${m.blurb}`),
     ],
   ],
@@ -1173,7 +1239,10 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
       name: d.name,
       brief: `Friends gain ${d.gives}`,
       body: story(d),
-      facts: [['Gives friends', d.gives]],
+      facts: [
+        ['Gives friends', d.gives],
+        [`Only for its ally: ${d.ally.name}`, effectText(d.ally.effects)],
+      ],
       links: [['How it works', ['guide:towns']]],
       sources: [d.source],
     });
@@ -1207,6 +1276,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Needs', tech(d.tech)],
         ['How it works', ['guide:government']],
       ],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(FOCUSES))
+    add({
+      id: `age:${id}`,
+      name: d.name,
+      brief: `For ${d.for === 'dark' ? 'a dark age' : 'a golden age'}`,
+      body: story(d),
+      facts: [
+        ['When ages begin', effectText(d.effects(1))],
+        ['In the last era', effectText(d.effects(ERAS.length - 1))],
+      ],
+      links: [['How it works', ['guide:ages']]],
       sources: d.sources,
     });
   for (const [id, d] of listOf(BELIEFS))
@@ -1368,21 +1450,43 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
     add({
       id: `civ:${id}`,
       name: d.name,
-      brief: `Led by ${d.leader}`,
-      body: [...story(d), ...story(ABILITIES[id])],
+      brief: `Rulers: ${rulersOf(id)
+        .map((r) => RULERS[r].name)
+        .join(', ')}`,
+      body: story(ABILITIES[id]),
       facts: [
-        ['Leader', d.leader],
         [ABILITIES[id].name, abilityText(id)],
-        ['As a bot', MANNERS[LEADERS[id]].name],
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
       ],
       links: [
+        ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
         ['How it works', ['guide:strengths']],
       ],
       sources: [...new Set([...d.sources, ...ABILITIES[id].sources])],
+    });
+
+  for (const [id, d] of listOf(RULERS))
+    add({
+      id: `ruler:${id}`,
+      name: d.name,
+      brief: `${CIVS[d.civ].name}, ${d.years}`,
+      body: story(d),
+      facts: [
+        ['Ruled', d.years],
+        ...Array.from({ length: REIGNS }, (_, n) => {
+          const when = `${d.title}, ${['first', 'second', 'third', 'last'][n]} quarter of the match`;
+          return [when, reignText(id, n)] as const;
+        }).filter((_, n) => n > 0 || foundersOf(d.civ).includes(id)),
+        ['As a bot', MANNERS[d.manner].name],
+      ],
+      links: [
+        ['Country', [`civ:${d.civ}`]],
+        ['How it works', ['guide:rulers']],
+      ],
+      sources: d.sources,
     });
 
   ERAS.forEach((d, i) => {

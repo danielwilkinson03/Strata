@@ -3,8 +3,10 @@
  * nothing is trusted: `parseAction` rebuilds each request from known parts, and `applyAction` checks it
  * against what that player may do and see. A rejected request changes nothing.
  */
+import { focusOptions, picksOpen } from './ages.ts';
 import { buyPrice, inRange, type Jobs, jobsFit, routeLimit, tradeRange } from './cities.ts';
 import { callAgainst, canJoin, hearsCall } from './coalitions.ts';
+import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
@@ -18,6 +20,7 @@ import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { bestRoad } from './content/roads.ts';
+import { isRuler } from './content/rulers.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
 import { IMPROVEMENTS, type ImprovementId, RESOURCES, terrainDef } from './content/terrain.ts';
@@ -34,6 +37,7 @@ import { lawOn } from './laws.ts';
 import { cleanText, LONGEST_NOTE, PIN_KINDS, type PinKind, setPin } from './pins.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
 import { canPave } from './roads.ts';
+import { heirsOf, nextSuccession } from './rulers.ts';
 import {
   atWar,
   autoTask,
@@ -82,9 +86,10 @@ import {
 } from './types.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { planAid } from './world/asks.ts';
 import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { isTown } from './world/owners.ts';
+import { allyEffects, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 import { inTruce, isPaidCamp } from './world/truces.ts';
@@ -222,6 +227,8 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'aid':
+      return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
       if (!isCount(a.seat)) return null;
       if (a.deal === null) return { type: 'propose', seat: a.seat, deal: null };
@@ -293,6 +300,11 @@ export function parseAction(a: unknown): Action | null {
       return { type: 'display', treasure: a.treasure, city: a.city };
     case 'aim':
       return a.aim === null || isKey(AIMS, a.aim) ? { type: 'aim', aim: a.aim as AimId | null } : null;
+    case 'heir':
+      return isRuler(a.ruler) ? { type: 'heir', ruler: a.ruler } : null;
+    case 'focus':
+      if (!isKey(FOCUSES, a.focus) || typeof a.on !== 'boolean') return null;
+      return { type: 'focus', focus: a.focus as FocusId, on: a.on };
     case 'name':
       if (!isId(a.place) || !(a.name === null || isPlaceName(a.name))) return null;
       return { type: 'name', place: a.place, name: a.name };
@@ -373,6 +385,28 @@ export function applyAction(state: GameState, seat: number, turn: number, action
         from: have!,
         to: aimTarget(aim, feats.stage, have!, state.speed),
       };
+      return OK;
+    }
+    case 'heir':
+      if (nextSuccession(turn, state.turnLimit) === null) return no('not-allowed');
+      if (!heirsOf(p.civ, p.society.reigns).includes(action.ruler)) return no('not-allowed');
+      p.society.heir = action.ruler;
+      return OK;
+    case 'focus': {
+      const { focus, on } = action;
+      const { ages, society } = p;
+      const others = ages.picks.filter((id) => id !== focus);
+      if (!on) {
+        // Once a turn has ended with it, a choice is no longer among these.
+        if (others.length === ages.picks.length) return no('not-allowed');
+        ages.picks = others;
+        return OK;
+      }
+      if (!focusOptions(state, p).includes(focus)) return no('not-allowed');
+      // With one place there is nothing to weigh up: the new choice replaces the old one.
+      const open = picksOpen(society.age);
+      if (open > 1 && others.length >= open) return no('no-room');
+      ages.picks = open > 1 ? [...others, focus] : [focus];
       return OK;
     }
     case 'produce': {
@@ -513,6 +547,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
+    case 'aid': {
+      const error = planAid(state, seat, action.town, action.on);
+      return error ? no(error) : OK;
+    }
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
@@ -741,13 +779,16 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   const p = state.players[from.owner]!;
   const at = p.known.findIndex((k) => k && k.city?.id === to);
   const seen = p.known[at];
-  if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
-  if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
-  if (!tradeOpen(state, p.seat, seen.city.owner)) return 'embargo';
+  if (!seen || !seen.city || to === from.id) return 'not-allowed';
+  const { owner } = seen.city;
+  if (!state.players[owner] && !townOf(state, owner)?.met.includes(p.seat)) return 'not-allowed';
+  if (atWar(state, p.seat, owner)) return 'not-allowed';
+  if (!tradeOpen(state, p.seat, owner)) return 'embargo';
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
-  return used < routeLimit(p.techs, cities, effectsOf(p, state.turn).routes) ? null : 'no-routes';
+  const { routes } = effectsOf(p, state.turn, allyEffects(state, p.seat));
+  return used < routeLimit(p.techs, cities, routes) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */
