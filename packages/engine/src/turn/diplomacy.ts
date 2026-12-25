@@ -203,7 +203,9 @@ export function checkEnding(state: GameState, elected: number | null, rng: Rng):
       (scores[b.seat]! - scores[a.seat]! || b.techs.length - a.techs.length) > 0 ? b : a,
     ).seat;
   const early = winners(state, elected);
-  if (countries.length === 1) state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
+  // Whoever is the only one left has won, even with no more than a town.
+  if (countries.length === 1 || standing.length === 1)
+    state.ending = { reason: 'conquest', winner: alive[0]!.seat, scores };
   else if (early.length) {
     const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
     state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };

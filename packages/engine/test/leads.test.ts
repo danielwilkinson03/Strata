@@ -9,6 +9,7 @@ import {
   FAIR_IDS,
   type GameEvent,
   type GameState,
+  heirsOf,
   inRace,
   longestPeace,
   makeable,
@@ -23,6 +24,7 @@ import {
   votesOf,
   WONDER_IDS,
 } from '../src/index.ts';
+import { reasonsFor } from '../src/standing.ts';
 import { resolveCouncil } from '../src/turn/victory.ts';
 import { syncVision, visibleTo } from '../src/vision.ts';
 import { townGifts } from '../src/world/towns.ts';
@@ -200,6 +202,7 @@ describe('after a defeat', () => {
     };
     p.giving = 10;
     p.society.age = { kind: 'golden', era: 0, focus: [] };
+    p.ages.glories.push({ id: 'wonder', of: 'pyramids', turn: s.turn, fame: 9 });
     lead(s, 101);
     endTurn(s);
     expect(p.giving).toBe(0);
@@ -208,6 +211,40 @@ describe('after a defeat', () => {
     expect(p.society.age.kind).toBe('steady');
     expect(p.ages).toMatchObject({ era: 0, low: 0 });
     expect(p.ages.glories.every((g) => g.fame === 0)).toBe(true);
+  });
+
+  it('knows who took what it lost, and nothing newer', () => {
+    const { state: s } = arena([]);
+    land(s, 'town', 101, 1000);
+    land(s, 'home', 0, 700);
+    s.towns = [town('town', { met: [0] })];
+    syncVision(s);
+    delete s.units.home0;
+    // Ben took the city, and Cat has taken it from him since.
+    s.cities.home!.owner = 2;
+    s.tiles[700]!.o = 2;
+    s.players[0]!.events.push({ type: 'lost-city', city: 'home', to: 1, at: 700, turn: s.turn });
+    endTurn(s);
+    lead(s, 101);
+    endTurn(s);
+    const v = viewFor(s, 0);
+    expect(v.cities.find((c) => c.at === 700)).toMatchObject({ owner: 1 });
+    expect(v.tiles[700]!.o).toBe(1);
+    expect(s.players[0]!.known.some((k, i) => k && k.o === 0 && s.tiles[i]!.o !== 0)).toBe(false);
+  });
+
+  it('gets the ruler of the time, however long it stayed out', () => {
+    const s = scene();
+    const p = s.players[0]!;
+    p.society.reigns = [{ ruler: heirsOf(p.civ, [])[0]!, stage: 1, from: 1 }];
+    const [first] = p.society.reigns;
+    s.turn = Math.round(s.turnLimit * 0.8);
+    lead(s, 101);
+    endTurn(s);
+    const { reigns } = p.society;
+    expect(reigns).toHaveLength(2);
+    expect(reigns[1]).toMatchObject({ stage: 3, from: s.turn });
+    expect(reigns[1]!.ruler).not.toBe(first!.ruler);
   });
 
   it('lets chance decide between two who want the same town', () => {
@@ -365,6 +402,25 @@ describe('a town led by a player', () => {
     expect(s.ending!.scores[0]).toBe(Math.max(...s.ending!.scores));
     expect(s.ending!.winner).not.toBe(0);
     expect(placesOf(s)[4]).toBe(0);
+  });
+
+  it('is no reason for war, however far its old country got', () => {
+    const s = leading();
+    s.players[0]!.projects = ['satellite', 'moon', 'station'] as never;
+    expect(reasonsFor(s, 1, 0)).toEqual([]);
+    s.players[1]!.projects = s.players[0]!.projects;
+    expect(reasonsFor(s, 0, 1)).toEqual([{ why: 'winning' }]);
+  });
+
+  it('wins when nobody else is left at all', () => {
+    const s = leading();
+    for (const seat of [1, 2, 3, 4]) {
+      delete s.units[`home${seat}`];
+      for (const c of Object.values(s.cities)) if (c.owner === seat) delete s.cities[c.id];
+      s.players[seat]!.kind = 'bot';
+    }
+    endTurn(s);
+    expect(s.ending).toMatchObject({ reason: 'conquest', winner: 0 });
   });
 
   it('does not stand in the way of the last country', () => {

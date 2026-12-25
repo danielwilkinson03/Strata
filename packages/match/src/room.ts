@@ -522,6 +522,17 @@ export class Room {
       this.isAbsent(i) || !takesTurn(this.game!.players[i]!) ? [] : [i],
     );
   }
+  /**
+   * Whether the match has someone to go on for: a player taking part, or one without a country who has chosen
+   * a town and gets it as soon as this turn ends.
+   */
+  private anyone(): boolean {
+    const { players } = this.game!;
+    return (
+      this.present().length > 0 ||
+      this.meta!.seats.some((_, i) => !this.isAbsent(i) && players[i]!.plan.lead !== null)
+    );
+  }
   /** How long a turn lasts now. */
   private limit(): number | null {
     const { night } = this.meta!;
@@ -556,7 +567,7 @@ export class Room {
     this.coverAway();
     if (
       meta.deadline === null &&
-      this.present().length > 0 &&
+      this.anyone() &&
       meta.idleTurns < IDLE_TURNS_BEFORE_PAUSE &&
       this.limitMs !== null &&
       !nextStep(game)
@@ -567,7 +578,7 @@ export class Room {
   private coverAway(): void {
     const game = this.game!;
     if (game.ending) return;
-    if (this.present().length === 0) {
+    if (!this.anyone()) {
       this.meta!.deadline = null;
       return;
     }
@@ -651,6 +662,8 @@ export class Room {
       if (meta.night) delete meta.night.missed[uid];
       const limit = this.limit();
       if (meta.deadline === null && limit !== null) meta.deadline = this.now() + limit;
+      // Someone back in the match may find nobody else here, and then bots play for the others.
+      if (action.type === 'lead-town') this.arrange();
       this.store.addAction(seat, id, turn, this.now(), JSON.stringify(action));
       return OK;
     });

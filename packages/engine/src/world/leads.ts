@@ -14,6 +14,7 @@ import { atWar, canMake, cityMaxHp, isMilitary, scaled, unitsAt, warKey } from '
 import { goToWar, meet } from '../turn/diplomacy.ts';
 import { rejoinFair } from '../turn/fairs.ts';
 import { roomFor } from '../turn/hire.ts';
+import { catchUpRuler } from '../turn/rulers.ts';
 import type { Action, ActionError, GameState, Player, Town, ViewLead } from '../types.ts';
 import { calendarEra, ledTown, techsOf } from './owners.ts';
 import { addUnit, landSoldiers } from './raiders.ts';
@@ -108,6 +109,31 @@ function settleFriend(state: GameState, p: Player, leads: NonNullable<Player['le
   if (leads.friend !== null) news(leads.friend, true);
 }
 
+/**
+ * Corrects the map of someone whose country fell: what they still remember as theirs belongs to whoever took it,
+ * as their own news told them. What has happened to it since stays hidden.
+ */
+export function forgetLand(state: GameState, p: Player): void {
+  const takers = new Map<number, number>();
+  for (const e of p.events)
+    if (e.type === 'lost-city' || (e.type === 'ceded' && e.from === p.seat)) takers.set(e.at, e.to);
+  p.known.forEach((memory, i) => {
+    if (!memory) return;
+    const taker = takers.get(state.cities[state.tiles[i]!.c ?? '']?.at ?? -1);
+    if (memory.o === p.seat) {
+      if (taker === undefined) delete memory.o;
+      else memory.o = taker;
+    }
+    if (memory.city?.owner !== p.seat) return;
+    const by = takers.get(i);
+    if (by === undefined) delete memory.city;
+    else {
+      memory.city.owner = by;
+      delete memory.city.capital;
+    }
+  });
+}
+
 /** Hands a town to its new leader, with its land, its garrison, its friends and its wars. */
 function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   const { seat } = p;
@@ -132,6 +158,7 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
     tell(state, o.seat, { type: 'war', seat, byMe: false, town: town.id } as never);
   }
 
+  forgetLand(state, p);
   const learned = new Set([...p.techs, ...techsOf(state, town.owner)]);
   const ally = town.ally !== null && town.ally !== seat && state.players[town.ally]!.alive ? town.ally : null;
   // Whoever is helped always knows by whom.
@@ -164,11 +191,12 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   });
   Object.assign(city, { owner: seat, capital: true });
   state.towns = state.towns.filter((t) => t !== town);
-  settleIn(state, p, city.id, era, rng);
-  rejoinFair(state, seat, city);
   // The fame of the country that fell brings no age to the town. It joins this era like a latecomer.
   p.society.age = { kind: 'steady', era, focus: [] };
-  Object.assign(p.ages, { era: null, picks: [] });
+  Object.assign(p.ages, { era: null, picks: [], glories: p.ages.glories.map((g) => ({ ...g, fame: 0 })) });
+  catchUpRuler(state, p);
+  settleIn(state, p, city.id, era, rng);
+  rejoinFair(state, seat, city);
 
   for (const o of state.players)
     tell(state, o.seat, {

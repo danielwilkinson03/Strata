@@ -416,6 +416,20 @@ describe('a player whose country has fallen', () => {
     expect(view(room, 'ann').cities.filter((c) => c.own)).toHaveLength(1);
   });
 
+  it('is not kept waiting for a town by friends who are away', () => {
+    const { room } = fall(['ann', 'ben']);
+    room.leave('ben');
+    confirm(room, 'ann');
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 3, ending: null });
+    expect(room.updateFor('ann')).toMatchObject({ here: [], deadline: null });
+    const { towns, any } = view(room, 'ann').you.lead!;
+    send(room, 'ann', { type: 'lead-town', town: any ? 'any' : towns[0] });
+    room.advance();
+    expect(view(room, 'ann')).toMatchObject({ turn: 4, ending: null });
+    expect(view(room, 'ann').players[0]!.alive).toBe(true);
+  });
+
   it('does not hold up friends while away, and can still choose after coming back', () => {
     const { room } = fall(['ann', 'ben']);
     room.leave('ann');

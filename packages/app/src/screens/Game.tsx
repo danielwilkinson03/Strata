@@ -379,6 +379,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const heirs = heirNeeds(view) && !(looked.turn === view.turn && looked.at.includes('heir'));
   const age = ageNeeds(view) && !(looked.turn === view.turn && looked.at.includes('age'));
   const fair = fairNeeds(view) && !(looked.turn === view.turn && looked.at.includes('fair'));
+  /** A town is chosen, and that can still be changed. */
+  const rethink = !alive && !!you.lead?.open && you.plan.lead !== null;
   const next = ((): { text: string; primary?: boolean; go?: () => void } => {
     if (view.ending) return { text: 'Final scores', go: () => only({ at: 'ending' }) };
     if (!alive) {
@@ -848,7 +850,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         {spot !== null && !unit && !city && (
           <TileCard {...{ view, pins, locked, explain }} at={spot} open={only} onClose={deselect} />
         )}
-        {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd) && (
+        {((previous && previous !== unit?.id && (unit || city) && !locked) || canEnd || rethink) && (
           <div className="end">
             {previous && previous !== unit?.id && (unit || city) && !locked && (
               <button
@@ -868,6 +870,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
                 }}
               >
                 Send {unitName(view.units.find((u) => u.id === previous) ?? { type: 'warrior' })} here
+              </button>
+            )}
+            {rethink && (
+              <button type="button" className="chip last" onClick={() => only({ at: 'lead' })}>
+                Choose another town
               </button>
             )}
             {canEnd && (

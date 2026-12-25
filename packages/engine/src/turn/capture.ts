@@ -6,7 +6,7 @@ import { disc, distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { cityMaxHp, enterCost, isAircraft, isMilitary, slotOf, unitsAt } from '../rules.ts';
 import type { City, GameState, Unit } from '../types.ts';
-import { mayChoose } from '../world/leads.ts';
+import { forgetLand, mayChoose } from '../world/leads.ts';
 import { inRace, isSeat } from '../world/owners.ts';
 import { hasAirRoom } from './air.ts';
 import { callFor } from './coalitions.ts';
@@ -133,6 +133,7 @@ export function checkEliminated(state: GameState): void {
     p.spies = [];
     p.recruits = [];
     p.choosing = mayChoose(state, p);
+    forgetLand(state, p);
     for (const u of units) bury(state, u);
     for (const t of state.tiles) if (t.o === p.seat) delete t.o;
     for (const other of state.players) tell(state, other.seat, { type: 'eliminated', seat: p.seat } as never);

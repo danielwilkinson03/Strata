@@ -105,6 +105,9 @@ try {
   await button(/^Lead [A-Z]/).tap();
   await until('choosing a town', (v) => typeof v.you.plan.lead === 'number');
   await shot('61-chosen');
+  await button('Look at the map').tap();
+  await shot('61b-chosen-map');
+  await button('Choose another town').tap();
   await page
     .locator('.sheet')
     .getByRole('button', { name: /^Take over/ })
