@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 31;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -316,6 +316,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Power and climate change. A match begun without them stays without, because its countries were not built for it.
   29: (old) => ({ ...old, climate: null }),
+  // Rules chosen with the match. One already under way keeps the usual ones.
+  30: (old) => ({
+    ...old,
+    rules: { era: 0, nukes: true, raiders: false, shuffled: false, homes: false, power: false },
+    tree: null,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, power: null },
+    })),
+  }),
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

@@ -1,7 +1,8 @@
-import { CIVS, MOODS, roleDef, type ScoreParts, type View } from '@strata/engine';
+import { CIVS, MOODS, POWER_NAMES, roleDef, type ScoreParts, type View } from '@strata/engine';
 import { useState } from 'react';
+import { powerText } from '../../guide/effects.ts';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, signed, unitName, unitText } from '../../text.ts';
+import { itemName, plural, rulesText, signed, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
@@ -56,6 +57,8 @@ export function Country({
   const [tab, setTab] = useState(first);
   const { you } = view;
   const cities = view.cities.filter((c) => c.own);
+  const { power } = view.players[view.seat]!;
+  const rules = rulesText(view.rules, view.turnLimit);
   const units = view.units
     .filter((u) => u.owner === view.seat)
     .sort((a, b) => Number(!!a.order) - Number(!!b.order) || a.type.localeCompare(b.type));
@@ -138,6 +141,19 @@ export function Country({
       {tab === 'strengths' && (
         <>
           <Rulers {...{ view, locked, send }} open={place.open} />
+          {power && (
+            <>
+              <h4>Power in this era</h4>
+              <button
+                type="button"
+                className="row"
+                onClick={() => place.open({ at: 'entry', id: 'guide:realistic-power' })}
+              >
+                <strong>{POWER_NAMES[power.level]}</strong>
+                <span>{powerText(power)}</span>
+              </button>
+            </>
+          )}
           <h4>Your country</h4>
           <Strengths
             climate={!!view.climate}
@@ -157,6 +173,16 @@ export function Country({
                 view.turnLimit - view.turn + 1 === 1 ? 'is' : 'are'
               } ${plural(view.turnLimit - view.turn + 1, 'turn')} to go, counting this one.`}
             </p>
+          )}
+          {rules.length > 0 && (
+            <>
+              <h4>Rules of this match</h4>
+              {rules.map((r) => (
+                <p key={r} className="note">
+                  {r}
+                </p>
+              ))}
+            </>
           )}
         </>
       )}

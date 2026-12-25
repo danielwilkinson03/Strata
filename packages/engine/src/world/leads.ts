@@ -197,6 +197,7 @@ function takeOver(state: GameState, p: Player, town: Town, rng: Rng): void {
   // What history asked of the old country, and what was still to come of its answers, went with it.
   Object.assign(p.fate, { open: null, coming: [] });
   p.society.boons = [];
+  p.society.power = null;
   catchUpRuler(state, p);
   settleIn(state, p, city.id, era, rng);
   rejoinFair(state, seat, city);

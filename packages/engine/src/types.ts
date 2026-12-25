@@ -20,6 +20,7 @@ import type { GovernmentId } from './content/governments.ts';
 import type { GovernorId } from './content/governors.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
+import type { MatchRules } from './content/matchrules.ts';
 import type { MissionId } from './content/missions.ts';
 import type { NamedKind, PlaceKind } from './content/names.ts';
 import type { NaturalWonderId } from './content/natural.ts';
@@ -27,6 +28,7 @@ import type { PactId } from './content/pacts.ts';
 import type { PersonId, PersonKind } from './content/people.ts';
 import type { PerkId } from './content/perks.ts';
 import type { PolicyId } from './content/policies.ts';
+import type { Might, PowerLevel } from './content/power.ts';
 import type { RoadGrade, RoadId } from './content/roads.ts';
 import type { RoleId } from './content/roles.ts';
 import type { RulerId } from './content/rulers.ts';
@@ -53,6 +55,7 @@ import type { Reign } from './rulers.ts';
 import type { PersonUse, Society } from './society.ts';
 import type { Deed, Embargo, Reason, Say, Statement, Vow } from './standing.ts';
 import type { Story, ViewStory } from './story.ts';
+import type { Tree } from './techtree.ts';
 import type { Council } from './victory.ts';
 import type { Ask, AskKind, Wish } from './world/asks.ts';
 
@@ -503,6 +506,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'heirs'; on: number }
   /** `ruler` now leads the country of `seat`. */
   | { type: 'ruler'; seat: number; ruler: RulerId; was?: RulerId }
+  /** With realistic power: a country rose or fell as a new era of the calendar began. */
+  | { type: 'power'; seat: number; from: PowerLevel; to: PowerLevel }
   | { type: 'aim-offer' }
   /** History asks this country for a decision. */
   | ({ type: 'dilemma'; dilemma: DilemmaId } & Occasion)
@@ -663,6 +668,10 @@ export interface GameState {
   turnLimit: number;
   turn: number;
   world: World;
+  /** Rules chosen with the match. */
+  rules: MatchRules;
+  /** What technologies need, if that was shuffled for this match. */
+  tree: Tree;
   /** How well bots play. Everyone in the match knows. */
   bots: Difficulty;
   grid: Grid;
@@ -934,6 +943,8 @@ export interface ViewPlayer {
   civ: CivId;
   /** Who leads the country now. */
   reign?: Reign;
+  /** How strong it is in this era. Only in a match with realistic power. */
+  power?: Might;
   alive: boolean;
   /** The town they lead since their country fell. Everyone hears of it. */
   leads?: TownId;
@@ -1133,6 +1144,10 @@ export interface View {
   year: number;
   speed: SpeedId;
   world: World;
+  /** Rules chosen with the match. */
+  rules: MatchRules;
+  /** What technologies need, if that was shuffled for this match. */
+  tree: Tree;
   bots: Difficulty;
   grid: Grid;
   tiles: (ViewTile | null)[];

@@ -32,7 +32,7 @@ import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveRanged } from './ranged.ts';
-import { resolveRulers } from './rulers.ts';
+import { resolveRulers, shiftPower } from './rulers.ts';
 import { resolvePillage, resolvePromotions, resolveUpgrades } from './service.ts';
 import { resolveFounding, resolveWork } from './settle.ts';
 import { spreadBeliefs } from './sharing.ts';
@@ -141,6 +141,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   if (state.ending) return;
 
   resolveRulers(state);
+  shiftPower(state, rng);
   writeReports(state);
   brewDisasters(state, rng);
   state.turn += 1;

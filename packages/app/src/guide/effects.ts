@@ -15,6 +15,7 @@ import {
   giftOf,
   type Item,
   type LandKind,
+  type Might,
   NEARBY_KINDS,
   PERKS,
   PERSON_KINDS,
@@ -27,6 +28,8 @@ import {
   type Prowess,
   parseItem,
   type personGift,
+  powerEffects,
+  powerProwess,
   type RoleId,
   type RulerId,
   resourceDef,
@@ -212,7 +215,8 @@ export function abilityText(civ: CivId): string {
   return sentences([
     effectText(effects),
     ...prowessText(prowess),
-    founding?.building && `New cities start with a ${BUILDINGS[founding.building].name}`,
+    founding?.building &&
+      `New cities start with a ${BUILDINGS[founding.building].name}${founding.instead ? `, or where every city has one already, with ${founding.instead.map((b) => BUILDINGS[b].name).join(' or an ')}` : ''}`,
     founding?.food && `New cities start with ${founding.food}% of the food for their second citizen`,
   ]);
 }
@@ -222,6 +226,10 @@ export function reignText(ruler: RulerId, stage: number): string {
   const { effects, prowess } = giftOf(ruler);
   return sentences([effectText(effects[stage]!), ...prowessText(prowess?.[stage])]);
 }
+
+/** What a level of realistic power gives a country in one era. */
+export const powerText = (power: Might): string =>
+  sentences([effectText(powerEffects(power)), ...prowessText(powerProwess(power))]) || 'No help, and no harm';
 
 export const ownUnit = (civ: CivId): UnitTypeId => UNIT_IDS.find((u) => UNITS[u].civ === civ)!;
 export const ownBuilding = (civ: CivId): BuildingId => BUILDING_IDS.find((b) => BUILDINGS[b].civ === civ)!;

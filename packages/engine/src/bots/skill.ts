@@ -9,6 +9,8 @@ export interface Skill {
   noise: number;
   /** How keen it is to settle new land. */
   growth: number;
+  /** How much it values a place for a city close by, over a better one far away. Low values make Settlers wander. */
+  haste: number;
   /** Share of its spare gold it puts to use each turn. */
   spending: number;
   /** Plans several units together: shared targets, gathering before an attack, guards for settlers. */
@@ -25,6 +27,7 @@ export const DIFFICULTIES = {
     blurb: 'Slow to grow, careless in battle and seldom starts a war. Good for a first match.',
     noise: 0.9,
     growth: 0.45,
+    haste: 1.2,
     spending: 0.25,
     teamwork: false,
     foresight: false,
@@ -35,6 +38,7 @@ export const DIFFICULTIES = {
     blurb: 'Builds steadily and defends itself, but wastes some chances.',
     noise: 0.6,
     growth: 0.6,
+    haste: 3,
     spending: 0.4,
     teamwork: true,
     foresight: false,
@@ -45,6 +49,7 @@ export const DIFFICULTIES = {
     blurb: 'Settles quickly, plans ahead and attacks together when it sees a weakness.',
     noise: 0.1,
     growth: 1,
+    haste: 6,
     spending: 1,
     teamwork: true,
     foresight: true,

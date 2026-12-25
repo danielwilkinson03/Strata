@@ -92,21 +92,35 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
     for (const i of disc(grid, at, CITY_SPACING - 1)) taken.add(i);
   };
   let idle = 0;
-  for (const u of m.mine) {
-    if (u.type !== 'settler' || !m.free(u)) continue;
-    const settled = m.myCities.length > 0;
-    const here = sites.get(u.at) ?? null;
+  let settled = m.myCities.length > 0;
+  const settlers = m.mine.filter((u) => u.type === 'settler');
+  // Whoever stands best makes the first city, and the others leave that to it.
+  if (!settled) settlers.sort((a, b) => (sites.get(b.at) ?? 0) - (sites.get(a.at) ?? 0));
+  for (const u of settlers) {
+    if (!m.free(u)) continue;
+    const others = new Set(settled ? [] : settlers.filter((o) => o !== u).map((o) => o.at));
+    const here = taken.has(u.at) ? null : (sites.get(u.at) ?? null);
     if (settled && inDanger(m, u.at) && !m.cityAt.has(u.at) && flee(m, u)) continue;
     // The first city matters most and every lost turn hurts, so settle close to the start.
     const pick = (range: number) =>
       best
-        .filter((s) => !taken.has(s.at) && !m.claimed.has(s.at) && distance(grid, u.at, s.at) <= range)
+        .filter(
+          (s) =>
+            !taken.has(s.at) &&
+            !others.has(s.at) &&
+            !m.claimed.has(s.at) &&
+            distance(grid, u.at, s.at) <= range,
+        )
         .filter((s) => !settled || !inDanger(m, s.at))
-        .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? 1.2 : 4) }))
+        .map((s) => ({ ...s, v: s.value - distance(grid, u.at, s.at) * (settled ? m.skill.haste : 4) }))
         .sort((a, b) => b.v - a.v)
         .slice(0, 6)
         .find((s) => s.at === u.at || m.reach(u, s.at, avoid));
-    const site = pick(settled ? NEARBY : 2) ?? (settled ? pick(NEARBY * 2) : undefined);
+    // With more to come, a turn saved is worth more than a slightly better place.
+    const atOnce = !settled && settlers.length > 1 && (here ?? 0) > GOOD_ENOUGH;
+    const site = atOnce
+      ? undefined
+      : (pick(settled ? NEARBY : 2) ?? (settled ? pick(NEARBY * 2) : undefined));
     if (here !== null && (!site || site.at === u.at || here >= site.v)) {
       m.order(u, { do: 'found' });
       claimSite(u.at);
@@ -115,10 +129,11 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
       if (u.order?.do === 'move') m.convoys.push(u.order.to);
     } else {
       idle++;
-      if (settled && !m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
+      if (!m.cityAt.has(u.at) && m.myCities.some((c) => m.sneak(u, c.at))) continue;
 
       m.order(u, { do: 'wait' });
     }
+    settled = true;
   }
   return idle;
 }

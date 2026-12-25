@@ -182,7 +182,12 @@ Daniel can change any of these.
 | Where do they strike? | Anywhere that fits, by chance alone, whoever owns the land. The area is then left alone for a while, and the first twentieth of a match is calm. |
 | Can they be good or be prevented? | Floods and ash often leave richer soil for good. Levees keep floods away, and that soil with them, and an Aqueduct spares a city from drought. |
 | Which matches have them? | New ones, unless whoever makes the match switches them off. A match begun before them stays without. |
-| Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. |
+| Is realistic power fair? | No, and the screen where a match is made says so. It is off unless chosen, and is left out of the balance checks. Such a match is listed in the hall of fame but does not count. |
+| How strong is every country, and when? | Five levels, from minor country to superpower, set for all nine eras in `content/power.ts`. They are Claude's reading of history and not a measurement. A country gets stronger cities and soldiers with each level. When it rises, people and Settlers come. When it falls, people leave. |
+| When does power change? | When a new era begins on the calendar, for everyone at once, whatever they have learned. Everyone can see how strong everyone is. |
+| How late can a match start? | In any era up to the Modern one. It begins on the turn that era begins on, so it is shorter. Everyone gets the same: all earlier technologies, more Settlers, Workers and soldiers, gold, and culture and faith to spend. New cities are larger and have some buildings. |
+| What does a shuffled tree change? | Technologies trade places within their era. The tree keeps its shape, everyone gets the same one, and everyone can see it from the start. |
+| How true are true starting places? | As close to the real capital as the map allows, and never more than 3 tiles away. Crowded neighbours give way a little. Bots choose countries that are far apart. Land that is too small or too poor for a first city is made a little better, as with Japan and England. |
 | Who can see the name of a discoverer? | Only countries that have met them, as with wonders. Names come from lists of real names, so nobody types one. |
 | Who may use a road? | Everyone, except on the land of a country they are at war with. An invader gets no help from its victim's roads. |
 | Where can a road go? | On a country's own land or on nobody's. Traders may also pave land of others that they pass through in peace. |
@@ -308,7 +313,7 @@ Daniel can change any of these.
 
 | # | Piece | What it delivers | Mostly touches | Waits for |
 | --- | --- | --- | --- | --- |
-| 35 | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `Setup`, `WorldPicker`, `mapgen.ts` | 17, 21, 23, 27 |
+| 35 ✓ | Match rules and the real Earth | Start in a later era, no nuclear weapons, more raiders, a shuffled technology tree, true starting places on Earth and realistic power | `content/matchrules.ts`, `content/power.ts`, `techtree.ts`, `RulesPicker` | 17, 21, 23, 27 |
 | 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 ✓ | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | `content/dilemmas.ts`, `dilemmas.ts`, `turn/dilemmas.ts`, `Moments` | 27, 28 |

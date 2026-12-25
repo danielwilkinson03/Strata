@@ -3,15 +3,21 @@ import {
   CIVS,
   type CivId,
   DEFAULT_DIFFICULTY,
+  DEFAULT_RULES,
   DEFAULT_WORLD,
   DIFFICULTIES,
   DIFFICULTY_IDS,
   type Difficulty,
+  fitRules,
   foundersOf,
+  type MatchRules,
+  POWER,
+  POWER_NAMES,
   RULERS,
   type RulerId,
   SPEEDS,
   type SpeedId,
+  startQuarter,
   VICTORIES,
   VICTORY_IDS,
   type VictoryId,
@@ -23,6 +29,7 @@ import { CODE_LENGTH, readCode } from '../online/invite.ts';
 import { ERRORS } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { RulerRow } from './game/Rulers.tsx';
+import { RulesPicker } from './RulesPicker.tsx';
 import { Strengths } from './Strengths.tsx';
 import { WorldPicker } from './WorldPicker.tsx';
 
@@ -47,6 +54,7 @@ export function Setup(props: {
   const [bots, setBots] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [wins, setWins] = useState<VictoryId[]>(VICTORY_IDS);
   const [disasters, setDisasters] = useState(true);
+  const [rules, setRules] = useState<MatchRules>(DEFAULT_RULES);
   const [civ, setCiv] = useState<CivId | null>(null);
   const [ruler, setRuler] = useState<RulerId | null>(null);
   const [error, setError] = useState('');
@@ -60,7 +68,15 @@ export function Setup(props: {
     let reply: Reply =
       kind === 'join'
         ? await client.join(code, options)
-        : await client.create({ ...options, speed, world, bots, wins, disasters });
+        : await client.create({
+            ...options,
+            speed,
+            world,
+            bots,
+            wins,
+            disasters,
+            rules: fitRules(rules, world),
+          });
     if (reply.ok && kind === 'practice') reply = await client.start(reply.update.id);
     setBusy(false);
     if (reply.ok) props.onDone(reply.update.id);
@@ -160,8 +176,13 @@ export function Setup(props: {
           </button>
         </fieldset>
       )}
+      {kind !== 'join' && (
+        <RulesPicker rules={rules} world={world} turnLimit={SPEEDS[speed].turns} onChange={setRules} />
+      )}
       <Countries
         chosen={civ}
+        power={kind !== 'join' && fitRules(rules, world).power}
+        stage={kind === 'join' ? 0 : startQuarter(rules, SPEEDS[speed].turns)}
         ruler={ruler}
         onChoose={(c, r) => {
           setCiv(c);
@@ -190,6 +211,10 @@ export function Countries(props: {
   chosen: CivId | null;
   ruler: RulerId | null;
   taken?: CivId[];
+  /** With realistic power, every country shows how strong it will be. */
+  power?: boolean;
+  /** The quarter of the match in which it starts, as a ruler's help grows with it. */
+  stage?: number;
   onChoose: (civ: CivId | null, ruler: RulerId | null) => void;
 }) {
   const { chosen, taken = [], onChoose } = props;
@@ -197,6 +222,11 @@ export function Countries(props: {
   return (
     <fieldset>
       <legend>Your country</legend>
+      {props.power && (
+        <p className="note">
+          The bars show how strong a country is in each era, from the ancient world to the future.
+        </p>
+      )}
       <div className="civs">
         <button
           type="button"
@@ -224,12 +254,19 @@ export function Countries(props: {
                       .map((r) => RULERS[r].name)
                       .join(' or ')}
               </span>
+              {props.power && <Rise civ={c} />}
             </button>
             {chosen === c && (
               <div className="chosen">
                 <h3>Who leads first?</h3>
                 {foundersOf(c).map((r) => (
-                  <RulerRow key={r} ruler={r} stage={0} pressed={ruler === r} onPick={() => onChoose(c, r)} />
+                  <RulerRow
+                    key={r}
+                    ruler={r}
+                    stage={props.stage ?? 0}
+                    pressed={ruler === r}
+                    onPick={() => onChoose(c, r)}
+                  />
                 ))}
                 <p className="note">
                   A new ruler follows after each quarter of the match, and you choose who.
@@ -244,3 +281,17 @@ export function Countries(props: {
     </fieldset>
   );
 }
+
+/** How strong a country is in each era, as a row of bars. */
+const Rise = ({ civ }: { civ: CivId }) => (
+  <span
+    className="rise"
+    role="img"
+    aria-label={`Power in each era: ${POWER[civ].levels.map((n) => POWER_NAMES[n].toLowerCase()).join(', ')}`}
+  >
+    {POWER[civ].levels.map((level, era) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: an era is its position
+      <b key={era} data-level={level} style={{ height: `${20 + level * 20}%` }} />
+    ))}
+  </span>
+);

@@ -1972,3 +1972,26 @@ blockquote {
 .shares [data-you] {
   font-weight: 700;
 }
+fieldset > .note {
+  margin: 6px 2px 0;
+}
+.note.warning {
+  color: var(--bad);
+}
+/* How strong a country is in each era, with realistic power. */
+.civ .rise {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  margin-top: 6px;
+}
+.rise b {
+  flex: 1;
+  max-width: 14px;
+  border-radius: 2px;
+  background: var(--soft);
+}
+.rise b[data-level="4"] {
+  background: var(--gold);
+}
