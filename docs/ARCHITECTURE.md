@@ -147,6 +147,9 @@ Everything is in `packages/app/src/map`, and works only from the view the player
 - `sky.ts`: the hour, the season and the drift of the clouds, worked out only from the turn, the calendar and how long the map has been open. `weather.ts` draws the clouds, rain and snow in two draws, and `SKY` in `glsl.ts` lets the land, sea and models take their light and seasons. All of it is for looks: rules never read it. It stands still at noon when movement is switched off, and is left out one part at a time on slow phones.
 - `film.ts`: the film of a finished wonder as a function of time: the camera's circle, how much stands and the hour. `MapView.ts` draws it over the same land, and models named `wonders/` and `film/` can be drawn half built. `screens/game/WonderFilm.tsx` adds the story and keeps the music in time. It only ever films the player's own city.
 
+## Music
+Each country's tune and chords are in `tools/audio/countries.ts`, with the instruments and drums that suit it. `themes.ts` beside it plays every tune in four ways, from one player to a full orchestra with a choir, and saves them as `egypt-1` to `egypt-4`. In the app, `audio/themes.ts` says which eras use which version, and `audio/tracks.ts` what may play: the player's own tune, the music of the era, and in peace the tunes of countries they have met. All play in the version of the player's own era, so music never gives away how far a rival is. When a version changes, the new one plays first.
+
 ## Vibration
 `packages/app/src/touch.ts` lists every pattern. It follows the sounds in `audio/cues.ts`, the blows the map shows (`onBeat`) and touches, so it knows no more than the screen. Android and browsers vibrate through the web's own `navigator.vibrate`. The iPhone app uses the `@capacitor/haptics` plugin, which also brings Android the permission it needs.
 

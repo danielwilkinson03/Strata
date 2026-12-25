@@ -1,4 +1,5 @@
-import { ERAS } from '@strata/engine';
+import { type CivId, ERAS, type View } from '@strata/engine';
+import { themeOf, versionIn } from './themes.ts';
 
 type EraId = (typeof ERAS)[number]['id'];
 
@@ -19,6 +20,8 @@ export interface Playlist {
   /** Starts at once when this playlist takes over. Without one, any piece may come first. */
   lead: string | null;
   pieces: readonly string[];
+  /** Comes first about half the time. */
+  favourite?: string;
 }
 
 export const TITLE: Playlist = { lead: 'title', pieces: ['title'] };
@@ -32,17 +35,38 @@ export const STORY: Playlist = { lead: 'new-world-largo', pieces: ['new-world-la
 /** The era from which war sounds modern. */
 const GUNS = ERAS.findIndex((e) => e.id === 'industrial');
 
-/** What may play in a match. At war, the war music comes first and then takes turns with the era's own. */
-export function playlistFor(era: number, atWar: boolean): Playlist {
-  const own = BY_ERA[ERAS[era]!.id];
-  if (!atWar) return { lead: null, pieces: own };
-  const lead = era >= GUNS ? 'guns-of-war' : 'drums-of-war';
-  return { lead, pieces: [lead, ...own] };
+/**
+ * What may play in a match: the tune of the player's own country, the music of the era, and in peace the tunes of the
+ * countries they have met. All are in the style of the player's own era, so they tell nothing about a rival. At war,
+ * the war music comes first and then takes turns with the rest.
+ */
+export function playlistFor(era: number, atWar: boolean, civ: CivId, met: readonly CivId[]): Playlist {
+  const [first, second] = BY_ERA[ERAS[era]!.id] as readonly [string, string];
+  const [own, ...guests] = [civ, ...met].map((c) => themeOf(c, versionIn(era)));
+  if (atWar) {
+    const lead = era >= GUNS ? 'guns-of-war' : 'drums-of-war';
+    return { lead, pieces: [lead, own!, first, second] };
+  }
+  return {
+    lead: null,
+    favourite: own!,
+    pieces: [own!, first, ...guests.slice(0, 1), second, ...guests.slice(1)],
+  };
 }
 
+/** The same music, but starting with the country's own tune, for the moment when its orchestra has grown. */
+export const grown = (playlist: Playlist, era: number, civ: CivId): Playlist => ({
+  ...playlist,
+  lead: themeOf(civ, versionIn(era)),
+});
+
+/** The countries whose tunes a player may hear besides their own. */
+export const metBy = ({ players, seat }: Pick<View, 'players' | 'seat'>): CivId[] =>
+  players.filter((p) => p.met && p.seat !== seat).map((p) => p.civ);
+
 /** Where a playlist starts. Varied, so someone who plays one turn a day does not always hear the same piece. */
-export const firstTrack = ({ lead, pieces }: Playlist): string =>
-  lead ?? pieces[Math.floor(Math.random() * pieces.length)]!;
+export const firstTrack = ({ lead, pieces, favourite }: Playlist): string =>
+  lead ?? (favourite && Math.random() < 0.5 ? favourite : pieces[Math.floor(Math.random() * pieces.length)]!);
 
 /** The piece after this one. A playlist runs in order and starts again. */
 export const nextTrack = ({ pieces }: Playlist, last: string): string =>
