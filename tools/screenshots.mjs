@@ -50,7 +50,7 @@ try {
     await page.locator('.sheet .row', { hasText: row }).first().tap();
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=9`);
+  await page.goto(`${server.resolvedUrls.local[0]}?test&seed=11`);
   await shot('01-home');
   await button('New practice match You against four bots, saved on this phone').tap();
   await page.getByPlaceholder('Player').fill('Ann');
@@ -147,7 +147,22 @@ try {
   const ages = new Set();
   let fairs = 0;
   const close = () => button('Close').last().tap();
-  // A new era, a new age, a ruler with something to say and a finished wonder each open a panel at the start of a turn.
+  /** Taps around the city to look for a better place, and sees what each would bring. */
+  const comparePlaces = async () => {
+    await shot('61-place-a-district');
+    const v = await view();
+    const { at } = v.cities.find((c) => c.own);
+    const { width } = v.grid;
+    const card = page.locator('.card', { has: buildHere });
+    const seen = new Set([await card.innerText()]);
+    for (const d of [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1]) {
+      await tapTile(at + d);
+      seen.add(await card.innerText());
+    }
+    if (seen.size < 2) throw new Error('Tapping another place for a district changed nothing');
+    await shot('63-compare-places');
+  };
+  // A new era, a new age, a ruler's words and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
     // Several can open at once, and the last one lies on top.
@@ -246,7 +261,7 @@ try {
       const pick =
         next === 'Choose production' && alone && (await worker.count())
           ? worker
-          : next === 'Choose production' && turn > 20 && turn % 3 === 0 && (await quarter.count())
+          : next === 'Choose production' && turn > 20 && districts < 2 && (await quarter.count())
             ? quarter.first()
             : next === 'Choose production' && turn > 30 && idle && (await jobs.count())
               ? jobs
@@ -269,10 +284,13 @@ try {
                         ? jobs
                         : rows.first()
                     : rows.last();
+      if (!districts && (await pick.getAttribute('data-kind')) === 'district')
+        await shot('60-districts-to-build');
       await pick.tap();
       await page.locator('.sheet').waitFor({ state: 'detached' });
       if (await buildHere.isVisible()) {
-        if (!districts++) await shot('61-place-a-district');
+        // This player needs its soldiers more than a third district.
+        if (!districts++) await comparePlaces();
         await buildHere.tap();
         await buildHere.waitFor({ state: 'detached' });
         await page.waitForTimeout(150);
@@ -411,37 +429,16 @@ try {
   await page.getByRole('tab', { name: 'Overview' }).tap();
   await shot('34-overview');
   await close();
-  // Look for a better place for a district by tapping around, then change nothing after all.
-  const planner = (await view()).cities.find((c) =>
-    c.own?.options.some((o) => o.item.startsWith('district:') && o.item !== c.own.making),
-  );
-  if (planner) {
-    await page.evaluate((id) => window.strataTest.open(id), planner.id);
-    await page.locator('.card .gold').tap();
-    await page.locator('.sheet button.row[data-kind=district]').first().scrollIntoViewIfNeeded();
-    await shot('62-districts-to-build');
-    await page.locator('.sheet button.row[data-kind=district]').first().tap();
-    await buildHere.waitFor();
-    const { width } = (await view()).grid;
-    const gains = new Set();
-    for (const d of [2, -2, 2 * width, -2 * width, 1, -1, width, -width]) {
-      await tapTile(planner.at + d);
-      gains.add(await page.locator('.card').innerText());
-    }
-    if (gains.size < 2) throw new Error('Tapping another place for a district changed nothing');
-    await shot('63-compare-places');
-    await button('Cancel').tap();
-  }
-  // Where one stands, its card tells what it does. One out of sight may have been lost since.
+  // Where one stands, its card tells what it does.
+  if (await button('Close news').isVisible()) await button('Close news').tap();
   const seen = await view();
   const quarterAt = seen.tiles.findIndex(
     (t, i) => t?.q && t.v && t.o === seen.seat && !seen.units.some((u) => u.at === i),
   );
   if (quarterAt < 0) throw new Error('No district stands on the map');
-  // News or a tip may lie on top of it.
-  for (const name of ['Close news', 'Got it']) if (await button(name).isVisible()) await button(name).tap();
+  while (await button('Deselect').isVisible()) await button('Deselect').tap();
   await page.evaluate((t) => window.strataTest.look(t), quarterAt);
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(800);
   await tapTile(quarterAt);
   await page.getByText(/ gains \+|In ruins/).waitFor();
   await page.waitForTimeout(400);

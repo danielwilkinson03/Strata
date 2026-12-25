@@ -225,9 +225,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       Object.assign(window, {
         strataTest: {
           screenOf: (t: number) => m.screenOf(t),
-          look: (t: number) => m.centreOn(t),
           view: () => latest.current,
           open: (id: string) => setSelection({ city: id }),
+          look: (t: number) => m.centreOn(t),
           send: (a: Action) => sender.current(a),
         },
       });
