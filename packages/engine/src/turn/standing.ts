@@ -19,7 +19,8 @@ export function announce(state: GameState, a: number, b: number, event: News, th
 
 export function recordDeed(state: GameState, by: number, to: number | null, what: DeedId): void {
   // A good deed counts once for each country it was done for, so two friends cannot pile them up.
-  if (DEEDS[what].trust > 0)
+  // The same goes for rumours: another one only keeps the first alive.
+  if (DEEDS[what].trust > 0 || what === 'rumour')
     state.deeds = state.deeds.filter((d) => d.by !== by || d.to !== to || d.what !== what);
   // Two launches in one turn are one deed.
   if (state.deeds.some((d) => d.by === by && d.to === to && d.what === what && d.turn === state.turn)) return;

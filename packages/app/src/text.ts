@@ -45,6 +45,7 @@ import {
   TOWNS,
   TREASURES,
   TRENCH_TURNS,
+  type TreasureId,
   taskOf,
   UNITS,
   type UnitDef,
@@ -192,16 +193,28 @@ export function vowName(view: View, key: VowKey): string {
 }
 
 /** What a spy did, or what was done to you, for the news. */
-const deed = (e: { mission: MissionId; tech?: TechId; amount?: number; item?: Item }): string =>
-  e.tech
-    ? `stole plans for ${TECHS[e.tech].name}`
-    : !e.amount
-      ? 'found nothing worth taking'
-      : e.mission === 'gold'
-        ? `took ${e.amount} gold`
-        : e.mission === 'sway'
-          ? `won you ${e.amount} standing`
-          : `ruined ${e.item ? `the work on ${itemName(e.item)}` : 'what was being made'}`;
+const deed = (e: {
+  mission: MissionId;
+  tech?: TechId;
+  amount?: number;
+  item?: Item;
+  treasure?: TreasureId;
+}): string =>
+  e.mission === 'rumour'
+    ? 'spread false reports about the country'
+    : e.mission === 'rescue'
+      ? 'freed the spy who was held there'
+      : e.treasure
+        ? `stole a treasure: ${TREASURES[e.treasure].name}`
+        : e.tech
+          ? `stole plans for ${TECHS[e.tech].name}`
+          : !e.amount
+            ? 'found nothing worth taking'
+            : e.mission === 'gold'
+              ? `took ${e.amount} gold`
+              : e.mission === 'sway'
+                ? `won you ${e.amount} standing`
+                : `ruined ${e.item ? `the work on ${itemName(e.item)}` : 'what was being made'}`;
 
 export const PLACE_KINDS: Record<PlaceKind, string> = {
   river: 'River',
@@ -436,6 +449,37 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return { text: `Your people learned a policy: ${POLICIES[e.policy].name}.`, tone: 'good' };
     case 'belief':
       return { text: `Your people took up a belief: ${BELIEFS[e.belief].name}.`, tone: 'good' };
+    case 'sharing': {
+      const by = e.by === null ? 'a country you have not met' : who(e.by);
+      if (e.by === view.seat)
+        return {
+          text: e.on ? `${e.city} now shares your beliefs.` : `${e.city} no longer shares your beliefs.`,
+          tone: e.on ? 'good' : 'bad',
+          at: e.at,
+        };
+      return {
+        text: `Your people in ${e.city} ${e.on ? 'took up' : 'gave up'} beliefs from ${by}.`,
+        tone: 'plain',
+        at: e.at,
+      };
+    }
+    case 'pilgrims':
+      return e.arrived
+        ? { text: `Your pilgrims reached ${e.city} and won followers there.`, tone: 'good', at: e.at! }
+        : {
+            text: `Your pilgrims${e.city ? ` to ${e.city}` : ''} stayed at home, because the way was closed. Your faith was kept.`,
+            tone: 'bad',
+          };
+    case 'rumour':
+      return {
+        text: `Word goes round that ${who(e.seat)} cheats its partners. Nobody has shown any proof.`,
+        tone: 'plain',
+      };
+    case 'spy-free':
+      return {
+        text: `Your captured spy is free, and came home${e.city ? ` from ${e.city}` : ''}.`,
+        tone: 'good',
+      };
     case 'government':
       return { text: `Your government is now: ${GOVERNMENTS[e.government].name}.`, tone: 'good' };
     case 'person':
@@ -544,7 +588,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
     case 'spy-failed':
       return {
         text: e.caught
-          ? `Your spy was caught in ${e.city}. Someone will take their place in a while.`
+          ? `Your spy was caught in ${e.city} and is held there. Another spy can free them. If not, someone takes their place in a while.`
           : `Your spy in ${e.city} failed, but got away: ${MISSIONS[e.mission].name.toLowerCase()}.`,
         tone: 'bad',
         at: e.at,
@@ -553,7 +597,7 @@ export function newsFor(e: GameEvent, view: View): News | null {
       return {
         text: e.worked
           ? `A foreign spy in ${e.city} ${deed(e)}. Nobody knows who sent them.`
-          : `You caught a spy from ${who(e.seat!)} in ${e.city}. The plan was: ${MISSIONS[e.mission].name.toLowerCase()}.`,
+          : `You caught a spy from ${who(e.seat!)} in ${e.city}, and hold them there. The plan was: ${MISSIONS[e.mission].name.toLowerCase()}.`,
         tone: e.worked ? 'bad' : 'good',
         at: e.at,
       };
