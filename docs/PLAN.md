@@ -137,6 +137,10 @@ Attacking an enemy with friends on its other sides makes the blow stronger. Sold
 
 A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 42, companies
+
+A country with two or more sources of one luxury in use can found a company that trades in it. It earns gold and something of its own, such as science for tea, and grows through five sizes the longer it does business. Holding more than half of all sources in the world makes it a monopoly, which earns double. Each of the sixteen companies has a true story from history. Bots found them too, and like to sell the luxury they trade in. See "Companies" in `ARCHITECTURE.md`.
+
 ## The second round: features Daniel chose
 
 On 2026-12-24 Daniel went through 60 ideas and said yes to 53. They make up pieces 17 to 52, and piece 53 checks the whole. The wave shows when a piece can start at the earliest. It may start as soon as the pieces it waits for are merged, even if the rest of the earlier wave is not.
@@ -217,6 +221,12 @@ Daniel can change any of these.
 | What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
 | Do buildings need a district? | No. Buildings stay in the city, and strengthen the district they belong to. So matches that already began lose nothing. |
 | Can a district be lost? | It can be wrecked, and repairs itself in 5 turns at standard speed once no enemy stands on it. A captured city keeps its districts. |
+| What does a company need? | Two sources of one luxury in use on your own land. Borrowed ones do not count, and ones lent to others still do. |
+| How many companies can a country have? | One for each of Guilds, Banking and Economics, and one per luxury. The first costs 100 gold at standard speed, and each one after that 100 more. |
+| How does a company grow? | By itself, after 12, 30, 55 and 90 turns of business at standard speed. With fewer than two sources it stands still but keeps its size. |
+| What is a monopoly? | More than half of all sources on the map, whether anyone uses them or not. It doubles what the company earns. |
+| Can a company be lost? | If its city is captured or handed over, it moves to another city and loses a size. It is gone only if no city is left. |
+| What do others learn? | Those who have met you hear of your companies, their size and your monopolies, but not the city, earnings or number of sources. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -258,7 +268,7 @@ Daniel can change any of these.
 | 39 | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | new `turn/ages.ts` | 28 |
 | 40 | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | new `content/events.ts`, `News` | 27, 28 |
 | 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
-| 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
+| 42 ✓ | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |

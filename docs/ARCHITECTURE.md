@@ -46,6 +46,13 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - A district takes the tile's improvement and its farmland, and nobody works the tile. Enemies, raiders, pirates, disasters and nuclear weapons can wreck it. It then gives nothing until `turn/districts.ts` has repaired it. A captured city keeps its districts.
 - To add a district: add it to `content/districts.ts`, make its three models in `art/blender/sets/districts.py`, and choose what gives it in `bots/cities.ts` a value.
 
+## Companies
+- `content/companies.ts` holds the sixteen companies, one for each luxury, and every number about them. `companies.ts` works out room, price, size, earnings and monopolies. The rules, the bots and the app ask the same functions.
+- `GameState.companies` lists them all. `Plan.companies` is what a player wants to found, move or close this turn. Gold for a new one is set aside at once and given back if it cannot open.
+- `turn/companies.ts` first takes the payment, along with everything else that costs gold. Then it carries out the plans and grows each company, after the fighting and before the economy, so earnings belong to the turn that just ended. Last of all, after peace deals have moved cities, companies whose city was lost go to another.
+- Earnings go to the city that a company is run from, before that city's percentages.
+- Only sources on a country's own land count. The world's supply counts every source on the map, used or not, so the share a player sees says nothing about what others do. It is only sent for luxuries the player has in use.
+
 ## Feats and goals
 - `Player.feats` is a country's own record. A feat is something the country did itself. What countries remember about each other are deeds, in `standing.ts`. Most feats are read from the match when needed, such as cities by the sea. Only what nothing else remembers, such as battles won, is counted in `tally`, from the news of the turn. `featCounter` in `feats.ts` answers "how far is this country?" for every feat.
 - `content/feats.ts` names the feats and lists the one that gives a head start on each technology. A head start waits in `waiting` until the technology can be studied, because work already done on a technology opens it for study.
@@ -62,6 +69,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Who else sees trenches: only once they are finished. While soldiers dig, rivals learn nothing (`dug` in `viewFor`).
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.
 - Bots get a `View` and return actions, like a player's app. See "Bots" below.
+- Those who have met a country hear of its companies, their size and its monopolies. The city, the earnings and the number of sources stay its own.
 - What a country does with its treasures, policies and great people must not show in anything a rival can see before the turn ends. That is why the score counts treasures in storage too.
 - Places to dig are shown only on explored land, only after the Scientific Method, and never say what lies there. One that was dug up out of sight still shows until it is seen again.
 - Feats, head starts and goals are sent only to the country they belong to. Rivals see goals only as part of its score.
