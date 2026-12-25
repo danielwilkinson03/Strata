@@ -18,8 +18,11 @@ import { DIFFICULTIES, type Skill } from './skill.ts';
 export interface Mind {
   view: View;
   rng: Rng;
-  /** `cover` finishes a turn for a player, and `auto` only plans for their units that work alone. */
-  mode: 'play' | 'cover' | 'auto';
+  /**
+   * `cover` finishes a turn for a player, `auto` only plans for their units that work alone, and `advise` only
+   * thinks about what they could do.
+   */
+  mode: 'play' | 'cover' | 'auto' | 'advise';
   skill: Skill;
   manner: Manner;
   plan: Action[];
@@ -55,6 +58,8 @@ export interface Mind {
   /** Where settlers are going this turn, for a soldier to go with them. */
   convoys: number[];
   escorted: Set<number>;
+  /** Where each settler with new orders will found its city, by its id. */
+  sites: Map<string, number>;
   /** Land too close to where a settler is already heading. */
   spokenFor: Set<number>;
   cityAt: ReadonlyMap<number, ViewCity>;
@@ -171,6 +176,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     perilous: perils(view, enemies, mode === 'auto'),
     convoys: [],
     escorted: new Set(),
+    sites: new Map(),
     spokenFor: new Set(),
     cityAt,
     add: (a) => plan.push(a),
@@ -184,7 +190,9 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
       if (u.order?.do === 'fortify') busy.add(u.id);
       else m.order(u, { do: 'fortify' });
     },
-    free: (u) => !busy.has(u.id) && (mode === 'auto' ? !!u.auto : mode === 'play' || !u.order),
+    free: (u) =>
+      !busy.has(u.id) &&
+      (mode === 'auto' ? !!u.auto : mode === 'play' || (!u.order && !(mode === 'advise' && u.auto))),
     closed(u, i, avoid) {
       // Bots move whoever is in the way. Here the player's other units stay where they are.
       const parked = (o: ViewUnit) =>

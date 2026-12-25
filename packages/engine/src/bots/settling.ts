@@ -126,8 +126,10 @@ export function commandSettlers(m: Mind, sites: ReadonlyMap<number, number>): nu
     if (here !== null && (!site || site.at === u.at || here >= site.v)) {
       m.order(u, { do: 'found' });
       claimSite(u.at);
+      m.sites.set(u.id, u.at);
     } else if (site && m.sneak(u, site.at)) {
       claimSite(site.at);
+      m.sites.set(u.id, site.at);
       if (u.order?.do === 'move') m.convoys.push(u.order.to);
     } else {
       idle++;
