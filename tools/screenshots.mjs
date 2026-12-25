@@ -432,10 +432,10 @@ try {
     await shot('63-compare-places');
     await button('Cancel').tap();
   }
-  // Where one stands, its card tells what it does.
+  // Where one stands, its card tells what it does. One out of sight may have been lost since.
   const seen = await view();
   const quarterAt = seen.tiles.findIndex(
-    (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
+    (t, i) => t?.q && t.v && t.o === seen.seat && !seen.units.some((u) => u.at === i),
   );
   if (quarterAt < 0) throw new Error('No district stands on the map');
   // News or a tip may lie on top of it.
