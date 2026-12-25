@@ -149,7 +149,13 @@ try {
 
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg: PKG })).page();
+  /** The app itself. Leaving a map that is still being drawn can take this phone more than half a minute. */
+  const inside = async () => {
+    const page = await (await device.webView({ pkg: PKG })).page();
+    page.setDefaultTimeout(120_000);
+    return page;
+  };
+  const page = await inside();
   await page.goto('https://localhost/?as=ann');
   await page.getByRole('button', { name: /^Play with friends/ }).click();
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
@@ -195,7 +201,7 @@ try {
   shot('5-next-turn');
 
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
-  const again = await (await device.webView({ pkg: PKG })).page();
+  const again = await inside();
   await again.goto('https://localhost/?as=ann');
   await again.getByRole('button', { name: /^Play with friends/ }).waitFor();
   home();
