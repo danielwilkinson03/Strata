@@ -69,6 +69,12 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `FameObject` on the server keeps one result for each finished match. A match reports its own, and opening the hall asks the player's matches for any that are missing. So it needs no backup and also covers matches from before it existed. Who had left is noted when a match ends (`end` in the match's own notes), so leaving or coming back later changes no result. `hallFor` in `packages/match/src/fame.ts` turns the results into what a friend sees, without accounts or match codes.
 - Pictures are saved in `story/save.ts`: on Android into the folder Pictures/Strata, which needs no permission on Android 11 and newer, on an iPhone through the share menu, and in a browser as downloads.
 
+## World's Fairs and Olympic Games
+- `content/fairs.ts` holds the five events, their dates as shares of the match, prizes and numbers. `fairs.ts` answers what they take and when, and `turn/fairs.ts` adds up work, hands out medals and begins the next one.
+- `Player.giving` is the part of production a country gives. `cityReport` takes it off, so cities, the app and bots all count with what is left. It goes back to nothing when an event ends.
+- What silver and bronze take depends on what a country's own cities could make when the event began, as if nobody had been taken off the land, so size decides only the gold.
+- Medals are kept in `society.medals`. They are not the medals of a finished match in `medals.ts`. `effectsOf` reads them until their celebrations end, and the score and `votesOf` for good.
+
 ## Rules that keep it fair
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
@@ -93,6 +99,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Refusing an offer must not reveal what a rival owns. A player can only ask for a resource they have seen, and never for a treasure. If the other side cannot deliver, they simply cannot accept.
 - Anyone who has met a country can see its space projects, its council votes, and which of the countries they also know are its allies or enemies. What a spy does stays unknown to its victim unless the spy is caught.
 - World Council votes and signing up for a coalition are plans like any other: nobody hears of them before the turn ends. A coalition is only shown to those who have met everyone it is about, and members they have not met are counted without a name. What a rule costs depends on the calendar and the player's own country, never on what others have.
+- Work given to a fair or Games shows to those who have met the country, as the last turn left it. The part of production it gives now is a plan. Until an event ends, a player is told that strangers may be taking part but not whether they do, and afterwards only which medals they won.
 - Deals are settled before the council votes, so a vote promised on the last turn still counts. The rules are in `laws.ts` and `coalitions.ts`, and what happens at the end of a turn in the files of the same names in `turn/`.
 - Live connections stay silent unless that player's own view changed.
 - Public to everyone: player names, countries, who is still in the match, and who has confirmed. The last is shown, because people need to know who they are waiting for. What they planned stays secret.

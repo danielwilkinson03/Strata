@@ -11,6 +11,7 @@ import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
 import type { DistrictId } from './content/districts.ts';
+import type { FairId, FairMedal, FairShare } from './content/fairs.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
@@ -33,6 +34,7 @@ import type { ProjectId, VictoryId } from './content/victories.ts';
 import type { VowKey } from './content/vows.ts';
 import type { WonderId } from './content/wonders.ts';
 import type { Bond, Deal, Flow, Pact, Spy, SpyReport } from './diplomacy.ts';
+import type { Fairs } from './fairs.ts';
 import type { Feats } from './feats.ts';
 import type { Grid } from './hex.ts';
 import type { Laws } from './laws.ts';
@@ -461,6 +463,10 @@ export type GameEvent = { turn: number } & (
   | { type: 'glory'; glories: Omit<Glory, 'turn'>[] }
   /** A new age began. Rivals who have met the country hear of it too, unless it is a steady one. */
   | { type: 'age'; seat: number; kind: AgeKind; era: number }
+  /** An event begins that everyone can give work to, until the end of a turn. */
+  | { type: 'fair-open'; fair: FairId; until: number }
+  /** `winner` took gold: null for a country not met yet, and left out if nobody did enough. */
+  | { type: 'fair-over'; fair: FairId; medal: FairMedal | null; winner?: number | null }
   /** What the World Council votes on next, and on which turn. */
   | { type: 'agenda'; laws: LawId[]; on: number }
   /** `repeal` is set if the vote was on ending a law. */
@@ -556,6 +562,8 @@ export interface Player {
   ages: Ages;
   /** Marks on the map. Nothing in the rules reads them. */
   pins: Pin[];
+  /** The part of its production it gives to the event that is open, in percent. Secret like any other plan. */
+  giving: FairShare;
   events: GameEvent[];
 }
 
@@ -577,6 +585,8 @@ export interface ScoreParts {
   land: number;
   /** Personal goals reached. */
   goals: number;
+  /** Medals from World's Fairs and Olympic Games. */
+  medals: number;
 }
 
 export interface GameState {
@@ -626,6 +636,8 @@ export interface GameState {
   laws: Laws;
   /** Calls to join forces and the coalitions that came of them. */
   coalitions: Coalition[];
+  /** World's Fairs and Olympic Games. */
+  fairs: Fairs;
   /** Every seat's score as each turn ended, oldest first. Secret until the match is over. */
   history: number[][];
   /** Everything needed to watch the match again. Secret until it is over. */
@@ -682,6 +694,8 @@ export type Action =
   | { type: 'heir'; ruler: RulerId }
   /** Choose a strength for this age, or put it back. It is settled when the turn ends. */
   | { type: 'focus'; focus: FocusId; on: boolean }
+  /** Give a part of all production to the event that is open, until it ends or this is changed. */
+  | { type: 'give'; share: FairShare }
   /** Name a place this country found first, or null to leave its name as it is. */
   | { type: 'name'; place: string; name: string | null }
   /** Pay a raider camp, or take that back. `against` is a rival to bother, or null to be left alone. */
@@ -781,6 +795,8 @@ export interface ViewCity extends CityGlimpse {
     /** What its yields are raised by, in percent. All of it is added together first. */
     percent: Yields;
     surplus: number;
+    /** Production that goes to a World's Fair or Olympic Games. It is already taken off `yields`. */
+    given: number;
     /** Culture saved towards the next tile of land, and how much that takes. */
     culture: number;
     cultureNeeded: number;
@@ -919,6 +935,27 @@ export interface ViewAges {
   open: number;
   picks: FocusId[];
   past: AgeKind[];
+}
+/** World's Fairs and Olympic Games, as far as this player can tell. */
+export interface ViewFairs {
+  now: {
+    fair: FairId;
+    since: number;
+    until: number;
+    /** The player's own work, the part of production given, and what their cities make before giving any. */
+    work: number;
+    share: FairShare;
+    production: number;
+    /** Percentage added to their work, and what silver and bronze take. */
+    help: number;
+    marks: { silver: number; bronze: number };
+    /** What countries they have met had given as the last turn ended. */
+    others: { seat: number; work: number }[];
+  } | null;
+  /** The next event to begin, and its first turn. */
+  next: { fair: FairId; since: number } | null;
+  /** Past events, oldest first. Medals of countries not met yet have no seat, and nothing else of theirs is told. */
+  past: { fair: FairId; turn: number; places: { seat?: number; work?: number; medal: FairMedal | null }[] }[];
 }
 /** An independent town this player has met. */
 export interface ViewTown {
@@ -1063,6 +1100,7 @@ export interface View {
   } | null;
   laws: Laws;
   coalitions: ViewCoalition[];
+  fairs: ViewFairs;
   ending: Ending | null;
   /** Every seat's score turn by turn. Only sent once the match is over, like the story and the medals. */
   history?: number[][];

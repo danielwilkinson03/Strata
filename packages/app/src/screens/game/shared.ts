@@ -1,5 +1,6 @@
 import {
   type Action,
+  FAIR_SHARES,
   heirNeeded,
   type LawId,
   parseVow,
@@ -41,6 +42,8 @@ export type Panel =
   | { at: 'society'; tab?: SocietyTab }
   | { at: 'more' }
   | { at: 'places' }
+  /** World's Fairs and Olympic Games. */
+  | { at: 'fair' }
   /** One place, to read about it or name it. */
   | { at: 'place'; id: string }
   /** Bargaining with the raiders of one camp, by its tile. */
@@ -97,6 +100,22 @@ export const heirNeeds = (view: View): boolean =>
 export const ageNeeds = (view: View): boolean => {
   const { options, open, picks } = view.you.ages;
   return Math.min(open, options.length) > picks.length && view.players[view.seat]!.alive;
+};
+/**
+ * Whether this player gives nothing to an event that has just begun, or that ends this turn with a medal still
+ * in reach.
+ */
+export const fairNeeds = (view: View): boolean => {
+  const { now } = view.fairs;
+  if (!now) return false;
+  const most = now.work + (now.production * Math.max(...FAIR_SHARES) * (100 + now.help)) / 10_000;
+  const { bronze } = now.marks;
+  return (
+    !now.share &&
+    view.players[view.seat]!.alive &&
+    view.cities.some((c) => c.own) &&
+    (view.turn === now.since || (view.turn === now.until && now.work < bronze && most >= bronze))
+  );
 };
 /** Whether the World Council votes as this turn ends. */
 export const votesNow = (view: View): boolean => view.council?.next === view.turn;

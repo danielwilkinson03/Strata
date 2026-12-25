@@ -14,6 +14,7 @@ import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
 import { runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
+import { joinFair } from './fairs.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
 import { bargainWithRaiders, hireSoldiers } from './hire.ts';
@@ -55,6 +56,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     chooseAim(m);
     chooseHeir(m);
     chooseFocus(m);
+    joinFair(m);
   }
 
   m.target = chooseTarget(m);
