@@ -9,6 +9,7 @@ import type { VowKey } from './content/vows.ts';
 import { noticeTurns } from './diplomacy.ts';
 import { atWar, scaled } from './rules.ts';
 import type { GameState, View } from './types.ts';
+import { inRace } from './world/owners.ts';
 
 /** Something a country did. `to` is null for what was done to the whole world. */
 export interface Deed {
@@ -134,7 +135,7 @@ export function reasonsFor(state: GameState, seat: number, other: number): Reaso
       add({ why: 'defence', whom: d.to });
   }
   const { projects, ship } = state.players[other]!;
-  if (ship || projects.length >= WINNING_PROJECTS) add({ why: 'winning' });
+  if (inRace(state, other) && (ship || projects.length >= WINNING_PROJECTS)) add({ why: 'winning' });
   return out;
 }
 

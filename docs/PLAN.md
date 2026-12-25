@@ -137,6 +137,10 @@ Attacking an enemy with friends on its other sides makes the blow stronger. Sold
 
 A city can build up to eight districts on tiles around it, each better in the right place. The map shows what every tile would add before the player decides. Buildings in the city make the district they belong to stronger, and enemies can wreck one until it is repaired. Each district has three models, for the first eras, the age of steam and modern times. Bots build and place them too. See "City districts" in `docs/ARCHITECTURE.md`.
 
+## Done: piece 41, small towns and governors
+
+A settlement can be a small town with one job: farming, mining, trade, a fort, a college or a holy place. It needs no care, counts as half a city for unhappiness, and can become a full city for gold. A country can also appoint up to five of seven governors, more with later eras. Each has one speciality, improves with time in office, and can be sent to another city. Bots use both. See "Small towns and governors" in `docs/ARCHITECTURE.md`, and look at it with `npm run towns-check`.
+
 ## Done: piece 43, generals
 
 Cities can train a general, a real commander from the country's own history. One tap forms an army of up to four soldiers, and the next one sends them all, or lets them attack together. Soldiers near a general fight better, and a general learns skills from their battles. One caught without guards flees to a city, badly wounded. Bots train generals and keep them with their soldiers.
@@ -249,11 +253,20 @@ Daniel can change any of these.
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
 | When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
 | What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
+| What can a player do whose country has fallen? | Take over an independent town they know, and play on by the usual rules. Everyone waits for that choice once, for one turn. Whoever only watches can still choose later. Bots that have fallen stay out, so that towns are left for real players. |
+| What does a town start with? | Its land and soldiers, one more soldier, a Worker, buildings of past eras and a little gold. Its leader keeps what they know and also learns what the town knows. Old wars and treaties end, but reputation stays. |
+| Can a town win? | No, and it cannot make Settlers. With 3 cities, by war or in a peace deal, it counts as a country again and both limits are gone. So a defeat is never quite the end, but nobody gains by losing. |
+| How does a town help someone? | It stands by one country, which gets all that the town’s ally got before. It can also trade, fight, spy and vote like any country. |
 | Which districts are there? | Eight: Campus, Port, Sacred Precinct, Garrison, Market Quarter, Industrial Quarter, Arts Quarter and Gardens. A city has one of each at most. |
 | How many districts does a city get? | One, and another for every four citizens. A city that shrinks keeps what it has. |
 | What makes a good place? | Each has its own neighbours that help, such as mountains for a Campus. The map shows what every free tile adds, and marks the best one, so nobody has to count. |
 | Do buildings need a district? | No. Buildings stay in the city, and strengthen the district they belong to. So matches that already began lose nothing. |
 | Can a district be lost? | It can be wrecked, and repairs itself in 5 turns at standard speed once no enemy stands on it. A captured city keeps its districts. |
+| Which cities can be small towns? | Any except the capital and cities with a wonder, a district, more than 6 citizens or more than 3 buildings. A new settlement starts as a full city, and its card offers to keep it small. |
+| What does a small town cost? | Nothing, but its new job takes 3 turns to learn at standard speed. Turning it into a full city costs gold, more in later eras, so nobody switches back and forth. |
+| Where does a small town's food go? | Half of what a farming town can spare goes to the nearest full city. A mining town sends all its production. Other towns sell their production for gold. |
+| How do governors improve? | With turns in office: experienced after 25 and at their best after 70, at standard speed. They keep this when moved or when their city is lost. |
+| Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 
 ### Wave 4: can start now, side by side
@@ -294,12 +307,12 @@ Daniel can change any of these.
 | 38 ✓ | Portraits of the leaders | An illustrated portrait for every ruler, with moods, and lines of their own when you meet, trade or fight | `portraits`, `Talk`, `Rivals`, `Audience` | 20, 27 |
 | 39 ✓ | Golden and dark ages | Deeds in each era lead to a golden or a dark age, with a way back | `ages.ts`, `turn/ages.ts`, `Ages` | 28 |
 | 40 ✓ | Events with a choice | Moments from real history that fit what is happening, some with effects many turns later | `content/dilemmas.ts`, `dilemmas.ts`, `turn/dilemmas.ts`, `Moments` | 27, 28 |
-| 41 | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
+| 41 ✓ | Small towns and governors | Settlements with one job that need no care, and governors who shape important cities | `cities.ts`, `CityPanel`, `Country` | 29 |
 | 42 | Companies | Found a company on several sources of one luxury, and reach for a monopoly | new `companies.ts`, `turn/economy.ts` | 29 |
 | 43 ✓ | Generals | A general moves several units as one, helps them fight and learns skills | `turn/movement.ts`, `strength.ts`, `UnitCard`, `bots/army.ts` | 30 |
 | 44 | Power and climate change | Power for factories, coal and oil that warm the planet, rising seas, and clean energy | new `turn/climate.ts`, `content/buildings.ts` | 29, 34 |
 | 45 ✓ | Travelling beliefs and more for spies | Beliefs that spread along trade routes, false reports, helping a spy escape, stealing treasures | `turn/society.ts`, `content/missions.ts`, `turn/spies.ts` | 19, 20 |
-| 46 | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/towns.ts` | 21, 32 |
+| 46 ✓ | A role for the defeated | A player without cities takes over an independent town | `packages/match`, `world/leads.ts`, `Lead` | 21, 32 |
 | 47 ✓ | Hall of fame and the story of the match | Results and medals kept for the group, and a film of the whole match that can be saved as pictures | new server file, `Ending`, `playback.ts` | 28 |
 
 ### Wave 7

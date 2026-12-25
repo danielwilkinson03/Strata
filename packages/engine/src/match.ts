@@ -28,6 +28,7 @@ import { viewFor } from './view.ts';
 import { syncVision } from './vision.ts';
 import { placeSites } from './world/digs.ts';
 import { placeFinds } from './world/finds.ts';
+import { takesTurn } from './world/leads.ts';
 import { layPlaces } from './world/places.ts';
 import { pitchFirstCamps } from './world/raiders.ts';
 import { placeTowns } from './world/towns.ts';
@@ -103,12 +104,15 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         proposals: {},
         spies: [],
         recruits: [],
+        governors: [],
         projects: [],
         ship: null,
         feats: newFeats(),
         ages: newAges(),
         fate: newFate(),
         pins: [],
+        leads: null,
+        choosing: false,
         giving: 0,
         events: [],
       };
@@ -171,7 +175,7 @@ export type Step = { do: 'bot'; seat: number } | { do: 'resolve' };
  */
 export function nextStep(state: GameState): Step | null {
   if (state.ending) return null;
-  const waiting = state.players.filter((p) => p.alive && !p.confirmed);
+  const waiting = state.players.filter((p) => takesTurn(p) && !p.confirmed);
   if (waiting.some((p) => p.kind === 'human')) return null;
   return waiting[0] ? { do: 'bot', seat: waiting[0].seat } : { do: 'resolve' };
 }

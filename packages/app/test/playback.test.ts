@@ -42,9 +42,11 @@ describe('playing back a turn', () => {
       const moved = scenes.flatMap((s) => s.moves);
       const gone = scenes.flatMap((s) => s.gone.map((g) => g.id));
       const fresh = scenes.flatMap((s) => s.fresh);
+      const launched = scenes.flatMap((s) => s.launched);
       for (const id of [...moved.map((m) => m.id), ...gone, ...fresh]) expect(sent.has(id)).toBe(true);
       for (const [id, at] of was) {
-        if (!is.has(id)) expect(gone.filter((g) => g === id)).toHaveLength(1);
+        // A nuclear weapon that was launched is shown flying, and never as a unit that went away.
+        if (!is.has(id)) expect([...gone, ...launched].filter((g) => g === id)).toHaveLength(1);
         // A general who was driven off leaves one place and turns up in another.
         else if (gone.includes(id)) expect(fresh).toContain(id);
         else if (is.get(id) !== at) expect(moved.find((m) => m.id === id)?.path.at(-1)).toBe(is.get(id));

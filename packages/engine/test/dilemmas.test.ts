@@ -363,7 +363,7 @@ describe('bots', () => {
 
 describe('a match that began before them', () => {
   it('joins in at its next part, and does not make up for the ones it missed', () => {
-    const file = new URL('./fixtures/match-v26.json.gz', import.meta.url);
+    const file = new URL('./fixtures/match-v28.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(s.players.every((p) => p.fate.past.length === 0 && !p.fate.open)).toBe(true);
     const from = s.turn;

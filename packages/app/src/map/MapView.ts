@@ -31,7 +31,7 @@ import {
   SphereGeometry,
   WebGLRenderer,
 } from 'three';
-import { type IconName, outlineOf } from '../ui/Icon.tsx';
+import { type IconName, outlineOf, ROLE_ICONS } from '../ui/Icon.tsx';
 import { Icons, type Picture } from './art/index.ts';
 import { Camera, MARGIN, type Orbit, POINTS } from './camera.ts';
 import { Effects } from './effects.ts';
@@ -1836,7 +1836,7 @@ export class MapView {
   }
 
   private paintCityName(
-    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner'>,
+    c: Pick<ViewCity, 'name' | 'size' | 'capital' | 'hp' | 'maxHp' | 'owner' | 'small'>,
     x: number,
     y: number,
     k: number,
@@ -1853,7 +1853,9 @@ export class MapView {
     const long = pen.measureText(name).width;
     const count = `${c.size}`;
     const left = Math.max(22, pen.measureText(count).width + 12);
-    const w = left + long + 15;
+    /** Room for the sign of what a small town lives from. */
+    const sign = c.small ? 17 : 0;
+    const w = left + sign + long + 15;
     const pill = (from: number, to: number, high: number, colour: string) => {
       pen.fillStyle = colour;
       pen.beginPath();
@@ -1866,7 +1868,16 @@ export class MapView {
     pen.fillStyle = '#f3ead7';
     pen.fillText(count, -w / 2 + (left - pen.measureText(count).width) / 2, 0.8);
     pen.fillStyle = trim;
-    pen.fillText(name, -w / 2 + left + 4, 0.8);
+    pen.fillText(name, -w / 2 + left + sign + 4, 0.8);
+    if (c.small) {
+      pen.translate(-w / 2 + left + 3, -7);
+      pen.scale(14 / 24, 14 / 24);
+      pen.strokeStyle = trim;
+      pen.lineWidth = 2.6;
+      pen.lineJoin = 'round';
+      pen.lineCap = 'round';
+      pen.stroke(shapeOf(ROLE_ICONS[c.small]));
+    }
     pen.restore();
     if (c.hp < c.maxHp) this.paintBar(x, y + 17 * k, c.hp / c.maxHp, 44 * k);
   }

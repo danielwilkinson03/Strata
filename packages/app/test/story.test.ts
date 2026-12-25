@@ -69,6 +69,9 @@ describe('the film of a match', () => {
 
   it('shows the scores of the turn, and the winner first at the end', () => {
     expect(scoresAt(film, film.turn)[0]!.seat).toBe(film.ending.winner);
+    const second = scoresAt(film, film.turn)[1]!.seat;
+    const players = film.players.map((p) => (p.seat === second ? { ...p, outOfRace: true as const } : p));
+    expect(scoresAt({ ...film, players }, film.turn)[4]!.seat).toBe(second);
     const [half] = [Math.floor(film.turn / 2)];
     const scores = scoresAt(film, half);
     expect(scores).toHaveLength(5);

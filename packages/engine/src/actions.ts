@@ -14,6 +14,7 @@ import { DILEMMAS, type DilemmaId } from './content/dilemmas.ts';
 import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { FAIR_SHARES, type FairShare } from './content/fairs.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
+import { GOVERNORS } from './content/governors.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
 import { PACT_IDS, PACTS } from './content/pacts.ts';
@@ -21,6 +22,7 @@ import { PEOPLE } from './content/people.ts';
 import { PERKS, type PerkId } from './content/perks.ts';
 import { POLICIES, POLICY_IDS, type PolicyId } from './content/policies.ts';
 import { bestRoad } from './content/roads.ts';
+import { ROLES } from './content/roles.ts';
 import { isRuler } from './content/rulers.ts';
 import { SPECIALIST_IDS } from './content/specialists.ts';
 import { TECHS, type TechId } from './content/techs.ts';
@@ -74,6 +76,7 @@ import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
+import { planGovernor, planRole } from './turn/towns.ts';
 import {
   type Action,
   type ActionError,
@@ -91,7 +94,8 @@ import { seesUnit, visibleTo } from './vision.ts';
 import { planAid } from './world/asks.ts';
 import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { allyEffects, isTown, townOf } from './world/owners.ts';
+import { planFriend, planLead } from './world/leads.ts';
+import { allyEffects, inRace, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 import { inTruce, isPaidCamp } from './world/truces.ts';
@@ -239,11 +243,23 @@ export function parseAction(a: unknown): Action | null {
     case 'trade':
       if (!isId(a.city) || !(a.to === null || isId(a.to))) return null;
       return { type: 'trade', city: a.city, to: a.to };
+    case 'role':
+      if (!isId(a.city) || !(a.to === null || a.to === 'city' || isKey(ROLES, a.to))) return null;
+      return { type: 'role', city: a.city, to: a.to };
+    case 'appoint':
+      if (!isKey(GOVERNORS, a.governor) || !(a.city === null || isId(a.city))) return null;
+      return { type: 'appoint', governor: a.governor, city: a.city };
     case 'declare-war':
     case 'offer-peace':
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'lead-town': {
+      const { town } = a;
+      return town === null || town === 'any' || isCount(town) ? { type: 'lead-town', town } : null;
+    }
+    case 'befriend':
+      return a.seat === null || isCount(a.seat) ? { type: 'befriend', seat: a.seat } : null;
     case 'aid':
       return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
@@ -368,8 +384,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
   const p = state.players[seat];
   if (!p) return no('bad-request');
   if (state.ending) return no('match-over');
-  if (!p.alive) return no('eliminated');
   if (turn !== state.turn) return no('wrong-turn');
+  if (!p.alive) return applyFallen(state, p, action);
   if (p.confirmed) return no('already-confirmed');
 
   switch (action.type) {
@@ -455,7 +471,8 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const city = state.cities[action.city];
       if (city?.owner !== seat) return no('not-yours');
       const { district, at } = action;
-      if (at !== null && !canPlot(state, city, district, at, p.techs)) return no('not-allowed');
+      if (city.small || (at !== null && !canPlot(state, city, district, at, p.techs)))
+        return no('not-allowed');
       // One place holds one district, so the latest choice counts.
       for (const d of DISTRICT_IDS) if (city.plots[d] === at) delete city.plots[d];
       if (at === null) delete city.plots[district];
@@ -500,6 +517,14 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (error) return no(error);
       city.trade = action.to;
       return OK;
+    }
+    case 'role': {
+      const error = planRole(state, p, action.city, action.to);
+      return error ? no(error) : OK;
+    }
+    case 'appoint': {
+      const error = planGovernor(state, p, action.governor, action.city);
+      return error ? no(error) : OK;
     }
     case 'order': {
       const unit = state.units[action.unit];
@@ -583,6 +608,12 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       const error = setPin(state, seat, action.at, action.pin);
       return error ? no(error) : OK;
     }
+    case 'lead-town':
+      return no('not-allowed');
+    case 'befriend': {
+      const error = planFriend(state, p, action);
+      return error ? no(error) : OK;
+    }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
     case 'aid': {
@@ -609,6 +640,23 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       return OK;
     }
   }
+}
+
+/**
+ * Without a country, a player can only choose a town to lead. The match waits for that once, right after the
+ * fall. Later they may still choose, until everyone else has ended the turn.
+ */
+function applyFallen(state: GameState, p: Player, action: Action): ActionResult {
+  if (action.type === 'confirm') {
+    if (!p.choosing) return no('eliminated');
+    if (p.confirmed) return no('already-confirmed');
+    p.confirmed = true;
+    return OK;
+  }
+  if (action.type !== 'lead-town') return no('eliminated');
+  if (p.choosing && p.confirmed) return no('already-confirmed');
+  const error = planLead(state, p, action.town);
+  return error ? no(error) : OK;
 }
 
 type TalkAction = Extract<
@@ -686,7 +734,7 @@ function planTalks(state: GameState, p: Player, action: TalkAction): ActionError
       const { seat } = action;
       if (seat !== null) {
         const known = seat === p.seat || p.met.includes(seat);
-        if (nextCouncil(state) !== state.turn || !known || !state.players[seat]!.alive) return 'not-allowed';
+        if (nextCouncil(state) !== state.turn || !known || !inRace(state, seat)) return 'not-allowed';
       }
       plan.vote = seat;
       return null;
@@ -817,6 +865,7 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   const p = state.players[from.owner]!;
   const at = p.known.findIndex((k) => k && k.city?.id === to);
   const seen = p.known[at];
+  if (from.small) return 'not-allowed';
   if (!seen || !seen.city || to === from.id) return 'not-allowed';
   const { owner } = seen.city;
   if (!state.players[owner] && !townOf(state, owner)?.met.includes(p.seat)) return 'not-allowed';

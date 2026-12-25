@@ -9,6 +9,7 @@ import { bordersOpen } from './diplomacy.ts';
 import { atWar, scaled } from './rules.ts';
 import { isCollected, treasuresIn } from './society.ts';
 import type { GameState } from './types.ts';
+import { inRace, ledFriends } from './world/owners.ts';
 
 // ---- Science: the way to Mars ----
 
@@ -16,13 +17,16 @@ import type { GameState } from './types.ts';
 export const nextProject = (done: readonly ProjectId[]): ProjectId | null =>
   PROJECT_IDS.find((id) => !done.includes(id)) ?? null;
 export const canStartProject = (
-  state: Pick<GameState, 'wins' | 'players'>,
+  state: Pick<GameState, 'wins' | 'players' | 'cities'>,
   seat: number,
   id: ProjectId,
 ): boolean => {
   const p = state.players[seat]!;
   return (
-    state.wins.includes('science') && nextProject(p.projects) === id && p.techs.includes(PROJECTS[id].tech)
+    state.wins.includes('science') &&
+    nextProject(p.projects) === id &&
+    p.techs.includes(PROJECTS[id].tech) &&
+    inRace(state, seat)
   );
 };
 export const flightTurns = (speed: GameState['speed']): number => scaled(12, speed);
@@ -91,15 +95,19 @@ export const nextCouncil = (state: Pick<GameState, 'wins' | 'turn' | 'turnLimit'
 
 const COUNTRY_VOTES = 2;
 const TOWN_VOTES = 2;
-/** Every country has two votes, two more for each town it is allied with, and one for each gold medal. */
-export const votesOf = (state: Pick<GameState, 'players' | 'towns'>, seat: number): number =>
+type Votes = Pick<GameState, 'players' | 'towns' | 'cities' | 'wars'>;
+/**
+ * Every country has two votes, two more for each town that is allied to it or stands by it, and one for each
+ * gold medal.
+ */
+export const votesOf = (state: Votes, seat: number): number =>
   state.players[seat]!.alive
     ? COUNTRY_VOTES +
-      TOWN_VOTES * state.towns.filter((t) => t.ally === seat).length +
+      TOWN_VOTES * (state.towns.filter((t) => t.ally === seat).length + ledFriends(state, seat).length) +
       FAIR_VOTES * state.players[seat]!.society.medals.filter((m) => m.medal === 'gold').length
     : 0;
 /** Votes it takes to be elected: more than 60 in 100 of all there are, used or not. */
-export const votesNeeded = (state: Pick<GameState, 'players' | 'towns'>): number =>
+export const votesNeeded = (state: Votes): number =>
   Math.floor(state.players.reduce((sum, p) => sum + votesOf(state, p.seat), 0) * 0.6) + 1;
 
 export interface Council {
@@ -111,7 +119,7 @@ export interface Council {
 
 /** Countries that have won as this turn ends, and how. `elected` was chosen by the council twice running. */
 export function winners(state: GameState, elected: number | null): { seat: number; how: VictoryId }[] {
-  const alive = state.players.filter((p) => p.alive);
+  const alive = state.players.filter((p) => inRace(state, p.seat));
   const out: { seat: number; how: VictoryId }[] = [];
   for (const p of alive) {
     if (state.wins.includes('science') && p.ship && p.ship.lands <= state.turn)

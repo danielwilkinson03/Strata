@@ -33,7 +33,7 @@ import { MAX_HP } from './strength.ts';
 import { canSupply, type Supply, supplyOf } from './supply.ts';
 import type { City, GameState, Item, Player, ScoreParts, Tile, Unit, ViewTile } from './types.ts';
 import { canStartProject } from './victory.ts';
-import { isTown, RAIDERS } from './world/owners.ts';
+import { inRace, isTown, RAIDERS } from './world/owners.ts';
 import { wadeCost } from './world/rivers.ts';
 
 export const CITY_RADIUS = 3;
@@ -137,6 +137,8 @@ export function replacementFor(
 }
 
 export function canMake(state: GameState, city: City, item: Item, supply?: Supply): boolean {
+  // A small town has one job, and that is not making things.
+  if (city.small) return false;
   const { techs, civ } = state.players[city.owner]!;
   const { unit, building, district, wonder, project } = parseItem(item);
   const coastal = () => reachesSea(state, city);
@@ -144,6 +146,8 @@ export function canMake(state: GameState, city: City, item: Item, supply?: Suppl
     const def = UNITS[unit];
     if (!isUnitOf(civ, unit)) return false;
     if (def.nuke && lawOn(state, 'no-nukes')) return false;
+    // A town keeps to itself. Only a country founds new cities.
+    if (def.can?.includes('found') && !inRace(state, city.owner)) return false;
     if (!has(techs, def.tech) || (def.obsolete && techs.includes(def.obsolete))) return false;
     if (def.population && city.size <= def.population) return false;
     if (def.role === 'general' && !generalWanted(state, city)) return false;
@@ -411,10 +415,12 @@ export const foodNeeded = (size: number, speed: SpeedId): number =>
 export const cultureNeeded = (claimed: number, speed: SpeedId, off = 0): number =>
   scaled((12 + 9 * claimed ** 1.25) * (1 - off / 100), speed);
 
+/** Health each point of defence adds to a city. */
+export const CITY_HP_PER_DEFENCE = 3;
 export const cityMaxHp = (
-  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns'>,
+  state: Pick<GameState, 'cities' | 'players' | 'turn' | 'grid' | 'tiles' | 'towns' | 'speed' | 'wars'>,
   city: City,
-): number => 100 + 3 * cityDefence(state, city);
+): number => 100 + CITY_HP_PER_DEFENCE * cityDefence(state, city);
 
 /** One unit of each slot fits on a tile, except aircraft, which share the space in a city or carrier. */
 export type Slot = 'civilian' | 'general' | 'land' | 'sea' | 'air';

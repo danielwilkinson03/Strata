@@ -1,3 +1,5 @@
+import type { RoleId } from '@strata/engine';
+
 /** Strata's own small icons, drawn for this game. Shape always carries the meaning, never colour alone. */
 const SHAPES = {
   food: 'M12 22V8M12 12c-4 0-5-2-5-5 3 0 5 1 5 5Zm0 0c4 0 5-2 5-5-3 0-5 1-5 5Zm0 6c-4 0-5-2-5-5 3 0 5 1 5 5Zm0 0c4 0 5-2 5-5-3 0-5 1-5 5ZM12 7c-2-2-2-3 0-5 2 2 2 3 0 5Z',
@@ -42,6 +44,16 @@ const SHAPES = {
   tree: 'M3 9h5v6H3V9Zm13-6h5v6h-5V3Zm0 12h5v6h-5v-6ZM8 12h4M16 6h-4v12h4',
 } as const;
 export type IconName = keyof typeof SHAPES;
+
+/** What each kind of small town lives from. */
+export const ROLE_ICONS: Record<RoleId, IconName> = {
+  farming: 'food',
+  mining: 'production',
+  trade: 'gold',
+  fort: 'shield',
+  college: 'science',
+  holy: 'culture',
+};
 
 /** The outline of an icon, 24 across, for drawing it on the map. */
 export const outlineOf = (name: IconName): string => SHAPES[name];

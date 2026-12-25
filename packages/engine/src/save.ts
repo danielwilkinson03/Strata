@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 29;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -283,8 +283,30 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
   }),
   // Generals and armies. Nobody has any yet: cities can train a general from now on.
   25: (old) => old,
-  // Moments from history that ask for a decision. A match under way joins in with the part it is in.
+  // Players whose country has fallen can lead a town. Whoever fell before is not waited for, but may choose one.
   26: (old) => ({
+    ...old,
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      leads: null,
+      choosing: false,
+      plan: { ...p.plan, lead: null },
+    })),
+  }),
+  // Small towns and governors. Every settlement so far is a full city, and nobody has a governor yet.
+  27: (old) => ({
+    ...old,
+    cities: Object.fromEntries(
+      Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, small: null }]),
+    ),
+    players: (old.players as { plan: object }[]).map((p) => ({
+      ...p,
+      governors: [],
+      plan: { ...p.plan, roles: {}, governors: {} },
+    })),
+  }),
+  // Moments from history that ask for a decision. A match under way joins in with the part it is in.
+  28: (old) => ({
     ...old,
     players: (old.players as { society: object }[]).map((p) => ({
       ...p,
