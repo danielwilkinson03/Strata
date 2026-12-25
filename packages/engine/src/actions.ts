@@ -78,9 +78,10 @@ import {
 } from './types.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
+import { planAid } from './world/asks.ts';
 import { planBargain } from './world/bargains.ts';
 import { canDig } from './world/digs.ts';
-import { isTown } from './world/owners.ts';
+import { allyEffects, isTown, townOf } from './world/owners.ts';
 import { isPlaceName, planName } from './world/places.ts';
 import { planTown } from './world/towns.ts';
 import { inTruce, isPaidCamp } from './world/truces.ts';
@@ -214,6 +215,8 @@ export function parseAction(a: unknown): Action | null {
       return isCount(a.seat) && typeof a.on === 'boolean' ? { type: a.type, seat: a.seat, on: a.on } : null;
     case 'gift':
       return isCount(a.town) && isCount(a.gold) ? { type: 'gift', town: a.town, gold: a.gold } : null;
+    case 'aid':
+      return isCount(a.town) && typeof a.on === 'boolean' ? { type: 'aid', town: a.town, on: a.on } : null;
     case 'propose': {
       if (!isCount(a.seat)) return null;
       if (a.deal === null) return { type: 'propose', seat: a.seat, deal: null };
@@ -478,6 +481,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     }
     case 'name':
       return planName(state, p, action.place, action.name) ? OK : no('not-allowed');
+    case 'aid': {
+      const error = planAid(state, seat, action.town, action.on);
+      return error ? no(error) : OK;
+    }
     case 'gift':
     case 'declare-war':
     case 'offer-peace': {
@@ -706,13 +713,16 @@ function checkTrade(state: GameState, from: City, to: string): ActionError | nul
   const p = state.players[from.owner]!;
   const at = p.known.findIndex((k) => k && k.city?.id === to);
   const seen = p.known[at];
-  if (!seen || !seen.city || to === from.id || !state.players[seen.city.owner]) return 'not-allowed';
-  if (atWar(state, p.seat, seen.city.owner)) return 'not-allowed';
-  if (!tradeOpen(state, p.seat, seen.city.owner)) return 'embargo';
+  if (!seen || !seen.city || to === from.id) return 'not-allowed';
+  const { owner } = seen.city;
+  if (!state.players[owner] && !townOf(state, owner)?.met.includes(p.seat)) return 'not-allowed';
+  if (atWar(state, p.seat, owner)) return 'not-allowed';
+  if (!tradeOpen(state, p.seat, owner)) return 'embargo';
   if (!inRange(state.grid, from.at, at, tradeRange(p.techs))) return 'cannot-reach';
   const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
   const used = cities.filter((c) => c.trade !== null && c.id !== from.id).length;
-  return used < routeLimit(p.techs, cities, effectsOf(p, state.turn).routes) ? null : 'no-routes';
+  const { routes } = effectsOf(p, state.turn, allyEffects(state, p.seat));
+  return used < routeLimit(p.techs, cities, routes) ? null : 'no-routes';
 }
 
 /** Uses only what the player can see, so a refusal never gives away something hidden. */

@@ -7,6 +7,7 @@ import { effectsOf } from '../society.ts';
 import { tradeOpen } from '../standing.ts';
 import type { City, GameState } from '../types.ts';
 import { citiesByTile, reveal } from '../vision.ts';
+import { allyEffects, townOf } from '../world/owners.ts';
 
 /** War and embargoes cut routes at once, so traders do not keep reporting from an enemy city. */
 export function endClosedRoutes(state: GameState): void {
@@ -24,10 +25,10 @@ export function resolveTrade(state: GameState): void {
   for (const p of state.players) {
     const cities = Object.values(state.cities).filter((c) => c.owner === p.seat);
     const range = tradeRange(p.techs);
-    let left = routeLimit(p.techs, cities, effectsOf(p, state.turn).routes);
+    let left = routeLimit(p.techs, cities, effectsOf(p, state.turn, allyEffects(state, p.seat)).routes);
     const open = (from: City, to: City | undefined): to is City =>
       !!to &&
-      !!state.players[to.owner] &&
+      (!!state.players[to.owner] || !!townOf(state, to.owner)) &&
       !atWar(state, p.seat, to.owner) &&
       tradeOpen(state, p.seat, to.owner) &&
       inRange(state.grid, from.at, to.at, range);

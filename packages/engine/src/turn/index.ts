@@ -96,7 +96,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveTrenches(state, moved);
   resolvePromotions(state);
 
-  resolveTowns(state, rng);
+  resolveTowns(state, rng, peace);
   // Peace terms may include a promise about today's vote, so they come before it.
   finishPeace(state, peace);
   const elected = resolveCouncil(state);

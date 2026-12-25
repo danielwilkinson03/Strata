@@ -191,6 +191,9 @@ Daniel can change any of these.
 | What may units do alone? | Scouts explore and Workers improve the land. They avoid danger they can see, never attack, and obey again as soon as they get an order. |
 | When does a wonder get a film? | When you finish one yourself, after the battles of that turn. It lasts 16 seconds, can be skipped, and can be watched again from the city's overview. A rival's wonder is only news, because its place may be secret. With "Less movement" on, the story appears without a film. |
 | What vibrates? | A faint tick for buttons and orders, and stronger patterns for battles, news and finished wonders. Settings has "Everything" (the start), "Big moments" and "Off". The web version on iPhones cannot vibrate, because Apple does not allow it. |
+| What do towns ask for? | A trade route, a luxury on loan, a building, a great person, a soldier near by, or the end of a raider camp. All countries a town knows get the same request, and everyone who does it in time is thanked, so nobody has to be first. The exception is a camp, which only one can clear. |
+| How much is a request worth? | 45 standing, and goodwill there fades half as fast for a while. Gifts of gold buy less as the eras pass, so helping counts for more. Ignoring a request costs nothing. |
+| What does each town give its ally? | Something no other town gives, from its own history, such as an extra trade route from Ragusa. |
 | What may chat reveal? | Only what players write. A message never carries match data, and the server checks who may read it. |
 | What makes a country special? | One ability, one unit and one building each. The own unit and building take the place of an ordinary one at the same price and time, only better, so nobody has to choose them. |
 | Do strengths follow a captured city? | No. A building of its old country's own becomes the ordinary one. |
@@ -238,7 +241,7 @@ Daniel can change any of these.
 | 29 | City districts | Campuses, harbours, industry and more on tiles of their own, better in the right place, with models | `cities.ts`, `content/buildings.ts`, `CityPanel`, `scenery.ts` | 17, 18, 19 |
 | 30 ✓ | Tactics and forts | Flanking, holding the line, trenches and forts | `strength.ts`, `turn/movement.ts`, `terrain.ts` | 19 |
 | 31 ✓ | Pirates and hired soldiers | Raiders at sea, paying raiders to leave or to bother a rival, soldiers for rent | `world/raiders.ts` | 23 |
-| 32 | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
+| 32 ✓ | Requests from towns | Towns ask for things, and each gives its ally something unique | `world/towns.ts`, `Towns` | 20 |
 | 33 ✓ | World Council and coalitions | Votes on real rules from the middle of the match, bargaining for votes, and coalitions against a threat | `victory.ts`, `turn/victory.ts`, `Winning` | 20 |
 | 34 ✓ | Natural disasters | Floods, volcanoes, droughts and storms, richer soil afterwards, a warning where nature gives one, and a switch | new `turn/disasters.ts`, `map/effects.ts` | 23, 24 |
 | 36 ✓ | Map views, pins and shared plans | The map coloured by resources, city places, danger or trade. Private notes, and marks for allies | `packages/app/src/map`, new `pins.ts` | 19, 24 |

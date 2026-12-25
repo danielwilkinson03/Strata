@@ -63,10 +63,18 @@ export { freeGold, perkChoices, upgradeCost, upgradeOffer } from './turn/service
 export * from './types.ts';
 export * from './victory.ts';
 export * from './view.ts';
+export {
+  ASK_THANKS,
+  type AskKind,
+  GUARD_NEAR,
+  guardTurns,
+  loanTurns,
+  type Wish,
+} from './world/asks.ts';
 export { bargainTurns, JOB_RANGE, raiderPrice } from './world/bargains.ts';
 export * from './world/owners.ts';
 export { TRADE_REACH } from './world/pirates.ts';
 export { placeTitle } from './world/places.ts';
 export * from './world/rivers.ts';
-export { ALLY, FRIEND, TOWN_WAR_TURNS } from './world/towns.ts';
+export { ALLY, FRIEND, giftScale, giftWorth, TOWN_WAR_TURNS } from './world/towns.ts';
 export { isVolcano } from './world/volcanoes.ts';

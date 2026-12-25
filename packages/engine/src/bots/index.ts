@@ -11,7 +11,7 @@ import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
 import { runDeals } from './deals.ts';
-import { courtTowns, runDiplomacy } from './diplomacy.ts';
+import { runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
@@ -25,6 +25,7 @@ import { commandSettlers, commandWorkers, findSites, goodSites } from './settlin
 import { runCountry } from './society.ts';
 import { runSpies } from './spies.ts';
 import { runStanding } from './standing.ts';
+import { courtTowns } from './towns.ts';
 import { voteForLeader } from './victory.ts';
 
 export type BotPlan = Action[];

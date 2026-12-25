@@ -108,9 +108,15 @@ export interface Run {
 }
 
 /** Everything at work in a country on this turn. */
-export function effectsOf({ society: s, civ }: Run, turn: number): Totals {
+export function effectsOf(
+  { society: s, civ }: Run,
+  turn: number,
+  /** From allied towns: see `allyEffects`. */
+  allies: readonly Effects[],
+): Totals {
   const all: Effects[] = [
     ABILITIES[civ].effects,
+    ...allies,
     ...s.active.map((id) => POLICIES[id].effects),
     ...s.beliefs.map((id) => BELIEFS[id].effects),
     ...s.honours.map((h) => aimReward(h.aim, h.stage)),
@@ -120,8 +126,9 @@ export function effectsOf({ society: s, civ }: Run, turn: number): Totals {
 }
 
 /** The part of `effectsOf` that every look at a city needs. */
-export function defenceOf({ society: s, civ }: Run, turn: number): number {
+export function defenceOf({ society: s, civ }: Run, turn: number, allies: readonly Effects[]): number {
   let sum = ABILITIES[civ].effects.defence ?? 0;
+  for (const e of allies) sum += e.defence ?? 0;
   if (turn >= s.settled) sum += GOVERNMENTS[s.government].effects.defence ?? 0;
   for (const id of s.active) sum += POLICIES[id].effects.defence ?? 0;
   for (const id of s.beliefs) sum += BELIEFS[id].effects.defence ?? 0;

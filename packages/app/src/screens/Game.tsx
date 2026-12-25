@@ -403,7 +403,18 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           <Country key={key} {...rest} {...{ view, locked, send }} go={goTo} first={panel.tab ?? 'cities'} />
         );
       case 'rivals':
-        return <Rivals key={key} {...rest} {...{ view, locked, send }} first={panel.tab ?? 'countries'} />;
+        return (
+          <Rivals
+            key={key}
+            {...rest}
+            {...{ view, locked, send }}
+            first={panel.tab ?? 'countries'}
+            go={(at) => {
+              close();
+              map.current?.centreOn(at);
+            }}
+          />
+        );
       case 'talk':
         return <Talk key={key} {...rest} {...{ view, locked, send }} seat={panel.seat} />;
       case 'standing':

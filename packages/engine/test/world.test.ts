@@ -34,7 +34,7 @@ import {
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
 import { planRaiders, resolveCamps } from '../src/world/raiders.ts';
-import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
+import { act, arena, city, endTurn, newMatch, playTo, town, war } from './helpers.ts';
 
 const TYPES = Object.keys(MAP_TYPES) as MapTypeId[];
 const SIZES = Object.keys(MAP_SIZES) as MapSizeId[];
@@ -262,9 +262,7 @@ describe('independent towns', () => {
     state.cities = { town: { ...city('town', 101, 1000), size: 3 }, home: city('home', 0, 1020) };
     state.tiles[1000]!.o = 101;
     state.tiles[1000]!.c = 'town';
-    state.towns = [
-      { id: 'samarkand', owner: 101, city: 'town', met: [], standing: [0, 0, 0, 0, 0], ally: null },
-    ];
+    state.towns = [town('town')];
     for (const seat of met) {
       const id = `eye${seat}`;
       state.units[id] = {
