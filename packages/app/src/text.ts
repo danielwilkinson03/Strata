@@ -186,7 +186,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
     case 'conquest':
       return `Captured ${of}`;
     case 'welcome':
-      return `${of} chose to join`;
+      return `Joined by ${of}`;
     case 'landmark':
       return `Found ${NATURAL_WONDERS[of as keyof typeof NATURAL_WONDERS].name}`;
     case 'person':

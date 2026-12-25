@@ -88,6 +88,11 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'automate', unit: unit?.id, on },
       { type: 'trade', city, to: maybe(anyCity) },
       { type: 'role', city: pick([city, anyCity]), to: maybe(pick([key(ROLES), 'city'])) },
+      {
+        type: 'park',
+        city: pick([city, anyCity]),
+        at: maybe(pick(disc(s.grid, (city && s.cities[city]?.at) || 0, 4))),
+      },
       { type: 'appoint', governor: key(GOVERNORS), city: maybe(pick([city, anyCity])) },
       { type: 'specialists', city, jobs: { scientist: randomInt(rng, 3) } },
       order({ do: 'move', to: near }),
