@@ -12,6 +12,7 @@ import {
   airGuardPower,
   damageAt,
   inTrench,
+  isWalled,
   powerOf,
   SHOT_AT_CITY,
   type Stance,
@@ -142,7 +143,11 @@ export function previewFight(view: View, u: ViewUnit, at: number, enemies?: Enem
   const hp = target.city?.hp ?? target.unit!.hp;
   const land = !!target.unit && UNITS[target.unit.type].domain === 'land';
   const shelter =
-    land && view.tiles[at]?.i === 'fort' ? 'fort' : land && inTrench(target.unit!) ? 'trench' : null;
+    land && view.tiles[at] && isWalled(view.tiles[at], target.unit!.owner)
+      ? 'fort'
+      : land && inTrench(target.unit!)
+        ? 'trench'
+        : null;
   return {
     target,
     dealt,

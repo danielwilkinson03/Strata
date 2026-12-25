@@ -49,6 +49,8 @@ describe('hidden information', () => {
       if (!view.tiles[i]?.v) {
         t.i = 'farm';
         t.rd = 2;
+        t.q = 'market';
+        t.qw = 3;
         delete t.o;
         delete t.w;
       }
@@ -103,7 +105,8 @@ describe('hidden information', () => {
     for (const c of s.camps)
       Object.assign(c, { ready: 1, truces: { 1: 99 }, job: { by: 2, against: 0, until: 99 } });
     for (const u of Object.values(s.units)) if (u.owner === 1) u.until = 99;
-    for (const c of Object.values(s.cities)) if (c.owner !== 0) c.stock = { 'unit:warrior': 5 };
+    for (const c of Object.values(s.cities))
+      if (c.owner !== 0) Object.assign(c, { stock: { 'unit:warrior': 5 }, plots: { campus: 5 } });
     // Scores of met rivals are public and depend on land and buildings, so compare everything else.
     const strip = (json: string) => json.replace(/"score":\d+/g, '');
     expect(strip(JSON.stringify(viewFor(s, 0)))).toBe(strip(before));

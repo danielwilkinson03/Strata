@@ -10,6 +10,7 @@ import { FOCUSES, type FocusId } from './content/ages.ts';
 import { AIMS, type AimId } from './content/aims.ts';
 import { BELIEFS } from './content/beliefs.ts';
 import { BUILDINGS } from './content/buildings.ts';
+import { DISTRICT_IDS, DISTRICTS } from './content/districts.ts';
 import { GOVERNMENTS, type GovernmentId } from './content/governments.ts';
 import { LAW_IDS, LAWS } from './content/laws.ts';
 import { MISSIONS } from './content/missions.ts';
@@ -28,6 +29,7 @@ import { PROJECTS } from './content/victories.ts';
 import { parseVow, type VowKey } from './content/vows.ts';
 import { WONDERS } from './content/wonders.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
+import { canPlot, settlePlot } from './districts.ts';
 import { aimTarget, featCounter } from './feats.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { lawOn } from './laws.ts';
@@ -103,6 +105,7 @@ function isItem(v: unknown): v is Item {
     extra === undefined &&
     ((kind === 'unit' && isKey(UNITS, id)) ||
       (kind === 'building' && isKey(BUILDINGS, id)) ||
+      (kind === 'district' && isKey(DISTRICTS, id)) ||
       (kind === 'wonder' && isKey(WONDERS, id)) ||
       (kind === 'project' && isKey(PROJECTS, id)))
   );
@@ -183,6 +186,9 @@ export function parseAction(a: unknown): Action | null {
       if (a.item === null) return { type: 'produce', city: a.city, item: null };
       return isItem(a.item) ? { type: 'produce', city: a.city, item: a.item } : null;
     }
+    case 'plot':
+      if (!isId(a.city) || !isKey(DISTRICTS, a.district) || !(a.at === null || isCount(a.at))) return null;
+      return { type: 'plot', city: a.city, district: a.district, at: a.at };
     case 'queue': {
       const { city, items } = a;
       if (!isId(city) || !Array.isArray(items) || items.length > LIST_LIMIT) return null;
@@ -397,8 +403,21 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (action.item && !canMake(state, city, action.item)) return no('not-allowed');
       if (city.making !== action.item) refund(state, city);
       city.making = action.item;
+      settlePlot(state, city);
       // What is being made now is no longer something for later.
       if (!action.item?.startsWith('unit:')) city.queue = city.queue.filter((i) => i !== action.item);
+      return OK;
+    }
+    case 'plot': {
+      const city = state.cities[action.city];
+      if (city?.owner !== seat) return no('not-yours');
+      const { district, at } = action;
+      if (at !== null && !canPlot(state, city, district, at, p.techs)) return no('not-allowed');
+      // One place holds one district, so the latest choice counts.
+      for (const d of DISTRICT_IDS) if (city.plots[d] === at) delete city.plots[d];
+      if (at === null) delete city.plots[district];
+      else city.plots[district] = at;
+      settlePlot(state, city);
       return OK;
     }
     case 'queue': {

@@ -10,7 +10,9 @@ import {
   CIVS,
   type CivId,
   DISASTERS,
+  DISTRICTS,
   type DisasterKind,
+  type DistrictId,
   digsTrenches,
   ERAS,
   type Feat,
@@ -77,10 +79,15 @@ import {
 import type { ClientError } from './client/client.ts';
 
 export const itemName = (item: Item): string => {
-  const { unit, building, wonder, project } = parseItem(item);
+  const { unit, building, district, wonder, project } = parseItem(item);
+  if (district) return DISTRICTS[district].name;
   if (project) return PROJECTS[project].name;
   return unit ? UNITS[unit].name : wonder ? WONDERS[wonder].name : BUILDINGS[building!].name;
 };
+const isDistrict = (id: string): id is DistrictId => Object.hasOwn(DISTRICTS, id);
+/** "a farm" or "the campus": a country has many farms, but a city only one of each district. */
+const theWork = (id: ImprovementId | RoadId | DistrictId): string =>
+  isDistrict(id) ? `the ${DISTRICTS[id].name.toLowerCase()}` : `a ${workName(id).toLowerCase()}`;
 /** What a Worker is building or an enemy has wrecked. */
 export const workName = (id: ImprovementId | RoadId): string =>
   id === 'road' || id === 'railway' ? ROADS[id].name : IMPROVEMENTS[id].name;
@@ -460,13 +467,13 @@ function newsOf(e: GameEvent, view: View): News | null {
       };
     case 'wrecked':
       return {
-        text: `You wrecked a ${workName(e.what).toLowerCase()}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
+        text: `You wrecked ${theWork(e.what)}${e.seat === undefined ? '' : ` belonging to ${who(e.seat)}`}${e.gold ? ` and took ${e.gold} gold` : ''}.`,
         tone: 'good',
         at: e.at,
       };
     case 'lost-land':
       return {
-        text: `${who(e.seat)} wrecked your ${workName(e.what).toLowerCase()}.`,
+        text: `${who(e.seat)} wrecked your ${(isDistrict(e.what) ? DISTRICTS[e.what].name : workName(e.what)).toLowerCase()}.`,
         tone: 'bad',
         at: e.at,
       };
@@ -612,7 +619,7 @@ function newsOf(e: GameEvent, view: View): News | null {
       return { text: `Raiders sacked ${e.city} and carried off ${e.gold} gold.`, tone: 'bad', at: e.at };
     case 'pillaged':
       return {
-        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked a ${IMPROVEMENTS[e.what].name.toLowerCase()}.`,
+        text: `${e.sea ? 'Pirates' : 'Raiders'} wrecked ${theWork(e.what)}.`,
         tone: 'bad',
         at: e.at,
       };

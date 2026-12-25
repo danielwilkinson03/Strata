@@ -10,6 +10,7 @@ import type { CallId } from './content/calls.ts';
 import type { CivId } from './content/civs.ts';
 import type { DeedId } from './content/deeds.ts';
 import type { DisasterKind, VolcanoId } from './content/disasters.ts';
+import type { DistrictId } from './content/districts.ts';
 import type { GovernmentId } from './content/governments.ts';
 import type { LawId } from './content/laws.ts';
 import type { World } from './content/maps.ts';
@@ -77,6 +78,10 @@ export interface Tile {
   dr?: number;
   /** Richer soil, left behind by floods and ash: extra food */
   rs?: number;
+  /** City district (a quarter of the city) */
+  q?: DistrictId;
+  /** The district is in ruins, and the turns until it works again */
+  qw?: number;
 }
 
 /** An improvement or road being built, and the turns of work left. */
@@ -96,6 +101,9 @@ export interface TileMemory {
   dr?: number;
   rs?: number;
   rd?: RoadGrade;
+  q?: DistrictId;
+  /** The district lay in ruins */
+  qw?: 1;
   city?: CityGlimpse;
   /** A raider camp stood here */
   camp?: 1;
@@ -161,7 +169,11 @@ export interface Unit {
 }
 
 export type Item =
-  `unit:${UnitTypeId}` | `building:${BuildingId}` | `wonder:${WonderId}` | `project:${ProjectId}`;
+  | `unit:${UnitTypeId}`
+  | `building:${BuildingId}`
+  | `district:${DistrictId}`
+  | `wonder:${WonderId}`
+  | `project:${ProjectId}`;
 
 export interface City {
   id: string;
@@ -176,6 +188,8 @@ export interface City {
   making: Item | null;
   /** What to make after that, in order. */
   queue: Item[];
+  /** Where its owner wants districts that are still to be built. Rivals never see it. */
+  plots: Partial<Record<DistrictId, number>>;
   /** Production already put into each item. */
   stock: Partial<Record<Item, number>>;
   buildings: BuildingId[];
@@ -305,8 +319,8 @@ export type GameEvent = { turn: number } & (
   | { type: 'upgraded'; from: UnitTypeId; to: UnitTypeId; at: number }
   | { type: 'upgrade-failed'; unit: UnitTypeId; at: number }
   /** `seat` is left out for a fort on land nobody owns. */
-  | { type: 'wrecked'; what: ImprovementId | RoadId; at: number; seat?: number; gold: number }
-  | { type: 'lost-land'; what: ImprovementId | RoadId; at: number; seat: number }
+  | { type: 'wrecked'; what: ImprovementId | RoadId | DistrictId; at: number; seat?: number; gold: number }
+  | { type: 'lost-land'; what: ImprovementId | RoadId | DistrictId; at: number; seat: number }
   | { type: 'no-supply'; city: string; item: Item; at: number }
   /** A nuclear strike. Only those it touched, and whoever launched it, are told where. */
   | { type: 'nuke'; by: number; at?: number; stopped: boolean }
@@ -344,7 +358,7 @@ export type GameEvent = { turn: number } & (
   | { type: 'unpaid'; what: 'hire' | 'stay' | 'raiders'; unit?: UnitTypeId; gold: number }
   | { type: 'hire-over'; unit: UnitTypeId; at: number }
   | { type: 'sacked'; city: string; gold: number; at: number }
-  | { type: 'pillaged'; what: ImprovementId; at: number; sea?: true }
+  | { type: 'pillaged'; what: ImprovementId | DistrictId; at: number; sea?: true }
   | { type: 'town-met'; town: TownId; at: number }
   | { type: 'town-fell'; town: TownId }
   | { type: 'town-ally'; town: TownId; on: boolean; at: number }
@@ -625,6 +639,8 @@ export type Action =
   /** Work towards a technology, or stop doing so. */
   | { type: 'goal'; tech: TechId | null }
   | { type: 'produce'; city: string; item: Item | null }
+  /** Where a district should stand. Null leaves it to the city. */
+  | { type: 'plot'; city: string; district: DistrictId; at: number | null }
   /** Everything the city should make after its current item. */
   | { type: 'queue'; city: string; items: Item[] }
   | { type: 'order'; unit: string; order: Order | null }
@@ -714,6 +730,9 @@ export interface ViewTile {
   dr?: number;
   rs?: number;
   rd?: RoadGrade;
+  q?: DistrictId;
+  /** The district lies in ruins. On own tiles, the turns until it works again. */
+  qw?: number;
   camp?: 1;
   /** An abandoned settlement, which rewards the first to get here. */
   find?: 1;
@@ -767,6 +786,7 @@ export interface ViewCity extends CityGlimpse {
     cultureNeeded: number;
     making: Item | null;
     queue: Item[];
+    plots: Partial<Record<DistrictId, number>>;
     /** What the city cannot start yet, but could make once the rest of its list is done. */
     later: { item: Item; cost: number }[];
     stock: Partial<Record<Item, number>>;

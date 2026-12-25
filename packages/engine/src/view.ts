@@ -36,7 +36,6 @@ import {
   beliefCost,
   beliefOptions,
   DIG_TECH,
-  faithOf,
   governmentOptions,
   personCost,
   policyCost,
@@ -78,6 +77,8 @@ export function knownTile(state: GameState, seat: number, i: number): ViewTile |
   if (memory.dr) out.dr = memory.dr;
   if (memory.rs) out.rs = memory.rs;
   if (memory.rd) out.rd = memory.rd;
+  if (memory.q) out.q = memory.q;
+  if (memory.qw) out.qw = 1;
   if (memory.camp) out.camp = 1;
   if (memory.e) out.find = 1;
   if (memory.s && p.techs.includes(DIG_TECH)) out.dig = memory.s;
@@ -236,6 +237,8 @@ export function viewFor(state: GameState, seat: number): View {
     if (!out) return null;
     if (seen[i]) out.v = 1;
     if (tile.o === seat && tile.c) out.c = tile.c;
+    // Only its own country knows how long the repairs will take.
+    if (tile.o === seat && tile.qw) out.qw = tile.qw;
     // Workers may build roads and forts on land nobody owns.
     if (tile.w && (tile.o === seat || (tile.o === undefined && standing.has(i)))) out.w = { ...tile.w };
     return out;
@@ -257,12 +260,20 @@ export function viewFor(state: GameState, seat: number): View {
       if (memory.city.owner !== seat) cities.push({ ...memory.city, at });
       return;
     }
-    const { yields, percent, surplus, jobs, idle, happiness } = cityReport(state, own, empire);
+    const {
+      yields,
+      percent,
+      surplus,
+      jobs,
+      idle,
+      happiness,
+      faith: prayers,
+    } = cityReport(state, own, empire);
     const cost = own.making && itemCost(own.making, state.speed);
     gold += yields.gold + (own.making ? 0 : yields.production * WEALTH_RATE);
     science += yields.science;
     culture += yields.culture;
-    faith += faithOf(own);
+    faith += prayers;
     const made = pointsFrom(own, jobs, empire.society.people);
     for (const k of PERSON_KIND_IDS) points[k] = Math.round((points[k] + made[k]) * 100) / 100;
     cities.push({
@@ -278,6 +289,7 @@ export function viewFor(state: GameState, seat: number): View {
         cultureNeeded: cultureNeeded(own.claimed, state.speed, empire.society.borders),
         making: own.making,
         queue: [...own.queue],
+        plots: { ...own.plots },
         later: listOnly(state, own).map((item) => ({ item, cost: itemCost(item, state.speed) })),
         stock: { ...own.stock },
         buildings: [...own.buildings],
