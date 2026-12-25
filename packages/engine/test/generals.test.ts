@@ -229,6 +229,21 @@ describe('an army', () => {
     expect(back).toBeLessThanOrEqual(12);
     expect(state.players[0]!.events.some((e) => e.type === 'blocked')).toBe(false);
   });
+  it('ends the turn even when two soldiers would wait for each other', () => {
+    // Friends who stay are in the way of both, and hills make one of them arrive later than the other.
+    const { state, rest } = scene([
+      { type: 'warrior', at: MID + 1 },
+      { type: 'warrior', at: MID - 1 },
+      { type: 'warrior', at: MID + 2, order: { do: 'fortify' } },
+      { type: 'warrior', at: MID - 2, order: { do: 'fortify' } },
+    ]);
+    state.tiles[MID + 2]!.h = 1;
+    rest[0]!.order = { do: 'move', to: MID + 2, march: true };
+    rest[1]!.order = { do: 'move', to: MID - 2, march: true };
+    endTurn(state);
+    expect(state.turn).toBe(2);
+    expect(rest.map((u) => u.at - MID)).toEqual([1, -1, 2, -2]);
+  });
   it('marches further once its general has learned how', () => {
     const { state, g } = scene([{ type: 'warrior', at: MID }]);
     g.perks = ['forced-march'];
@@ -256,7 +271,8 @@ describe('an army', () => {
     expect(act(state, 0, lead({ do: 'move', to: MID + 2 })).ok).toBe(true);
     expect(rest[0]!.order).toEqual({ do: 'move', to: MID + 2, march: true });
     expect(rest[1]!.order).toEqual({ do: 'shoot', to: MID + 2 });
-    expect(g.order).toBeNull();
+    // Staying where it is counts as its order, so nobody is asked about it.
+    expect(g.order).toEqual({ do: 'wait' });
     endTurn(state);
     expect(rest[2]!.hp).toBeLessThan(60);
   });

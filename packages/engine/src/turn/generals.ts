@@ -177,6 +177,7 @@ function march(state: GameState, g: Unit, army: readonly Unit[], to: number): Ac
     }
     if (!chosen.size) return error;
     // The general stays close enough to help, behind the front.
+    chosen.set(g, { do: 'wait' });
     if (distance(grid, g.at, to) > 2)
       send(
         g,

@@ -375,21 +375,19 @@ input {
   font-size: 14px;
   font-style: normal;
 }
-/* One line for each soldier, and never more than leaves the map in view. */
+/* An army stays small on the card, so that the map around its general stays in view. */
 .army {
-  margin-top: 6px;
-  max-height: 22dvh;
-  overflow-y: auto;
-  list-style: none;
-}
-.army li {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  margin-top: 6px;
 }
-.army .row {
-  flex: 1;
-  min-width: 0;
+.army button {
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+.army small {
+  color: var(--soft);
 }
 .perks {
   display: grid;

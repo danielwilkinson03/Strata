@@ -16,7 +16,8 @@ import {
   type View,
   type ViewUnit,
 } from '@strata/engine';
-import { plural, range, unitName, unitText } from '../../text.ts';
+import { useEffect, useRef } from 'react';
+import { plural, range, unitName } from '../../text.ts';
 import type { Send } from './shared.ts';
 
 interface Props {
@@ -81,13 +82,23 @@ const recruits = (view: View, g: ViewUnit): ViewUnit[] =>
         UNITS[b.type].strength - UNITS[a.type].strength,
     );
 
-export function ArmyPart({ view, unit, locked, send, select }: Props) {
-  if (!isGeneral(unit)) return <Member {...{ view, unit, locked, send, select }} />;
+export const ArmyPart = (props: Props) =>
+  isGeneral(props.unit) ? <Army {...props} /> : <Member {...props} />;
+
+function Army({ view, unit, locked, send, select }: Props) {
   const army = armyOf(view.units, unit);
   const room = roomOf(unit);
   const free = recruits(view, unit).slice(0, room - army.length);
   const muster = (units: readonly ViewUnit[]) =>
     send({ type: 'army', general: unit.id, units: units.map((u) => u.id) });
+  // The card grows with the army, so the map moves the general back into view once it has.
+  const before = useRef(army.length);
+  useEffect(() => {
+    if (before.current === army.length) return;
+    before.current = army.length;
+    const wait = setTimeout(() => select(unit), 50);
+    return () => clearTimeout(wait);
+  });
   return (
     <>
       <p>
@@ -99,32 +110,20 @@ export function ArmyPart({ view, unit, locked, send, select }: Props) {
       <p>
         Army: {army.length} of {room} soldiers.{' '}
         {army.length > 0
-          ? 'Tap a tile to send everyone there, or an enemy to attack together.'
+          ? 'Tap a tile to send everyone, or an enemy to attack together.'
           : free.length === 0 && 'Bring soldiers close to form one.'}
       </p>
       {army.length > 0 && (
-        <ul className="army">
+        <div className="army">
           {army.map((u) => (
-            <li key={u.id}>
-              <button type="button" className="row" onClick={() => select(u)}>
-                <strong>{unitName(u)}</strong>
-                <span>
-                  {u.hp < 100 && `${u.hp}/100 health · `}
-                  {unitText(u)}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="icon"
-                disabled={locked}
-                aria-label={`Take ${unitName(u)} out of the army`}
-                onClick={() => muster(army.filter((o) => o !== u))}
-              >
-                ×
-              </button>
-            </li>
+            <button type="button" key={u.id} onClick={() => select(u)}>
+              {unitName(u)}
+              {u.hp < 100 && <small> {u.hp}</small>}
+              {/* Only one who could not be given a place in the last order stands out. */}
+              {unit.order && !u.order && <small> stays</small>}
+            </button>
           ))}
-        </ul>
+        </div>
       )}
       <div className="actions">
         {free.length > 0 && (
@@ -138,7 +137,7 @@ export function ArmyPart({ view, unit, locked, send, select }: Props) {
             {army.length ? `Add ${plural(free.length, 'soldier')}` : `Form an army of ${free.length}`}
           </button>
         )}
-        {army.length > 0 && army.some((u) => distance(view.grid, u.at, unit.at) > 1) && (
+        {!unit.order && army.some((u) => distance(view.grid, u.at, unit.at) > 1) && (
           <button
             type="button"
             disabled={locked}

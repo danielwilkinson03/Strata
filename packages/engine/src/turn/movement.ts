@@ -51,7 +51,11 @@ import { inTruce, isPaidCamp, mayFight } from '../world/truces.ts';
 import { captureCity } from './capture.ts';
 import { rout } from './generals.ts';
 
+/** How often a soldier of an army lets others pass in one turn. */
+const MOST_WAITS = 6;
+
 interface Mover {
+  waits?: number;
   unit: Unit;
   /** Who gave the order. A unit captured on the way stops at once. */
   owner: number;
@@ -249,7 +253,10 @@ export function resolveMovement(state: GameState, rng: Rng): void {
         return goes;
       }
       // Soldiers of one army let each other pass, instead of ending their march in the first crowd.
+      // Only a few times each, because two who wait for each other would do so forever.
       if (!marching.has(m.unit.id) || !m.unit.order || next === Infinity || !crowded(state, m)) return false;
+      m.waits = (m.waits ?? 0) + 1;
+      if (m.waits > MOST_WAITS) return false;
       m.due = next + 1;
       return true;
     });
