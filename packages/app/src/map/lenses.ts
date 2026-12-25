@@ -13,7 +13,7 @@ import {
   type ViewCity,
   type Yields,
 } from '@strata/engine';
-import { threatened } from './reach.ts';
+import { paidCamps, threatened } from './reach.ts';
 
 export const LENS_IDS = ['resources', 'sites', 'danger', 'trade'] as const;
 export type LensId = (typeof LENS_IDS)[number];
@@ -98,9 +98,11 @@ function danger(view: View): Drawn {
     for (const i of new Set(tiles)) if (view.tiles[i]) count.set(i, (count.get(i) ?? 0) + 1);
   };
   const enemies = enemiesOf(view);
+  // Raiders who took this player's money leave it alone.
+  const paid = paidCamps(view);
   for (const u of view.units) {
     const { kind, domain, nuke } = UNITS[u.type];
-    if (!enemies.has(u.owner) || kind !== 'military' || nuke) continue;
+    if (!enemies.has(u.owner) || kind !== 'military' || nuke || u.truce) continue;
     const range = rangeOf(u);
     add([
       u.at,
@@ -109,7 +111,7 @@ function danger(view: View): Drawn {
     ]);
   }
   view.tiles.forEach((t, i) => {
-    if (t?.camp) add(disc(view.grid, i, CAMP_REACH));
+    if (t?.camp && !paid.has(i)) add(disc(view.grid, i, CAMP_REACH));
   });
   const tiles = new Map<number, Shade>();
   for (const [at, n] of count) tiles.set(at, n > 2 ? 'deadly' : n > 1 ? 'peril' : 'risk');

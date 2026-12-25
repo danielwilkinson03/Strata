@@ -50,6 +50,7 @@ export function CityCard(props: {
   locked: boolean;
   send: Send;
   onOpen: (tab: CityTab) => void;
+  onHire: () => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -146,6 +147,11 @@ export function CityCard(props: {
               Buy for {own.price} gold
             </button>
           )
+        )}
+        {view.you.hire.options.length > 0 && (
+          <button type="button" data-hint="hire" onClick={props.onHire}>
+            Hire soldiers
+          </button>
         )}
         <button type="button" className="mood" data-mood={mood} onClick={() => onOpen('people')}>
           {MOODS[mood].name} {signed(total)}

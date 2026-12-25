@@ -127,6 +127,7 @@ describe('saved matches', () => {
     const json = gunzipSync(readFileSync(new URL(`./fixtures/${file}`, import.meta.url))).toString();
     const s = deserialize(json);
     expect(s.version).toBe(SAVE_VERSION);
+    for (const p of s.players) expect(p.plan).toMatchObject({ camps: {}, hire: [], stay: {} });
     const from = s.turn;
     expect(viewFor(s, 0).units.length).toBeGreaterThan(0);
     for (let i = 0; i < 3; i++) endTurn(s);

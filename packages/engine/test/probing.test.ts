@@ -107,6 +107,10 @@ function guess(s: GameState, seat: number, rng: Rng): Action | null {
       { type: 'belief', belief: key(BELIEFS) },
       { type: 'pilgrims', city: maybe(anyCity) },
       { type: 'person', person: pick(p.society.guests)?.id, use: { do: 'settle', city } },
+      { type: 'pay-raiders', camp: pick(s.camps)?.at, against: maybe(rival), on },
+      { type: 'pay-raiders', camp: near, against: null, on },
+      { type: 'hire', city: anyCity, unit: key(UNITS), on },
+      { type: 'keep-hired', unit: unit?.id, on },
       { type: 'display', treasure: key(s.treasures), city: maybe(city) },
     ]),
   );

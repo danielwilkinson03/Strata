@@ -168,8 +168,11 @@ function homeOf(state: GameState, seat: number): string | undefined {
   return (mine.find((c) => c.capital) ?? mine[0])?.id;
 }
 
+/** The soldiers a country pays for. Those for rent were paid in advance. */
 const paidArmy = (state: GameState, seat: number): Unit[] =>
-  Object.values(state.units).filter((u) => u.owner === seat && isMilitary(u) && !UNITS[u.type].unpaid);
+  Object.values(state.units).filter(
+    (u) => u.owner === seat && isMilitary(u) && u.until === undefined && !UNITS[u.type].unpaid,
+  );
 
 export function upkeep(state: GameState, seat: number): number {
   const army = paidArmy(state, seat);

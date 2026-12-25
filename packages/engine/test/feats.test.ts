@@ -338,7 +338,9 @@ describe('fairness of feats and goals', () => {
     s.players[1]!.society.honours.push({ aim: 'shores', stage: 0, turn: 5 });
     const after = viewFor(s, 0);
     if (score !== undefined) expect(after.players[1]!.score).toBe(score + AIM_SCORE);
-    expect(JSON.stringify(after)).not.toContain('"shores"');
+    // The player may have the same goal, and sees that one.
+    const named = (json: string) => json.split('"shores"').length;
+    expect(named(JSON.stringify(after))).toBe(named(before));
   });
 
   it('offers and counts the same whatever is out of sight', () => {

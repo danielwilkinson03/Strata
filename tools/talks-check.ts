@@ -2,7 +2,7 @@
  * Puts a staged late-game match into the built app at the Pixel 9 Pro's size and goes through everything
  * between countries by tapping: answering a deal, taking a city for peace, condemning a rival, an embargo,
  * offering one, ending a treaty, sending a spy, joining a coalition, voting on rules and for a leader in the
- * World Council, asking for a vote and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
+ * World Council, asking for a vote, paying raiders, hiring a soldier and starting a space project. Pictures go to shots/. Usage: npm run build && npm run talks-check
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,9 +11,12 @@ import {
   councilTurns,
   createMatch,
   dealTurns,
+  distance,
   type GameState,
+  neighbours,
   nextStep,
   noTerms,
+  RAIDERS,
   runStep,
   seededRng,
   serialize,
@@ -70,7 +73,38 @@ function stage(): GameState {
     due: null,
     next: null,
     report: null,
-  })); // One more was caught, in a city Ann knows, and waits to be freed.
+  }));
+  // Ann has not hired anyone yet.
+  for (const u of Object.values(s.units)) if (u.owner === 0) delete u.until;
+  // Raiders by the sea near Ann, with a ship.
+  const home = Object.values(s.cities).find((c) => c.owner === 0)!;
+  const wet = (i: number) => s.tiles[i]!.t === 'coast' && !Object.values(s.units).some((u) => u.at === i);
+  const shore = s.tiles
+    .flatMap((t, i) =>
+      t.o === undefined && t.t !== 'coast' && t.t !== 'ocean' && t.t !== 'mountain' ? [i] : [],
+    )
+    .filter((i) => neighbours(s.grid, i).some(wet) && !Object.values(s.units).some((u) => u.at === i))
+    .sort((a, b) => distance(s.grid, a, home.at) - distance(s.grid, b, home.at))[0]!;
+  s.camps = [{ at: shore, ready: 0 }];
+  const berth = neighbours(s.grid, shore).find(wet)!;
+  for (const [id, type, at] of [
+    ['guard', 'mechanized-infantry', shore],
+    ['pirate', 'destroyer', berth],
+  ] as const)
+    s.units[id] = {
+      id,
+      type,
+      owner: RAIDERS,
+      at,
+      hp: 100,
+      order: null,
+      xp: 0,
+      perks: [],
+      pick: null,
+      camp: shore,
+    };
+  me.known[shore] = { ...s.tiles[shore]!, camp: 1 } as (typeof me.known)[number];
+  // One more was caught, in a city Ann knows, and waits to be freed.
   const prison = Object.values(s.cities).find((c) => c.owner === rival.seat && me.known[c.at])!;
   me.spies.push({
     ...me.spies[0]!,
@@ -248,8 +282,15 @@ try {
   await button('Cancel declaration').tap();
   await scroll(0);
 
-  await tab(/^Towns/);
+  await tab(/^Others/);
   await shot('55-towns');
+  await scroll(1);
+  await button(/^(Buy|Extend) peace for/)
+    .last()
+    .tap();
+  await until('paying raiders', (you) => Object.keys(you.plan.camps).length === 1);
+  await scroll(1);
+  await shot('55b-raiders');
   await tab(/^Spies/);
   await button('Choose a mission').tap();
   await shot('56-spies');
@@ -308,6 +349,15 @@ try {
   await shot('60-space-projects');
   await button(/^Moon Landing/).tap();
 
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  await page.evaluate((id: string) => (globalThis as any).strataTest.open(id), home.id);
+  await shot('60b-city-card');
+  await button('Hire soldiers').tap();
+  await page.locator('.sheet button.row').first().tap();
+  await until('hiring a soldier', (you) => you.plan.hire.length === 1);
+  await shot('60c-hire');
+  await close();
+
   await endTurn();
   await page.getByText(new RegExp(`^Turn ${before.turn + 1}/`)).waitFor();
   await page.waitForTimeout(500);
@@ -320,11 +370,31 @@ try {
   if (after.players[4].atWar) throw new Error('The war did not end');
   if (!after.players[0].embargoes.includes(4)) throw new Error('The embargo never started');
   if (!after.you.spies[0].city) throw new Error('The spy never left');
+  if (!after.camps.some((c: { truce?: number }) => c.truce)) throw new Error('The raiders were not paid');
+  const soldier = after.units.find((u: { until?: number }) => u.until);
+  if (!soldier) throw new Error('The hired soldier never came');
   if (!after.you.events.some((e: { type: string; arrived?: boolean }) => e.type === 'pilgrims' && e.arrived))
     throw new Error('The pilgrims never arrived');
   await shot('61-news');
-  // One of Ann's cities may finish a wonder this turn, which opens its page.
-  if (await page.getByText('You finished a world wonder').isVisible()) await close();
+  // A wonder finished this turn opens its story first.
+  if (await page.locator('.sheet').first().isVisible()) await close();
+  // From the news to the camp on the map, and from its card to a bargain.
+  await button(/^\d+ more$/).tap();
+  await page
+    .getByText(/^Raiders took \d+ gold and leave you alone/)
+    .first()
+    .tap();
+  await page.waitForTimeout(900);
+  await shot('61b-camp');
+  const { at } = after.you.events.findLast((e: { type: string }) => e.type === 'raid-deal');
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  const spot = await page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), at);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await button('Bargain with raiders').waitFor();
+  await shot('61c-camp-card');
+  await button('Bargain with raiders').tap();
+  await shot('61d-bargain');
+  await close();
   await page.locator('.dock').getByRole('button', { name: 'Rivals' }).tap();
   await shot('62-after');
   await tab(/^Spies/);
@@ -396,6 +466,6 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'Deals, treaties, spies, pilgrims, council votes, a coalition and space projects all worked. Pictures are in shots/.',
+  'Deals, treaties, raiders, hired soldiers, spies, pilgrims, council votes, a coalition and space projects all worked. Pictures are in shots/.',
 );
 process.exit(0);

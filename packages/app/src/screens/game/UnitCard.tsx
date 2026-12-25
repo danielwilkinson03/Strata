@@ -11,6 +11,7 @@ import {
   ownerLook,
   PERKS,
   perksOf,
+  RAIDERS,
   rangeOf,
   roadOf,
   terrainDef,
@@ -24,7 +25,7 @@ import { roadsFor } from '../../map/reach.ts';
 import { plural, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
-import type { Send } from './shared.ts';
+import type { Panel, Send } from './shared.ts';
 import { ServiceOrders, UnitService } from './UnitService.tsx';
 
 export const CardHead = (props: {
@@ -68,7 +69,29 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
   );
 };
 
+/** What a camp on this tile means for the player, and a way to bargain with it. */
+export function CampNote({ view, at, open }: { view: View; at: number; open: (panel: Panel) => void }) {
+  const camp = view.camps.find((c) => c.at === at);
+  if (!camp) return null;
+  const calm = camp.truce !== undefined || !!camp.job;
+  return (
+    <>
+      <p>
+        {calm
+          ? 'These raiders took your gold and leave you alone for now.'
+          : 'Send a soldier here to clear the camp out for gold, or pay the raiders.'}
+      </p>
+      <div className="actions">
+        <button type="button" onClick={() => open({ at: 'camp', tile: at })}>
+          Bargain with raiders
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function RivalUnitCard(props: {
+  open: (panel: Panel) => void;
   view: View;
   unit: ViewUnit;
   explain: (id: EntryId) => void;
@@ -76,15 +99,21 @@ export function RivalUnitCard(props: {
 }) {
   const { view, unit } = props;
   const skills = perksOf(unit);
+  const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">
       <CardHead {...props} title={UNITS[unit.type].name} about={`unit:${unit.type}`} />
       <p>
-        {ownerLook(view, unit.owner).name} ·{' '}
-        {hostile(view, unit.owner) ? 'at war with you' : 'at peace with you'}
+        {pirates ? 'Pirates' : ownerLook(view, unit.owner).name} ·{' '}
+        {unit.truce
+          ? 'paid to leave you alone'
+          : hostile(view, unit.owner)
+            ? 'at war with you'
+            : 'at peace with you'}
       </p>
       <Numbers unit={unit} />
       {skills.length > 0 && <p>{skills.map((p) => PERKS[p].name).join(', ')}</p>}
+      {unit.owner === RAIDERS && <CampNote view={view} at={unit.at} open={props.open} />}
     </section>
   );
 }

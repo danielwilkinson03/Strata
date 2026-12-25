@@ -15,6 +15,7 @@ import { courtTowns, runDiplomacy } from './diplomacy.ts';
 import { takeShelter } from './disasters.ts';
 import { chooseAim } from './feats.ts';
 import { commandAircraft, commandShips, improveForces } from './forces.ts';
+import { bargainWithRaiders, hireSoldiers } from './hire.ts';
 import { createMind } from './mind.ts';
 import { sendPilgrims } from './pilgrims.ts';
 import { chooseProduction, wantedCities } from './production.ts';
@@ -44,6 +45,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   const started = chooseProduction(m, goodSites(sites), idle);
   // Someone else's gold, routes and citizens are not for a stand-in to rearrange.
   if (mode === 'play') {
+    hireSoldiers(m);
     manageCities(m, started);
     runCountry(m, started);
     sendPilgrims(m);
@@ -62,6 +64,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   commandScouts(m);
   commandWorkers(m);
   if (mode === 'play') {
+    bargainWithRaiders(m);
     courtTowns(m);
     runStanding(m);
     runSpies(m);
