@@ -391,8 +391,12 @@ try {
     (t, i) => t?.q && t.o === seen.seat && !seen.units.some((u) => u.at === i),
   );
   if (quarterAt < 0) throw new Error('No district stands on the map');
-  await page.evaluate((id) => window.strataTest.open(id), seen.tiles[quarterAt].c);
-  await page.waitForTimeout(400);
+  // From the list of cities, because that also brings it into view.
+  const keeper = seen.cities.find((c) => c.id === seen.tiles[quarterAt].c);
+  for (const cover of ['Close news', 'Got it'])
+    if (await button(cover).isVisible()) await button(cover).tap();
+  await choose(button('Country'), keeper.name);
+  await page.waitForTimeout(900);
   await tapTile(quarterAt);
   await page.getByText(/ gains \+|In ruins/).waitFor();
   await page.waitForTimeout(400);
@@ -566,7 +570,9 @@ try {
   await close();
   while (await button('Close').first().isVisible()) await button('Close').first().tap();
   await shot('44-dig-site');
-  // Tapping land with nothing on it explains it.
+  // Tapping land with nothing on it explains it. The list of cities brings the player's own land into view.
+  await choose(button('Country'), (await view()).cities.find((c) => c.own).name);
+  await page.waitForTimeout(900);
   while (await button('Deselect').isVisible()) await button('Deselect').tap();
   const now = await view();
   const busy = new Set([...now.units, ...now.cities].map((x) => x.at));
