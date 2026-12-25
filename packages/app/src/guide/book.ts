@@ -230,6 +230,7 @@ import {
 } from '@strata/engine';
 
 import { DEFAULT_NIGHT, MISSED_BEFORE_END } from '@strata/match';
+import { OLD_TUNES } from '../audio/themes.ts';
 import {
   capital,
   featName,
@@ -1009,6 +1010,15 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       'Every country has one ability, one unit and one building that no other country has, all from its real history. You can read about them when you choose a country, and later under Country, then Strengths.',
       'Its own unit and building take the place of ordinary ones. They cost the same and come at the same time, but are better. Your cities offer them by themselves.',
       'If a city changes hands, a building of its old country’s own becomes the ordinary one.',
+    ],
+  ],
+  [
+    'music',
+    'Music',
+    [
+      'Every country has a tune of its own. It starts with a single player, and becomes a small band in the Medieval Era, an orchestra in the Industrial Era, and a full orchestra with a choir in the Atomic Era.',
+      'In a match you hear your own tune, the music of your era, and in peace the tunes of countries you have met. They are always played in the style of your own era, so they give nothing away about a rival.',
+      'To listen to any of them, open a country in this encyclopedia. Some are real old songs, and its page says which. Settings has a volume for the music.',
     ],
   ],
   [
@@ -1871,14 +1881,22 @@ export function buildBook(
         ['Capital', d.cities[0]!],
         ['Cities', d.cities.slice(1).join(', ')],
         ['With realistic power', riseText(id)],
+        ['Music', OLD_TUNES[id]?.about ?? 'Written for Strata'],
       ],
       links: [
         ['Rulers', rulersOf(id).map((r) => `ruler:${r}` as const)],
         ['Its own unit', [`unit:${ownUnit(id)}`]],
         ['Its own building', [`building:${ownBuilding(id)}`]],
-        ['How it works', ['guide:strengths', 'guide:realistic-power']],
+        ['How it works', ['guide:strengths', 'guide:realistic-power', 'guide:music']],
       ],
-      sources: [...new Set([...d.sources, ...ABILITIES[id].sources, ...POWER[id].sources])],
+      sources: [
+        ...new Set([
+          ...d.sources,
+          ...ABILITIES[id].sources,
+          ...POWER[id].sources,
+          ...(OLD_TUNES[id] ? [OLD_TUNES[id].source] : []),
+        ]),
+      ],
     });
 
   for (const [id, d] of listOf(RULERS))

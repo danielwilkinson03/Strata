@@ -268,6 +268,8 @@ Daniel can change any of these.
 | Which matches count in the hall of fame? | Those with at least two real players. A match alone against bots is listed only. Someone who had left when a match ended gets no win, medal or record from it. |
 | Who sees the hall of fame? | Everyone on the friends list. It shows names, countries, scores and medals of all finished online matches. |
 | What does the widget show? | Matches with friends that are being played, the most urgent first: your move or who is still playing, and a running clock. Tapping one opens it. Practice matches have no clock, so they are not on it. |
+| What does each country's tune sound like? | Eight are real old songs, such as Sakura Sakura for Japan. The other twelve were written for Strata, because no old tune was found whose age and notes are both certain. Each has four versions and grows when you reach the Medieval, Industrial and Atomic Eras. |
+| Whose tunes do you hear? | Your own most often, and in peace those of countries you have met, always in the style of your own era. |
 | When does an ally see a mark? | At once, like a chat message, because it is only words and never a move. The author picks which allies see it, and it disappears for them when the alliance ends. |
 | What do map views show? | Only what the country already knows. An enemy out of sight never shows up as danger. |
 | What can a player do whose country has fallen? | Take over an independent town they know, and play on by the usual rules. Everyone waits for that choice once, for one turn. Whoever only watches can still choose later. Bots that have fallen stay out, so that towns are left for real players. |
@@ -298,7 +300,7 @@ Daniel can change any of these.
 | Can others see governors? | No. Others see a town's job, because it shows on the map, but not who governs a city. |
 | What does muting do? | It hides all that player writes and their reactions, and stops notifications about them. They are not told. |
 | How does power work? | All cities of a country share it. Factories and later buildings give half without it. Clean power is used first, so building it cuts carbon by itself. |
-| How bad does the climate get? | With the bots' habits the sea first rises about three quarters of the way through a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
+| How bad does the climate get? | With the bots' habits the sea first rises in the last quarter of a match. It takes only flat land beside the sea, never a city, and everyone is warned some turns ahead. |
 | Can it be stopped? | Yes. Burning less, taking carbon back out of the air and a tax on carbon by the World Council cool the world, and the sea falls again. Sea Walls keep a city's land dry. |
 | Who sees who is to blame? | Everyone. Each country's share of the carbon is public, under its own name once you have met it. |
 | Can climate change be switched off? | Not for now. A match begun before it stays without. |
@@ -356,7 +358,7 @@ Daniel can change any of these.
 | 48 ✓ | Crises | Plagues and peoples on the move at the end of an era, dealt with on the map, rewarded when handled well, and optional | `content/crises.ts`, `crises.ts`, `turn/crises.ts`, `Crises` | 34, 39, 40 |
 | 49 ✓ | World’s Fairs and Olympic Games | Shared events with prizes for what each country gives | new `turn/fairs.ts` | 28, 33 |
 | 50 ✓ | Cities that change sides, and national parks | Unhappy cities near a stronger culture may leave. Protected land brings culture and visitors | new `drift.ts`, `parks.ts`, `Parks` | 39, 41 |
-| 51 | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
+| 51 ✓ | Music for each country | A theme for each country that grows through the eras | `tools/audio`, `packages/app/src/audio` | 27 |
 
 ### Wave 8: finishing
 
