@@ -262,10 +262,10 @@ function fairsFor(state: GameState, seat: number, production: number): ViewFairs
         .map((o) => ({ seat: o.seat, work: open.work[o.seat]! })),
     },
     next: next && { fair: next.fair, since: next.since },
-    held: held.map(({ fair, turn, places }) => ({
+    past: held.map(({ fair, turn, places }) => ({
       fair,
       turn,
-      places: places.flatMap(({ seat: who, work, medal }): ViewFairs['held'][number]['places'] =>
+      places: places.flatMap(({ seat: who, work, medal }): ViewFairs['past'][number]['places'] =>
         knows(who) ? [{ seat: who, work, medal }] : medal ? [{ medal }] : [],
       ),
     })),

@@ -955,7 +955,7 @@ export interface ViewFairs {
   /** The next event to begin, and its first turn. */
   next: { fair: FairId; since: number } | null;
   /** Past events, oldest first. Medals of countries not met yet have no seat, and nothing else of theirs is told. */
-  held: { fair: FairId; turn: number; places: { seat?: number; work?: number; medal: FairMedal | null }[] }[];
+  past: { fair: FairId; turn: number; places: { seat?: number; work?: number; medal: FairMedal | null }[] }[];
 }
 /** An independent town this player has met. */
 export interface ViewTown {

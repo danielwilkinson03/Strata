@@ -34,7 +34,7 @@ export function FairSheet({
   send,
   ...place
 }: Place & { view: View; locked: boolean; send: Send }) {
-  const { now, next, held } = view.fairs;
+  const { now, next, past } = view.fairs;
   // Bots go by their country, because their ruler may have changed since.
   const winner = (seat: number) => {
     const p = view.players[seat]!;
@@ -61,8 +61,8 @@ export function FairSheet({
           How it works
         </button>
       </div>
-      {held.length > 0 && <h4>Past events</h4>}
-      {[...held].reverse().map((h) => (
+      {past.length > 0 && <h4>Past events</h4>}
+      {[...past].reverse().map((h) => (
         <section key={h.fair} className="rival">
           <strong>{FAIRS[h.fair].name}</strong>
           <span>Turn {h.turn}</span>
@@ -168,8 +168,8 @@ function Open({ view, now, locked, send }: { view: View; now: Now; locked: boole
 
 /** One line for the menu. */
 export function fairLine(view: View): string {
-  const { now, next, held } = view.fairs;
+  const { now, next, past } = view.fairs;
   if (now) return `${FAIRS[now.fair].name}, until turn ${now.until} ends`;
   if (next && !view.ending) return `Next: ${FAIRS[next.fair].name}, from turn ${next.since}`;
-  return `${held.length} of ${FAIR_IDS.length} held in this match`;
+  return `${past.length} of ${FAIR_IDS.length} held in this match`;
 }

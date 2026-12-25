@@ -72,7 +72,7 @@ describe('the dates', () => {
   it('begin and end by themselves, and everyone hears of it', () => {
     const s = newMatch(5, 1, 'blitz');
     const { since, until } = fairTurns('olympia', s.turnLimit);
-    expect(viewFor(s, 0).fairs).toEqual({ now: null, next: { fair: 'olympia', since }, held: [] });
+    expect(viewFor(s, 0).fairs).toEqual({ now: null, next: { fair: 'olympia', since }, past: [] });
     playTo(s, since);
     expect(s.fairs.open).toMatchObject({ fair: 'olympia', since, until });
     for (const p of s.players) expect(news(s, 'fair-open', p.seat)).toHaveLength(1);
@@ -193,11 +193,18 @@ describe('medals', () => {
   it('help for a while, and count for good', () => {
     const s = finish(20, 30, 0, 0, 0);
     const [me, best] = [s.players[0]!, s.players[1]!];
-    expect(effectsOf(best, s.turn, [])).toMatchObject({ happiness: 3, growth: 30 });
-    expect(effectsOf(me, s.turn, [])).toMatchObject({ happiness: 2, growth: 20 });
+    // Countries have strengths of their own, so only what the medal adds counts here.
+    const added = (p: typeof me, turn: number) => {
+      const [all, rest] = [p.society, { ...p.society, medals: [] }].map((society) =>
+        effectsOf({ civ: p.civ, society }, turn, []),
+      );
+      return [all!.happiness - rest!.happiness, all!.growth - rest!.growth];
+    };
+    expect(added(best, s.turn)).toEqual([3, 30]);
+    expect(added(me, s.turn)).toEqual([2, 20]);
     const end = UNTIL + partyTurns(s.speed);
-    expect(effectsOf(me, end, []).growth).toBe(20);
-    expect(effectsOf(me, end + 1, []).growth).toBe(0);
+    expect(added(me, end)).toEqual([2, 20]);
+    expect(added(me, end + 1)).toEqual([0, 0]);
     expect(scoreParts(s, me).medals).toBe(FAIR_SCORE.silver);
     expect([votesOf(s, 0), votesOf(s, 1)]).toEqual([2, 3]);
   });
@@ -232,12 +239,12 @@ describe('what others can see', () => {
     s.fairs.open!.work = [20, 9, 66, 5, 0];
     next(s);
     expect(s.players[0]!.met).not.toContain(2);
-    const { places } = viewFor(s, 0).fairs.held[0]!;
+    const { places } = viewFor(s, 0).fairs.past[0]!;
     expect(places[0]).toEqual({ medal: 'gold' });
     expect(places.slice(1).map((p) => p.seat)).toEqual([0, 1, 3]);
     expect(news(s, 'fair-over')).toMatchObject([{ medal: 'silver', winner: null }]);
     // Someone unknown who won nothing is not mentioned at all.
-    expect(viewFor(s, 2).fairs.held[0]!.places).toHaveLength(3);
+    expect(viewFor(s, 2).fairs.past[0]!.places).toHaveLength(3);
   });
 });
 
