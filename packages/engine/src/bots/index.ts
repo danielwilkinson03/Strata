@@ -79,7 +79,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
   improveForces(m, [...m.army, ...m.ships, ...m.planes, ...generalsOf(m)]);
   takeShelter(m);
   sendHealers(m);
-  welcomeFolk(m);
+  welcomeFolk(m, homes);
   // Everything that strikes from afar goes first, because its hits land before anyone moves.
   commandAircraft(m, m.planes);
   commandShips(m, m.ships);

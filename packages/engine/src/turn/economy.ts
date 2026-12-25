@@ -10,6 +10,7 @@ import {
   paceOf,
   placeCitizens,
   routeYields,
+  tradesWith,
 } from '../cities.ts';
 import { runsAt } from '../climate.ts';
 import { bury, tell } from '../combat.ts';
@@ -140,9 +141,8 @@ export function cityReport(
   total.science += city.size * 0.6;
   total.gold += city.size * 0.4;
   if (city.capital) addYields(total, { production: 2, gold: 2, science: 2 });
-  const end = city.route ? state.cities[city.route] : undefined;
-  // Nothing comes or goes through closed gates.
-  if (end && !city.closed && !end.closed) {
+  const end = tradesWith(state, city);
+  if (end) {
     const { merchants, roads, society } = empire;
     const foreign = end.owner !== city.owner;
     addYields(total, routeYields(foreign, end.size, era, merchants, roads.get(city.id), society.abroad));
@@ -347,7 +347,8 @@ export function resolveEconomy(state: GameState, rng: Rng, waiting: ReadonlySet<
 function grow(state: GameState, city: City, surplus: number): void {
   city.food = round1(city.food + surplus);
   const need = foodNeeded(city.size, state.speed);
-  if (city.food >= need) {
+  // Nobody moves to a city that is ill, whatever it has stored.
+  if (city.food >= need && !isIll(city)) {
     city.food = round1(city.food - need);
     city.size += 1;
   } else if (city.food < 0) {

@@ -6,20 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import {
-  type City,
-  createMatch,
-  DEFAULT_RULES,
-  DEFAULT_WORLD,
-  disc,
-  type GameState,
-  neighbours,
-  nextStep,
-  runStep,
-  seededRng,
-  serialize,
-  type View,
-} from '@strata/engine';
+import { disc, type GameState, neighbours, nextStep, runStep, serialize, type View } from '@strata/engine';
 import { preview } from 'vite';
 import { TIPS } from '../packages/app/src/guide/tips.ts';
 import { need, stageMatch } from './stage.ts';
@@ -70,31 +57,30 @@ function stage(s: GameState): GameState {
   return s;
 }
 
-/** A late match on islands, just after the sea took its first low land. */
-function drowned(): GameState {
-  const rng = seededRng(35);
-  const s = createMatch(
-    {
-      speed: 'quick',
-      seats: [],
-      rules: { ...DEFAULT_RULES, crises: false },
-      world: { ...DEFAULT_WORLD, type: 'islands' },
-    },
-    rng,
+/** A late match, just after the sea took low land for the second time, and the flooded tile to look at. */
+function drowned(s: GameState, rng: () => number): { sunk: GameState; wet: number } {
+  Object.assign(s.climate!, { warmth: 2.1, sea: 1, rises: s.turn });
+  const home = need(
+    Object.values(s.cities).find((c) => c.owner === 0 && c.capital),
+    'a capital',
   );
-  while (s.turn < 110) runStep(s, nextStep(s)!, rng);
-  Object.assign(s.climate!, { warmth: 1.4, rises: s.turn });
-  const home = Object.values(s.cities).find((c) => c.owner === 0 && c.capital) as City;
   for (const b of ['factory', 'data-centre', 'power-station', 'oil-power-station'] as const)
     if (!home.buildings.includes(b)) home.buildings.push(b);
-  while (s.turn < 111) runStep(s, nextStep(s)!, rng);
+  const { turn } = s;
+  while (s.turn === turn && !s.ending) runStep(s, nextStep(s)!, rng);
+  need(!s.ending && s.players[0]!.alive, 'a match that goes on');
+  const wet = need(
+    disc(s.grid, home.at, 3).find(
+      (i) => s.tiles[i]!.fl && s.tiles[i]!.o === 0 && !Object.values(s.units).some((u) => u.at === i),
+    ),
+    'low land near the capital',
+  );
   Object.assign(s.players[0]!, { kind: 'human', name: 'Ann', proposals: {} });
-  Object.assign(s.climate!, { warmth: 1.95 });
-  return s;
+  return { sunk: s, wet };
 }
 
 const scene = stageMatch(SEED, () => 60, stage);
-const sunk = drowned();
+const { sunk, wet } = stageMatch(SEED, () => 110, drowned);
 const capital = Object.values(scene.cities).find((c) => c.owner === 0 && c.capital)!;
 const foe = disc(scene.grid, capital.at, 3).find((i) =>
   Object.values(scene.units).some((u) => u.owner === 2 && u.at === i),
@@ -245,7 +231,13 @@ try {
   await button(/^Continue practice/).tap();
   await page.locator('.views').waitFor();
   await page.waitForTimeout(1500);
-  if (await page.locator('.moment').isVisible()) await button('Continue').tap();
+  // A new era, an age and a moment from history can all wait on top of the news.
+  const moment = page.locator('.moment').last();
+  while (await moment.isVisible()) {
+    await moment.getByRole('button', { name: 'Continue' }).tap();
+    await page.waitForTimeout(400);
+  }
+  if (await button('Decide later').isVisible()) await button('Decide later').tap();
   await shot('82-sea-news');
   for (const close of ['Close', 'Close news', 'Deselect'])
     while (await button(close).isVisible()) await button(close).tap();
@@ -259,13 +251,13 @@ try {
   await page.locator('.legend', { hasText: 'Rising sea' }).waitFor();
   await shot('85-view-rising-sea');
   await button('Turn off this map view').tap();
-  const wet = Math.max(
-    sunk.tiles.findIndex((t) => t.fl && t.o === 0),
-    0,
-  );
+  // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+  await page.evaluate((i: number) => (globalThis as any).strataTest.look(i), wet);
+  await page.waitForTimeout(800);
   // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
   const at = await page.evaluate((i: number) => (globalThis as any).strataTest.screenOf(i), wet);
   await page.touchscreen.tap(at.x, at.y);
+  await page.locator('.card', { hasText: 'Under water since the sea rose' }).waitFor();
   await shot('86-flooded-land');
 } catch (error) {
   problems.push(String(error));

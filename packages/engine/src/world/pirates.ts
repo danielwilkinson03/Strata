@@ -2,6 +2,7 @@
  * Pirates: raiders with ships, from camps beside the sea. They hunt ships and transports, rob the trade of
  * cities near the sea, and wreck farms and mines along the coast. They leave cities alone, and keep out of reach of walls.
  */
+import { tradesWith } from '../cities.ts';
 import { tell, unitStrength } from '../combat.ts';
 import { terrainDef } from '../content/terrain.ts';
 import { UNITS, type UnitTypeId } from '../content/units.ts';
@@ -62,7 +63,7 @@ type Fair = (owner: number) => boolean;
 /** Trade routes, and the ends of each. Only the country that runs a route loses anything. */
 function tradeOf(state: GameState, fair: Fair): { from: City; to: City }[] {
   return Object.values(state.cities).flatMap((from) => {
-    const to = from.route ? state.cities[from.route] : undefined;
+    const to = tradesWith(state, from);
     return to && fair(from.owner) ? [{ from, to }] : [];
   });
 }

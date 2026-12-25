@@ -1,9 +1,10 @@
-import type { View } from '@strata/engine';
+import type { CivId, View } from '@strata/engine';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { feelCues } from '../touch.ts';
 import { cuesFor } from './cues.ts';
 import { sound, type Volumes } from './sound.ts';
-import { playlistFor, TITLE } from './tracks.ts';
+import { hasGrown, versionIn } from './themes.ts';
+import { grown, metBy, playlistFor, TITLE } from './tracks.ts';
 
 /** Plays the title music while the start screens are open. */
 export function useTitleMusic(playing: boolean): void {
@@ -16,7 +17,11 @@ export function useTitleMusic(playing: boolean): void {
  * Plays the music and effects of a match, and lets the phone vibrate with them. `shows` tells whether the map plays
  * back battles and films the wonders of this turn, which have sounds and vibrations of their own.
  */
-export function useMatchSound(view: View, shows: () => { battles: boolean; wonders: boolean }): void {
+export function useMatchSound(
+  match: string,
+  view: View,
+  shows: () => { battles: boolean; wonders: boolean },
+): void {
   const latest = useRef(shows);
   latest.current = shows;
   const before = useRef<View | null>(null);
@@ -31,7 +36,16 @@ export function useMatchSound(view: View, shows: () => { battles: boolean; wonde
   useEffect(() => () => sound.hush(), []);
   const { era } = view.you;
   const atWar = !view.ending && view.players.some((p) => p.atWar && p.alive);
-  useEffect(() => sound.setMusic(playlistFor(era, atWar)), [era, atWar]);
+  const { civ } = view.players[view.seat]!;
+  // Only in peace, so that meeting someone during a war does not start the war music again.
+  const met = atWar ? '' : metBy(view).join();
+  useEffect(() => {
+    const playlist = playlistFor(era, atWar, civ, met ? (met.split(',') as CivId[]) : []);
+    sound.setMusic(hasGrown(match, versionIn(era)) ? grown(playlist, era, civ) : playlist);
+  }, [match, era, atWar, civ, met]);
 }
+
+/** The piece the player asked to hear, until it ends. */
+export const useAsked = (): string | null => useSyncExternalStore(sound.subscribe, sound.getAsked);
 
 export const useVolumes = (): Volumes => useSyncExternalStore(sound.subscribe, sound.getVolumes);

@@ -100,11 +100,16 @@ try {
     if (await anyway.isVisible()) await anyway.tap();
     await page.getByText(`Turn ${turn + 1}/`).waitFor();
     await page.waitForTimeout(300);
-    // A new era or age is celebrated first, and rulers may have something to say.
-    const moment = page.locator('.moment, .audience').last();
-    while (await moment.isVisible()) {
-      const go = moment.getByRole('button', { name: 'Continue' });
-      await ((await go.isVisible()) ? go : moment.locator('button').last()).tap();
+    // A new era or age, a ruler's words and a moment from history come first.
+    const first = page.locator('.moment, .audience').last();
+    const later = button('Decide later');
+    for (let quiet = 0; quiet < 3; quiet++) {
+      const go = first.getByRole('button', { name: 'Continue' });
+      if (await go.isVisible()) await go.tap();
+      else if (await first.isVisible()) await first.locator('button').last().tap();
+      else if (await later.isVisible()) await later.tap();
+      else continue;
+      quiet = -1;
       await page.waitForTimeout(200);
     }
     if (await page.locator('.sheet').isVisible()) await close();
