@@ -57,36 +57,55 @@ function stage(s: GameState, rng: Rng) {
     s.units[u.id] = u;
     return u;
   };
-  const own = land.filter((i) => s.tiles[i]!.o === 0);
-  const tank = place('modern-tank', 0, own[0]!, 12);
-  const beside = land.find((i) => distance(s.grid, i, tank.at) === 1 && i !== own[1])!;
+  // A district adds lines to a unit's card, which would then cover the land around it.
+  const own = land.filter((i) => s.tiles[i]!.o === 0 && !s.tiles[i]!.q);
+  const taken = (i: number) => Object.values(s.units).some((u) => u.at === i);
+  const open = (from: number[], what: string) =>
+    need(
+      from.find((i) => !taken(i)),
+      what,
+    );
+  const tank = place('modern-tank', 0, open(own, 'land of your own'), 12);
+  const beside = open(
+    land.filter((i) => distance(s.grid, i, tank.at) === 1 && i !== own[1]),
+    'land beside the tank',
+  );
   const foe = place('infantry', 1, beside);
-  const archer = place('archer', 0, own.find((i) => i !== beside && i !== tank.at)!);
-  const far = land.filter((i) => distance(s.grid, i, home.at) === 3 && i !== archer.at)[0]!;
+  const archer = place('archer', 0, open(own, 'land for an Archer'));
+  const far = open(
+    land.filter((i) => distance(s.grid, i, home.at) === 3),
+    'land to shell',
+  );
   const prey = place('artillery', 1, far);
-  place('infantry', 1, land.filter((i) => distance(s.grid, i, home.at) === 4)[2]!);
+  place(
+    'infantry',
+    1,
+    open(land.filter((i) => distance(s.grid, i, home.at) === 4).slice(2), 'land further away'),
+  );
   const bomber = place('stealth-bomber', 0, home.at);
   const bomb = place('atomic-bomb', 0, home.at);
   place('jet-fighter', 0, home.at);
   // A friend on another side of the enemy, a fort with a garrison, and a Worker about to build another.
-  const free = own.filter((i) => !Object.values(s.units).some((u) => u.at === i));
+  const free = own.filter((i) => !taken(i));
   const round = land.filter((i) => distance(s.grid, i, foe.at) === 1 && distance(s.grid, i, tank.at) > 1);
-  const friend = place('infantry', 0, round.find((i) => !Object.values(s.units).some((u) => u.at === i))!);
-  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r && !s.tiles[i]!.q);
-  const fort = place('rifleman', 0, plain[0]!);
+  const friend = place('infantry', 0, open(round, 'another side to attack from'));
+  const plain = free.filter((i) => i !== friend.at && !s.tiles[i]!.r);
+  const fort = place('rifleman', 0, need(plain[0], 'land for a fort'));
   s.tiles[fort.at]!.i = 'fort';
   // A player's map shows what they last saw, which is only refreshed as a turn ends.
   Object.assign(s.players[0]!.known[fort.at]!, { i: 'fort' });
-  const worker = place('worker', 0, plain[1]!);
+  const worker = place('worker', 0, need(plain[1], 'land for a second fort'));
   delete s.tiles[worker.at]!.i;
   Object.assign(s.players[0]!.known[worker.at]!, { i: undefined });
   Object.assign(foe, { dug: TRENCH_TURNS, order: { do: 'fortify' } });
+  need(
+    viewFor(s, 0).units.some((u) => u.id === prey.id),
+    'its enemies in sight',
+  );
   return { state: s, home: home.at, tank, foe, archer, prey, bomber, bomb, fort, worker };
 }
 
 const scene = stageMatch(SEED, () => 100, stage);
-if (!viewFor(scene.state, 0).units.some((u) => u.id === scene.prey.id))
-  throw new Error('Scene is out of sight');
 const meta = {
   version: 1,
   id: 'practice',
@@ -117,7 +136,21 @@ try {
   };
   const tapTile = async (tile: number) => {
     // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
-    const at = await page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), tile);
+    const spot = () => page.evaluate((t: number) => (globalThis as any).strataTest.screenOf(t), tile);
+    let at = await spot();
+    // Where a card or button lies on top, the map is moved first, as a player would drag it.
+    const clear = await page.evaluate(
+      ({ x, y }: { x: number; y: number }) =>
+        // biome-ignore lint/suspicious/noExplicitAny: runs in the page
+        !!(globalThis as any).document.elementFromPoint(x, y)?.matches('canvas'),
+      at,
+    );
+    if (!clear) {
+      // biome-ignore lint/suspicious/noExplicitAny: a hook the app adds for tests
+      await page.evaluate((t: number) => (globalThis as any).strataTest.look(t), tile);
+      await page.waitForTimeout(800);
+      at = await spot();
+    }
     await page.touchscreen.tap(at.x, at.y);
     await page.waitForTimeout(250);
   };
@@ -223,7 +256,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();

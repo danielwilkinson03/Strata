@@ -88,6 +88,8 @@ function stage(s: GameState): GameState {
     'free land by the sea',
   );
   s.camps = [{ at: shore, ready: 0 }];
+  // Camps Ann heard of from others are gone now.
+  for (const k of me.known) if (k) delete k.camp;
   const berth = neighbours(s.grid, shore).find(wet)!;
   for (const [id, type, at] of [
     ['guard', 'mechanized-infantry', shore],
@@ -140,8 +142,11 @@ function stage(s: GameState): GameState {
   s.statements = [{ by: ally.seat, on: enemy.seat, say: 'condemn', since: s.turn - 4, until: s.turn + 9 }];
   s.embargoes = [{ by: ally.seat, on: enemy.seat, since: s.turn - 4 }];
   s.vows = [{ by: trader.seat, to: 0, what: 'no-war', since: s.turn - 3, until: s.turn + 13 }];
-  const theirs = Object.values(s.cities).filter((c) => c.owner === enemy.seat && !c.capital);
-  need(theirs.length, 'cities to bargain with');
+  const theirs = Object.values(s.cities).filter(
+    // Nobody gives up the city that guides its Mars expedition.
+    (c) => c.owner === enemy.seat && !c.capital && c.id !== enemy.ship?.city,
+  );
+  const offered = need(theirs[0], 'a city to bargain with');
   for (const c of theirs) {
     const known = me.known[c.at];
     if (known) known.city = { id: c.id, name: c.name, owner: c.owner, size: c.size, hp: 100, maxHp: 100 };
@@ -157,7 +162,7 @@ function stage(s: GameState): GameState {
   ];
   enemy.gold = 500;
   me.proposals[enemy.seat] = {
-    give: { ...noTerms(), cities: [theirs[0]!.id], vows: ['no-war'] },
+    give: { ...noTerms(), cities: [offered.id], vows: ['no-war'] },
     take: { ...noTerms(), gold: 40 },
     pacts: ['peace'],
   };
@@ -484,7 +489,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();

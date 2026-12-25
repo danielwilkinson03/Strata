@@ -7,7 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { itemCost } from '@strata/engine';
+import { canPlot, DISTRICT_IDS, disc, districtDef, hostOf, itemCost, plotOf } from '@strata/engine';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -168,6 +168,7 @@ try {
   let policies = 0;
   let goals = 0;
   let districts = 0;
+  let compared = 0;
   /** Districts ask where they should stand, so other things are quicker to choose. */
   const PLAIN = '.sheet button.row:not([data-kind=district])';
   const buildHere = page.getByRole('button', { name: /^Build here/ });
@@ -176,20 +177,35 @@ try {
   const ages = new Set();
   let fairs = 0;
   const close = () => button('Close').last().tap();
-  /** Taps around the city to look for a better place, and sees what each would bring. */
+  /** Taps other places for a district, which must move it there. Returns what to check once work begins. */
   const comparePlaces = async () => {
-    await shot('61-place-a-district');
+    if (!compared) await shot('61-place-a-district');
     const v = await view();
-    const { at } = v.cities.find((c) => c.own);
-    const { width } = v.grid;
-    const card = page.locator('.card', { has: buildHere });
-    const seen = new Set([await card.innerText()]);
-    for (const d of [1, -1, width, -width, width + 1, 1 - width, width - 1, -width - 1]) {
-      await tapTile(at + d);
-      seen.add(await card.innerText());
+    const [, name, town] = /^(.+) of (.+)$/.exec(await page.locator('.card h3').last().innerText());
+    const id = DISTRICT_IDS.find((d) => districtDef(d).name === name);
+    const city = v.cities.find((c) => c.own && c.name === town);
+    const { techs } = v.you;
+    const best = plotOf(v, { ...hostOf(city), plots: city.own.plots }, id, techs);
+    let tapped = 0;
+    for (const tile of disc(v.grid, city.at, 3)) {
+      if (tapped === 8) break;
+      if (tile === best || !canPlot(v, hostOf(city), id, tile, techs)) continue;
+      const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
+      if (await page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.matches('canvas'), at))
+        continue;
+      await tapTile(tile);
+      tapped++;
     }
-    if (seen.size < 2) throw new Error('Tapping another place for a district changed nothing');
-    await shot('63-compare-places');
+    if (tapped && !compared++) await shot('63-compare-places');
+    return async () => {
+      await page.waitForFunction(
+        ([c, d]) => window.strataTest.view().cities.find((o) => o.id === c).own?.plots[d] !== undefined,
+        [city.id, id],
+      );
+      const { own } = (await view()).cities.find((c) => c.id === city.id);
+      if (tapped && own.plots[id] === best)
+        throw new Error('Tapping another place for a district did nothing');
+    };
   };
   // A new era, a new age and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
@@ -320,9 +336,11 @@ try {
       await page.locator('.sheet').waitFor({ state: 'detached' });
       if (await buildHere.isVisible()) {
         // This player needs its soldiers more than a third district.
-        if (!districts++) await comparePlaces();
+        const moved = !compared && (await comparePlaces());
+        districts++;
         await buildHere.tap();
         await buildHere.waitFor({ state: 'detached' });
+        if (moved) await moved();
         await page.waitForTimeout(150);
       }
     }
@@ -384,6 +402,7 @@ try {
   if (!fairs) throw new Error('No fair or Games ever began');
   if (!goals) throw new Error('No goal was ever offered');
   if (!districts) throw new Error('No district was ever built');
+  if (!compared) throw new Error('No district ever had a second place to choose');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
   // Every screen that can be opened, each closed again before the next.
@@ -776,7 +795,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${out}stuck.png` });
+    ?.screenshot({ path: `${out}stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();

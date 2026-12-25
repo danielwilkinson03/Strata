@@ -44,12 +44,14 @@ function stage(s: GameState): GameState {
       !Object.values(s.units).some((u) => u.at === i) &&
       !Object.values(s.cities).some((c) => c.at === i),
   );
-  Object.values(s.units)
-    .filter((u) => u.owner === enemy.seat && u.type !== 'settler' && u.type !== 'worker')
-    .slice(0, 2)
-    .forEach((u, n) => {
-      u.at = free[n * 2]!;
-    });
+  need(free.length >= 3, 'open land around the capital');
+  const soldiers = Object.values(s.units).filter(
+    (u) => u.owner === enemy.seat && u.type !== 'settler' && u.type !== 'worker',
+  );
+  need(soldiers.length > 0, 'an enemy with soldiers');
+  soldiers.slice(0, 2).forEach((u, n) => {
+    u.at = free[n * 2]!;
+  });
   ally.pins = [{ at: free[1]!, kind: 'attack', note: 'Strike here together', to: [0] }];
   return s;
 }
@@ -198,7 +200,8 @@ try {
   await browser
     .contexts()[0]
     ?.pages()[0]
-    ?.screenshot({ path: `${path('shots')}/stuck.png` });
+    ?.screenshot({ path: `${path('shots')}/stuck.png` })
+    .catch(() => {});
 } finally {
   await browser.close();
   await server.close();
