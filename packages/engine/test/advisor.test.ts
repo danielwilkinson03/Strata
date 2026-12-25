@@ -219,6 +219,7 @@ describe('the advisor', () => {
   it('counts only soldiers who exist, and suggests no more generals than may serve', () => {
     const s = newMatch(5, 3, 'blitz');
     let armies = 0;
+    let generals = 0;
     for (const turn of [25, 45, 65]) {
       playTo(s, turn);
       for (const seat of [0, 1, 2, 3, 4]) {
@@ -233,13 +234,18 @@ describe('the advisor', () => {
         }).length;
         for (const r of reasons) if (r.why === 'army') expect(r.have).toBe(soldiers);
         armies += reasons.filter((r) => r.why === 'army').length;
-        const first = build.filter((b) => b.picks[0]?.item === 'unit:general').length;
+        // A busy city is told what else it could make, which adds nothing up. Idle ones share the work.
+        const idle = structuredClone(s);
+        for (const c of Object.values(idle.cities)) c.making = null;
+        const first = advise(idle, seat).build.filter((b) => b.picks[0]?.item === 'unit:general').length;
+        generals += first;
         expect(first + has('general')).toBeLessThanOrEqual(
           Math.max(has('general'), generalsAllowed(view.you.era)),
         );
       }
     }
     expect(armies).toBeGreaterThan(0);
+    expect(generals).toBeGreaterThan(0);
   });
 
   it('keeps showing the way to Mars once a city works on it', () => {
