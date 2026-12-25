@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { planTurn } from '../src/bots/index.ts';
+import { tradesWith } from '../src/cities.ts';
 import { leaveCrisis } from '../src/crises.ts';
 import {
   type Action,
@@ -548,4 +549,57 @@ it('goes on in a city that chose another country', () => {
   expect(now.tally[0]!.all).toBe(0);
   // Two turns without Healers cost it a citizen, so it did not end well.
   expect(now.tally[1]).toMatchObject({ all: 1, good: 0 });
+});
+
+it('does not let a city that is ill grow back from what it has stored', () => {
+  const { state } = crisis('plague');
+  // One turn without Healers has passed, so this one costs a citizen.
+  const c = put(state, 'a', 0, HERE, { size: 3, food: 1000, ill: { ...ill(0), alone: 1 } });
+  endTurn(state);
+  expect(c.ill).toMatchObject({ lost: 1 });
+  expect(state.cities.a!.size).toBe(2);
+});
+
+it('sends nothing along a route while either end has closed its gates', () => {
+  const { state } = crisis('plague');
+  const a = put(state, 'a', 0, HERE, { route: 'b', trade: 'b' });
+  const b = put(state, 'b', 1, HERE + 6);
+  expect(tradesWith(state, a)).toBe(b);
+  for (const c of [a, b]) {
+    c.closed = true;
+    expect(tradesWith(state, a)).toBeUndefined();
+    delete c.closed;
+  }
+});
+
+it('sends a people to another city when there is no way to the first', () => {
+  for (let seed = 0; seed < 6; seed++) {
+    const { state, now } = crisis('peoples');
+    // One city is alone on an island, and the other has land around it.
+    put(state, 'isle', 0, HERE);
+    for (const i of neighbours(state.grid, HERE)) state.tiles[i]!.t = 'ocean';
+    put(state, 'main', 0, HERE + 20);
+    now.starts = state.turn + 1;
+    resolveCrises(state, seededRng(seed));
+    expect(now.tally[0]!.all).toBe(1);
+    expect(Object.values(state.units).find((u) => u.folk?.seat === 0)!.folk!.to).toBe('main');
+  }
+});
+
+it('bots only send the guard of a city to a people in quiet times', () => {
+  for (const enemies of [false, true]) {
+    const { state } = crisis('peoples', [{ type: 'warrior', owner: 0, at: HERE }]);
+    state.bots = 'hard';
+    put(state, 'a', 0, HERE);
+    people(state, HERE + 2, 'a');
+    state.players[0]!.gold = 0;
+    if (enemies) {
+      // Near enough to be worth a guard.
+      put(state, 'b', 1, HERE - 2);
+      war(state, 0, 1);
+    }
+    const plan = planTurn(viewFor(state, 0), seededRng(1), 'play');
+    const left = plan.some((a) => a.type === 'order' && a.unit === 'u0' && a.order?.do === 'move');
+    expect(left).toBe(!enemies);
+  }
 });

@@ -6,6 +6,8 @@ import { closest, type Mind } from './mind.ts';
 
 /** Soldiers this near go and meet a people. */
 const ESCORT_FROM = 4;
+/** An enemy this near to a city keeps its guard at home. */
+const FOE_NEAR = 5;
 /** Cities less happy than this cannot take in more people. */
 const TOO_UNHAPPY = -2;
 /** How often a careless bot leaves a people to itself. */
@@ -58,7 +60,7 @@ export function sendHealers(m: Mind): void {
 }
 
 /** Takes in whoever it can pay for, and sends a soldier to see the others safely on. */
-export function welcomeFolk(m: Mind): void {
+export function welcomeFolk(m: Mind, homes: ReadonlyMap<string, ViewCity>): void {
   const { view } = m;
   const byId = new Map(view.cities.map((c) => [c.id, c]));
   for (const u of view.units) {
@@ -74,13 +76,19 @@ export function welcomeFolk(m: Mind): void {
       continue;
     }
     if (!folk.host || !m.skill.teamwork) continue;
-    escort(m, u);
+    escort(m, u, homes);
   }
 }
 
-function escort(m: Mind, folk: ViewUnit): void {
+function escort(m: Mind, folk: ViewUnit, homes: ReadonlyMap<string, ViewCity>): void {
   const { grid } = m.view;
-  const near = m.army.filter((s) => m.free(s) && distance(grid, s.at, folk.at) <= ESCORT_FROM);
+  // The guard of a city only leaves it in quiet times.
+  const spare = (s: ViewUnit) => {
+    const home = homes.get(s.id);
+    if (!home || distance(grid, s.at, folk.at) <= 1) return true;
+    return !m.atWar.size && !m.foes.some((f) => distance(grid, f.at, home.at) <= FOE_NEAR);
+  };
+  const near = m.army.filter((s) => m.free(s) && distance(grid, s.at, folk.at) <= ESCORT_FROM && spare(s));
   const by = closest(m.view, near, folk.at);
   if (!by) return;
   if (distance(grid, by.at, folk.at) <= 1) m.dig(by);

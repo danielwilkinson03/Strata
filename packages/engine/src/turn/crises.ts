@@ -104,7 +104,8 @@ function begin(state: GameState, now: Crisis, rng: Rng): void {
       }
     } else
       for (let n = shareOf(mine.length, FOLK_PER, MOST_FOLK); n > 0; n--)
-        if (sendFolk(state, p.seat, mine[randomInt(rng, mine.length)]!, rng)) now.tally[p.seat]!.all += 1;
+        // To another city, if there is no way to the first.
+        if (shuffle(rng, mine).some((c) => sendFolk(state, p.seat, c, rng))) now.tally[p.seat]!.all += 1;
     tell(state, p.seat, { type: 'crisis', kind: now.kind, era: now.era, ...(healers ? { healers } : {}) });
   }
 }

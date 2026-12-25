@@ -351,7 +351,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       if (view.you.events.some((e) => e.type === 'dilemma' && e.turn >= since) && momentNeeds(view))
         opening.push({ at: 'moment' });
       const crisis = crisisNews(view, since);
-      if (crisis) opening.push({ at: crisis.type === 'crisis' ? 'crises' : 'crisis' });
+      if (crisis) opening.push(crisis.type === 'crisis' ? { at: 'crises', opened: true } : { at: 'crisis' });
       const finished = wondersSince(view, since);
       if (finished.length) opening.push({ at: 'wonder', ids: finished });
       const rulers = audiences(view, since);
@@ -641,6 +641,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             key={key}
             {...rest}
             {...{ view, locked, send }}
+            // The news of the turns the player missed may lie underneath.
+            onClose={panel.opened ? () => setPanels((p) => p.slice(0, i)) : close}
             show={(what, at) => {
               close();
               focus(what, at);

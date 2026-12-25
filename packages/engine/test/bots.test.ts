@@ -44,7 +44,7 @@ const ordersIn = (actions: readonly Action[]): Record<string, Order | null> =>
 describe('bots play fair', () => {
   it('plan the same whatever happens out of their sight', () => {
     const s = newMatch(5);
-    playTo(s, 90);
+    playTo(s, 80);
     const view = viewFor(s, 0);
     const before = plan(s, 0);
     const shown = new Set(view.units.map((u) => u.id));

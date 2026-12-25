@@ -51,7 +51,8 @@ export type Panel =
   /** World's Fairs and Olympic Games. */
   | { at: 'fair' }
   /** The crisis going on, and those before it. */
-  | { at: 'crises' }
+  /** `opened`: by itself, as the turn began. */
+  | { at: 'crises'; opened?: true }
   /** A crisis that was announced or is over, over the whole screen. */
   | { at: 'crisis' }
   /** Power, carbon and the sea. */

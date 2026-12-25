@@ -100,6 +100,12 @@ export interface Empire {
   grid: Grids;
 }
 
+/** The city at the other end of a trade route, or nothing while either has closed its gates. */
+export function tradesWith(state: GameState, city: City): City | undefined {
+  const end = city.route && !city.closed ? state.cities[city.route] : undefined;
+  return end?.closed ? undefined : end;
+}
+
 export function empireOf(state: GameState, seat: number): Empire {
   const player = state.players[seat];
   const society = player ? effectsOf(player, state.turn, allyEffects(state, seat)) : sumEffects([]);
@@ -123,8 +129,8 @@ export function empireOf(state: GameState, seat: number): Empire {
   };
   let net: ReturnType<typeof networkOf> | undefined;
   for (const c of Object.values(state.cities)) {
-    const end = c.route ? state.cities[c.route] : undefined;
-    if (end?.owner === seat && c.owner !== seat && !c.closed && !end.closed)
+    const end = tradesWith(state, c);
+    if (end?.owner === seat && c.owner !== seat)
       out.incoming.set(end.id, (out.incoming.get(end.id) ?? 0) + 1);
     if (player && sharesWith(state, seat, c)) out.shared += 1;
     if (c.owner !== seat) continue;
