@@ -263,7 +263,7 @@ function carryOut(state: GameState, a: Agreed): void {
     for (const resource of terms.resources) state.flows.push({ ...flow, resource });
     for (const id of terms.treasures) {
       state.treasures[id] = { owner: taker, city: null };
-      tell(state, taker, { type: 'treasure', treasure: id } as never);
+      tell(state, taker, { type: 'treasure', treasure: id, traded: true } as never);
     }
     if (terms.treasures.length) arrangeTreasures(state, taker);
     for (const id of terms.cities) cedeCity(state, state.cities[id]!, taker);

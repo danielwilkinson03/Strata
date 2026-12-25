@@ -1,4 +1,5 @@
 import { applyAction } from './actions.ts';
+import { newAges } from './ages.ts';
 import { type BotPlan, planTurn } from './bots/index.ts';
 import { DEFAULT_DIFFICULTY, type Difficulty } from './bots/skill.ts';
 import { CIV_IDS, CIVS, type CivId } from './content/civs.ts';
@@ -97,6 +98,7 @@ export function createMatch(setup: MatchSetup, rng: Rng): GameState {
         projects: [],
         ship: null,
         feats: newFeats(),
+        ages: newAges(),
         pins: [],
         events: [],
       };

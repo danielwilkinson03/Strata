@@ -1,4 +1,4 @@
-import { CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
+import { ageDef, CIVS, GOVERNMENTS, LEADERS, MANNERS, type View } from '@strata/engine';
 import { useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
 import { bondName, plural } from '../../text.ts';
@@ -138,6 +138,11 @@ function Countries({
               <TrustRow trust={p.trust} onOpen={() => open({ at: 'standing', seat: p.seat })} />
             )}
             {p.government && p.alive && <p className="note">Government: {GOVERNMENTS[p.government].name}</p>}
+            {p.age && p.age !== 'steady' && p.alive && (
+              <p className="note">
+                In {p.age === 'renewal' ? 'an' : 'a'} {ageDef(p.age).name.toLowerCase()}
+              </p>
+            )}
             {bonds.length > 0 && (
               <p className="note">
                 Between you:{' '}

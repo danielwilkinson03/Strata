@@ -23,6 +23,7 @@ import {
   type CivId,
   COLLECTION,
   coalitionTurns,
+  DARK_FAME,
   DEEDS,
   DIFFICULTIES,
   DIG_TECH,
@@ -33,6 +34,7 @@ import {
   FEATURES,
   FIERY_WONDERS,
   FLANK,
+  FOCUSES,
   FORTIFIED,
   FRIEND,
   featureDef,
@@ -170,6 +172,7 @@ export const SECTIONS = [
   ['disaster', 'Natural disasters', 'storm'],
   ['government', 'Governments', 'country'],
   ['policy', 'Policies', 'news'],
+  ['age', 'Focuses of an age', 'wonder'],
   ['belief', 'Beliefs', 'culture'],
   ['person', 'Great people', 'people'],
   ['treasure', 'Treasures', 'wonder'],
@@ -436,6 +439,17 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `All the goals there are: ${Object.values(AIMS)
         .map((a) => `${a.name} (${featName(a.feat)})`)
         .join(', ')}.`,
+    ],
+  ],
+  [
+    'ages',
+    'Golden and dark ages',
+    [
+      'Great deeds bring your country fame: a wonder, a great person, a personal goal reached, a natural wonder found, or a voyage all the way round the world. Country, then Age, lists everything that counts.',
+      'When the calendar reaches a new era, the fame of the era before decides what comes next. A lot of it brings a golden age, with happier cities and a focus of your choice. Very little brings a dark age, with less happiness, gold and culture. Anything between is a steady age. After that, fame starts from nothing again.',
+      `A dark age is also a chance. You choose how your people get through it, every great deed brings ${DARK_FAME} more fame, and it takes less to rise again. If you go straight from a dark age to a golden one, it is an age of renewal, with two focuses instead of one.`,
+      'How much fame it takes is settled as an era begins. A large country needs more than a small one, and after a great era your people expect more. The focus of your last golden age cannot be chosen again for the next.',
+      'Everyone who has met a country knows whether it is in a golden or a dark age. How much fame it has stays its own secret.',
     ],
   ],
   [
@@ -1146,6 +1160,19 @@ export function buildBook(speed: SpeedId = 'standard'): Map<EntryId, Entry> {
         ['Needs', tech(d.tech)],
         ['How it works', ['guide:government']],
       ],
+      sources: d.sources,
+    });
+  for (const [id, d] of listOf(FOCUSES))
+    add({
+      id: `age:${id}`,
+      name: d.name,
+      brief: `For ${d.for === 'dark' ? 'a dark age' : 'a golden age'}`,
+      body: story(d),
+      facts: [
+        ['When ages begin', effectText(d.effects(1))],
+        ['In the last era', effectText(d.effects(ERAS.length - 1))],
+      ],
+      links: [['How it works', ['guide:ages']]],
       sources: d.sources,
     });
   for (const [id, d] of listOf(BELIEFS))

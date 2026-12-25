@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -219,6 +219,16 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
       helped: [0, 0, 0, 0, 0],
     })),
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, aid: [] } })),
+  }),
+  // Golden and dark ages. When the next turn ends, what countries have done so far is noted without fame, and
+  // from then on they earn it.
+  21: (old) => ({
+    ...old,
+    players: (old.players as { society: object }[]).map((p) => ({
+      ...p,
+      society: { ...p.society, age: { kind: 'steady', era: 0, focus: [] } },
+      ages: { era: null, glories: [], low: 0, high: 0, picks: [], last: [], past: [] },
+    })),
   }),
 };
 

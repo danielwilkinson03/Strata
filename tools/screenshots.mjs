@@ -133,14 +133,23 @@ try {
   let wonders = 0;
   let policies = 0;
   let goals = 0;
+  let focuses = 0;
+  const ages = new Set();
   const close = () => button('Close').last().tap();
-  // A new era and a finished wonder each open a panel at the start of a turn.
+  // A new era, a new age and a finished wonder each open a panel at the start of a turn.
   const story = page.getByRole('dialog', { name: 'You finished a world wonder' });
   const celebrate = async () => {
-    for (let i = 0; i < 3; i++) {
-      if (await page.locator('.moment').isVisible()) {
-        if (!eras++) await shot('08-new-era');
-        await button('Continue').tap();
+    // Several can open at once, and the last one lies on top.
+    const moment = page.locator('.moment').last();
+    for (let i = 0; i < 4; i++) {
+      if (await moment.isVisible()) {
+        const age = await moment.getAttribute('data-kind');
+        if (age) {
+          if (!ages.has(age)) await shot(`57-${age}-age`);
+          ages.add(age);
+        } else if (!eras++) await shot('08-new-era');
+        // An age can also be left with a choice still to make.
+        await moment.locator('button').last().tap();
       } else if (await story.isVisible()) {
         if (!wonders++) await shot('28-wonder');
         await story.getByRole('button', { name: 'Close' }).tap();
@@ -158,6 +167,15 @@ try {
         if (!policies++) await shot('36-policies');
         await page.locator('.sheet .pick button.row').last().tap();
         await page.waitForFunction(() => window.strataTest.view().you.society.goal);
+        await close();
+        continue;
+      }
+      if (next === 'Choose a focus') {
+        await page.locator('.next').tap();
+        if (!focuses++) await shot('54-age');
+        await page.locator('.sheet button.row:enabled').first().tap();
+        await page.waitForFunction(() => window.strataTest.view().you.ages.picks.length);
+        if (focuses === 1) await shot('55-age-chosen');
         await close();
         continue;
       }
@@ -209,7 +227,7 @@ try {
               : next === 'Choose production' && turn > 20 && (!wonders || turn % 2) && (await wonder.count())
                 ? wonder
                 : next === 'Choose production'
-                  ? soldiers < city * 3 && (await soldier.count())
+                  ? soldiers < city * (turn > 30 ? 6 : 3) && (await soldier.count())
                     ? soldier
                     : (await jobs.count())
                       ? jobs
@@ -272,6 +290,7 @@ try {
   await celebrate();
   if (!wonders) throw new Error('No world wonder was finished');
   if (!policies) throw new Error('No policy was ever offered');
+  if (!focuses) throw new Error('No age ever had a focus to choose');
   if (!goals) throw new Error('No goal was ever offered');
   if (!(await view()).you.feats.starts.length) throw new Error('Nothing gave a head start');
 
@@ -365,6 +384,8 @@ try {
   await button('Back').last().tap();
   await page.getByRole('tab', { name: /^Goals/ }).tap();
   await shot('52-goals-later');
+  await page.getByRole('tab', { name: /^Age/ }).tap();
+  await shot('56-age-later');
   await page.getByRole('tab', { name: /^Score/ }).tap();
   await shot('15-score');
   await close();
@@ -445,9 +466,9 @@ try {
   const wonder = page.getByText('You finished a world wonder');
   await away.waitFor({ state: 'attached' });
   await page.waitForTimeout(600);
-  const era = page.locator('.moment');
+  const era = page.locator('.moment').last();
   while (!(await away.isVisible()) && ((await wonder.isVisible()) || (await era.isVisible()))) {
-    if (await era.isVisible()) await button('Continue').tap();
+    if (await era.isVisible()) await page.locator('.moment button').last().tap();
     else await button('Close').last().tap();
     await page.waitForTimeout(600);
   }
@@ -542,7 +563,7 @@ try {
     state.wonders['taj-mahal'] = { seat: 0, turn: state.turn - 1 };
     me.events = [
       // The map would play back last turn's battles first, which can take a minute without a graphics chip.
-      ...me.events.filter((e) => e.type !== 'wonder-built' && e.type !== 'era' && e.turn < state.turn - 1),
+      ...me.events.filter((e) => !['wonder-built', 'era', 'age'].includes(e.type) && e.turn < state.turn - 1),
       {
         turn: state.turn - 1,
         type: 'wonder-built',

@@ -7,6 +7,7 @@
  */
 import type { Rng } from '../rng.ts';
 import type { Action, View } from '../types.ts';
+import { chooseFocus } from './ages.ts';
 import { assignGuards, chooseTarget, commandArmy } from './army.ts';
 import { manageCities } from './cities.ts';
 import { answerCalls, voteOnLaws } from './council.ts';
@@ -51,6 +52,7 @@ export function planTurn(view: View, rng: Rng, mode: 'play' | 'cover'): BotPlan 
     runCountry(m, started);
     sendPilgrims(m);
     chooseAim(m);
+    chooseFocus(m);
   }
 
   m.target = chooseTarget(m);
