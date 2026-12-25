@@ -97,19 +97,19 @@ export const tiesIfFree = (state: GameState, city: City): Ties | null =>
 /** What a player is told of the ties of their own city. Null if no foreign culture is stronger there. */
 export interface ViewDrift {
   to: number;
-  /** How strong the foreign culture is there, where the country's own counts as 100. */
-  pull: number;
+  /** Happiness this costs the city. Zero once the foreign culture is no longer the stronger one. */
+  lure: number;
   /** Steps towards leaving, out of how many. */
   n: number;
   need: number;
 }
 export function driftFor(state: GameState, city: City): ViewDrift | null {
   const ties = tiesIfFree(state, city);
-  const drawn = !!ties && ties.pull > ties.hold;
-  if (!drawn && !city.drift) return null;
+  const lure = lureOf(ties);
+  if (!lure && !city.drift) return null;
   return {
-    to: drawn ? ties.to : city.drift!.to,
-    pull: ties ? Math.min(999, Math.round((100 * ties.pull) / Math.max(1, ties.hold))) : 0,
+    to: lure ? ties!.to : city.drift!.to,
+    lure,
     n: city.drift?.n ?? 0,
     need: driftNeeded(state.speed),
   };

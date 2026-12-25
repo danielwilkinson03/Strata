@@ -26,7 +26,7 @@ import { terrainDef } from '../content/terrain.ts';
 import { UNITS } from '../content/units.ts';
 import { bordersOpen } from '../diplomacy.ts';
 import { type Rng, shuffle } from '../rng.ts';
-import { canPave } from '../roads.ts';
+import { canPave, isRoadless } from '../roads.ts';
 import {
   atWar,
   fastestStep,
@@ -152,6 +152,7 @@ export function planPath(
   const closed = (i: number): boolean => {
     const k = p.known[i];
     if (occupied.has(i) || (k && k.city && k.city.owner !== u.owner)) return true;
+    if (byLand && isRoadless(k)) return true;
     if (k && k.camp && isPaidCamp(state, i, u.owner)) return true;
     return !!k && k.o !== undefined && !borderOpen(state, u, k.o);
   };

@@ -59,7 +59,16 @@ export * from './pins.ts';
 export * from './preview.ts';
 export * from './queue.ts';
 export * from './rng.ts';
-export { canPave, layRoad, linkBetween, missingLinks, networkOf, roadGoals, roadsIn } from './roads.ts';
+export {
+  canPave,
+  isRoadless,
+  layRoad,
+  linkBetween,
+  missingLinks,
+  networkOf,
+  roadGoals,
+  roadsIn,
+} from './roads.ts';
 export * from './roles.ts';
 export * from './rulers.ts';
 export * from './rules.ts';

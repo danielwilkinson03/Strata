@@ -289,7 +289,19 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     cities: Object.fromEntries(
       Object.entries(old.cities as Record<string, object>).map(([id, c]) => [id, { ...c, drift: null }]),
     ),
-    players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, parks: {} } })),
+    players: (old.players as { plan: object; ages: { glories: { id: string; fame: number }[] } }[]).map(
+      (p) => ({
+        ...p,
+        plan: { ...p.plan, parks: {} },
+        // A city that once was theirs is no great deed when it comes back, whichever way it does.
+        ages: {
+          ...p.ages,
+          glories: p.ages.glories.flatMap((g) =>
+            g.id === 'conquest' && !g.fame ? [g, { ...g, id: 'welcome' }] : [g],
+          ),
+        },
+      }),
+    ),
   }),
 };
 

@@ -65,7 +65,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 ## National parks
 - `Tile.pk` marks protected land. The park belongs to the city that owns the tile, so it needs no record of its own and goes with the city. `parks.ts` works out where one fits and what it brings, for the rules, the bots and the app alike, and `content/parks.ts` has the numbers.
 - Opening one is a plan (`plan.parks`), hidden from others and paid for when the turn ends by `turn/parks.ts`. If the land or the gold is gone by then, nothing is spent.
-- Anything new that builds on a tile must refuse one with `pk`, as `canImprove`, `canPave` and `fits` in `districts.ts` do.
+- Anything new that builds on a tile must refuse one with `pk`, as `canImprove`, `canPave` and `fits` in `districts.ts` do. Whoever builds a road goes round one (`isRoadless`), but a road that was there first can still become a railway.
 - A resource the player can't see yet must not give itself away, so land that hides one can still become a park.
 
 ## Feats and goals

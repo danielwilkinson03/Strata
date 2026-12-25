@@ -756,7 +756,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
       `Once you know ${techDef(PARK_TECH).name}, a city can protect the most beautiful land around it as a national park. Select the city and tap Open a national park.`,
       `A park grows from one place into the wild land beside it. It needs at least ${PARK_TILES} tiles and ${PARK_BEAUTY} beauty. A natural wonder counts for ${SCENERY.landmark.beauty}, a mountain for ${SCENERY.mountain.beauty}, and a forest, rainforest, marsh, oasis or tile of sea round a natural wonder for ${SCENERY.wild.beauty}. Land with an improvement, a district or a resource you know of cannot be part of it.`,
       `Each point of beauty brings the city ${gainsText(PARK_EACH)}, and the park as a whole ${gainsText(PARK_GAINS)}. After ${techDef(PARK_FLIGHT.tech).name}, visitors bring ${PARK_FLIGHT.gold} gold more for each point. Parks also add to your renown abroad.`,
-      'Protected land stays wild for good. Nobody can build on it, not even a road, though your citizens can still live from it. If the city changes hands, the park goes with it. A city can have one park.',
+      'Protected land stays wild for good. Nobody can build on it, not even a new road, though your citizens can still live from it. If the city changes hands, the park goes with it. A city can have one park.',
       'Visitors stay away from tiles where an enemy stands or where there is fallout.',
       PARK_STORY,
     ],

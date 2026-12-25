@@ -21,7 +21,10 @@ import { disc } from './hex.ts';
 import { CITY_RADIUS, scaled } from './rules.ts';
 import type { City, GameState, Tile, ViewTile } from './types.ts';
 
-type Place = Pick<City, 'id' | 'at'>;
+type Place = Pick<City, 'id' | 'at'> & {
+  plots?: City['plots'];
+  own?: { plots: City['plots'] };
+};
 
 /** What makes a tile worth protecting, or null for ordinary land. */
 export const sceneryOf = (t: Tile | ViewTile): SceneryKind | null =>
@@ -39,10 +42,13 @@ export function parkAt(land: Land, city: Place, at: number, techs: readonly Tech
   const heart = land.tiles[at];
   if (!heart || at === city.at || heart.c !== city.id || !sceneryOf(heart) || !isWild(heart, techs))
     return null;
+  // Land the owner has set aside for a district.
+  const meant = Object.values(city.plots ?? city.own?.plots ?? {});
+  if (meant.includes(at)) return null;
   const sea = !!terrainDef(heart.t).water;
   const tiles = disc(land.grid, at, 1).filter((i) => {
     const t = land.tiles[i];
-    if (!t || t.c !== city.id || i === city.at || !isWild(t, techs)) return false;
+    if (!t || t.c !== city.id || i === city.at || meant.includes(i) || !isWild(t, techs)) return false;
     return !!sceneryOf(t) || (sea && !!terrainDef(t.t).water);
   });
   const ordered = [at, ...tiles.filter((i) => i !== at)];

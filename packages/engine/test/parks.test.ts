@@ -18,9 +18,11 @@ import {
   seededRng,
   viewFor,
 } from '../src/index.ts';
+import { tradersWay } from '../src/roads.ts';
 import { captureCity } from '../src/turn/capture.ts';
 import { cityReport } from '../src/turn/economy.ts';
 import { resolveTurn } from '../src/turn/index.ts';
+import { planPath } from '../src/turn/movement.ts';
 import { syncVision } from '../src/vision.ts';
 import { act, arena, city, war } from './helpers.ts';
 
@@ -160,6 +162,32 @@ describe('national parks', () => {
     next(t);
     expect(news(t, 'unpaid')).toMatchObject([{ what: 'park', city: 'a' }]);
     expect(t.tiles.some((x) => x.pk)).toBe(false);
+  });
+
+  it('leaves land alone that is meant for a district', () => {
+    const s = country();
+    const [tree] = WOODS(s) as [number];
+    s.cities.a!.plots = { campus: tree };
+    expect(parkAt(s, s.cities.a!, PEAK, ['photography'])).not.toContain(tree);
+    expect(parkAt(viewFor(s, 0), viewFor(s, 0).cities[0]!, PEAK, ['photography'])).not.toContain(tree);
+    s.cities.a!.plots = { campus: PEAK };
+    expect(plan(s)).toEqual({ ok: false, error: 'not-allowed' });
+  });
+
+  it('sends new roads round it, and lets one that was there become a railway', () => {
+    const s = country([{ type: 'worker', owner: 0, at: AT + 4 }]);
+    s.cities.b = { ...city('b', 0, AT + 8) };
+    const straight = tradersWay(s, s.cities.a!, s.cities.b)!;
+    for (const i of straight) if (i !== s.cities.b.at) s.tiles[i]!.pk = 1;
+    syncVision(s);
+    const round = tradersWay(s, s.cities.a!, s.cities.b)!;
+    expect(round.some((i) => s.tiles[i]!.pk)).toBe(false);
+    const built = planPath(s, s.units.u0!, s.cities.b.at, undefined, true);
+    expect(built?.some((i) => s.tiles[i]!.pk) ?? false).toBe(false);
+    const old = s.tiles[straight[0]!]!;
+    old.rd = 1;
+    expect(canPave(old, 0, 2)).toBe(true);
+    expect(canPave(old, 0, 1)).toBe(false);
   });
 
   it('can be taken back before the turn ends, and one plan replaces another', () => {

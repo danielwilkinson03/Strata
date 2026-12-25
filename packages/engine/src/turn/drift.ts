@@ -26,7 +26,10 @@ export function resolveDrift(state: GameState, rng: Rng): void {
       const next = step();
       if (next) {
         const before = city.drift;
-        const n = Math.min(need, (before?.n ?? 0) + next.by);
+        const turned = !!before && before.to !== next.to;
+        if (turned) news(state, city, before.to, 0, [before.to]);
+        // Never gone to a country that has not been named first, however far along it was.
+        const n = Math.min(turned ? need - 1 : need, (before?.n ?? 0) + next.by);
         city.drift = { to: next.to, n };
         if (n >= need) ready.push(city);
         else if (before?.to !== next.to || need - n <= next.by)
@@ -50,8 +53,8 @@ export function resolveDrift(state: GameState, rng: Rng): void {
 }
 
 /** Told to its owner, and to the country it looks to, if that has the city on its map. `turns` is 0 once it is calm. */
-function news(state: GameState, city: City, to: number, turns: number): void {
-  for (const seat of [city.owner, to]) {
+function news(state: GameState, city: City, to: number, turns: number, who = [city.owner, to]): void {
+  for (const seat of who) {
     const { known, alive } = state.players[seat]!;
     if (!alive || !known[city.at]) continue;
     // How long it may take depends on its mood, which is for its owner alone.

@@ -57,11 +57,15 @@ export function canPave(tile: Tile | ViewTile, seat: number, grade: RoadGrade): 
     !water &&
     !impassable &&
     !tile.n &&
-    !tile.pk &&
+    !isRoadless(tile) &&
     (tile.o === undefined || tile.o === seat) &&
     (tile.rd ?? 0) < grade
   );
 }
+
+/** Protected land that no road crosses yet, and none ever will. Whoever builds a road has to go round it. */
+export const isRoadless = (tile: Pick<Tile, 'pk' | 'rd'> | null | undefined | 0): boolean =>
+  !!tile && !!tile.pk && !tile.rd;
 
 /** Lays a road, and joins it to the streets of any city beside it. */
 export function layRoad(state: GameState, at: number, grade: RoadGrade, cities: ReadonlyMap<number, City>) {
@@ -80,21 +84,26 @@ export function layRoad(state: GameState, at: number, grade: RoadGrade, cities: 
 
 /** The way traders take overland between two cities, following roads where they can. Null if there is none. */
 export function tradersWay(state: GameState, from: City, to: City): number[] | null {
-  const path = findPath({
-    grid: state.grid,
-    tile: (i) => state.tiles[i]!,
-    // Without Sailing, so that the way stays on land.
-    mover: { def: UNITS.worker, techs: ['engineering'] },
-    from: from.at,
-    to: to.at,
-    fastest: fastestStep(state.tiles),
-    blocked: (i) => {
-      const { o } = state.tiles[i]!;
-      return o !== undefined && atWar(state, from.owner, o);
-    },
-  });
+  const way = (round: boolean) =>
+    findPath({
+      grid: state.grid,
+      tile: (i) => state.tiles[i]!,
+      // Without Sailing, so that the way stays on land.
+      mover: { def: UNITS.worker, techs: ['engineering'] },
+      from: from.at,
+      to: to.at,
+      fastest: fastestStep(state.tiles),
+      blocked: (i) => {
+        const { o } = state.tiles[i]!;
+        return (round && isRoadless(state.tiles[i])) || (o !== undefined && atWar(state, from.owner, o));
+      },
+    });
+  const far = 2 * distance(state.grid, from.at, to.at) + 4;
+  const clear = way(true);
+  // Through a park on foot, if the way round it is too long for a road.
+  const path = clear && clear.length <= far ? clear : way(false);
   // Where the way by land is a long detour, they go by sea.
-  return path && path.length <= 2 * distance(state.grid, from.at, to.at) + 4 ? path : null;
+  return path && path.length <= far ? path : null;
 }
 
 /**

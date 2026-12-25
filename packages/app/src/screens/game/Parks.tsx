@@ -2,7 +2,6 @@
 import {
   beautyOf,
   DRIFT_STEPS,
-  lureOf,
   ownerLook,
   parkAt,
   parkGains,
@@ -102,7 +101,7 @@ export function ParkCard({
           </p>
           <p className="status">{capital(sights(view, tiles))}.</p>
           <p className="status">
-            This land stays wild for good. Nothing can ever be built on it, not even a road.
+            This land stays wild for good. Nothing can ever be built on it, not even a new road.
           </p>
           {price > spare && (
             <p className="status" data-tone="bad">
@@ -205,15 +204,14 @@ export function ParkNote({ view, at }: { view: View; at: number }) {
 export function DriftNote({ view, city }: { view: View; city: OwnCity }) {
   const { drift, happiness } = city.own;
   if (!drift) return null;
-  const { to, pull, n, need } = drift;
+  const { to, lure, n, need } = drift;
   const civ = view.players[to]!.civ;
   const leaving = happiness.mood === 'unhappy' || happiness.mood === 'unrest';
-  const drawn = pull > 100;
-  if (!drawn || !leaving)
+  if (!lure || !leaving)
     return (
       <p className="status">
-        {drawn
-          ? `The culture of ${landOf(civ)} is stronger here than yours, which costs ${plural(lureOf({ hold: 100, pull, to }), 'point')} of happiness. ${city.name} stays with you as long as it is content.`
+        {lure
+          ? `The culture of ${landOf(civ)} is stronger here than yours, which costs ${plural(lure, 'point')} of happiness. ${city.name} stays with you as long as it is content.`
           : `${city.name} wanted to join ${landOf(civ)}, but is calming down.`}
       </p>
     );

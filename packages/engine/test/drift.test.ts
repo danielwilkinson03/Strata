@@ -3,14 +3,17 @@ import { tiesOf } from '../src/drift.ts';
 import { disc } from '../src/hex.ts';
 import {
   DRIFT_TURNS,
+  deserialize,
   driftNeeded,
   type GameState,
   LEAST_DRIFT,
   LURE,
   lureOf,
+  SAVE_VERSION,
   SPEEDS,
   type SpeedId,
   seededRng,
+  serialize,
   viewFor,
 } from '../src/index.ts';
 import { cityReport } from '../src/turn/economy.ts';
@@ -118,8 +121,10 @@ describe('cities that change sides', () => {
       expect(s.cities.a!.owner).toBe(0);
     };
     stays((s) => {
-      s.cities.a!.wonders = ['great-pyramid', 'hanging-gardens'] as never;
       s.cities.a!.buildings = ['temple', 'amphitheatre', 'theatre', 'stadium'] as never;
+      // Drawn abroad, but not so strongly that all this is not enough.
+      s.players[0]!.society.total = 500;
+      expect(lureOf(tiesOf(s, s.cities.a!))).toBeGreaterThan(0);
     });
     stays((s) => {
       delete s.cities.home!.capital;
@@ -163,11 +168,41 @@ describe('cities that change sides', () => {
     next(s);
     const seen = (seat: number) => viewFor(s, seat).cities.find((c) => c.id === 'a')!;
     expect(seen(0).own!.drift).toMatchObject({ to: 1, need: driftNeeded(s.speed) });
-    expect(seen(0).own!.drift!.pull).toBeGreaterThan(100);
+    expect(seen(0).own!.drift!.lure).toBeGreaterThan(0);
     expect(seen(1).own).toBeUndefined();
     expect(seen(1).drawn).toBeGreaterThan(0);
     expect(seen(2).drawn).toBeUndefined();
     expect(news(s, 'drift', 2)).toHaveLength(0);
+  });
+
+  it('tells everyone when a city looks to another country instead, and gives time again', () => {
+    const s = border();
+    next(s);
+    s.cities.a!.drift = { to: 2, n: driftNeeded(s.speed) - 1 };
+    s.players[2]!.known[AT] = structuredClone(s.players[1]!.known[AT]!);
+    next(s);
+    expect(s.cities.a!).toMatchObject({ owner: 0, drift: { to: 1 } });
+    expect(news(s, 'drift').at(-1)).toMatchObject({ to: 1, on: true, turns: 1 });
+    expect(news(s, 'drift', 1).at(-1)).toMatchObject({ to: 1, on: true });
+    expect(news(s, 'drift', 2).at(-1)).toMatchObject({ to: 2, on: false });
+    next(s);
+    expect(s.cities.a!.owner).toBe(1);
+  });
+
+  it('does not reward getting back a city that was lost before cities could change sides', () => {
+    const s = border();
+    s.players[0]!.ages.glories = [
+      { id: 'conquest', of: 'rome', turn: 1, fame: 0 },
+      { id: 'conquest', of: 'x', turn: 1, fame: 3 },
+    ];
+    const old = JSON.parse(serialize(s));
+    const field = Object.keys(old).find((k) => old[k] === SAVE_VERSION)!;
+    old[field] = 25;
+    for (const p of old.players) delete p.plan.parks;
+    const now = deserialize(JSON.stringify(old));
+    expect(now.players[0]!.plan.parks).toEqual({});
+    const welcome = now.players[0]!.ages.glories.filter((g) => g.id === 'welcome');
+    expect(welcome).toMatchObject([{ of: 'rome', fame: 0 }]);
   });
 
   it('takes only one city of a country in a turn, and never its last', () => {
