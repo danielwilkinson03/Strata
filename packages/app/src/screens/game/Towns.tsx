@@ -275,7 +275,7 @@ export function GovernorsSheet({
           ? 'You can appoint your first governor in the Classical era.'
           : `You can have ${plural(offices, 'governor')}, and more in later eras. ${
               free > 0
-                ? `You can appoint ${free === offices ? '' : 'another '}${free} now.`
+                ? `You can appoint ${free}${free === offices ? '' : ' more'} now.`
                 : 'All of them are appointed.'
             } They take office ${plural(travelTurns(view.speed), 'turn')} after they are sent, and get better with time.`}
       </p>
@@ -338,7 +338,13 @@ export function GovernorsSheet({
                     disabled={locked || !cities.length}
                     onClick={() => (city ? post(id, city.id) : setOpen(id))}
                   >
-                    {city ? `Send to ${city.name}` : g ? 'Send elsewhere' : 'Appoint'}
+                    {city
+                      ? `Send to ${city.name}`
+                      : !g
+                        ? 'Appoint'
+                        : now
+                          ? 'Send elsewhere'
+                          : 'Send to a city'}
                   </button>
                 )}
                 <button type="button" onClick={() => place.open({ at: 'entry', id: `governor:${id}` })}>
