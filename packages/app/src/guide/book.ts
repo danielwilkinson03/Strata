@@ -702,6 +702,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'map',
     'Map views and marks',
     [
+      'Every unit carries a flag in its country’s colours, with a symbol for what it is. Shields are soldiers and circles are people who do not fight. A gold dot means it still waits for orders. Resources in a green circle are food, in an orange square are strategic, and in a purple hexagon are luxuries. Look up any unit or resource here to see its sign.',
       'The button with three layers, at the top of the map, colours it to show one thing: resources, how good free land is for a city, where enemies could strike next turn, or trade. Everything is worked out from what your country knows, so an enemy out of sight does not show.',
       `You can also put up to ${MOST_PINS} marks on the map, each with a short note, such as where to found a city or whom to watch. Tap a tile and choose Put a mark here, or use the same button at the top. Marks change nothing in the match, and bots never read them.`,
       'Only you see your marks. You can show one to a friend whose country is your ally: they see it at once, and no longer once the alliance ends.',

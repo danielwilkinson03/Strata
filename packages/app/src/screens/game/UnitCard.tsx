@@ -29,11 +29,13 @@ import {
   type ViewTile,
   type ViewUnit,
 } from '@strata/engine';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { EntryId } from '../../guide/book.ts';
+import { unitColours } from '../../map/owners.ts';
 import { roadsFor } from '../../map/reach.ts';
 import { percent, plural, unitName, unitText, workName } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
+import { MapSign } from '../../ui/MapSign.tsx';
 import { Amount } from '../../ui/Sheet.tsx';
 import { FolkCare } from './Crises.tsx';
 import { ArmyPart } from './General.tsx';
@@ -45,11 +47,14 @@ const aboutUnit = (u: ViewUnit): EntryId => (u.who ? `general:${u.who}` : `unit:
 
 export const CardHead = (props: {
   title: string;
+  /** Its sign on the map. */
+  sign?: ReactNode;
   about: EntryId;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) => (
   <header>
+    {props.sign}
     <h3>{props.title}</h3>
     <button
       type="button"
@@ -70,6 +75,10 @@ const movesText = (u: ViewUnit): string => {
   const all = movesOf(u);
   return u.left === undefined ? `${all}` : `${Math.floor((u.left / MOVE_PARTS) * 10) / 10}/${all}`;
 };
+
+const signOf = (view: View, unit: ViewUnit) => (
+  <MapSign of={`unit:${unit.type}`} colours={unitColours(view, unit)} size={36} />
+);
 
 const Numbers = ({ unit }: { unit: ViewUnit }) => {
   const def = UNITS[unit.type];
@@ -138,14 +147,14 @@ export function RivalUnitCard(props: {
   if (unit.folk)
     return (
       <section className="card">
-        <CardHead {...props} title={unitName(unit)} about="guide:crises" />
+        <CardHead {...props} title={unitName(unit)} sign={signOf(view, unit)} about="guide:crises" />
         <FolkCare {...props} />
       </section>
     );
   const pirates = unit.owner === RAIDERS && UNITS[unit.type].domain === 'sea';
   return (
     <section className="card">
-      <CardHead {...props} title={unitName(unit)} about={aboutUnit(unit)} />
+      <CardHead {...props} title={unitName(unit)} sign={signOf(view, unit)} about={aboutUnit(unit)} />
       <p>
         {pirates ? 'Pirates' : ownerLook(view, unit.owner).name} ·{' '}
         {unit.truce
@@ -200,7 +209,7 @@ export function UnitCard(props: {
   const road = grade ? workName(roadOf(grade)).toLowerCase() : '';
   return (
     <section className="card">
-      <CardHead {...props} title={unitName(unit)} about={aboutUnit(unit)} />
+      <CardHead {...props} title={unitName(unit)} sign={signOf(view, unit)} about={aboutUnit(unit)} />
       <Numbers unit={unit} />
       <p className="status">{spent && !unit.order && !unit.auto ? 'Has moved this turn' : unitText(unit)}</p>
       <Shelter unit={unit} tile={tile} />

@@ -23,6 +23,7 @@ import {
 } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
 import { percent, plural, threatText, workName } from '../../text.ts';
+import { MapSign } from '../../ui/MapSign.tsx';
 import { Yields } from '../../ui/Sheet.tsx';
 import { DistrictNote } from './Districts.tsx';
 import { pinTitle } from './MapViews.tsx';
@@ -145,9 +146,12 @@ export function TileCard(props: {
         </p>
       ))}
       {tile.r && (
-        <p>
-          {RESOURCES[tile.r].name}
-          {fits && tile.i !== fits && `, best used with a ${IMPROVEMENTS[fits].name.toLowerCase()}`}
+        <p className="signed">
+          <MapSign of={`resource:${tile.r}`} />
+          <span>
+            {RESOURCES[tile.r].name}
+            {fits && tile.i !== fits && `, best used with a ${IMPROVEMENTS[fits].name.toLowerCase()}`}
+          </span>
         </p>
       )}
       {tile.x && (

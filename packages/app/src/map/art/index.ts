@@ -1,8 +1,9 @@
 /** Flags, signs and icons drawn over the 3D map. All of it is drawn by this code. */
 import type { DisasterKind } from '@strata/engine';
-import { figure, isCivilian } from './figures.ts';
-import { bright, light, mix, Pen } from './pen.ts';
-import { resource } from './resources.ts';
+import { emblem, isCivilian } from './emblems.ts';
+import { type Colour, css, INK, Pen } from './pen.ts';
+import { pictureOf, plateOf } from './resources.ts';
+import { Stamp } from './stamp.ts';
 
 export type Sign = 'camp' | 'wonder' | 'works' | 'dig';
 export type Picture = HTMLCanvasElement;
@@ -31,16 +32,18 @@ export class Icons {
   /** Size in screen points of a picture made here. */
   sizeOf = (c: Picture): number => c.width / this.sharp;
 
-  /** Shields for soldiers and circles for civilians, so the two differ by shape and not only by colour. */
+  /**
+   * Shields for soldiers and circles for civilians, so the two differ by shape. The owner's colour fills
+   * the flag, and one symbol in their second colour says what the unit is.
+   */
   flag = (type: string, main: string, trim: string): Picture =>
-    this.get(`flag:${type}:${main}:${trim}`, 32, (p) => {
-      const back = bright(main) > 0.42 ? mix(main, 0x16202b, 0.72) : light(main, 0.72);
-      const shield = (s: number) =>
-        [-17, -18, 17, -18, 17, 4, 11, 14, 0, 20, -11, 14, -17, 4].map((v) => v * s);
-      const q = p.at(0, 0, 0.72);
-      if (isCivilian(type)) q.dot(0, 0, 19, trim).dot(0, 0, 16.8, main, false).dot(0, 0, 13.4, back, false);
-      else q.poly(shield(1.08), trim).poly(shield(0.96), main, false).poly(shield(0.78), back, false);
-      figure(type)(q.at(0, 0.6, 0.66), main, trim);
+    this.get(`flag:${type}:${main}:${trim}`, 42, ({ c }) => {
+      const civilian = isCivilian(type);
+      plate(c, civilian ? CIRCLE : SHIELD, main, trim);
+      const k = civilian ? 0.5 : 0.56;
+      c.translate(-24 * k, -24 * k - (civilian ? 0 : 1));
+      c.scale(k, k);
+      emblem(type)(new Stamp(c, trim, main));
     });
   /** Marks a place to dig, or stands in for something that has no model. */
   sign = (kind: Sign): Picture =>
@@ -63,7 +66,7 @@ export class Icons {
   disaster = (kind: DisasterKind): Picture =>
     this.get(`disaster:${kind}`, 38, (p) => {
       p.poly([0, -16, 17, 13, -17, 13], 0xff8a1f).poly([0, -11, 12.5, 10.5, -12.5, 10.5], 0x2a1a10, false);
-      const q = p.at(0, 4.2, 0.62);
+      const q = p.at(0, 3.6, 0.76);
       const pale = 0xffe9c8;
       if (kind === 'flood')
         for (const y of [-3, 2, 7]) q.bar([-9, y, -4.5, y - 3, 0, y, 4.5, y - 3, 9, y], 2.2, 0x7cc8f2, false);
@@ -98,5 +101,28 @@ export class Icons {
           .dot(9, -3, 1.4, 0xe8c27a, false)
           .dot(8, 7, 1.4, 0xe8c27a, false);
     });
-  resource = (id: string): Picture => this.get(`resource:${id}`, 26, (p) => resource(p.at(0, 0, 0.8), id));
+  resource = (id: string): Picture =>
+    this.get(`resource:${id}`, 36, ({ c }) => {
+      const { shape, rim, back } = plateOf(id);
+      plate(c, shape, back, rim);
+      c.scale(0.45, 0.45);
+      c.translate(-24, -24);
+      pictureOf(id)(new Stamp(c, INK, back, 1.6));
+    });
+}
+
+const SHIELD = 'M-15 -16H15Q17 -16 17 -14V5Q17 10 12 13L0 19L-12 13Q-17 10 -17 5V-14Q-17 -16 -15 -16Z';
+const CIRCLE = 'M0 -17A17 17 0 1 1 0 17A17 17 0 1 1 0 -17Z';
+/** What a sign is drawn on: a dark edge, a rim, and the ground. */
+function plate(c: CanvasRenderingContext2D, d: string, ground: Colour, rim: Colour): void {
+  const shape = new Path2D(d);
+  c.lineJoin = 'round';
+  c.lineWidth = 5;
+  c.strokeStyle = css(INK);
+  c.stroke(shape);
+  c.lineWidth = 2.6;
+  c.strokeStyle = css(rim);
+  c.stroke(shape);
+  c.fillStyle = css(ground);
+  c.fill(shape);
 }

@@ -47,8 +47,10 @@ import {
 import { Fragment, useState } from 'react';
 import { type EntryId, ownerEntry } from '../guide/book.ts';
 import { bonus, gainsText, itemBlurb, wonderEffects } from '../guide/effects.ts';
+import { coloursOf } from '../map/owners.ts';
 import { itemName, plural, signed } from '../text.ts';
 import { Icon } from '../ui/Icon.tsx';
+import { MapSign } from '../ui/MapSign.tsx';
 import { Amount, Progress, Sheet, Tabs, Yields } from '../ui/Sheet.tsx';
 import { AskAdvisor } from './game/Advisor.tsx';
 import { CityHealth } from './game/Crises.tsx';
@@ -453,7 +455,12 @@ function Build(props: {
                   disabled={locked}
                   onClick={() => pick(item)}
                 >
-                  <strong>{itemName(item)}</strong>
+                  <strong className={kind === 'unit' ? 'signed' : undefined}>
+                    {kind === 'unit' && (
+                      <MapSign of={item as `unit:${string}`} colours={coloursOf(view, view.seat)} />
+                    )}
+                    {itemName(item)}
+                  </strong>
                   <span>
                     {turnsLeft(cost, own.stock[item] ?? 0, paceOf(own.yields.production, item, own.helps))}
                   </span>

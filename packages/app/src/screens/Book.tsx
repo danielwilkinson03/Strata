@@ -4,10 +4,20 @@ import { Themes } from '../audio/Themes.tsx';
 import { type Entry, type EntryId, SECTIONS, search, sectionOf } from '../guide/book.ts';
 import { Portrait } from '../portraits/Portrait.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { MapSign } from '../ui/MapSign.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
 
 export type Book = Map<EntryId, Entry>;
 const iconOf = (id: EntryId) => SECTIONS.find(([s]) => s === sectionOf(id))![2];
+
+const isSign = (id: EntryId) => id.startsWith('unit:') || id.startsWith('resource:');
+/** Units and resources show their sign on the map. */
+const Mark = ({ id, size }: { id: EntryId; size?: number }) =>
+  isSign(id) ? (
+    <MapSign of={id as `unit:${string}`} size={(size ?? 20) * 1.5} />
+  ) : (
+    <Icon name={iconOf(id)} {...(size ? { size } : {})} />
+  );
 
 /** The front page: search, then every section. */
 export function BookIndex(props: {
@@ -22,7 +32,7 @@ export function BookIndex(props: {
   const found = search(props.book, words);
   const rowFor = (e: Entry) => (
     <button type="button" key={e.id} className="row withicon" onClick={() => props.open(e.id)}>
-      <Icon name={iconOf(e.id)} />
+      <Mark id={e.id} />
       <span>
         <strong>{e.name}</strong>
         <em className="oneline">{e.brief}</em>
@@ -96,6 +106,12 @@ export function BookPage(props: {
     >
       <article className="page">
         {ruler && Object.hasOwn(RULERS, ruler) && <Portrait ruler={ruler as RulerId} live />}
+        {isSign(e.id) && (
+          <p className="signed">
+            <MapSign of={e.id as `unit:${string}`} size={52} />
+            <span>Its sign on the map</span>
+          </p>
+        )}
         {props.extra}
         {e.body?.map((p) => (
           <p key={p}>{p}</p>
@@ -117,7 +133,7 @@ export function BookPage(props: {
             <div className="links">
               {to.map((id) => (
                 <button type="button" key={id} onClick={() => props.open(id)}>
-                  <Icon name={iconOf(id)} size={16} />
+                  <Mark id={id} size={16} />
                   {props.book.get(id)?.name}
                 </button>
               ))}
