@@ -5,7 +5,7 @@ const parts = (c: Colour): [number, number, number] => {
   const n = typeof c === 'number' ? c : Number.parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-const css = (c: Colour): string => (typeof c === 'string' ? c : `#${c.toString(16).padStart(6, '0')}`);
+export const css = (c: Colour): string => (typeof c === 'string' ? c : `#${c.toString(16).padStart(6, '0')}`);
 /** Mixes two colours. 0 is all of the first, 1 is all of the second. */
 export const mix = (a: Colour, b: Colour, t: number): number => {
   const [x, y] = [parts(a), parts(b)];

@@ -1608,16 +1608,16 @@ export class MapView {
       if (inCity) {
         const p = tilePoint(view.grid, a.unit.at);
         s = spot(p.x, p.y + 7, 0);
-        s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
+        s = { x: s.x + (n - (stack.length - 1) / 2) * 32 * near, y: s.y + 6 };
       } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
       if (!onScreen(s)) continue;
       const [main, trim] = unitColours(view, a.unit);
-      stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
-      if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
+      stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.8 : 0.94));
+      if (a.unit.hp < 100) this.paintBar(s.x, s.y + 23 * near, a.unit.hp / 100, 32 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
       if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed && !followsGeneral(view, a.unit)) {
         pen.beginPath();
-        pen.arc(s.x + 11 * near, s.y - 11 * near, 5, 0, 7);
+        pen.arc(s.x + 15 * near, s.y - 15 * near, 5.5, 0, 7);
         pen.fillStyle = GOLD;
         pen.fill();
         pen.lineWidth = 1.8;
