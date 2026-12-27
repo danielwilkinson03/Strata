@@ -86,6 +86,8 @@ export function planPath(
   seen?: Uint8Array,
   /** For someone building a road, who has to stay on land. */
   byLand = false,
+  /** Who sets out right now. Everyone else stays put, whatever their orders for later say. */
+  now?: ReadonlySet<Unit>,
 ): number[] | null {
   const walker = walkerOf(state, u);
   const sight = seen ?? visibleTo(state, u.owner);
@@ -127,7 +129,8 @@ export function planPath(
   // Go around friends who are staying put, unless there is no other way.
   const parked = new Set(
     Object.values(state.units)
-      .filter((o) => o.owner === u.owner && o !== u && o.order?.do !== 'move' && slotOf(o) === slotOf(u))
+      .filter((o) => o.owner === u.owner && o !== u && slotOf(o) === slotOf(u))
+      .filter((o) => (now ? !now.has(o) : o.order?.do !== 'move'))
       .map((o) => o.at),
   );
   const tiles = new Map<number, ReturnType<typeof knownTile>>();
@@ -212,8 +215,7 @@ export function resolveMovement(state: GameState, rng: Rng, now?: Now): void {
       walkerOf(state, m.unit),
       port !== undefined && (port === owner || atWar(state, port, owner)),
     );
-    if (cost === null) return false;
-    if (tile.o !== undefined && !borderOpen(state, m.unit, tile.o)) {
+    if (cost === null || (tile.o !== undefined && !borderOpen(state, m.unit, tile.o))) {
       m.barred = true;
       return false;
     }
@@ -240,7 +242,7 @@ export function resolveMovement(state: GameState, rng: Rng, now?: Now): void {
     const works = order.do === 'road' ? roadWork(u) : undefined;
     if (order.do === 'road' && (order.to === u.at || works!(u.at))) continue;
     if (!sight.has(u.owner)) sight.set(u.owner, visibleTo(now?.seen ?? state, u.owner));
-    let path = planPath(now?.seen ?? state, u, order.to, sight.get(u.owner), !!works);
+    let path = planPath(now?.seen ?? state, u, order.to, sight.get(u.owner), !!works, now?.units);
     // Stops at the first tile that has no road yet, to build it there.
     const gap = works ? (path?.findIndex(works) ?? -1) : -1;
     if (gap >= 0) path = path!.slice(0, gap + 1);
@@ -250,6 +252,7 @@ export function resolveMovement(state: GameState, rng: Rng, now?: Now): void {
     if (order.do === 'road' && path && [u.at, ...path].some(wild)) order.gap = true;
     if (!path?.length) {
       u.order = null;
+      if (now) barred.add(u);
       continue;
     }
     const spent = u.went?.spent ?? 0;

@@ -1,7 +1,7 @@
 /** The last word before an order is given: what will happen, when, and whether it can still be changed. */
 import { type Action, armyOf, type Order, type View, type ViewUnit } from '@strata/engine';
 import type { EntryId } from '../../guide/book.ts';
-import { armyAt, happensNow, obstacle, reachable, roadsFor } from '../../map/reach.ts';
+import { armyAt, happensNow, obstacle, parkedAt, reachable, roadsFor } from '../../map/reach.ts';
 import { ERRORS, unitName } from '../../text.ts';
 import { ArmyPreview } from './General.tsx';
 import type { Send } from './shared.ts';
@@ -52,6 +52,8 @@ function whenText(view: View, u: ViewUnit, { order, army }: Intent, now: boolean
   if (order.do === 'found') return 'This happens at once and cannot be undone.';
   if (!now)
     return `${order.do === 'move' ? 'You are at war or attacking, so this' : 'This'} happens when the turn ends, together with everyone else’s moves. Until then you can change it.`;
+  if (order.do === 'move' && order.to !== u.at && parkedAt(view, u).has(order.to))
+    return 'Another of your units leaves no room there. It goes as close as it can now, which cannot be undone, and moves in once there is room.';
   if (order.do === 'move' && order.to !== u.at && !reachable(view, u).includes(order.to))
     return u.left === 0
       ? 'It has used up its movement, so it sets off when the next turn ends.'

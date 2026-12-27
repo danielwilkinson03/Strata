@@ -22,6 +22,7 @@ import {
   rangeOf,
   rebaseRange,
   roadGoals,
+  slotOf,
   stepCost,
   type TechId,
   terrainDef,
@@ -80,6 +81,23 @@ function heldIn(view: View): Set<number> {
     view.units.filter((o) => enemies.has(o.owner) && !o.truce),
   );
 }
+/** Whether a unit's moves wait for the end of the turn, like everyone else's in an army at war. */
+const waits = (view: View, u: ViewUnit): boolean =>
+  enemiesOf(view).size > 1 && (UNITS[u.type].kind !== 'civilian' || isGeneral(u));
+
+/** Tiles where the player's own units leave no room for this one, when it is its turn to move. */
+export function parkedAt(view: View, u: ViewUnit): Set<number> {
+  const army = new Set(armyOf(view.units, u));
+  // Whoever is still on a long way stays put until the turn ends.
+  const leaves = (o: ViewUnit) => o.order?.do === 'move' && waits(view, u);
+  return new Set(
+    view.units
+      .filter(
+        (o) => o.owner === u.owner && o.id !== u.id && !leaves(o) && !army.has(o) && slotOf(o) === slotOf(u),
+      )
+      .map((o) => o.at),
+  );
+}
 const foeAt = (view: View, at: number): boolean =>
   [...view.units, ...view.cities].some((x) => x.at === at && hostile(view, x.owner));
 
@@ -112,7 +130,7 @@ export function reachable(view: View, u: ViewUnit, moves = paceOf(view, u)): num
     closed: closedTo(view, u),
     held,
     line,
-    barred: paidCamps(view),
+    barred: new Set([...paidCamps(view), ...parkedAt(view, u)]),
     moves: moves - usedBy(u) / MOVE_PARTS,
     begun: usedBy(u) > 0,
   });
@@ -241,9 +259,7 @@ const isAbroad = (view: View, at: number): boolean =>
  */
 export function happensNow(view: View, u: ViewUnit, order: Order): boolean {
   if (order.do === 'found') return true;
-  if (order.do !== 'move' || isAbroad(view, order.to)) return false;
-  const atWar = enemiesOf(view).size > 1;
-  return !atWar || (UNITS[u.type].kind === 'civilian' && !isGeneral(u));
+  return order.do === 'move' && !isAbroad(view, order.to) && !waits(view, u);
 }
 
 /** Why an order cannot be given, as far as this player can tell. */
@@ -279,7 +295,9 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
     ),
   ]);
   const closed = closedTo(view, u);
-  return (
+  // Around friends who are staying put, unless there is no other way.
+  const parked = parkedAt(view, u);
+  const find = (around: boolean) =>
     findPath({
       grid: view.grid,
       tile: (i) => view.tiles[i] ?? null,
@@ -289,9 +307,13 @@ function wayTo(view: View, u: ViewUnit, to: number, byLand: boolean): number[] {
       ownCity: ownCityAt(view),
       line: lineFor(u, heldIn(view), foeAt(view, to)),
       fastest: fastestStep(view.tiles),
-      blocked: (i) => held.has(i) || closed(view.tiles[i]?.o) || (byLand && isRoadless(view.tiles[i])),
-    }) ?? []
-  );
+      blocked: (i) =>
+        held.has(i) ||
+        closed(view.tiles[i]?.o) ||
+        (byLand && isRoadless(view.tiles[i])) ||
+        (around && i !== to && parked.has(i)),
+    });
+  return find(true) ?? find(false) ?? [];
 }
 
 /** Longer roads than this are not offered by name. The player can still send a Worker that far. */
