@@ -153,6 +153,17 @@ export class Camera {
     const { x, y } = this.toScreen(p.x, p.y, height);
     return { x, y };
   }
+  /** Whether a tile is in the part of the screen that no panel covers, and not right at its edge. */
+  shows(tile: number): boolean {
+    const p = this.screenOf(tile);
+    const edge = 30;
+    return (
+      p.x > edge &&
+      p.x < this.width - edge &&
+      p.y > this.inset.top + edge &&
+      p.y < this.height - this.inset.bottom - edge
+    );
+  }
   tileInMiddle(): number | null {
     const p = this.groundUnder({ x: this.width / 2, y: this.clear });
     return tileUnder(this.grid, p.x, p.y);

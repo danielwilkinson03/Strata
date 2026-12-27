@@ -9,7 +9,7 @@ import { adoptOwn } from './adopt.ts';
 import { canMake } from './rules.ts';
 import type { GameState } from './types.ts';
 
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 type Saved = Record<string, unknown> & { version: number };
 
@@ -359,6 +359,8 @@ export const MIGRATIONS: Record<number, (old: Saved) => Saved> = {
     rules: { ...(old.rules as object), crises: false },
     players: (old.players as { plan: object }[]).map((p) => ({ ...p, plan: { ...p.plan, welcome: {} } })),
   }),
+  // Moves and new cities that happen while the turn is open. Orders already given are still carried out as it ends.
+  34: (old) => old,
 };
 
 /** Saved by a newer version of the game than this one. Nothing is wrong with it, so never replace it. */

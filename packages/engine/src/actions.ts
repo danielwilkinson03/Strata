@@ -38,10 +38,12 @@ import { answerPrice } from './dilemmas.ts';
 import { allied, type Deal, MOST_CEDED, pactBetween, type Terms } from './diplomacy.ts';
 import { canPlot, settlePlot } from './districts.ts';
 import { aimTarget, featCounter } from './feats.ts';
+import { armyOf } from './generals.ts';
 import { disc, distance, inGrid } from './hex.ts';
 import { lawOn } from './laws.ts';
 import { cleanText, LONGEST_NOTE, PIN_KINDS, type PinKind, setPin } from './pins.ts';
 import { fitsList, followList, LIST_LIMIT } from './queue.ts';
+import type { Rng } from './rng.ts';
 import { canPave } from './roads.ts';
 import { heirsOf, nextSuccession } from './rulers.ts';
 import {
@@ -77,6 +79,7 @@ import { checkAccept, checkProposal } from './turn/deals.ts';
 import { leadArmy, setArmy } from './turn/generals.ts';
 import { planHire, planStay } from './turn/hire.ts';
 import { planPath } from './turn/movement.ts';
+import { goNow, movesLeft } from './turn/now.ts';
 import { planPark } from './turn/parks.ts';
 import { canPillage, freeGold, perkChoices, supplyLeft, upgradeCost, upgradesFor } from './turn/service.ts';
 import { missionFits } from './turn/spies.ts';
@@ -93,6 +96,7 @@ import {
   SEATS,
   type Unit,
 } from './types.ts';
+import { veil } from './veil.ts';
 import { nextCouncil } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { planAid } from './world/asks.ts';
@@ -403,13 +407,25 @@ export function parseAction(a: unknown): Action | null {
 const no = (error: ActionError): ActionResult => ({ ok: false, error });
 const OK: ActionResult = { ok: true };
 
-export function applyAction(state: GameState, seat: number, turn: number, action: Action): ActionResult {
-  const p = state.players[seat];
+/**
+ * With `now`, moves and new cities happen at once where the rules allow it, as they do for real players. Without
+ * it every order waits until the turn ends. Bots play like that: they always confirm last, so it comes to the same.
+ */
+export function applyAction(
+  real: GameState,
+  seat: number,
+  turn: number,
+  action: Action,
+  now?: Rng,
+): ActionResult {
+  const p = real.players[seat];
   if (!p) return no('bad-request');
-  if (state.ending) return no('match-over');
-  if (turn !== state.turn) return no('wrong-turn');
-  if (!p.alive) return applyFallen(state, p, action);
+  if (real.ending) return no('match-over');
+  if (turn !== real.turn) return no('wrong-turn');
+  if (!p.alive) return applyFallen(real, p, action);
   if (p.confirmed) return no('already-confirmed');
+  // Everything is judged by what this player may know. What others did this turn is not part of it.
+  const state = veil(real, seat);
 
   switch (action.type) {
     case 'confirm':
@@ -560,6 +576,7 @@ export function applyAction(state: GameState, seat: number, turn: number, action
       if (error) return no(error);
       unit.order = action.order;
       delete unit.auto;
+      if (now && action.order) goNow(real, seat, [unit], now);
       return OK;
     }
     case 'automate': {
@@ -588,7 +605,10 @@ export function applyAction(state: GameState, seat: number, turn: number, action
     }
     case 'lead': {
       const error = leadArmy(state, seat, action.general, action.order);
-      return error ? no(error) : OK;
+      if (error) return no(error);
+      const general = real.units[action.general]!;
+      if (now) goNow(real, seat, [general, ...armyOf(ownUnits(real, seat), general)], now, action.order);
+      return OK;
     }
     case 'promote': {
       const unit = state.units[action.unit];
@@ -936,9 +956,13 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
   const def = UNITS[u.type];
   const p = state.players[u.owner]!;
   const tile = state.tiles[u.at]!;
+  // A longer way can go on next turn. Everything else takes some movement now.
+  const tired = movesLeft(u) === 0;
+  if (tired && !['move', 'road', 'wait', 'disband'].includes(order.do)) return 'no-moves';
   switch (order.do) {
     case 'move': {
       if (!inGrid(state.grid, order.to) || order.to === u.at) return 'cannot-reach';
+      if (tired && isAircraft(u)) return 'no-moves';
       if (isAircraft(u)) return canRebase(state, u, order.to) ? null : 'cannot-reach';
       const known = p.known[order.to];
       const seen = visibleTo(state, u.owner);
@@ -954,6 +978,8 @@ export function checkOrder(state: GameState, u: Unit, order: Order, byLand = fal
       if (owners.some((o) => inTruce(state, o, u.owner))) return 'paid-off';
       if (known && known.camp && isPaidCamp(state, order.to, u.owner)) return 'paid-off';
       if (owners.length && def.kind === 'civilian') return 'not-allowed';
+      if (tired && (owners.length || (known && known.city && known.city.owner !== u.owner)))
+        return 'no-moves';
       return planPath(state, u, order.to, seen, byLand)?.length ? null : 'cannot-reach';
     }
     case 'shoot': {

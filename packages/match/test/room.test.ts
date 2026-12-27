@@ -254,6 +254,44 @@ describe('turns', () => {
     expect(room.act('ann', { ...request, id: 'late-request' })).toEqual({ ok: false, error: 'wrong-turn' });
   });
 
+  it('founds a city the moment it is confirmed, saves it, and does it only once', () => {
+    const { room, store, open } = setup(['ann', 'ben']);
+    const settler = view(room, 'ann').units.find((u) => u.type === 'settler' && u.owner === 0)!;
+    const theirs = JSON.stringify(view(room, 'ben'));
+    const request = {
+      id: 'found-it-now',
+      turn: 1,
+      action: { type: 'order', unit: settler.id, order: { do: 'found' } },
+    };
+    const own = (r: Room) => view(r, 'ann').cities.filter((c) => c.own);
+
+    // Had it not been saved, it would not have happened.
+    store.failNextWrite = true;
+    expect(() => room.act('ann', request)).toThrow();
+    expect(own(room)).toHaveLength(0);
+    expect(view(room, 'ann').units.some((u) => u.id === settler.id)).toBe(true);
+
+    expect(room.act('ann', request).ok).toBe(true);
+    expect(room.act('ann', request).ok).toBe(true);
+    expect(own(room)).toHaveLength(1);
+    // A restart in the middle of the turn takes nothing back and gives nothing away.
+    const restarted = open();
+    expect(own(restarted)).toEqual(own(room));
+    expect(JSON.stringify(view(restarted, 'ben'))).toBe(theirs);
+    expect(send(restarted, 'ann', { type: 'order', unit: settler.id, order: { do: 'found' } }).ok).toBe(
+      false,
+    );
+
+    confirm(restarted, 'ann');
+    confirm(restarted, 'ben');
+    store.failNextWrite = true;
+    expect(() => restarted.advance()).toThrow('Simulated crash');
+    const again = open();
+    again.advance();
+    expect(view(again, 'ann').turn).toBe(2);
+    expect(own(again)).toHaveLength(1);
+  });
+
   it('refuses strangers and nonsense', () => {
     const { room } = setup(['ann']);
     expect(room.act('eve', { id: 'request-x', turn: 1, action: { type: 'confirm' } })).toEqual({

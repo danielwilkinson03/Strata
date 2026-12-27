@@ -6,6 +6,7 @@ import {
   inTrench,
   isGeneral,
   isVolcano,
+  type Order,
   techDef,
   terrainDef,
   UNITS,
@@ -59,6 +60,7 @@ import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
 import {
   type Scene as Act,
+  asBegun,
   type Fight,
   follows,
   isBig,
@@ -66,6 +68,7 @@ import {
   type Move,
   momentOf,
   replays,
+  sceneNow,
   scenesBetween,
 } from './playback.ts';
 import { reachable, routeOf, strikes } from './reach.ts';
@@ -99,6 +102,8 @@ const GOLD = '#ffe28a';
 export interface Selection {
   unit?: string;
   city?: string;
+  /** An order for the unit that the player has not confirmed yet. */
+  plan?: Order;
   /** An empty tile the player tapped to read about. */
   tile?: number;
 }
@@ -205,6 +210,8 @@ export class MapView {
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
+  /** How the open turn began. */
+  private begun: Moment | null = null;
   private playing: {
     parts: Part[];
     at: number;
@@ -216,7 +223,12 @@ export class MapView {
     needs: string[];
   } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
-  private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
+  private stage: {
+    units: Map<string, ViewUnit>;
+    cities: Map<string, ViewCity>;
+    /** What the player knew before, until whoever is exploring gets there. */
+    land?: View | undefined;
+  } | null = null;
   private pendingCentre: number | null = null;
 
   constructor(
@@ -279,7 +291,7 @@ export class MapView {
       this.land.forget();
       this.library.forget();
       this.drawnFrom = null;
-      if (this.view) this.land.paint(this.view);
+      if (this.view) this.land.paint(this.stage?.land ?? this.view);
       this.scene.environment = skyLight(r);
       this.wake();
     });
@@ -376,17 +388,23 @@ export class MapView {
       const ended = !!last && (last.turn !== view.turn || !!last.ending !== !!view.ending);
       if (last) {
         if (ended) this.before = momentOf(last);
+        if (ended) this.begun = null;
       } else if (this.match) {
         const saved = replays.load(this.match);
         if (saved) this.before = follows(saved.now, view) ? saved.now : saved.before;
+        const same = saved?.now.turn === view.turn && saved.now.seat === view.seat;
+        if (same && saved.now.over === !!view.ending) this.begun = saved.begun ?? saved.now;
       }
       if (this.before && !follows(this.before, view)) this.before = null;
-      if (this.match) replays.save(this.match, { before: this.before, now: momentOf(view) });
+      if (this.begun?.turn !== view.turn || this.begun.seat !== view.seat) this.begun = momentOf(view);
+      if (this.match)
+        replays.save(this.match, { before: this.before, now: momentOf(view), begun: this.begun });
       // On opening a match, its last turn is played if this phone has not shown it yet.
       const unseen = !last && !!this.match && !!this.before && sessionSeen.get(this.key) !== view.turn;
       if (ended || unseen) this.play(false);
       // The same turn often arrives twice, over the live connection and as an answer. That stops nothing.
       else if (!last || last.turn !== view.turn || last.seat !== view.seat) this.finish();
+      else this.playNow(last, view);
       this.items.clear();
     }
     this.redraw();
@@ -603,12 +621,17 @@ export class MapView {
   }
 
   get canReplay(): boolean {
-    return !!this.before && !!this.view && scenesBetween(this.before, this.view).length > 0;
+    return !!this.before && !!this.view && scenesBetween(this.before, this.ending(this.view)).length > 0;
   }
   /** Shows the last turn again, visiting every place where something happened. */
   replay(): void {
     this.play(true);
     this.redraw();
+  }
+
+  /** How the last turn ended, without what the player has done since. */
+  private ending(view: View): View {
+    return this.begun ? asBegun(view, this.begun) : view;
   }
 
   /** Whether the picture belongs to a film rather than the map. */
@@ -623,8 +646,9 @@ export class MapView {
 
   private play(asked: boolean): void {
     this.finish();
-    const { view, before } = this;
-    if (!view) return;
+    const { before } = this;
+    if (!this.view) return;
+    const view = this.ending(this.view);
     if (this.match) sessionSeen.set(this.key, view.turn);
     if (!before || (!this.motion && !asked)) return;
     const all = scenesBetween(before, view);
@@ -660,7 +684,7 @@ export class MapView {
       }
     }
     this.playing = {
-      parts: acts.slice(0, asked ? 12 : 6).flatMap((s) => this.partsOf(s)),
+      parts: acts.slice(0, asked ? 12 : 6).flatMap((s) => this.partsOf(s, view)),
       at: 0,
       guided,
       since: performance.now(),
@@ -674,6 +698,30 @@ export class MapView {
       const name = a && this.modelOf(a);
       if (name) this.playing.needs.push(name);
     }
+  }
+
+  /** Shows what the player just did. The camera only follows whoever would walk out of the picture. */
+  private playNow(last: View, view: View): void {
+    const scene = this.motion ? sceneNow(last, view) : null;
+    if (!scene) return;
+    this.finish();
+    const { founded } = scene;
+    this.stage = {
+      units: new Map(last.units.map((u) => [u.id, u])),
+      cities: new Map(view.cities.filter((c) => !founded.includes(c.id)).map((c) => [c.id, c])),
+      land: last,
+    };
+    this.playing = {
+      parts: this.partsOf(scene, view),
+      at: 0,
+      guided: false,
+      since: 0,
+      held: 0,
+      needs: [],
+    };
+    const [m] = scene.moves;
+    const to = m?.path.at(-1);
+    if (to !== undefined && !this.camera.shows(to)) this.camera.goTo(to);
   }
 
   /** Stops any playback and shows things as they are now. */
@@ -694,8 +742,7 @@ export class MapView {
     this.redraw();
   }
 
-  private partsOf(s: Act): Part[] {
-    const view = this.view!;
+  private partsOf(s: Act, view: View): Part[] {
     const g = view.grid;
     const now = new Map(view.units.map((u) => [u.id, u]));
     const parts: Part[] = [];
@@ -822,6 +869,10 @@ export class MapView {
         }
         this.items.clear();
         this.drawnFrom = null;
+        if (stage.land) {
+          stage.land = undefined;
+          this.land.paint(view);
+        }
         for (const id of [...s.fresh, ...s.moves.map((m) => m.id)]) {
           const u = now.get(id);
           if (u) stage.units.set(id, u);
@@ -1044,7 +1095,7 @@ export class MapView {
   private redraw(): void {
     const { view } = this;
     if (!this.ready || !view) return;
-    this.land.paint(view);
+    this.land.paint(this.stage?.land ?? view);
     this.setActors();
     this.setMarks(view);
     this.drawnFrom = null;
@@ -1112,7 +1163,9 @@ export class MapView {
       threat,
       lens: this.lens?.tiles ?? null,
     });
-    for (const u of view.units) {
+    for (const had of view.units) {
+      const { plan } = this.selection;
+      const u = plan && had === unit ? { ...had, order: plan } : had;
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
       const moving = u.order?.do === 'move' || u.order?.do === 'road';
@@ -1380,7 +1433,7 @@ export class MapView {
   /** Fills in the trees, fields and houses near the screen. */
   private stand(w: Camera['window']): void {
     const { camera } = this;
-    const view = this.view!;
+    const view = this.stage?.land ?? this.view!;
     const from = this.drawnFrom;
     if (
       from &&
@@ -1634,7 +1687,14 @@ export class MapView {
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.8 * fit : 0.94));
       if (a.unit.hp < 100) this.paintBar(s.x, s.y + 23 * near, a.unit.hp / 100, 32 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
-      if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed && !followsGeneral(view, a.unit)) {
+      if (
+        mine &&
+        !a.unit.order &&
+        !a.unit.auto &&
+        a.unit.left === undefined &&
+        !view.you.confirmed &&
+        !followsGeneral(view, a.unit)
+      ) {
         pen.beginPath();
         pen.arc(s.x + 15 * near, s.y - 15 * near, 5.5, 0, 7);
         pen.fillStyle = GOLD;

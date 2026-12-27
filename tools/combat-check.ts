@@ -221,6 +221,8 @@ try {
     if (u?.order?.do !== what) throw new Error(`Expected ${what}, got ${JSON.stringify(u?.order)}`);
   };
 
+  const confirm = () => button(/^Confirm$/).tap();
+
   const endTurn = async () => {
     await button(/^End turn/).tap();
     const anyway = button('End turn anyway');
@@ -243,8 +245,12 @@ try {
 
   await select(scene.tank.at, 'Modern Tank');
   await tapTile(scene.foe.at);
-  await expectOrder(scene.tank.id, 'move');
   await page.locator('.preview').waitFor();
+  if ((await unit(scene.tank.id)).order) throw new Error('The attack was ordered without a confirmation');
+  await shot('20-confirm-attack');
+  await confirm();
+  await page.waitForTimeout(300);
+  await expectOrder(scene.tank.id, 'move');
   // It shows that a friend helps, and what the enemy stands in.
   await page.locator('.preview', { hasText: 'Flanking' }).waitFor();
   await page.locator('.preview', { hasText: 'trenches' }).waitFor();
@@ -269,6 +275,8 @@ try {
 
   await select(scene.home, 'Stealth Bomber');
   await tapTile(scene.prey.at);
+  await confirm();
+  await page.waitForTimeout(300);
   await expectOrder(scene.bomber.id, 'shoot');
   await shot('23-air-strike');
 
@@ -293,6 +301,8 @@ try {
     if (!(await page.locator('.card h3', { hasText: 'Atomic Bomb' }).isVisible()))
       await select(scene.home, 'Atomic Bomb');
     await tapTile(foe.at);
+    if (await button(/^Confirm$/).isVisible()) await confirm();
+    await page.waitForTimeout(300);
   }
   await expectOrder(scene.bomb.id, 'nuke');
   await shot('26-launch');
@@ -323,6 +333,8 @@ try {
   await page.getByText(/^Army: 4 of 4/).waitFor();
   await shot('42-army');
   await tapTile(army.to);
+  await confirm();
+  await page.waitForTimeout(300);
   await expectOrder(army.general.id, 'move');
   const orders = await Promise.all(army.soldiers.map((u) => unit(u.id)));
   if (orders.some((u) => !u.order)) throw new Error('One tap did not move the whole army');
@@ -341,12 +353,16 @@ try {
     await tapTile(foe.at);
     if (await page.locator('.preview', { hasText: /attacks? the/ }).isVisible()) {
       await shot('45-army-attack');
+      await confirm();
+      await page.waitForTimeout(300);
       await endTurn();
       await page.getByText(new RegExp(`^Turn ${62 + n}/`)).waitFor();
       await shot('46-army-fought');
       attacked = true;
       break;
     }
+    // Too far away for now, so the army only comes closer.
+    if (await button(/^Confirm$/).isVisible()) await confirm();
   }
   if (!attacked) throw new Error('The army never got to attack');
 } catch (error) {

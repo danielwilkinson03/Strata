@@ -31,8 +31,8 @@ interface Props {
   send: (a: Action) => Promise<boolean>;
 }
 
-/** What the ordered attack would probably do. Players can still cancel it until they end their turn. */
-function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
+/** What an attack would probably do, before and after it is confirmed. It can be cancelled until the turn ends. */
+export function FightPreview({ view, unit }: Pick<Props, 'view' | 'unit'>) {
   const { order } = unit;
   if (order?.do === 'nuke')
     return (

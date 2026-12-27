@@ -13,8 +13,10 @@ import {
   inTrench,
   isGeneral,
   isWalled,
+  MOVE_PARTS,
   mayBuild,
   movesOf,
+  type Order,
   ownerLook,
   PERKS,
   perksOf,
@@ -68,6 +70,12 @@ export const CardHead = (props: {
   </header>
 );
 
+/** Its moves, and once it has set out, how many of them are left. */
+const movesText = (u: ViewUnit): string => {
+  const all = movesOf(u);
+  return u.left === undefined ? `${all}` : `${Math.floor((u.left / MOVE_PARTS) * 10) / 10}/${all}`;
+};
+
 const signOf = (view: View, unit: ViewUnit) => (
   <MapSign of={`unit:${unit.type}`} colours={unitColours(view, unit)} size={36} />
 );
@@ -77,7 +85,7 @@ const Numbers = ({ unit }: { unit: ViewUnit }) => {
   return (
     <p className="numbers">
       <Amount icon="health" label="of 100 health" value={unit.hp} />
-      {def.moves > 0 && <Amount icon="moves" label="moves" value={movesOf(unit)} />}
+      {def.moves > 0 && <Amount icon="moves" label="moves" value={movesText(unit)} />}
       {def.strength > 0 && !def.nuke && <Amount icon="strength" label="strength" value={def.strength} />}
       {def.nuke && <Amount icon="ranged" label="range in tiles" value={`${def.nuke.range} tiles`} />}
       {def.ranged && (
@@ -170,6 +178,8 @@ export function UnitCard(props: {
   locked: boolean;
   send: Send;
   select: (u: ViewUnit) => void;
+  /** Asks the player to confirm an order, for those that cannot be undone. */
+  ask: (o: Order) => void;
   explain: (id: EntryId) => void;
   onClose: () => void;
 }) {
@@ -183,11 +193,13 @@ export function UnitCard(props: {
     leads && (!o || o.do === 'fortify')
       ? props.send({ type: 'lead', general: unit.id, order: o })
       : props.send({ type: 'order', unit: unit.id, order: o });
+  /** It has no movement left, so whatever takes any has to wait for the next turn. */
+  const spent = unit.left === 0;
   const alone = autoTask(unit.type);
   const automate = (on: boolean) => props.send({ type: 'automate', unit: unit.id, on });
   const inCity = view.cities.some((c) => c.at === unit.at);
   const jobs =
-    def.can?.includes('improve') && !inCity
+    def.can?.includes('improve') && !inCity && !spent
       ? (Object.keys(IMPROVEMENTS) as ImprovementId[]).filter(
           (k) => mayBuild(tile, view.seat, k) && canImprove(tile, k, view.you.techs),
         )
@@ -199,7 +211,7 @@ export function UnitCard(props: {
     <section className="card">
       <CardHead {...props} title={unitName(unit)} sign={signOf(view, unit)} about={aboutUnit(unit)} />
       <Numbers unit={unit} />
-      <p className="status">{unitText(unit)}</p>
+      <p className="status">{spent && !unit.order && !unit.auto ? 'Has moved this turn' : unitText(unit)}</p>
       <Shelter unit={unit} tile={tile} />
       {tile.x && (
         <p data-tone="bad">Nuclear fallout: 10 damage a turn here, for {plural(tile.x, 'more turn')}.</p>
@@ -217,7 +229,7 @@ export function UnitCard(props: {
             ),
         )}
       <UnitService view={view} unit={unit} locked={locked} send={props.send} />
-      <ArmyPart {...{ view, unit, locked }} send={props.send} select={props.select} />
+      <ArmyPart {...{ view, unit, locked }} send={props.send} select={props.select} ask={props.ask} />
       <div className="actions">
         {unit.auto ? (
           <button type="button" disabled={locked} onClick={() => automate(false)}>
@@ -236,18 +248,18 @@ export function UnitCard(props: {
           </>
         ) : (
           <>
-            {def.can?.includes('found') && !terrainDef(tile.t).water && (
+            {def.can?.includes('found') && !spent && !terrainDef(tile.t).water && (
               <button
                 type="button"
                 className="gold"
                 data-hint="found"
                 disabled={locked}
-                onClick={() => order({ do: 'found' })}
+                onClick={() => props.ask({ do: 'found' })}
               >
                 Found city
               </button>
             )}
-            {def.can?.includes('improve') && !!tile.dig && (
+            {def.can?.includes('improve') && !spent && !!tile.dig && (
               <button type="button" className="gold" disabled={locked} onClick={() => order({ do: 'dig' })}>
                 Dig for artifacts ({plural(tile.dig, 'turn')})
               </button>
@@ -281,7 +293,7 @@ export function UnitCard(props: {
                 {alone === 'explore' ? 'Explore alone' : 'Work alone'}
               </button>
             )}
-            <ServiceOrders view={view} unit={unit} locked={locked} order={order} />
+            {!spent && <ServiceOrders view={view} unit={unit} locked={locked} order={order} />}
             <button type="button" disabled={locked} onClick={() => order({ do: 'wait' })}>
               Wait
             </button>

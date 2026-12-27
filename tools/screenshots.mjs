@@ -96,8 +96,18 @@ try {
   await button('Choose research').tap();
   await shot('04-research');
   await page.locator('.sheet .row', { hasText: 'Mining' }).tap();
+  // Nothing happens before the player confirms it, and then it happens at once.
   await button('Found city').first().tap();
-  await page.getByText('Founding a city when the turn ends').waitFor();
+  await page.getByText('Found a city here?').waitFor();
+  await shot('04-confirm-city');
+  await button('Cancel').tap();
+  if ((await view()).cities.some((c) => c.own)) throw new Error('A city was founded without a confirmation');
+  await button('Found city').first().tap();
+  await button('Confirm').tap();
+  await page.waitForFunction(() => window.strataTest.view().cities.some((c) => c.own));
+  await page.locator('.next', { hasText: 'Choose production' }).waitFor();
+  await shot('04-city-at-once');
+  await choose(page.locator('.next', { hasText: 'Choose production' }), 'Warrior');
   await button('Next unit').tap();
 
   // Send the next unit somewhere it can reach, by tapping the map.
@@ -109,11 +119,20 @@ try {
     if (taken.has(tile) || !v.tiles[tile]) continue;
     await tapTile(tile);
     await page.waitForTimeout(200);
-    if ((await view()).units.find((u) => u.id === mover.id).order) break;
+    if (!(await button('Confirm').isVisible())) continue;
+    if ((await view()).units.find((u) => u.id === mover.id).at !== mover.at)
+      throw new Error('A unit moved without a confirmation');
+    await shot('05-confirm-move');
+    await button('Confirm').tap();
+    await page.waitForFunction(
+      ([id, at]) => window.strataTest.view().units.find((u) => u.id === id).at !== at,
+      [mover.id, mover.at],
+    );
+    break;
   }
-  if (!(await view()).units.find((u) => u.id === mover.id).order)
-    throw new Error('Tapping the map did not move a unit');
-  await shot('05-move-order');
+  if ((await view()).units.find((u) => u.id === mover.id).at === mover.at)
+    throw new Error('Tapping the map and confirming did not move a unit');
+  await shot('05-moved-at-once');
   // One unit still has no orders, so the game checks first.
   await button('End turn now').tap();
   await page.getByText('1 unit has no orders').waitFor();
@@ -122,9 +141,7 @@ try {
   await button('End turn now').tap();
   await button('End turn anyway').tap();
   await turnIs(2);
-  await shot('06-city-founded');
-  await choose(button('Choose production'), 'Warrior');
-  await shot('07-city');
+  await shot('06-second-turn');
 
   // A match must still be there after the app is closed and reopened.
   const before = JSON.stringify(await view());

@@ -205,6 +205,28 @@ export interface Unit {
   who?: GeneralId;
   /** The general whose army this soldier belongs to, by unit id. */
   army?: string;
+  /** Set once it has moved during the open turn. Only its owner knows until the turn ends. */
+  went?: Went;
+}
+
+/** A move made while the turn is still open. Everyone else goes on seeing the unit where it was: see `veil.ts`. */
+export interface Went {
+  from: number;
+  /** Movement used so far this turn, in parts of a move. */
+  spent: number;
+  /** The trenches it left behind. */
+  dug?: number;
+  /** An aircraft that only stayed aboard its carrier. It can still fly this turn. */
+  carried?: true;
+}
+
+/** A city founded while the turn is still open, and what everyone else goes on seeing until it ends. */
+export interface Born {
+  /** The Settlers who founded it, and their place in the list of all units. */
+  by: Unit;
+  index: number;
+  /** The land as it was before. */
+  land: [at: number, tile: Tile][];
 }
 
 /** A people looking for a home. It belongs to nobody, so its unit is kept with the raiders. */
@@ -276,6 +298,7 @@ export interface City {
   /** Set while its people want to leave for another country. */
   drift: Drift | null;
   capital?: true;
+  born?: Born;
 }
 
 /** A raider camp. It sends out raiders until someone clears it. */
@@ -813,7 +836,10 @@ export interface GameState {
   ending: Ending | null;
 }
 
-/** Everything a player can do. Each one only edits that player's own plan for the open turn. */
+/**
+ * Everything a player can do. Each one only edits that player's own plan for the open turn, apart from moves and
+ * new cities, which may happen at once: see `turn/now.ts`.
+ */
 export type Action =
   | { type: 'research'; tech: TechId }
   /** Work towards a technology, or stop doing so. */
@@ -912,6 +938,7 @@ export type ActionError =
   | 'not-allowed'
   | 'cannot-reach'
   | 'no-target'
+  | 'no-moves'
   | 'too-poor'
   | 'no-routes'
   | 'no-room'
@@ -981,6 +1008,8 @@ export interface ViewUnit {
   who?: GeneralId;
   /** Own units only: the general whose army it belongs to. */
   army?: string;
+  /** Own units that have moved this turn: how much movement is left, in parts of a move. */
+  left?: number;
 }
 export interface ViewCity extends CityGlimpse {
   at: number;

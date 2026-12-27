@@ -5,6 +5,7 @@
 import {
   type DisasterKind,
   distance,
+  enemiesOf,
   FIT_TO_LEAD,
   fastestStep,
   findPath,
@@ -38,6 +39,17 @@ export const momentOf = (v: View): Moment => ({
   cities: v.cities.map(({ own, ...c }) => c),
 });
 
+/** The view as it was when its turn began, before the player did anything: how the last turn ended. */
+export function asBegun(view: View, begun: Moment): View {
+  const cities = new Set(begun.cities.map((c) => c.id));
+  return {
+    ...view,
+    units: begun.units,
+    cities: view.cities.filter((c) => cities.has(c.id)),
+    you: { ...view.you, events: view.you.events.filter((e) => e.turn < view.turn || view.ending) },
+  };
+}
+
 export interface Fight {
   at: number;
   /** Who struck, and from where, when this player could tell. */
@@ -66,6 +78,8 @@ export interface Woe {
 export interface Scene {
   /** Where to look, or null for quiet moves that need no special attention. */
   at: number | null;
+  /** The player's own army marched here. */
+  marched?: boolean;
   moves: Move[];
   fights: Fight[];
   /** Units that were there before and are not now. */
@@ -223,12 +237,23 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     }
   }
   const fresh = [...after.units.filter((u) => !then.has(u.id)), ...back];
-  const founded = after.cities.filter((c) =>
-    news.some((e) => e.type === 'founded' && e.at === c.at && c.owner === seat),
+  // A city founded while the turn was open has been shown already.
+  const founded = after.cities.filter(
+    (c) =>
+      news.some((e) => e.type === 'founded' && e.at === c.at && c.owner === seat) &&
+      !before.cities.some((o) => o.id === c.id),
   );
   const taken = after.cities.filter((c) => {
     const old = before.cities.find((o) => o.id === c.id);
     return old && old.owner !== c.owner;
+  });
+
+  // An army at war waited for this moment to carry out its orders, so its player gets to watch.
+  const orders = new Map(before.units.map((u) => [u.id, u]));
+  const marched = moves.flatMap((m) => {
+    const u = orders.get(m.id)!;
+    const sent = u.owner === seat && u.order?.do === 'move' && !u.auto && UNITS[u.type].kind === 'military';
+    return sent && enemiesOf(after).size > 1 ? [m.path.at(-1)!] : [];
   });
 
   // Nearby events share one scene, so the camera visits each part of the world once.
@@ -252,6 +277,7 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
     ...taken.map((c) => c.at),
     ...founded.map((c) => c.at),
     ...woes.map((w) => w.at),
+    ...marched,
   ])
     if (!scenes.some((s) => near(grid, s.at!, at))) scenes.push(empty(at));
   const quiet = empty(null);
@@ -268,14 +294,46 @@ export function scenesBetween(before: Moment, after: View): Scene[] {
   }
   for (const { id, died, at } of gone) sceneAt(at).gone.push({ id, died });
   for (const u of fresh) sceneAt(u.at).fresh.push(u.id);
+  for (const at of marched) sceneAt(at).marched = true;
   const busy = quiet.moves.length + quiet.gone.length + quiet.fresh.length > 0;
   return busy ? [quiet, ...scenes] : scenes;
+}
+
+/**
+ * What the player just did while the turn is still open: their own units that moved and cities that were founded.
+ * Null if nothing on the map changed.
+ */
+export function sceneNow(before: View, after: View): Scene | null {
+  if (before.turn !== after.turn || before.seat !== after.seat || after.ending) return null;
+  const own = new Map(after.units.filter((u) => u.owner === after.seat).map((u) => [u.id, u]));
+  const moves = before.units.flatMap((u) => {
+    const to = u.owner === after.seat ? own.get(u.id)?.at : undefined;
+    return to === undefined || to === u.at ? [] : [{ id: u.id, path: pathOf(after, u, to), waits: false }];
+  });
+  const cities = new Set(before.cities.map((c) => c.id));
+  const founded = after.cities.filter((c) => c.owner === after.seat && !cities.has(c.id)).map((c) => c.id);
+  if (!moves.length && !founded.length) return null;
+  const is = new Set(after.units.map((u) => u.id));
+  const was = new Set(before.units.map((u) => u.id));
+  return {
+    at: null,
+    moves,
+    fights: [],
+    gone: before.units.filter((u) => !is.has(u.id)).map(({ id }) => ({ id, died: false })),
+    fresh: after.units.filter((u) => !was.has(u.id)).map((u) => u.id),
+    founded,
+    taken: [],
+    launched: [],
+    blasts: [],
+    woes: [],
+  };
 }
 
 /** True when a scene is worth moving the camera for without being asked. */
 export const isBig = (s: Scene): boolean =>
   s.at !== null &&
-  (s.fights.length + s.taken.length + s.launched.length + s.blasts.length > 0 ||
+  (s.fights.length + s.taken.length + s.launched.length + s.blasts.length + s.founded.length > 0 ||
+    !!s.marched ||
     s.woes.some((w) => w.kind === 'eruption' || (w.mine && w.kind !== 'drought')));
 
 const KEY = 'strata.replays';
@@ -283,6 +341,8 @@ const KEEP = 6;
 interface Saved {
   before: Moment | null;
   now: Moment;
+  /** How this turn began. Missing in what older versions of the app saved. */
+  begun?: Moment;
 }
 /** Remembers the last turn of each match on this phone, so coming back later still shows what changed. */
 export const replays = {

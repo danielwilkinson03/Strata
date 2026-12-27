@@ -3,6 +3,7 @@ import {
   adviseFor,
   type DistrictId,
   isIdleCity,
+  type Order,
   paceOf,
   parseItem,
   TECHS,
@@ -52,6 +53,7 @@ export function AdvisorSheet({
   locked,
   send,
   show,
+  ask,
   onPlot,
   ...place
 }: Place & {
@@ -62,6 +64,8 @@ export function AdvisorSheet({
   send: Send;
   /** Shows a place on the map, and selects what stands there. */
   show: (what: Selection, at: number) => void;
+  /** Asks the player to confirm an order for this unit. */
+  ask: (unit: string, order: Order) => void;
   /** Lets the player point out where a new district goes. */
   onPlot: (city: ViewCity, district: DistrictId) => void;
 }) {
@@ -134,12 +138,8 @@ export function AdvisorSheet({
                   className="gold"
                   disabled={locked}
                   onClick={() => {
-                    void send({
-                      type: 'order',
-                      unit,
-                      order: away ? { do: 'move', to } : { do: 'found' },
-                    });
                     show({ unit }, at);
+                    ask(unit, away ? { do: 'move', to } : { do: 'found' });
                   }}
                 >
                   {away ? 'Send the Settler' : 'Found city'}

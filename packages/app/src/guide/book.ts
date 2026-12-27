@@ -402,7 +402,10 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'turns',
     'How turns work',
     [
-      'Everyone plays the same turn at the same time. Moves and attacks are plans, and all of them happen together when the turn ends. Until then you can change them, and nobody else can see them.',
+      'Everyone plays the same turn at the same time. You confirm every move, attack and new city before it is ordered.',
+      'In peace, units move as soon as you confirm, and new cities are founded at once. You see new land straight away, so this is final. If two players want the same place, whoever confirms first gets it. Something you cannot see may stand in the way, and then your unit stops beside it.',
+      'Attacks always wait until the turn ends, and then all of them happen together. While you are at war with a country or a town, your soldiers, generals, ships and aircraft also move then. Settlers and Workers still move at once. Until the turn ends you can change orders that wait. Raiders do not count as a war.',
+      'Nobody else sees what you did before the turn ends.',
       `The turn ends once every player has ended it. If someone takes longer than ${HOURS} hours, a bot finishes that turn for them, keeping whatever they already chose.`,
       'An ended turn cannot be reopened, and results are final for everyone.',
     ],
@@ -611,7 +614,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'alone',
     'Units that work alone',
     [
-      'A Scout can explore alone, and a Worker can improve your land and join your cities by road alone. Select one and tap the button on its card. Each turn it plans its next step, and you see that plan before the turn ends.',
+      'A Scout can explore alone, and a Worker can improve your land and join your cities by road alone. Select one and tap the button on its card. Each turn it plans its next step, you see that plan, and it is carried out when the turn ends.',
       'They keep away from enemies and raider camps they can see, and a hurt Scout rests first. They know only what you know, so they can still be surprised.',
       'Tap Call back, or give the unit any order yourself, and it is yours to command again. A Scout asks for orders when there is nowhere left to explore safely. Workers stay ready for new land and new resources, and dig for artifacts nearby.',
     ],
@@ -682,7 +685,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     [
       'Select a unit and tap where it should go. Bright tiles can be reached this turn. For anywhere further away, it keeps walking on later turns.',
       'Hills, forests, rainforest and marsh take twice as long to enter, unless there is a road. Sailing lets land units cross coasts, and Navigation opens the oceans.',
-      'At peace you cannot cross another country’s borders, except with a Scout. If two countries at peace send units to the same tile, chance decides who gets it.',
+      'At peace you cannot cross another country’s borders, except with a Scout. If two countries at peace want the same tile, whoever confirms first gets it. Between units that arrive as the turn ends, chance decides.',
     ],
   ],
   [

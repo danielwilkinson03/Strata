@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Action,
   AIMS,
+  applyAction,
   BELIEFS,
   BUILDINGS,
   COMPANIES,
@@ -206,7 +207,8 @@ describe('an altered app', () => {
         const request = guess(s, seat, rng);
         if (!request) continue;
         const was = n % 25 ? null : serialize(s);
-        if (act(s, seat, request).ok) accepted++;
+        // As a real player's app would send it, so that moves and new cities happen at once.
+        if (applyAction(s, seat, s.turn, request, rng).ok) accepted++;
         else if (was) expect(serialize(s)).toBe(was);
         expect(s.players[seat]!.gold).toBeGreaterThanOrEqual(0);
       }

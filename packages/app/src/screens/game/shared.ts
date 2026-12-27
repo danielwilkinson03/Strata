@@ -98,8 +98,11 @@ export interface Place {
   open: (panel: Panel) => void;
 }
 
+/** Whoever has already moved this turn is where the player wants them, even if they could go a little further. */
 export const needsOrders = (view: View): ViewUnit[] =>
-  view.units.filter((u) => u.owner === view.seat && !u.order && !u.auto && !followsGeneral(view, u));
+  view.units.filter(
+    (u) => u.owner === view.seat && !u.order && !u.auto && u.left === undefined && !followsGeneral(view, u),
+  );
 /** What the culture screen is waiting for, most pressing first. Nothing is lost by leaving it. */
 export function societyNeeds(view: View): { text: string; tab: SocietyTab } | null {
   const s = view.you.society;

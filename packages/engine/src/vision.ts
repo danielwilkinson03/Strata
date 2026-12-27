@@ -143,6 +143,31 @@ export function reveal(
   for (const t of disc(state.grid, at, sight)) remember(state, seat, t, cities);
 }
 
+/** Adds everyone in sight to the countries and towns a seat knows. `both` also tells the other side. */
+export function meet(state: GameState, seat: number, seen = visibleTo(state, seat), both = false): void {
+  const p = state.players[seat]!;
+  const greet = (owner: number, at: number) => {
+    if (isTown(owner)) {
+      const town = townOf(state, owner);
+      if (!town || town.met.includes(seat)) return;
+      town.met.push(seat);
+      p.events.push({ turn: state.turn, type: 'town-met', town: town.id, at });
+    }
+    if (!isSeat(owner)) return;
+    const other = state.players[owner]!;
+    if (owner === seat || p.met.includes(owner) || !other.alive) return;
+    p.met.push(owner);
+    p.events.push({ turn: state.turn, type: 'met', seat: owner });
+    if (both && !other.met.includes(seat)) {
+      other.met.push(seat);
+      other.events.push({ turn: state.turn, type: 'met', seat });
+    }
+  };
+  for (const u of Object.values(state.units))
+    if (!isTown(u.owner) && seesUnit(state, seat, u, seen)) greet(u.owner, u.at);
+  for (const c of Object.values(state.cities)) if (seen[c.at]) greet(c.owner, c.at);
+}
+
 /**
  * Updates every player's memory and list of known rivals. Call after anything changes on the map. As a turn
  * ends, `ahead` is 1: players will look at this during the next turn, when a town or governor may start work.
@@ -154,25 +179,6 @@ export function syncVision(state: GameState, ahead = 0): void {
     if (!p.alive) continue;
     const seen = visibleTo(state, p.seat);
     for (let i = 0; i < seen.length; i++) if (seen[i]) remember(soon, p.seat, i, cities);
-    const meet = (seat: number, at: number) => {
-      if (isTown(seat)) {
-        const town = townOf(state, seat);
-        if (!town || town.met.includes(p.seat)) return;
-        town.met.push(p.seat);
-        p.events.push({ turn: state.turn, type: 'town-met', town: town.id, at });
-      }
-      if (!isSeat(seat)) return;
-      const other = state.players[seat]!;
-      if (seat === p.seat || p.met.includes(seat) || !other.alive) return;
-      p.met.push(seat);
-      p.events.push({ turn: state.turn, type: 'met', seat });
-      if (!other.met.includes(p.seat)) {
-        other.met.push(p.seat);
-        other.events.push({ turn: state.turn, type: 'met', seat: p.seat });
-      }
-    };
-    for (const u of Object.values(state.units))
-      if (!isTown(u.owner) && seesUnit(state, p.seat, u, seen)) meet(u.owner, u.at);
-    for (const c of Object.values(state.cities)) if (seen[c.at]) meet(c.owner, c.at);
+    meet(state, p.seat, seen, true);
   }
 }

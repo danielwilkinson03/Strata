@@ -9,6 +9,7 @@ import {
   isFit,
   isGeneral,
   leadOf,
+  type Order,
   previewFight,
   reachOf,
   roomOf,
@@ -26,6 +27,8 @@ interface Props {
   locked: boolean;
   send: Send;
   select: (u: ViewUnit) => void;
+  /** Asks the player to confirm an order. */
+  ask: (o: Order) => void;
 }
 
 const share = (n: number) => Math.round((n - 1) * 100);
@@ -42,7 +45,7 @@ export function helpText(g: ViewUnit): string {
 }
 
 /** What the whole army's attack would probably do, added up. */
-function ArmyPreview({ view, army }: { view: View; army: readonly ViewUnit[] }) {
+export function ArmyPreview({ view, army }: { view: View; army: readonly ViewUnit[] }) {
   const fights = army.flatMap((u) => {
     const { order } = u;
     const p = order?.do === 'move' || order?.do === 'shoot' ? previewFight(view, u, order.to) : null;
@@ -87,7 +90,7 @@ const recruits = (view: View, g: ViewUnit): ViewUnit[] =>
 export const ArmyPart = (props: Props) =>
   isGeneral(props.unit) ? <Army {...props} /> : <Member {...props} />;
 
-function Army({ view, unit, locked, send, select }: Props) {
+function Army({ view, unit, locked, send, select, ask }: Props) {
   const army = armyOf(view.units, unit);
   const room = roomOf(unit);
   const free = recruits(view, unit).slice(0, room - army.length);
@@ -140,11 +143,7 @@ function Army({ view, unit, locked, send, select }: Props) {
           </button>
         )}
         {!unit.order && army.some((u) => distance(view.grid, u.at, unit.at) > 1) && (
-          <button
-            type="button"
-            disabled={locked}
-            onClick={() => send({ type: 'lead', general: unit.id, order: { do: 'move', to: unit.at } })}
-          >
+          <button type="button" disabled={locked} onClick={() => ask({ do: 'move', to: unit.at })}>
             Gather here
           </button>
         )}
@@ -188,9 +187,3 @@ function Member({ view, unit, locked, send, select }: Props) {
     </div>
   ) : null;
 }
-
-/** The order a tap on the map gives a general with an army, or null when the general would go alone. */
-export const armyOrder = (view: View, u: ViewUnit, to: number): Action | null =>
-  isGeneral(u) && armyOf(view.units, u).length
-    ? { type: 'lead', general: u.id, order: { do: 'move', to } }
-    : null;

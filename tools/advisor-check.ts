@@ -144,9 +144,14 @@ try {
   await page.locator('.sheet .pick button.row').first().tap();
   await until('research follows the advice', async () => !!(await view()).you.research);
   await page.locator('.sheet .actions button.gold').tap();
-  await until('the Settler has orders', async () =>
-    (await view()).units.some((u) => u.owner === 0 && u.type === 'settler' && !!u.order),
-  );
+  // The advice may be to found a city here or to walk to better land. Both happen once confirmed.
+  const start = first.units;
+  await button('Confirm').tap();
+  await until('the Settler does as advised', async () => {
+    const v = await view();
+    const settler = v.units.find((u) => u.owner === 0 && u.type === 'settler');
+    return settler ? settler.at !== start[settler.id]!.at : v.cities.some((c) => !!c.own);
+  });
 
   // A country in trouble.
   await play(
