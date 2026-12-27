@@ -587,6 +587,17 @@ h4 {
 .withicon > .i {
   color: var(--gold);
 }
+.mapsign {
+  flex: none;
+}
+.signed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card > header .mapsign {
+  margin: 0 8px 0 -4px;
+}
 .withicon > span {
   min-width: 0;
 }

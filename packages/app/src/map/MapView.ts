@@ -1536,6 +1536,8 @@ export class MapView {
     const cityTiles = new Set(cities.map((c) => c.at));
     const near = Math.max(0.55, Math.min(1.1, 0.55 + camera.zoom * 0.45));
 
+    // A tick beside a resource belongs to its sign.
+    const ticks = new Set((this.lens?.labels ?? []).filter((l) => l.text === '✓').map((l) => l.at));
     if (!this.playing) {
       const { width, height } = view.grid;
       const top = Math.max(0, Math.floor(w.top / ROW_H));
@@ -1551,11 +1553,15 @@ export class MapView {
           if (onScreen(s)) stamp(this.icons.sign(plain), s.x, s.y, near * 1.15);
         }
         if (!t.r) continue;
-        const s = spot(p.x - 4.6, p.y + 4.4, 1);
-
+        const s = spot(p.x - 5.4, p.y + 5.2, 1);
         if (!onScreen(s)) continue;
         pen.globalAlpha = t.v ? 1 : 0.6;
-        stamp(this.icons.resource(t.r), s.x, s.y, near * 0.92);
+        stamp(this.icons.resource(t.r), s.x, s.y, near * 0.88);
+        // Hangs on the sign's corner, clear of its picture.
+        if (ticks.has(i)) {
+          pen.globalAlpha = 1;
+          this.paintLabel('✓', s.x + 13 * near, s.y + 12 * near, near * 0.75);
+        }
       }
       pen.globalAlpha = 1;
       this.paintPlaceNames(cities, near);
@@ -1598,6 +1604,8 @@ export class MapView {
 
     // Farther signs first, so nearer ones lie on top.
     const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);
+    /** Where the rows of units in cities were drawn. */
+    const rows: Point[] = [];
     const stacks = Map.groupBy(flags, (a) => a.unit.at);
     for (const a of flags) {
       if (a.fade < 0.3 || a.clip === 'die') continue;
@@ -1605,19 +1613,30 @@ export class MapView {
       const stack = stacks.get(a.unit.at)!;
       const n = stack.indexOf(a);
       let s: Point;
+      // Several units in a city stand in a row that stays on its own tile, or it would hide their neighbours.
+      const fit = Math.max(0.8, Math.min(1, (HEX_W * POINTS * camera.zoom) / (stack.length * 32 * near)));
       if (inCity) {
         const p = tilePoint(view.grid, a.unit.at);
-        s = spot(p.x, p.y + 7, 0);
-        s = { x: s.x + (n - (stack.length - 1) / 2) * 25 * near, y: s.y + 6 };
-      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
+        s = spot(p.x, p.y + 5.5, 0);
+        s = { x: s.x + (n - (stack.length - 1) / 2) * 32 * near * fit, y: s.y + 6 };
+        rows.push(s);
+      } else {
+        s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
+        // Just below a city it makes way for the units in it, as far as its own feet.
+        const { x, y } = s;
+        const over = rows.filter((c) => Math.abs(c.x - x) < 31 * near && Math.abs(c.y - y) < 31 * near);
+        const foot = Math.max(y, spot(a.x, a.y, 1).y);
+        if (over.length && a.clip === 'idle')
+          s = { ...s, y: Math.min(foot, Math.max(...over.map((c) => c.y)) + 31 * near) };
+      }
       if (!onScreen(s)) continue;
       const [main, trim] = unitColours(view, a.unit);
-      stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.82 : 1));
-      if (a.unit.hp < 100) this.paintBar(s.x, s.y + 18 * near, a.unit.hp / 100, 26 * near);
+      stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.8 * fit : 0.94));
+      if (a.unit.hp < 100) this.paintBar(s.x, s.y + 23 * near, a.unit.hp / 100, 32 * near);
       const mine = a.unit.owner === view.seat && !this.playing;
       if (mine && !a.unit.order && !a.unit.auto && !view.you.confirmed && !followsGeneral(view, a.unit)) {
         pen.beginPath();
-        pen.arc(s.x + 11 * near, s.y - 11 * near, 5, 0, 7);
+        pen.arc(s.x + 15 * near, s.y - 15 * near, 5.5, 0, 7);
         pen.fillStyle = GOLD;
         pen.fill();
         pen.lineWidth = 1.8;
@@ -1633,6 +1652,7 @@ export class MapView {
     }
     if (!this.playing) {
       for (const l of this.lens?.labels ?? []) {
+        if (ticks.has(l.at) && !cityTiles.has(l.at)) continue;
         const p = tilePoint(view.grid, l.at);
         // Clear of the name of a city, and of the resource and the mark on either side.
         const s = spot(p.x, p.y + (cityTiles.has(l.at) ? 12 : 1), 1);

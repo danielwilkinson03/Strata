@@ -1,5 +1,5 @@
 import { type CivId, UNITS, type UnitDef } from '@strata/engine';
-import { standInFor } from './art/figures.ts';
+import { standInFor } from './art/emblems.ts';
 import { hasModel } from './models.ts';
 
 /** World units for each metre of a unit's model. People are drawn larger than buildings, as on a board game. */
