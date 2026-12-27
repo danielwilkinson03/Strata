@@ -10,11 +10,12 @@ Claude chose these, except where it says Daniel did. Daniel can change any of th
 | --- | --- |
 | How long is a match? | Blitz: 100 turns, one long sitting. Quick: 160, a weekend. Standard: 300, two to four weeks. Epic: 450, a month or more. Costs shrink or grow with the turn count, so every speed passes through every era. |
 | Time limit per turn | 12 hours, set by Daniel, except on a match night. After that, a bot finishes the turn. If no real player shows up for 3 turns in a row, the match pauses until someone returns. |
-| Two players at peace want the same empty tile | Chance decides, evenly. The other unit stops beside it. |
+| When do orders happen? | Daniel chose "instant in peace, together in war". After a confirmation, moves in peace and new cities happen at once and are final. Attacks and armies at war wait until the turn ends. Settlers and Workers never wait. A war with a town counts, raiders do not. |
+| Two players at peace want the same empty tile | Whoever confirms first gets it, as Daniel chose. Chance decides, evenly, between units that arrive as the turn ends. The other unit stops beside it, and its player is not told who was there. |
 | Two enemies want the same tile, or try to swap places | They fight. If both survive, neither gets the tile. |
 | Several units attack one target | All hits land together. The strongest surviving attacker moves in. |
 | Two archers shoot each other | Both shots land, even if both units are lost. |
-| Two settlers claim the same area | Chance decides. The loser keeps the settler. |
+| Two settlers claim the same area | Whoever confirms first gets it. The other keeps the settler. |
 | Scarce resources | Each improved source supports 3 units. A country that loses one keeps its units, but they fight at three quarters strength. |
 | Promotions and upgrades | Chosen during the turn, and they take effect as it ends, so rivals learn nothing early. |
 | Cities under attack | A city with walls shoots at one enemy within 2 tiles each turn. With 3 enemy units at its gates it cannot repair itself. Nobody can work land an enemy stands on. |

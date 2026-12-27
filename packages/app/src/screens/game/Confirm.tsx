@@ -29,6 +29,10 @@ export const actionOf = ({ unit, order, army }: Intent): Action =>
     ? { type: 'lead', general: unit, order: { do: 'move', to: order.to } }
     : { type: 'order', unit, order };
 
+/** Whether someone else is in sight on a tile. */
+const visibleAt = (view: View, at: number): boolean =>
+  [...view.units, ...view.cities].some((x) => x.at === at && x.owner !== view.seat);
+
 function titleOf(view: View, u: ViewUnit, { order, army }: Intent, now: boolean): string {
   const who = army ? `${unitName(u)} and the army` : unitName(u);
   switch (order.do) {
@@ -40,9 +44,7 @@ function titleOf(view: View, u: ViewUnit, { order, army }: Intent, now: boolean)
       return `${who}: shoot?`;
     case 'move':
       if (order.to === u.at) return `Gather around ${unitName(u)}?`;
-      return !now && [...view.units, ...view.cities].some((x) => x.at === order.to && x.owner !== view.seat)
-        ? `${who}: attack?`
-        : `${who}: go there?`;
+      return !now && visibleAt(view, order.to) ? `${who}: attack?` : `${who}: go there?`;
     default:
       return `${who}?`;
   }
@@ -50,8 +52,15 @@ function titleOf(view: View, u: ViewUnit, { order, army }: Intent, now: boolean)
 
 function whenText(view: View, u: ViewUnit, { order, army }: Intent, now: boolean): string {
   if (order.do === 'found') return 'This happens at once and cannot be undone.';
-  if (!now)
-    return `${order.do === 'move' ? 'You are at war or attacking, so this' : 'This'} happens when the turn ends, together with everyone else’s moves. Until then you can change it.`;
+  if (!now) {
+    const attack = order.do !== 'move' || visibleAt(view, order.to);
+    const near =
+      order.do !== 'move' ||
+      (army ? armyAt(view, u, order.to).some((s) => s.order) : reachable(view, u).includes(order.to));
+    if (attack && !near)
+      return `Too far away to attack this turn. ${army ? 'They move' : 'It moves'} closer when the turn ends. You can change this until you end your turn.`;
+    return `${attack ? 'Attacks happen' : 'You are at war, so armies move'} when the turn ends, together with everyone else’s. You can change this until you end your turn.`;
+  }
   if (order.do === 'move' && order.to !== u.at && parkedAt(view, u).has(order.to))
     return 'Another of your units leaves no room there. It goes as close as it can now, which cannot be undone, and moves in once there is room.';
   if (order.do === 'move' && order.to !== u.at && !reachable(view, u).includes(order.to))

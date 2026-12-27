@@ -84,7 +84,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'found',
-    text: 'Everything starts with a city. Starting places are chosen to be good, so tap Found city.',
+    text: 'Everything starts with a city. Starting places are chosen to be good, so tap Found city, and then Confirm.',
     hint: 'found',
     when: (m) => can(m, 'found') && !m.unit!.order && !cities(m).length,
     done: (m) => cities(m).length > 0 || mine(m).some((u) => u.order?.do === 'found'),
@@ -103,9 +103,9 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'move',
-    text: 'Tap a bright tile to send this unit there. Exploring early finds good land and other countries.',
+    text: 'Tap a bright tile and then Confirm to send this unit there. Exploring early finds good land and other countries.',
     when: (m) => !!m.unit && !m.unit.order && UNITS[m.unit.type].kind === 'military',
-    done: (m) => mine(m).some((u) => u.order?.do === 'move'),
+    done: (m) => mine(m).some((u) => u.order?.do === 'move' || u.left !== undefined),
   },
   {
     id: 'explore',
@@ -116,13 +116,13 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'find',
-    text: 'You can see an abandoned settlement. The first to get there finds knowledge, gold or a map, so send your Scout before someone else does.',
+    text: 'You can see an abandoned settlement. The first to end a turn there finds knowledge, gold or a map, so send your Scout before someone else does.',
     when: (m) => m.view.tiles.some((t) => t?.find),
     done: (m) => m.view.you.events.some((e) => e.type === 'find'),
   },
   {
     id: 'end',
-    text: 'All set. Everyone plays the same turn at once, and nothing moves until it ends. Check your plans first: an ended turn cannot be reopened.',
+    text: 'All set. Everyone plays the same turn at once, and others see what you did only when it ends. Check your plans first: an ended turn cannot be reopened.',
     hint: 'next',
     when: (m) => m.ready && turn(m) === 1,
     done: (m) => turn(m) > 1,
@@ -274,7 +274,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'general',
-    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one tap on the map moves everyone together.',
+    text: 'Your general makes soldiers nearby stronger. Tap Form an army, and one order moves everyone together.',
     hint: 'army',
     when: ({ view, unit }) =>
       !!unit &&

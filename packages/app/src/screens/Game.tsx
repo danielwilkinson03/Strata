@@ -406,7 +406,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     if (openChat) setPanels((p) => [...p.filter((o) => o.at !== 'chat'), { at: 'chat' }]);
   }, [openChat]);
 
-  const news = useMemo(() => newsSince(view, view.turn - 1).flatMap((t) => t.items), [view]);
+  // What the player does now is on the map already, so only the turn that ended is news.
+  const news = useMemo(
+    () => newsSince(view, view.turn - 1).flatMap((t) => (t.turn < view.turn ? t.items : [])),
+    [view],
+  );
   const [read, setRead] = useState(0);
   const showNews = news.length > 0 && read !== view.turn && !panels.length && !plotting && !view.ending;
 

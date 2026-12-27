@@ -8,8 +8,11 @@ Five countries start in an early era and grow through history into the future ov
 
 ## How turns work
 - Everyone plays the same turn at the same time. Each player makes their decisions and confirms.
-- Anything that affects or could clash with another player, such as moving an army, is an order. Orders can be changed until the player confirms, and everyone's happen together when the turn ends.
-- Nobody sees what other players did this turn until it ends, so waiting to confirm last gives no advantage.
+- Moves, attacks and new cities are confirmed before they are given. The card says whether they happen now or when the turn ends.
+- "Instant in peace, together in war", chosen by Daniel: in peace, moves happen as soon as they are confirmed, while the player watches. They are final, because moving can uncover new land. New cities are always founded at once.
+- Attacks, and the moves of armies at war, are orders. They can be changed until the player ends the turn, and everyone's happen together when the turn ends.
+- If two players want the same place in peace, whoever confirms first gets it. The other is told that the way was closed, but not by whom.
+- Nobody sees what other players did this turn until it ends.
 - Actions that affect only a player's own country can take effect at once, and are then final. <!-- verify -->
 - Once all players have confirmed, the match moves to the next turn.
 - Each player has 12 hours to confirm a turn, counted from when the turn starts, at every match speed. After that a bot finishes and confirms the turn for them, and they take over again from the next turn.
@@ -29,7 +32,7 @@ Five countries start in an early era and grow through history into the future ov
 When two ideas conflict, the one higher on this list wins.
 
 1. **Progress is sacred.** A match is never lost, whatever happens to a phone, the app or the server.
-2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. The one exception is realistic power, which Daniel asked for: it is off unless chosen, says plainly that it isn't fair, and does not count in the hall of fame. When two players' moves clash in the same turn, who tapped first must not decide it.
+2. **Fair beats convenient.** If a feature could give someone an unfair advantage, leave it out or change it. The one exception is realistic power, which Daniel asked for: it is off unless chosen, says plainly that it isn't fair, and does not count in the hall of fame. Who tapped first must not decide a fight or anything else in a war. In peace it decides who gets a contested spot, which Daniel chose so that moves can be watched as they happen.
 3. **What's done is done.** Players live with their results. There are no do-overs.
 4. **Real history beats invention.** Use real landmarks, artifacts, people and eras. The future era has no history to draw on, so build it from real science and plausible technology. <!-- verify -->
 5. **Room to build beats a quick finish.** Players need time to develop a country. Even the fastest speed must keep every era and the full set of features. <!-- verify -->
@@ -45,5 +48,4 @@ When two ideas conflict, the one higher on this list wins.
 Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
-- How each kind of clash is settled, such as two players claiming the same tile.
 - The exact speed options, and how many turns each one has.

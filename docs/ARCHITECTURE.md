@@ -13,7 +13,7 @@ One language and one set of rules everywhere means the server, the bots and the 
 
 ## How a turn works
 1. The app sends one action at a time: `{ id, turn, action }`. `parseAction` rebuilds it from known parts, and `applyAction` checks it against what that player may do and see.
-2. Every action only edits that player's own plan. Nothing is rolled or revealed until the turn ends, so there is no result to undo.
+2. Most actions only edit that player's own plan. Nothing is rolled or revealed for them until the turn ends. Moves and new cities can happen at once: see "Moves that happen at once".
 3. When the last player confirms, `nextStep` names what is left: each bot's plan, then the end of the turn. Each step is saved whole before the next. `nextStep` works this out from the saved match alone, so after a crash the server carries on where it stopped. An alarm is booked beforehand to make sure it does.
 4. `resolveTurn` in `engine/src/turn/index.ts` lists what happens, in order. To add a system, add a file and call it there.
    How a city works (happiness, citizens, trade, prices) is in `engine/src/cities.ts`, and the server, bots and app all read it from there.
@@ -22,6 +22,14 @@ One language and one set of rules everywhere means the server, the bots and the 
    How beliefs win followers abroad is in `engine/src/sharing.ts`, and `turn/sharing.ts` changes it as the turn ends.
    Treaties, deals and spies are in `engine/src/diplomacy.ts`, and how close everyone is to winning in `engine/src/victory.ts`, in the same way. `turn/deals.ts`, `turn/spies.ts` and `turn/victory.ts` change them as the turn ends.
 5. Each player is sent `viewFor(state, seat)` and nothing else.
+
+## Moves that happen at once
+- `turn/now.ts` decides what happens as soon as it is ordered. A move does, unless it is aimed at someone the player can see, or the unit belongs to the army of a country at war with another country or a town it has met. Founding a city always does. Raiders do not count as a war. The app asks `happensNow` in `map/reach.ts`, which must give the same answer: `packages/app/test/now.test.ts` compares them.
+- It uses the same code as the end of the turn (`resolveMovement`, `foundCity`), with a list of who moves. Nobody attacks or captures that way. If someone unseen is in the way, the unit stops, and its player gets the news `blocked`.
+- `Unit.went` says where a unit started and how much movement it has used, and `City.born` keeps the Settlers and the land as they were. `veil(state, seat)` uses them to build the match as another player may know it. `viewFor` and `applyAction` see everything through it, so neither a view nor an answer to a request tells what others did this turn. **Anything new that happens during a turn must be taken back there too.** `liftVeil` and `restMoves` clear it as the turn ends.
+- A unit has one turn's movement, however many moves it is split into. With none left it can only be sent on a longer way, which goes on as later turns end. It does not heal or dig in on a turn it moved.
+- Only the server's `Room` passes the randomness that allows this. Bots, and orders from saves before version 35, wait for the end of the turn as before. Bots always confirm last, so real players come first.
+- Finds, camps, meeting the other side, roads and units that work alone are settled as the turn ends.
 
 ## Match nights and days away
 Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.ts` applies them.
@@ -137,7 +145,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - `viewFor` starts from an empty object. Add a field only on purpose, and extend `fairness.test.ts` with it.
 - Error messages may only depend on what the player can see.
 - Randomness is passed in as `rng` and never stored. The server uses the secure kind. Ids are random because counters would reveal hidden activity.
-- Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in.
+- Where clashes need an order, shuffle with `rng`. Never use the order requests arrived in, except for moves that happen at once.
 - `strength.ts` works out every fight. The server uses it to settle fights and the app to preview them, so change strength rules only there.
 - Who else sees trenches: only once they are finished. While soldiers dig, rivals learn nothing (`dug` in `viewFor`).
 - Units can be hidden even on a tile in sight (submarines). Ask `seesUnit`, never only `visibleTo`.

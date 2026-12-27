@@ -14,7 +14,6 @@ import { movesOf, sightOf } from '../strength.ts';
 import type { GameState, Order, Unit } from '../types.ts';
 import { veil } from '../veil.ts';
 import { meet, reveal, seesUnit, visibleTo } from '../vision.ts';
-import { isSeat } from '../world/owners.ts';
 import { canRebase } from './air.ts';
 import { resolveMovement } from './movement.ts';
 import { canFoundAt, foundCity } from './settle.ts';
@@ -96,11 +95,12 @@ export function liftVeil(state: GameState): Set<string> {
   for (const c of Object.values(state.cities)) delete c.born;
   // Whoever was met during the turn now hears of it as well.
   for (const p of state.players)
-    for (const seat of p.met) {
-      const other = state.players[seat]!;
-      if (!isSeat(seat) || other.met.includes(p.seat)) continue;
+    for (const e of [...p.events]) {
+      if (e.type !== 'met' || e.turn !== state.turn) continue;
+      const other = state.players[e.seat]!;
+      if (other.met.includes(p.seat)) continue;
       other.met.push(p.seat);
-      tell(state, seat, { type: 'met', seat: p.seat } as never);
+      tell(state, e.seat, { type: 'met', seat: p.seat } as never);
     }
   return new Set(Object.values(state.units).flatMap((u) => (u.went ? [u.id] : [])));
 }
