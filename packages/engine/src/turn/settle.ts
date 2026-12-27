@@ -13,7 +13,7 @@ import { CITY_SPACING, canImprove, foodNeeded, mayBuild, scaled } from '../rules
 import type { City, GameState, Unit } from '../types.ts';
 import { citiesByTile } from '../vision.ts';
 
-const canFoundAt = (state: GameState, u: Unit): boolean => {
+export const canFoundAt = (state: GameState, u: Unit): boolean => {
   const tile = state.tiles[u.at]!;
   const terrain = terrainDef(tile.t);
   if (terrain.water || terrain.impassable || (tile.o !== undefined && tile.o !== u.owner)) return false;
@@ -29,63 +29,75 @@ export function resolveFounding(state: GameState, rng: Rng): void {
       tell(state, u.owner, { type: 'found-failed', at: u.at } as never);
       continue;
     }
-    const p = state.players[u.owner]!;
-    const used = new Set(Object.values(state.cities).map((c) => c.name));
-    const names = CIVS[p.civ].cities;
-    const name = names.find((n) => !used.has(n)) ?? nextName(names[0]!, used);
-    const id = randomId(rng);
-    const { founding } = ABILITIES[p.civ];
-    const begin = LATE_STARTS[state.rules.era]!;
-    // In a later start every new city may have that building already.
-    const extra = [founding?.building, ...(founding?.instead ?? [])]
-      .filter((b): b is BuildingId => !!b && !begin.buildings.includes(b))
-      .slice(0, 1);
-    const first = !Object.values(state.cities).some((c) => c.owner === p.seat);
-    state.cities[id] = {
-      id,
-      name,
-      owner: p.seat,
-      at: u.at,
-      size: begin.size,
-      hp: 100,
-      food: Math.round((foodNeeded(begin.size, state.speed) * (founding?.food ?? 0)) / 100),
-      culture: 0,
-      claimed: 0,
-      making: null,
-      queue: [],
-      plots: {},
-      stock: {},
-      // A country's own building takes the place of the ordinary one, so none can be there twice.
-      buildings: [...new Set([...begin.buildings, ...extra].map((b) => buildingFor(p.civ, b)))],
-      wonders: [],
-      people: [],
-      specialists: {},
-      trade: null,
-      route: null,
-      followers: {},
-      small: null,
-      drift: null,
-      ...(first ? { capital: true as const } : {}),
-    };
-    for (const t of disc(state.grid, u.at, 1)) {
-      const tile = state.tiles[t]!;
-      if (tile.o === undefined || tile.o === p.seat) {
-        tile.o = p.seat;
-        tile.c ??= id;
-      }
-    }
-    state.tiles[u.at]!.c = id;
-    delete state.tiles[u.at]!.f;
-    delete state.tiles[u.at]!.i;
-    // Left over from a country that is gone.
-    delete state.tiles[u.at]!.q;
-    delete state.tiles[u.at]!.qw;
-    // A city founded beside a road is joined to it at once.
-    const grade = Math.max(0, ...neighbours(state.grid, u.at).map((n) => state.tiles[n]!.rd ?? 0));
-    if (grade > (state.tiles[u.at]!.rd ?? 0)) state.tiles[u.at]!.rd = grade as RoadGrade;
-    delete state.units[u.id];
-    tell(state, p.seat, { type: 'founded', city: name, at: u.at } as never);
+    foundCity(state, u, rng);
   }
+}
+
+/** Turns Settlers into a city. `early` while the turn is still open, so that others can go on seeing the Settlers. */
+export function foundCity(state: GameState, u: Unit, rng: Rng, early = false): void {
+  const p = state.players[u.owner]!;
+  const used = new Set(Object.values(state.cities).map((c) => c.name));
+  const names = CIVS[p.civ].cities;
+  const name = names.find((n) => !used.has(n)) ?? nextName(names[0]!, used);
+  const id = randomId(rng);
+  const { founding } = ABILITIES[p.civ];
+  const begin = LATE_STARTS[state.rules.era]!;
+  // In a later start every new city may have that building already.
+  const extra = [founding?.building, ...(founding?.instead ?? [])]
+    .filter((b): b is BuildingId => !!b && !begin.buildings.includes(b))
+    .slice(0, 1);
+  const first = !Object.values(state.cities).some((c) => c.owner === p.seat);
+  state.cities[id] = {
+    id,
+    name,
+    owner: p.seat,
+    at: u.at,
+    size: begin.size,
+    hp: 100,
+    food: Math.round((foodNeeded(begin.size, state.speed) * (founding?.food ?? 0)) / 100),
+    culture: 0,
+    claimed: 0,
+    making: null,
+    queue: [],
+    plots: {},
+    stock: {},
+    // A country's own building takes the place of the ordinary one, so none can be there twice.
+    buildings: [...new Set([...begin.buildings, ...extra].map((b) => buildingFor(p.civ, b)))],
+    wonders: [],
+    people: [],
+    specialists: {},
+    trade: null,
+    route: null,
+    followers: {},
+    small: null,
+    drift: null,
+    ...(first ? { capital: true as const } : {}),
+  };
+  const around = disc(state.grid, u.at, 1);
+  if (early)
+    state.cities[id].born = {
+      by: u,
+      index: Object.keys(state.units).indexOf(u.id),
+      land: around.map((t) => [t, { ...state.tiles[t]! }]),
+    };
+  for (const t of around) {
+    const tile = state.tiles[t]!;
+    if (tile.o === undefined || tile.o === p.seat) {
+      tile.o = p.seat;
+      tile.c ??= id;
+    }
+  }
+  state.tiles[u.at]!.c = id;
+  delete state.tiles[u.at]!.f;
+  delete state.tiles[u.at]!.i;
+  // Left over from a country that is gone.
+  delete state.tiles[u.at]!.q;
+  delete state.tiles[u.at]!.qw;
+  // A city founded beside a road is joined to it at once.
+  const grade = Math.max(0, ...neighbours(state.grid, u.at).map((n) => state.tiles[n]!.rd ?? 0));
+  if (grade > (state.tiles[u.at]!.rd ?? 0)) state.tiles[u.at]!.rd = grade as RoadGrade;
+  delete state.units[u.id];
+  tell(state, p.seat, { type: 'founded', city: name, at: u.at } as never);
 }
 
 function nextName(base: string, used: Set<string>): string {

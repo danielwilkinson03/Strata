@@ -6,6 +6,7 @@ import {
   inTrench,
   isGeneral,
   isVolcano,
+  type Order,
   techDef,
   terrainDef,
   UNITS,
@@ -66,6 +67,7 @@ import {
   type Move,
   momentOf,
   replays,
+  sceneNow,
   scenesBetween,
 } from './playback.ts';
 import { reachable, routeOf, strikes } from './reach.ts';
@@ -99,6 +101,8 @@ const GOLD = '#ffe28a';
 export interface Selection {
   unit?: string;
   city?: string;
+  /** An order for the unit that the player has not confirmed yet. */
+  plan?: Order;
   /** An empty tile the player tapped to read about. */
   tile?: number;
 }
@@ -216,7 +220,12 @@ export class MapView {
     needs: string[];
   } | null = null;
   /** The units and cities to show while a playback runs, in place of the newest ones. */
-  private stage: { units: Map<string, ViewUnit>; cities: Map<string, ViewCity> } | null = null;
+  private stage: {
+    units: Map<string, ViewUnit>;
+    cities: Map<string, ViewCity>;
+    /** What the player knew before, until whoever is exploring gets there. */
+    land?: View | undefined;
+  } | null = null;
   private pendingCentre: number | null = null;
 
   constructor(
@@ -279,7 +288,7 @@ export class MapView {
       this.land.forget();
       this.library.forget();
       this.drawnFrom = null;
-      if (this.view) this.land.paint(this.view);
+      if (this.view) this.land.paint(this.stage?.land ?? this.view);
       this.scene.environment = skyLight(r);
       this.wake();
     });
@@ -387,6 +396,7 @@ export class MapView {
       if (ended || unseen) this.play(false);
       // The same turn often arrives twice, over the live connection and as an answer. That stops nothing.
       else if (!last || last.turn !== view.turn || last.seat !== view.seat) this.finish();
+      else this.playNow(last, view);
       this.items.clear();
     }
     this.redraw();
@@ -676,6 +686,30 @@ export class MapView {
     }
   }
 
+  /** Shows what the player just did. The camera only follows whoever would walk out of the picture. */
+  private playNow(last: View, view: View): void {
+    const scene = this.motion ? sceneNow(last, view) : null;
+    if (!scene) return;
+    this.finish();
+    const { founded } = scene;
+    this.stage = {
+      units: new Map(last.units.map((u) => [u.id, u])),
+      cities: new Map(view.cities.filter((c) => !founded.includes(c.id)).map((c) => [c.id, c])),
+      land: last,
+    };
+    this.playing = {
+      parts: this.partsOf(scene),
+      at: 0,
+      guided: false,
+      since: 0,
+      held: 0,
+      needs: [],
+    };
+    const [m] = scene.moves;
+    const to = m?.path.at(-1);
+    if (to !== undefined && !this.camera.shows(to)) this.camera.goTo(to);
+  }
+
   /** Stops any playback and shows things as they are now. */
   private finish(moveCamera = true): void {
     if (!this.playing) return;
@@ -822,6 +856,10 @@ export class MapView {
         }
         this.items.clear();
         this.drawnFrom = null;
+        if (stage.land) {
+          stage.land = undefined;
+          this.land.paint(view);
+        }
         for (const id of [...s.fresh, ...s.moves.map((m) => m.id)]) {
           const u = now.get(id);
           if (u) stage.units.set(id, u);
@@ -1044,7 +1082,7 @@ export class MapView {
   private redraw(): void {
     const { view } = this;
     if (!this.ready || !view) return;
-    this.land.paint(view);
+    this.land.paint(this.stage?.land ?? view);
     this.setActors();
     this.setMarks(view);
     this.drawnFrom = null;
@@ -1112,7 +1150,9 @@ export class MapView {
       threat,
       lens: this.lens?.tiles ?? null,
     });
-    for (const u of view.units) {
+    for (const had of view.units) {
+      const { plan } = this.selection;
+      const u = plan && had === unit ? { ...had, order: plan } : had;
       const to = u.order && 'to' in u.order ? u.order.to : undefined;
       if (to === undefined) continue;
       const moving = u.order?.do === 'move' || u.order?.do === 'road';
@@ -1380,7 +1420,7 @@ export class MapView {
   /** Fills in the trees, fields and houses near the screen. */
   private stand(w: Camera['window']): void {
     const { camera } = this;
-    const view = this.view!;
+    const view = this.stage?.land ?? this.view!;
     const from = this.drawnFrom;
     if (
       from &&

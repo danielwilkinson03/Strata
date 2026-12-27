@@ -217,7 +217,9 @@ const plans = (view: View): string =>
     view.you.fate.open?.answer,
     view.you.plan.welcome,
     [view.you.society.guests, view.you.society.storage],
-    view.units.filter((u) => u.owner === view.seat && u.order).map((u) => [u.id, u.order, u.auto]),
+    view.units
+      .filter((u) => u.owner === view.seat && (u.order || u.left !== undefined))
+      .map((u) => [u.id, u.at, u.order, u.auto]),
     view.cities.map(
       (c) => c.own && [c.own.making, c.own.queue, c.own.paid, c.own.chosen, c.own.trade, c.own.shut],
     ),
@@ -231,14 +233,19 @@ const plans = (view: View): string =>
 export function cuesFor(before: View | null, after: View, filmed = false): Cue[] {
   if (!before) return [];
   if (after.ending) return before.ending ? [] : [after.ending.winner === after.seat ? 'victory' : 'defeat'];
+  // Some things happen while a turn is open, and were heard then.
+  const old = before.you.events.filter((e) => e.turn === before.turn).length;
+  const heard = new Set(
+    after.you.events
+      .filter((e) => e.turn === before.turn)
+      .slice(old)
+      .filter((e) => !(filmed && e.type === 'wonder-built'))
+      .flatMap((e) => cueFor(e, after.seat) ?? []),
+  );
   if (after.turn !== before.turn) {
-    const heard = new Set(
-      after.you.events
-        .filter((e) => e.turn === after.turn - 1 && !(filmed && e.type === 'wonder-built'))
-        .flatMap((e) => cueFor(e, after.seat) ?? []),
-    );
     return ['new-turn', ...CUES.filter((c) => heard.has(c)).slice(0, MOST)];
   }
   if (after.you.confirmed) return before.you.confirmed ? [] : ['end-turn'];
+  if (heard.size) return CUES.filter((c) => heard.has(c)).slice(0, MOST);
   return plans(before) === plans(after) ? [] : ['order'];
 }

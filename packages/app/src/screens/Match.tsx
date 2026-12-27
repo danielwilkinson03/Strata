@@ -1,4 +1,4 @@
-import type { Action } from '@strata/engine';
+import type { Action, View } from '@strata/engine';
 import type { NightChange, Update } from '@strata/match';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '../chat/useChat.ts';
@@ -6,7 +6,7 @@ import type { Client, ClientError, Reply } from '../client/client.ts';
 import { untilText } from '../online/days.ts';
 import { Lobby } from '../online/Lobby.tsx';
 import { nightNews } from '../online/Night.tsx';
-import { ERRORS } from '../text.ts';
+import { ERRORS, instantNews } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Game } from './Game.tsx';
@@ -59,6 +59,16 @@ export function Match(props: {
     const news = before === undefined || over ? null : nightNews(before, night);
     if (news) setMessage(news);
   }, [update, night]);
+
+  // Whoever is watching their own move hears at once how it went. Everything else waits for the next turn's news.
+  const seenView = useRef<View | null>(null);
+  useEffect(() => {
+    const now = update?.kind === 'match' ? update.view : null;
+    const before = seenView.current;
+    seenView.current = now;
+    const text = now && before && instantNews(before, now);
+    if (text) setMessage(text);
+  }, [update]);
 
   const act = useCallback(
     (turn: number, action: Action): Promise<boolean> => {

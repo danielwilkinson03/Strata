@@ -1,4 +1,5 @@
 import {
+  type ActionError,
   armyOf,
   bestRoad,
   distance,
@@ -7,6 +8,7 @@ import {
   findPath,
   heldTiles,
   hostile,
+  isGeneral,
   isRoadless,
   keepsUp,
   lineFor,
@@ -15,6 +17,7 @@ import {
   marchOf,
   movesOf,
   neighbours,
+  type Order,
   pathTo,
   rangeOf,
   rebaseRange,
@@ -85,9 +88,12 @@ function paceOf(view: View, u: ViewUnit): number {
   const army = armyOf(view.units, u);
   return army.length ? marchOf(view.grid, u, army) : movesOf(u);
 }
+/** Movement already used this turn, in parts of a move. */
+const usedBy = (u: ViewUnit): number => (u.left === undefined ? 0 : movesOf(u) * MOVE_PARTS - u.left);
 
-/** Tiles a unit could stand on when the turn ends, as far as this player can tell. */
+/** Tiles a unit can still get to this turn, as far as this player can tell. */
 export function reachable(view: View, u: ViewUnit, moves = paceOf(view, u)): number[] {
+  if (u.left === 0) return [];
   const m = mover(view, u);
   if (m.def.domain === 'air')
     return [
@@ -107,7 +113,8 @@ export function reachable(view: View, u: ViewUnit, moves = paceOf(view, u)): num
     held,
     line,
     barred: paidCamps(view),
-    moves,
+    moves: moves - usedBy(u) / MOVE_PARTS,
+    begun: usedBy(u) > 0,
   });
 }
 
@@ -150,9 +157,11 @@ function spread(
     /** Tiles that cannot be entered at all. */
     barred: ReadonlySet<number>;
     moves: number;
+    /** Set once it has moved. Only the first step of a turn is allowed whatever it costs. */
+    begun?: boolean;
   },
 ): number[] {
-  const { own, closed, held, line, barred, moves } = way;
+  const { own, closed, held, line, barred, moves, begun } = way;
   const spent = new Map([[u.at, 0]]);
   const queue = [u.at];
   while (queue.length) {
@@ -167,7 +176,7 @@ function spread(
       const cost = stepCost(view.grid, at, n, view.tiles[at], tile, m, own(n));
       if (cost === null || barred.has(n)) continue;
       const total = spent.get(at)! + cost;
-      if (total > moves * MOVE_PARTS && at !== u.at) continue;
+      if (total > moves * MOVE_PARTS && (begun || at !== u.at)) continue;
       if (closed(tile?.o)) continue;
       if (total >= (spent.get(n) ?? Number.POSITIVE_INFINITY)) continue;
       spent.set(n, total);
@@ -182,7 +191,7 @@ function spread(
 export function targets(view: View, u: ViewUnit): number[] {
   const { nuke } = UNITS[u.type];
   const range = rangeOf(u);
-  if (!range) return [];
+  if (!range || u.left === 0) return [];
   return [...view.units, ...view.cities]
     .filter(
       (x) =>
@@ -198,20 +207,61 @@ export function targets(view: View, u: ViewUnit): number[] {
 /** Enemies this unit could attack this turn. For a general: what the army could, shooting or on foot. */
 export function strikes(view: View, u: ViewUnit): number[] {
   const army = armyOf(view.units, u);
-  if (!army.length) return targets(view, u);
+  return army.length ? army.flatMap((s) => strikesOf(view, u, army, s)) : targets(view, u);
+}
+
+/** Enemies one soldier could attack when its general gives the word. */
+function strikesOf(view: View, g: ViewUnit, army: readonly ViewUnit[], s: ViewUnit): number[] {
+  if (rangeOf(s)) return targets(view, s);
   const foes = new Set(
     [...view.units, ...view.cities]
       .filter((x) => x.owner !== view.seat && hostile(view, x.owner) && !('truce' in x))
       .map((x) => x.at),
   );
   // Those who keep up with their general march at one speed. Others hurry after them at their own.
-  const pace = (s: ViewUnit) => (keepsUp(view.grid, u, s) ? marchOf(view.grid, u, army) : movesOf(s));
-  return army.flatMap((s) =>
-    rangeOf(s) ? targets(view, s) : reachable(view, s, pace(s)).filter((t) => foes.has(t)),
-  );
+  const pace = keepsUp(view.grid, g, s) ? marchOf(view.grid, g, army) : movesOf(s);
+  return reachable(view, s, pace).filter((t) => foes.has(t));
 }
 
-/** The route shown for a move order. The server works out the real one when the turn ends. */
+/** The army as it would be if its general sent everyone at this enemy. */
+export function armyAt(view: View, g: ViewUnit, to: number): ViewUnit[] {
+  const army = armyOf(view.units, g);
+  return army.map((s) => ({
+    ...s,
+    order: strikesOf(view, g, army, s).includes(to) ? { do: rangeOf(s) ? 'shoot' : 'move', to } : null,
+  }));
+}
+
+const isAbroad = (view: View, at: number): boolean =>
+  [...view.units, ...view.cities].some((x) => x.at === at && x.owner !== view.seat);
+
+/**
+ * Whether an order is carried out as soon as it is confirmed, or together with everyone else's when the turn ends.
+ * The same rule as in the engine's `turn/now.ts`, for what this player can see.
+ */
+export function happensNow(view: View, u: ViewUnit, order: Order): boolean {
+  if (order.do === 'found') return true;
+  if (order.do !== 'move' || isAbroad(view, order.to)) return false;
+  const atWar = enemiesOf(view).size > 1;
+  return !atWar || (UNITS[u.type].kind === 'civilian' && !isGeneral(u));
+}
+
+/** Why an order cannot be given, as far as this player can tell. */
+export function obstacle(view: View, u: ViewUnit, order: Order): ActionError | null {
+  if (u.left === 0 && order.do !== 'move') return 'no-moves';
+  if (order.do !== 'move') return null;
+  const { to } = order;
+  if (paidCamps(view).has(to)) return 'paid-off';
+  if (isAbroad(view, to)) {
+    if (!foeAt(view, to)) return 'at-peace';
+    if (u.left === 0) return 'no-moves';
+  }
+  if (UNITS[u.type].domain !== 'air') return routeOf(view, { ...u, order }).length ? null : 'cannot-reach';
+  if (u.left === 0) return 'no-moves';
+  return reachable(view, u).includes(to) ? null : 'cannot-reach';
+}
+
+/** The route shown for a move order. The server works out the real one. */
 export function routeOf(view: View, u: ViewUnit): number[] {
   if (u.order?.do !== 'move' && u.order?.do !== 'road') return [];
   return wayTo(view, u, u.order.to, u.order.do === 'road');

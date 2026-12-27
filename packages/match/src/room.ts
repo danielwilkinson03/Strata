@@ -667,7 +667,7 @@ export class Room {
     const game = this.game;
     if (action.type !== 'confirm' && this.sentBy(seat, game.turn) >= ACTIONS_PER_TURN) return no('too-many');
     const result = this.change((): RoomResult => {
-      const result = applyAction(game, seat, turn, action);
+      const result = applyAction(game, seat, turn, action, this.rng);
       if (!result.ok) return result;
       this.noteActive();
       if (meta.night) delete meta.night.missed[uid];

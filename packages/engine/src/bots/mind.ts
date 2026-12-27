@@ -192,7 +192,10 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     },
     free: (u) =>
       !busy.has(u.id) &&
-      (mode === 'auto' ? !!u.auto : mode === 'play' || (!u.order && !(mode === 'advise' && u.auto))),
+      (mode === 'auto' ? !!u.auto : mode === 'play' || (!u.order && !(mode === 'advise' && u.auto))) &&
+      // Whoever has moved already was moved for a reason, so a stand-in leaves them there.
+      !(mode === 'cover' && u.left !== undefined) &&
+      u.left !== 0,
     closed(u, i, avoid) {
       // Bots move whoever is in the way. Here the player's other units stay where they are.
       const parked = (o: ViewUnit) =>

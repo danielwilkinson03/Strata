@@ -37,13 +37,13 @@ import { AgeMoment } from './game/Ages.tsx';
 import { AudienceMoment } from './game/Audience.tsx';
 import { CampSheet } from './game/Camps.tsx';
 import { ClimateSheet } from './game/Climate.tsx';
+import { actionOf, ConfirmCard, type Intent, intend } from './game/Confirm.tsx';
 import { Countdown } from './game/Countdown.tsx';
 import { Country } from './game/Country.tsx';
 import { CrisisMoment, CrisisSheet, crisisNews, homeless } from './game/Crises.tsx';
 import { canPlotAt, firstPlot, PlotCard, type Plotting } from './game/Districts.tsx';
 import { EndingSheet } from './game/Ending.tsx';
 import { FairSheet } from './game/Fair.tsx';
-import { armyOrder } from './game/General.tsx';
 import { HireSheet } from './game/Hire.tsx';
 import { LeadSheet } from './game/Lead.tsx';
 import { Legend, MapButton, MapViews, PinSheet, useNewPins } from './game/MapViews.tsx';
@@ -111,6 +111,8 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const [placing, setPlacing] = useState(false);
   /** The district or national park the player is choosing a place for. */
   const [plotting, setPlotting] = useState<Plotting | Parking | null>(null);
+  /** An order the player has pointed at. Nothing is sent before they confirm it. */
+  const [intent, setIntent] = useState<Intent | null>(null);
   const [busy, setBusy] = useState(false);
   const prefs = useSettings();
   const warming = !!view.climate;
@@ -130,6 +132,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   const unit = view.units.find((u) => u.id === selection.unit);
   const city = view.cities.find((c) => c.id === selection.city);
   const mine = unit?.owner === view.seat ? unit : undefined;
+  const asked =
+    intent && mine?.id === intent.unit && mine.at === intent.at && view.turn === intent.turn && !locked
+      ? intent
+      : null;
   /** Where a selected unit or city stands. The card of an empty tile shows its marks itself. */
   const pinned = (unit ?? city)?.at;
 
@@ -146,9 +152,11 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       ? setPlotting(null)
       : placing
         ? setPlacing(false)
-        : unit || city || spot !== null
-          ? deselect()
-          : onLeave(),
+        : asked
+          ? setIntent(null)
+          : unit || city || spot !== null
+            ? deselect()
+            : onLeave(),
   );
 
   // The map keeps one tap handler for its whole life, so it reads the latest state through this.
@@ -171,14 +179,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
         view.units.some((u) => u.owner === view.seat && u.at === tile) ||
         view.cities.some((c) => c.own && c.at === tile);
       if (!own) {
-        const together = armyOrder(view, mine, tile);
-        if (together) {
-          void send(together);
-          return;
-        }
         const shoot = targets(view, mine).includes(tile);
         const how = !shoot ? 'move' : UNITS[mine.type].nuke ? 'nuke' : 'shoot';
-        void send({ type: 'order', unit: mine.id, order: { do: how, to: tile } });
+        feel('pick');
+        setIntent(intend(view, mine, { do: how, to: tile }));
         return;
       }
     }
@@ -198,6 +202,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
       setSpot(tile);
       return;
     }
+    setIntent(null);
     setPrevious(mine && here.length ? mine.id : null);
     setSelection(here[(now + 1) % here.length] ?? {});
     // A second tap on empty land puts its card away again.
@@ -276,8 +281,13 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
   latest.current = view;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map has to be shown the match again
   useEffect(
-    () => map.current?.show(view, spot === null ? selection : { ...selection, tile: spot }),
-    [view, selection, spot, prefs.light],
+    () =>
+      map.current?.show(view, {
+        ...selection,
+        ...(spot === null ? {} : { tile: spot }),
+        ...(asked ? { plan: asked.order } : {}),
+      }),
+    [view, selection, spot, asked, prefs.light],
   );
 
   // A muted player's words stay hidden, wherever they write them.
@@ -302,6 +312,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
 
   const focus = useCallback((s: Selection, at: number) => {
     setPlotting(null);
+    setIntent(null);
     setSelection(s);
     setSpot(null);
     setPrevious(null);
@@ -314,6 +325,20 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     },
     [close, focus],
   );
+
+  /** Where Settlers were just told to found a city, to show that city once it is there. */
+  const settling = useRef<number | null>(null);
+  useEffect(() => {
+    const born = settling.current !== null && view.cities.find((c) => c.own && c.at === settling.current);
+    if (!born) return;
+    settling.current = null;
+    setSelection({ city: born.id });
+  }, [view]);
+  const confirm = (wanted: Intent) => {
+    settling.current = wanted.order.do === 'found' ? wanted.at : null;
+    setIntent(null);
+    void send(actionOf(wanted));
+  };
 
   const plot = useCallback(
     (c: ViewCity, district: DistrictId, start: boolean) => {
@@ -499,7 +524,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
     if (unitNext) return { text: 'Next unit', go: () => focus({ unit: unitNext.id }, unitNext.at) };
     return { text: 'End turn', primary: true, go: end };
   })();
-  const canEnd = (choosing ? !busy : !locked) && next.text !== 'End turn';
+  const canEnd = (choosing ? !busy : !locked) && !asked && next.text !== 'End turn';
 
   const [tipsRead, setTipsRead] = useState(readTips);
   const now = { view, unit: mine, city, ready: next.text === 'End turn' };
@@ -613,6 +638,10 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             {...{ view, locked, send }}
             about={panel.about}
             show={goTo}
+            ask={(id, order) => {
+              const u = view.units.find((o) => o.id === id);
+              if (u) setIntent(intend(view, u, order));
+            }}
             onPlot={(c, district) => plot(c, district, true)}
           />
         );
@@ -970,12 +999,22 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             <Pins {...{ view, pins, locked }} at={pinned} open={only} />
           </section>
         )}
-        {mine && !view.ending && (
+        {mine && asked && (
+          <ConfirmCard
+            {...{ view, locked, send, explain }}
+            unit={mine}
+            intent={asked}
+            onConfirm={() => confirm(asked)}
+            onClose={() => setIntent(null)}
+          />
+        )}
+        {mine && !asked && !view.ending && (
           <UnitCard
             key={mine.id}
             {...{ view, locked, send, explain }}
             unit={mine}
             select={(u) => focus({ unit: u.id }, u.at)}
+            ask={(order) => setIntent(intend(view, mine, order))}
             onClose={deselect}
           />
         )}
@@ -1005,14 +1044,9 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
                 onClick={() => {
                   const to = (unit ?? city)!.at;
                   const u = view.units.find((o) => o.id === previous);
-                  void send(
-                    (u && armyOrder(view, u, to)) ?? {
-                      type: 'order',
-                      unit: previous,
-                      order: { do: 'move', to },
-                    },
-                  );
-                  setPrevious(null);
+                  if (!u) return;
+                  focus({ unit: u.id }, u.at);
+                  setIntent(intend(view, u, { do: 'move', to }));
                 }}
               >
                 Send {unitName(view.units.find((u) => u.id === previous) ?? { type: 'warrior' })} here
@@ -1053,7 +1087,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
             type="button"
             className={next.primary ? 'next primary' : 'next'}
             data-hint="next"
-            disabled={!next.go || busy}
+            disabled={!next.go || busy || (!!asked && next.primary)}
             onClick={next.go}
           >
             {next.text}

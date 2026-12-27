@@ -253,7 +253,7 @@ export function gloryText({ id, of }: Pick<Glory, 'id' | 'of'>, view: View): str
 export function orderText(order: Order | null | undefined): string {
   switch (order?.do) {
     case 'move':
-      return order.march ? 'Marching with the army' : 'Moving when the turn ends';
+      return order.march ? 'Marching with the army when the turn ends' : 'Moving on when the turn ends';
     case 'shoot':
       return 'Shooting when the turn ends';
     case 'nuke':
@@ -526,7 +526,11 @@ function newsOf(e: GameEvent, view: View): News | null {
     case 'lost-unit':
       return { text: `Your ${UNITS[e.unit].name} was captured.`, tone: 'bad', at: e.at };
     case 'found-failed':
-      return { text: 'A city could not be founded there: another city is too close.', tone: 'bad', at: e.at };
+      return {
+        text: 'A city could not be founded there: another city or its land is too close.',
+        tone: 'bad',
+        at: e.at,
+      };
     case 'war':
       if (e.town) {
         const { name } = TOWNS[e.town];
@@ -554,7 +558,7 @@ function newsOf(e: GameEvent, view: View): News | null {
       return { text: `You ran out of gold, so a ${UNITS[e.unit].name} left.`, tone: 'bad' };
     case 'blocked':
       return {
-        text: `Your ${UNITS[e.unit].name} could not move: the way is blocked.`,
+        text: `Your ${UNITS[e.unit].name} could not go on: the way is blocked.`,
         tone: 'bad',
         at: e.at,
       };
@@ -1382,6 +1386,17 @@ function newsOf(e: GameEvent, view: View): News | null {
   }
 }
 
+/** What a player learns from something that happened while the turn is still open, or null. */
+export function instantNews(before: View, now: View): string | null {
+  if (before.turn !== now.turn || before.seat !== now.seat || now.ending) return null;
+  const of = (v: View) => v.you.events.filter((e) => e.turn === v.turn);
+  const last = of(now)
+    .slice(of(before).length)
+    .filter((e) => ['blocked', 'found-failed', 'met', 'town-met'].includes(e.type))
+    .at(-1);
+  return last ? (newsFor(last, now)?.text ?? null) : null;
+}
+
 export const ERRORS: Record<ClientError, string> = {
   'bad-request': 'That did not work. Please try again.',
   'wrong-turn': 'The turn had already ended, so that was not used.',
@@ -1392,6 +1407,7 @@ export const ERRORS: Record<ClientError, string> = {
   'not-allowed': 'You cannot do that there.',
   'cannot-reach': 'There is no way to get there.',
   'no-target': 'There is no enemy there.',
+  'no-moves': 'It has used up its movement for this turn.',
   'at-peace': 'You are at peace with them. Declare war first.',
   embargo: 'There is an embargo between you.',
   'paid-off': 'You paid these raiders to leave you alone, so neither of you may attack the other.',

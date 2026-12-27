@@ -58,6 +58,7 @@ import { inTrench } from './strength.ts';
 import { goodsOf, sourcesOf, supplyOf } from './supply.ts';
 import { cityReport, marketFor, pointsFrom, sold, upkeep } from './turn/economy.ts';
 import { hireCost, hiredCount, hireOptions } from './turn/hire.ts';
+import { movesLeft } from './turn/now.ts';
 import { noHarvest } from './turn/society.ts';
 import type {
   GameState,
@@ -70,6 +71,7 @@ import type {
   ViewPlayer,
   ViewTile,
 } from './types.ts';
+import { veil } from './veil.ts';
 import { isFavourite, nextCouncil, renownOf, renownTies, votesNeeded, votesOf } from './victory.ts';
 import { seesUnit, visibleTo } from './vision.ts';
 import { campsFor } from './world/bargains.ts';
@@ -302,7 +304,8 @@ function fairsFor(state: GameState, seat: number, production: number): ViewFairs
   };
 }
 
-export function viewFor(state: GameState, seat: number): View {
+export function viewFor(real: GameState, seat: number): View {
+  const state = veil(real, seat);
   const p = state.players[seat]!;
   const seen = visibleTo(state, seat);
   const over = !!state.ending;
@@ -455,6 +458,7 @@ export function viewFor(state: GameState, seat: number): View {
               ...(u.auto ? { auto: true as const } : {}),
               ...(u.until === undefined ? {} : { until: u.until }),
               ...(u.army ? { army: u.army } : {}),
+              ...(u.went ? { left: movesLeft(u)! } : {}),
             }
           : inTruce(state, u, seat)
             ? { truce: true as const }

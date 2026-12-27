@@ -33,6 +33,7 @@ import { resolveHealing } from './healing.ts';
 import { payHired, resolveHired } from './hire.ts';
 import { resolveLaws } from './laws.ts';
 import { resolveMovement } from './movement.ts';
+import { liftVeil, restMoves } from './now.ts';
 import { resolveFallout, resolveNukes } from './nuclear.ts';
 import { resolveParks } from './parks.ts';
 import { resolveRanged } from './ranged.ts';
@@ -64,6 +65,8 @@ const woundedSince = (state: GameState, before: Before): string[] =>
 export function resolveTurn(state: GameState, rng: Rng): void {
   const before = new Map(Object.values(state.units).map((u) => [u.id, { at: u.at, hp: u.hp }]));
 
+  const early = liftVeil(state);
+
   buryLate(state, rng);
   settleNames(state);
   const landings = findLandings(state);
@@ -78,6 +81,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveRanged(state, rng);
   resolveNukes(state, rng);
   resolveMovement(state, rng);
+  restMoves(state);
   resolveCityFire(state, rng);
   resolveAirMoves(state, landings);
   // Noted before pillaging, which restores some health and would hide a wound.
@@ -112,7 +116,7 @@ export function resolveTurn(state: GameState, rng: Rng): void {
   resolveSociety(state, harvest, rng);
 
   const units = Object.values(state.units);
-  const moved = new Set(units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id));
+  const moved = new Set([...early, ...units.filter((u) => before.get(u.id)?.at !== u.at).map((u) => u.id)]);
   const fought = new Set([...wounded, ...woundedSince(state, before)]);
   resolveHealing(state, fought, moved, walls);
   resolveTrenches(state, moved);
