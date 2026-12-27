@@ -1604,6 +1604,8 @@ export class MapView {
 
     // Farther signs first, so nearer ones lie on top.
     const flags = [...this.actors.values()].sort((a, b) => a.y - b.y);
+    /** Where the rows of units in cities were drawn. */
+    const rows: Point[] = [];
     const stacks = Map.groupBy(flags, (a) => a.unit.at);
     for (const a of flags) {
       if (a.fade < 0.3 || a.clip === 'die') continue;
@@ -1617,7 +1619,16 @@ export class MapView {
         const p = tilePoint(view.grid, a.unit.at);
         s = spot(p.x, p.y + 5.5, 0);
         s = { x: s.x + (n - (stack.length - 1) / 2) * 32 * near * fit, y: s.y + 6 };
-      } else s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
+        rows.push(s);
+      } else {
+        s = camera.zoom >= FLAG_ZOOM ? spot(a.x, a.y, 9.2 + this.liftOf(a)) : spot(a.x, a.y, 1);
+        // Just below a city it makes way for the units in it, as far as its own feet.
+        const { x, y } = s;
+        const over = rows.filter((c) => Math.abs(c.x - x) < 31 * near && Math.abs(c.y - y) < 31 * near);
+        const foot = Math.max(y, spot(a.x, a.y, 1).y);
+        if (over.length && a.clip === 'idle')
+          s = { ...s, y: Math.min(foot, Math.max(...over.map((c) => c.y)) + 31 * near) };
+      }
       if (!onScreen(s)) continue;
       const [main, trim] = unitColours(view, a.unit);
       stamp(this.icons.flag(a.unit.type, main, trim), s.x, s.y, near * (inCity ? 0.8 * fit : 0.94));
