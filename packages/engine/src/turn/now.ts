@@ -8,9 +8,10 @@
 import { tell } from '../combat.ts';
 import { MOVE_PARTS } from '../content/roads.ts';
 import { isGeneral } from '../generals.ts';
+import { distance } from '../hex.ts';
 import type { Rng } from '../rng.ts';
 import { atWar, isAircraft, isMilitary } from '../rules.ts';
-import { movesOf, sightOf } from '../strength.ts';
+import { movesOf, rangeOf, sightOf } from '../strength.ts';
 import type { GameState, Order, Unit } from '../types.ts';
 import { veil } from '../veil.ts';
 import { meet, reveal, seesUnit, visibleTo } from '../vision.ts';
@@ -25,7 +26,11 @@ export const inWar = (state: GameState, seat: number): boolean =>
 
 /** Movement a unit has left this turn, in parts of a move, or null if it has not moved yet. */
 export const movesLeft = (u: Unit): number | null =>
-  u.went ? (isAircraft(u) ? 0 : Math.max(0, movesOf(u) * MOVE_PARTS - u.went.spent)) : null;
+  u.went && !u.went.carried
+    ? isAircraft(u)
+      ? 0
+      : Math.max(0, movesOf(u) * MOVE_PARTS - u.went.spent)
+    : null;
 
 /** Whether an order is aimed at someone, as far as its player can see. */
 function strikes(world: GameState, u: Unit, order: Order): boolean {
@@ -38,8 +43,17 @@ function strikes(world: GameState, u: Unit, order: Order): boolean {
   );
 }
 
-/** Carries out the orders these units of one country were just given, as far as they need not wait. */
-export function goNow(state: GameState, seat: number, units: readonly Unit[], rng: Rng): void {
+/**
+ * Carries out the orders these units of one country were just given, as far as they need not wait. `sent` is where
+ * a general sent the whole army, because someone out of reach of its target only gets an order to come closer.
+ */
+export function goNow(
+  state: GameState,
+  seat: number,
+  units: readonly Unit[],
+  rng: Rng,
+  sent: Order | null = null,
+): void {
   const seen = veil(state, seat);
   const war = inWar(state, seat);
   const founder = units.find((u) => u.order?.do === 'found');
@@ -48,6 +62,7 @@ export function goNow(state: GameState, seat: number, units: readonly Unit[], rn
     return;
   }
   // An army strikes as one, so nobody in it sets out before the others.
+  if (sent && strikes(seen, units[0]!, sent)) return;
   if (units.some((u) => u.order && strikes(seen, u, u.order))) return;
   const going = units.filter((u) => u.order?.do === 'move' && !(war && (isMilitary(u) || isGeneral(u))));
   if (!going.length) return;
@@ -59,6 +74,10 @@ export function goNow(state: GameState, seat: number, units: readonly Unit[], rn
     resolveMovement(state, rng, { units: walking, seen });
     moved = [...before].some(([u, at]) => u.at !== at);
   }
+  // An aircraft that sailed away from its target asks for new orders.
+  for (const u of Object.values(state.units))
+    if (u.went?.carried && u.owner === seat && u.order && 'to' in u.order && u.order.do === 'shoot')
+      if (distance(state.grid, u.at, u.order.to) > rangeOf(u)) u.order = null;
   meet(veil(state, seat), seat);
 }
 
@@ -67,7 +86,7 @@ function fly(state: GameState, seen: GameState, u: Unit): void {
   u.order = null;
   if (order?.do !== 'move') return;
   if (canRebase(state, u, order.to)) {
-    u.went = { from: u.at, spent: 0 };
+    u.went = { from: u.went?.from ?? u.at, spent: 0 };
     u.at = order.to;
     reveal(seen, u.owner, u.at, sightOf(u));
   } else tell(state, u.owner, { type: 'blocked', unit: u.type, at: u.at } as never);

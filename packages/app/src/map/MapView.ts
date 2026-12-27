@@ -60,6 +60,7 @@ import { PIN_LOOKS } from './pins.ts';
 import { type PlaceLabel, placeLabels } from './places.ts';
 import {
   type Scene as Act,
+  asBegun,
   type Fight,
   follows,
   isBig,
@@ -209,6 +210,8 @@ export class MapView {
 
   private motionOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private before: Moment | null = null;
+  /** How the open turn began. */
+  private begun: Moment | null = null;
   private playing: {
     parts: Part[];
     at: number;
@@ -385,12 +388,17 @@ export class MapView {
       const ended = !!last && (last.turn !== view.turn || !!last.ending !== !!view.ending);
       if (last) {
         if (ended) this.before = momentOf(last);
+        if (ended) this.begun = null;
       } else if (this.match) {
         const saved = replays.load(this.match);
         if (saved) this.before = follows(saved.now, view) ? saved.now : saved.before;
+        const same = saved?.now.turn === view.turn && saved.now.seat === view.seat;
+        if (same && saved.now.over === !!view.ending) this.begun = saved.begun ?? saved.now;
       }
       if (this.before && !follows(this.before, view)) this.before = null;
-      if (this.match) replays.save(this.match, { before: this.before, now: momentOf(view) });
+      if (this.begun?.turn !== view.turn || this.begun.seat !== view.seat) this.begun = momentOf(view);
+      if (this.match)
+        replays.save(this.match, { before: this.before, now: momentOf(view), begun: this.begun });
       // On opening a match, its last turn is played if this phone has not shown it yet.
       const unseen = !last && !!this.match && !!this.before && sessionSeen.get(this.key) !== view.turn;
       if (ended || unseen) this.play(false);
@@ -613,12 +621,17 @@ export class MapView {
   }
 
   get canReplay(): boolean {
-    return !!this.before && !!this.view && scenesBetween(this.before, this.view).length > 0;
+    return !!this.before && !!this.view && scenesBetween(this.before, this.ending(this.view)).length > 0;
   }
   /** Shows the last turn again, visiting every place where something happened. */
   replay(): void {
     this.play(true);
     this.redraw();
+  }
+
+  /** How the last turn ended, without what the player has done since. */
+  private ending(view: View): View {
+    return this.begun ? asBegun(view, this.begun) : view;
   }
 
   /** Whether the picture belongs to a film rather than the map. */
@@ -633,8 +646,9 @@ export class MapView {
 
   private play(asked: boolean): void {
     this.finish();
-    const { view, before } = this;
-    if (!view) return;
+    const { before } = this;
+    if (!this.view) return;
+    const view = this.ending(this.view);
     if (this.match) sessionSeen.set(this.key, view.turn);
     if (!before || (!this.motion && !asked)) return;
     const all = scenesBetween(before, view);
@@ -670,7 +684,7 @@ export class MapView {
       }
     }
     this.playing = {
-      parts: acts.slice(0, asked ? 12 : 6).flatMap((s) => this.partsOf(s)),
+      parts: acts.slice(0, asked ? 12 : 6).flatMap((s) => this.partsOf(s, view)),
       at: 0,
       guided,
       since: performance.now(),
@@ -698,7 +712,7 @@ export class MapView {
       land: last,
     };
     this.playing = {
-      parts: this.partsOf(scene),
+      parts: this.partsOf(scene, view),
       at: 0,
       guided: false,
       since: 0,
@@ -728,8 +742,7 @@ export class MapView {
     this.redraw();
   }
 
-  private partsOf(s: Act): Part[] {
-    const view = this.view!;
+  private partsOf(s: Act, view: View): Part[] {
     const g = view.grid;
     const now = new Map(view.units.map((u) => [u.id, u]));
     const parts: Part[] = [];

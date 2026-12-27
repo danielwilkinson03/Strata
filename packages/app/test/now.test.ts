@@ -4,6 +4,7 @@ import {
   MOVE_PARTS,
   movesOf,
   nextStep,
+  RAIDERS,
   runStep,
   seededRng,
   UNITS,
@@ -13,7 +14,7 @@ import {
 } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
 import { cuesFor } from '../src/audio/cues.ts';
-import { momentOf, sceneNow, scenesBetween } from '../src/map/playback.ts';
+import { asBegun, momentOf, sceneNow, scenesBetween } from '../src/map/playback.ts';
 import { happensNow, obstacle, reachable } from '../src/map/reach.ts';
 import { needsOrders } from '../src/screens/game/shared.ts';
 import { instantNews } from '../src/text.ts';
@@ -103,6 +104,33 @@ describe('orders that happen at once', () => {
     expect(played.flatMap((s) => s.moves).some((m) => m.id === scout.id)).toBe(false);
     expect(cuesFor(founded, after)).not.toContain('founded');
     expect(sceneNow(founded, after)).toBeNull();
+
+    // Watching the last turn again leaves out what the player has done since.
+    const begun = momentOf(after);
+    const u = after.units.find((x) => x.id === scout.id)!;
+    const back = reachable(after, u)[0]!;
+    expect(
+      applyAction(state, 0, 2, { type: 'order', unit: u.id, order: { do: 'move', to: back } }, rng).ok,
+    ).toBe(true);
+    const later = asBegun(see(state), begun);
+    expect(scenesBetween(momentOf(founded), later)).toEqual(scenesBetween(momentOf(founded), after));
+  });
+
+  it('lets a tired general send a fresh soldier at an enemy', () => {
+    const state = createMatch({ speed: 'blitz', seats: [] }, seededRng(4));
+    const view = see(state);
+    const base = view.units.find((u) => u.owner === 0 && u.type === 'warrior')!;
+    const g = { ...base, id: 'g', type: 'general' as const, left: 0 };
+    const soldier = { ...base, id: 's', army: 'g' };
+    const foe = { ...base, id: 'f', owner: RAIDERS, at: base.at + 1 };
+    const order = { do: 'move', to: foe.at } as const;
+    const withArmy = (left?: number) => ({
+      ...view,
+      units: [g, left === undefined ? soldier : { ...soldier, left }, foe],
+    });
+    expect(obstacle(withArmy(), g, order, true)).toBeNull();
+    expect(obstacle(withArmy(0), g, order, true)).toBe('no-moves');
+    expect(obstacle(withArmy(), g, order)).toBe('no-moves');
   });
 
   it('tells at once that the way was closed, and only then', () => {

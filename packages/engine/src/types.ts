@@ -216,6 +216,8 @@ export interface Went {
   spent: number;
   /** The trenches it left behind. */
   dug?: number;
+  /** An aircraft that only stayed aboard its carrier. It can still fly this turn. */
+  carried?: true;
 }
 
 /** A city founded while the turn is still open, and what everyone else goes on seeing until it ends. */

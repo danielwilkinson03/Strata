@@ -216,6 +216,49 @@ describe('at war', () => {
   });
 });
 
+describe('those who go together', () => {
+  it('keeps a whole army waiting when it is sent at raiders, even if nobody can reach them yet', () => {
+    const { state: s, unit } = arena([
+      { type: 'general', owner: 0, at: M },
+      { type: 'archer', owner: 0, at: M + 1 },
+      { type: 'scout', owner: 0, at: M + 5 },
+      { type: 'warrior', owner: RAIDERS, at: M + 6 },
+    ]);
+    unit[1]!.army = unit[0]!.id;
+    const lead = (to: number) =>
+      applyAction(s, 0, s.turn, { type: 'lead', general: unit[0]!.id, order: { do: 'move', to } }, rng);
+    expect(lead(M + 6).ok).toBe(true);
+    expect([unit[0]!.at, unit[1]!.at]).toEqual([M, M + 1]);
+    // Anywhere else, everyone sets out at once.
+    expect(lead(M + 200).ok).toBe(true);
+    expect(unit[0]!.at).not.toBe(M);
+  });
+
+  it('leaves aircraft fresh when only their carrier sailed, and drops a strike that is now too far', () => {
+    const { state: s, unit } = arena([
+      { type: 'carrier', owner: 0, at: M },
+      { type: 'fighter', owner: 0, at: M },
+      { type: 'warrior', owner: RAIDERS, at: M - 2 },
+      { type: 'scout', owner: 0, at: M - 3 },
+    ]);
+    for (let i = 0; i < 12; i++) s.tiles[M + i] = { t: 'coast' };
+    s.players[0]!.known = s.tiles.map((t) => ({ ...t })) as never;
+    const [ship, plane, raider] = unit;
+    const before = views(s, 0);
+    expect(go(s, 0, plane!.id, { do: 'shoot', to: raider!.at }).ok).toBe(true);
+    expect(go(s, 0, ship!.id, { do: 'move', to: M + 1 }).ok).toBe(true);
+    expect(plane).toMatchObject({ at: M + 1, order: { do: 'shoot' } });
+    expect(viewFor(s, 0).units.find((u) => u.id === plane!.id)!.left).toBeUndefined();
+    expect(views(s, 0)).toEqual(before);
+    for (let i = 0; i < 4 && plane!.order; i++) {
+      delete ship!.went;
+      go(s, 0, ship!.id, { do: 'move', to: ship!.at + 2 });
+    }
+    expect(plane).toMatchObject({ at: ship!.at, order: null });
+    expect(views(s, 0).length).toBe(before.length);
+  });
+});
+
 describe('late in a match', () => {
   it('keeps everything done in an open turn from everyone else', () => {
     let moved = 0;

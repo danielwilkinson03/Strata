@@ -39,6 +39,17 @@ export const momentOf = (v: View): Moment => ({
   cities: v.cities.map(({ own, ...c }) => c),
 });
 
+/** The view as it was when its turn began, before the player did anything: how the last turn ended. */
+export function asBegun(view: View, begun: Moment): View {
+  const cities = new Set(begun.cities.map((c) => c.id));
+  return {
+    ...view,
+    units: begun.units,
+    cities: view.cities.filter((c) => cities.has(c.id)),
+    you: { ...view.you, events: view.you.events.filter((e) => e.turn < view.turn || view.ending) },
+  };
+}
+
 export interface Fight {
   at: number;
   /** Who struck, and from where, when this player could tell. */
@@ -330,6 +341,8 @@ const KEEP = 6;
 interface Saved {
   before: Moment | null;
   now: Moment;
+  /** How this turn began. Missing in what older versions of the app saved. */
+  begun?: Moment;
 }
 /** Remembers the last turn of each match on this phone, so coming back later still shows what changed. */
 export const replays = {

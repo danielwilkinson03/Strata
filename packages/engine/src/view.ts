@@ -458,7 +458,7 @@ export function viewFor(real: GameState, seat: number): View {
               ...(u.auto ? { auto: true as const } : {}),
               ...(u.until === undefined ? {} : { until: u.until }),
               ...(u.army ? { army: u.army } : {}),
-              ...(u.went ? { left: movesLeft(u)! } : {}),
+              ...(u.went && !u.went.carried ? { left: movesLeft(u)! } : {}),
             }
           : inTruce(state, u, seat)
             ? { truce: true as const }

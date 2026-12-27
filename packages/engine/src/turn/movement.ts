@@ -345,7 +345,7 @@ function settle(
     const u = m.unit;
     if (now) {
       u.went = { from: u.at, ...(u.dug ? { dug: u.dug } : {}), ...u.went, spent: m.spent };
-      for (const p of m.crew) p.went ??= { from: p.at, spent: 0 };
+      for (const p of m.crew) p.went ??= { from: p.at, spent: 0, carried: true };
     }
     u.at = m.path.shift()!;
     delete u.dug;

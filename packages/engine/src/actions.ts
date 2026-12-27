@@ -607,7 +607,7 @@ export function applyAction(
       const error = leadArmy(state, seat, action.general, action.order);
       if (error) return no(error);
       const general = real.units[action.general]!;
-      if (now) goNow(real, seat, [general, ...armyOf(ownUnits(real, seat), general)], now);
+      if (now) goNow(real, seat, [general, ...armyOf(ownUnits(real, seat), general)], now, action.order);
       return OK;
     }
     case 'promote': {

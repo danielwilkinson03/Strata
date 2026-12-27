@@ -262,8 +262,11 @@ export function happensNow(view: View, u: ViewUnit, order: Order): boolean {
   return order.do === 'move' && !isAbroad(view, order.to) && !waits(view, u);
 }
 
-/** Why an order cannot be given, as far as this player can tell. */
-export function obstacle(view: View, u: ViewUnit, order: Order): ActionError | null {
+/** Why an order cannot be given, as far as this player can tell. `army` is set when a general's army goes along. */
+export function obstacle(view: View, u: ViewUnit, order: Order, army = false): ActionError | null {
+  // A general who is out of breath, or cannot get there, can still send the others at an enemy.
+  if (army && order.do === 'move' && foeAt(view, order.to) && !paidCamps(view).has(order.to))
+    return armyOf(view.units, u).some((s) => s.left !== 0) ? null : 'no-moves';
   if (u.left === 0 && order.do !== 'move') return 'no-moves';
   if (order.do !== 'move') return null;
   const { to } = order;

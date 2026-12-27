@@ -91,7 +91,7 @@ export function ConfirmCard(props: {
   const { view, unit, intent, locked } = props;
   const { order, army } = intent;
   const gathers = order.do === 'move' && order.to === unit.at;
-  const problem = gathers ? null : obstacle(view, unit, order);
+  const problem = gathers ? null : obstacle(view, unit, order, !!army);
   const now = happensNow(view, unit, order);
   const planned = { ...unit, order };
   const { along } = army ? { along: null } : roadsFor(view, planned);
