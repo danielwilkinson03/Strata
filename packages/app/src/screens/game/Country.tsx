@@ -2,7 +2,7 @@ import { CIVS, MOODS, POWER_NAMES, roleDef, type ScoreParts, type View } from '@
 import { useState } from 'react';
 import { powerText } from '../../guide/effects.ts';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, rulesText, signed, toGoText, unitName, unitText } from '../../text.ts';
+import { itemName, rulesText, signed, toGoText, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
