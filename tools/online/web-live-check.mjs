@@ -21,11 +21,11 @@ try {
   await page.getByRole('button', { name: /^New practice match/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await button('Start').tap();
-  await page.getByText('Turn 1/').waitFor();
+  await page.getByText('Turn 1 of').waitFor();
   await button('Got it').tap();
   await button('End turn now').tap();
   await button('End turn anyway').tap();
-  await page.getByText('Turn 2/').waitFor();
+  await page.getByText('Turn 2 of').waitFor();
   console.log('A practice match works at the real address.');
 
   await page.goto(home);
