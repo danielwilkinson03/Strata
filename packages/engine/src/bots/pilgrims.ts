@@ -1,4 +1,5 @@
 /** Where a bot sends pilgrims. */
+import { turnsAhead } from '../content/matchrules.ts';
 import { shuffle } from '../rng.ts';
 import { PILGRIM_SHARE, pilgrimGoals, SHARED_FROM, shareIn } from '../sharing.ts';
 import { MOST_BELIEFS } from '../society.ts';
@@ -9,8 +10,8 @@ export function sendPilgrims(m: Mind): void {
   const { view, myCities } = m;
   const s = view.you.society;
   if (view.you.plan.pilgrims || s.faith < s.pilgrimCost) return;
-  // A new belief is worth more, unless the match ends before there is faith enough for it.
-  const left = view.turnLimit - view.turn;
+  // A new belief is worth more, unless the match may well end before there is faith enough for it.
+  const left = turnsAhead(view);
   if (s.beliefs.length < MOST_BELIEFS && s.faith + s.faithIncome * left > s.beliefCost) return;
   const routes = new Set(myCities.flatMap((c) => (c.own!.trade ? [c.own!.trade] : [])));
   // Its map may be out of date there, so it does not keep trying.

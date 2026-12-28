@@ -28,7 +28,7 @@ import { reasonsFor } from '../src/standing.ts';
 import { resolveCouncil } from '../src/turn/victory.ts';
 import { syncVision, visibleTo } from '../src/vision.ts';
 import { townGifts } from '../src/world/towns.ts';
-import { act, arena, city, endTurn, newMatch, playTo, town, war } from './helpers.ts';
+import { aboutToWin, act, arena, city, endTurn, newMatch, playTo, town, war } from './helpers.ts';
 
 const land = (state: GameState, id: string, owner: number, at: number) => {
   state.cities[id] = { ...city(id, owner, at), size: 3 };
@@ -410,14 +410,15 @@ describe('a town led by a player', () => {
     expect(viewFor(s, 1).players[0]!.outOfRace).toBeUndefined();
   });
 
-  it('does not win on points, and comes after the countries in the final order', () => {
+  it('does not win, and comes after the countries in the final order', () => {
     const s = leading();
     s.cities.town!.wonders = WONDER_IDS.slice(0, 12);
     s.cities.town!.size = 40;
-    s.turn = s.turnLimit;
+    aboutToWin(s, 0);
+    aboutToWin(s, 1);
     endTurn(s);
     expect(s.ending!.scores[0]).toBe(Math.max(...s.ending!.scores));
-    expect(s.ending!.winner).not.toBe(0);
+    expect(s.ending!.winner).toBe(1);
     expect(placesOf(s)[4]).toBe(0);
   });
 

@@ -110,7 +110,7 @@ try {
     await page.getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('button', { name: /^Close match/ }).tap();
   };
-  const turnIs = (page, n) => page.getByText(`Turn ${n}/`).waitFor();
+  const turnIs = (page, n) => page.getByText(`Turn ${n} of`).waitFor();
   const endTurn = async (page) => {
     await page
       .getByRole('button', { name: /^End turn/ })

@@ -1,5 +1,5 @@
 /** A country's power, what it does to the air, and what all countries together do to the climate. */
-import { FUEL_IDS, FUELS, type FuelId, SEA_STEPS, UNPOWERED, type View } from '@strata/engine';
+import { FUEL_IDS, FUELS, type FuelId, SEA_STEPS, turnsAhead, UNPOWERED, type View } from '@strata/engine';
 import { plural } from '../../text.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import type { Place } from './shared.ts';
@@ -34,7 +34,7 @@ function turnsTo(view: View, warmth: number): number | null {
   if (now >= warmth) return 0;
   if (change <= 0) return null;
   const turns = Math.ceil((warmth - now) / change);
-  return turns <= view.turnLimit - view.turn ? turns : null;
+  return turns <= turnsAhead(view) ? turns : null;
 }
 
 export function ClimateSheet({ view, onMap, ...place }: Place & { view: View; onMap: () => void }) {

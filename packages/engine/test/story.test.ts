@@ -23,7 +23,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { recordStory } from '../src/story.ts';
-import { arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
+import { aboutToWin, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 /** A whole match between bots, once for all tests that only read it. */
 let played: GameState | undefined;
@@ -36,7 +36,7 @@ const match = (): GameState => {
   return played;
 };
 const last = (s: GameState): void => {
-  s.turn = s.turnLimit;
+  aboutToWin(s);
   endTurn(s);
 };
 const what = <W extends Moment['what']>(s: GameState, kind: W) =>

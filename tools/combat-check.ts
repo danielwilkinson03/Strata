@@ -281,7 +281,7 @@ try {
   await shot('23-air-strike');
 
   await endTurn();
-  await page.getByText(/^Turn 101\//).waitFor();
+  await page.getByText(/^Turn 101 of/).waitFor();
   await shot('24-results');
   const tank = await unit(scene.tank.id);
   if (tank && !tank.perks.includes('assault')) throw new Error('The promotion was lost');
@@ -307,7 +307,7 @@ try {
   await expectOrder(scene.bomb.id, 'nuke');
   await shot('26-launch');
   await endTurn();
-  await page.getByText(/^Turn 102\//).waitFor();
+  await page.getByText(/^Turn 102 of/).waitFor();
   if (await unit(scene.bomb.id)) throw new Error('The bomb is still there');
   await shot('27-fallout');
 
@@ -343,7 +343,7 @@ try {
   if (await button('Next unit').isVisible()) throw new Error('A soldier of the army still asks for orders');
   for (let n = 0; n < 6; n++) {
     await endTurn();
-    await page.getByText(new RegExp(`^Turn ${61 + n}/`)).waitFor();
+    await page.getByText(new RegExp(`^Turn ${61 + n} of`)).waitFor();
     if (await close.isVisible()) await close.tap();
     const [g, foe] = [await unit(army.general.id), await unit(army.foe.id)];
     if (!g || !foe) break;
@@ -356,7 +356,7 @@ try {
       await confirm();
       await page.waitForTimeout(300);
       await endTurn();
-      await page.getByText(new RegExp(`^Turn ${62 + n}/`)).waitFor();
+      await page.getByText(new RegExp(`^Turn ${62 + n} of`)).waitFor();
       await shot('46-army-fought');
       attacked = true;
       break;

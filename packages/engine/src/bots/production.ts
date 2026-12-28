@@ -23,9 +23,7 @@ export function wantedArmy(m: Mind): number {
     view.cities.some((o) => !o.own && view.players[o.owner] && distance(view.grid, o.at, c.at) <= 9),
   ).length;
   const calm = 1 + myCities.length * 0.8 + border * 0.6;
-  // When the match is nearly over, a new soldier comes too late to matter.
-  const late = m.progress > 0.95 ? 0.6 : 1;
-  return calm * manner.army * late * (m.atWar.size ? 1.7 : 1);
+  return calm * manner.army * (m.atWar.size ? 1.7 : 1);
 }
 
 /** What the country has and still needs, and what each city should see to first. */

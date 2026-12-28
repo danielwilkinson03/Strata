@@ -1,4 +1,4 @@
-/** How close each country is to winning before the last turn. These rules only read the match. */
+/** How close each country is to winning. These rules only read the match. */
 
 import { FAIR_VOTES } from './content/fairs.ts';
 import { PEOPLE } from './content/people.ts';
@@ -10,7 +10,7 @@ import { beautyOf, openTo, parkOf } from './parks.ts';
 import { atWar, scaled } from './rules.ts';
 import { isCollected, treasuresIn } from './society.ts';
 import type { GameState } from './types.ts';
-import { inRace, ledFriends } from './world/owners.ts';
+import { firstFrom, inRace, ledFriends } from './world/owners.ts';
 
 // ---- Science: the way to Mars ----
 
@@ -87,13 +87,13 @@ export const isFavourite = (state: GameState, seat: number, other: number): bool
 
 // ---- Diplomacy: the World Council ----
 
-/** The council first meets when four fifths of the match have been played, and then every twenty-fifth. */
-export const councilTurns = (turnLimit: number): number[] =>
-  [0.8, 0.84, 0.88, 0.92, 0.96, 1].map((share) => Math.round(turnLimit * share));
+/**
+ * The council first meets when four fifths of the expected turns have been played, and then after every
+ * twenty-fifth of them, for as long as the match goes on. `n` counts its meetings from 0.
+ */
+export const councilTurn = (turnLimit: number, n: number): number => Math.round((turnLimit * (20 + n)) / 25);
 export const nextCouncil = (state: Pick<GameState, 'wins' | 'turn' | 'turnLimit'>): number | null =>
-  state.wins.includes('diplomacy')
-    ? (councilTurns(state.turnLimit).find((t) => t >= state.turn) ?? null)
-    : null;
+  state.wins.includes('diplomacy') ? firstFrom((n) => councilTurn(state.turnLimit, n), state.turn) : null;
 
 const COUNTRY_VOTES = 2;
 const TOWN_VOTES = 2;

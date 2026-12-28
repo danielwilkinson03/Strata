@@ -135,9 +135,9 @@ const MEDAL_DEFS = {
   },
   finish: {
     name: 'Photo Finish',
-    blurb: 'Won on the last turn with a lead of no more than 3%',
-    one: 'Won by 1 point',
-    many: 'Won by # points',
+    blurb: 'Won with a score no more than 3% away from the next country',
+    one: '1 point apart',
+    many: '# points apart',
     least: 0,
   },
 } as const satisfies Record<string, MedalDef>;

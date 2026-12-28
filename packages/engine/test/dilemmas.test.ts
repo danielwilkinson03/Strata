@@ -31,7 +31,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { syncVision } from '../src/vision.ts';
-import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
+import { aboutToWin, act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 /** A country with one city, asked about something, with gold to answer. */
 function asked(id: DilemmaId, era = 0): GameState {
@@ -101,7 +101,7 @@ describe('when they come', () => {
     for (const speed of Object.keys(SPEEDS) as SpeedId[]) {
       const limit = SPEEDS[speed].turns;
       const parts = new Set<number>();
-      for (let t = 1; t <= limit; t++) {
+      for (let t = 1; t <= limit * 0.9; t++) {
         const now = partOf(t, limit);
         if (!now) continue;
         parts.add(now.part);
@@ -110,7 +110,8 @@ describe('when they come', () => {
       }
       expect(parts.size).toBe(DILEMMAS_EACH);
       expect(partOf(1, limit)).toBeNull();
-      expect(partOf(limit, limit)).toBeNull();
+      // A match that takes longer than expected has more of them.
+      expect(partOf(limit * 2, limit)!.part).toBeGreaterThan(DILEMMAS_EACH);
     }
   });
 
@@ -122,8 +123,6 @@ describe('when they come', () => {
     expect(Math.max(...had) - Math.min(...had)).toBeLessThanOrEqual(1);
     expect(Math.min(...had)).toBeGreaterThanOrEqual(6);
     for (const p of alive) expect(new Set(p.fate.past.map((x) => x.id)).size).toBe(p.fate.past.length);
-    // Everything announced has come by the end, or is too close to it to matter.
-    for (const p of alive) for (const e of p.fate.coming) expect(e.due).toBeLessThanOrEqual(s.turnLimit);
   });
 
   it('only fits what is going on', () => {
@@ -140,9 +139,9 @@ describe('when they come', () => {
     expect(builders.weight).toBeGreaterThan(fittingDilemmas(s, 0).find((f) => f.id === 'comet')!.weight);
     fate(s).past = [{ id: 'comet', answer: 'wait', city: 'a', turn: 5 }];
     expect(ids()).not.toContain('comet');
-    // Too late for what it would bring later.
-    s.turn = s.turnLimit - 5;
-    expect(ids()).not.toContain('unpaid-builders');
+    // The match goes on, so what it brings later still comes.
+    s.turn = s.turnLimit + 5;
+    expect(ids()).toContain('unpaid-builders');
   });
 
   it('calls nothing "several" that is only one, however fast the match', () => {
@@ -324,7 +323,7 @@ describe('fairness', () => {
 
   it('shows what everyone decided once the match is over', () => {
     const s = asked('comet');
-    s.turn = s.turnLimit;
+    aboutToWin(s);
     fate(s).past = [{ id: 'comet', answer: 'calm', city: 'a', turn: 30 }];
     fate(s).open = null;
     endTurn(s);

@@ -133,11 +133,11 @@ try {
   await page.getByRole('button', { name: /^New practice match/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await button('Start').tap();
-  await page.getByText('Turn 1/').waitFor();
+  await page.getByText('Turn 1 of').waitFor();
   await button('Got it').tap();
   await button('End turn now').tap();
   await button('End turn anyway').tap();
-  await page.getByText('Turn 2/').waitFor();
+  await page.getByText('Turn 2 of').waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: path(`shots/web-${kind}-2-match.png`) });
   step('a practice match works');
@@ -146,7 +146,7 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
   await go(`${HOME}?test`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
-  await page.getByText('Turn 2/').waitFor();
+  await page.getByText('Turn 2 of').waitFor();
   // Long enough for the music to begin, so that this goes the same way on a fast and a slow computer.
   await page.waitForTimeout(1500);
   await loaded();
@@ -157,7 +157,7 @@ try {
   await new Promise((done) => site.close(done));
   await go(`${HOME}?test`);
   await page.getByRole('button', { name: /^Continue practice/ }).tap();
-  await page.getByText('Turn 2/').waitFor();
+  await page.getByText('Turn 2 of').waitFor();
   step('it opens without a connection, and the match is still there');
   await new Promise((done) => site.listen(PORT, done));
 

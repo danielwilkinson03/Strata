@@ -2,6 +2,8 @@ import {
   CIVS,
   type CivId,
   DIFFICULTIES,
+  firstTurn,
+  foreseeable,
   RULERS,
   type RulerId,
   SEATS,
@@ -12,7 +14,7 @@ import {
 import type { Lobby as LobbyState } from '@strata/match';
 import { type ReactNode, useState } from 'react';
 import { Countries } from '../screens/Setup.tsx';
-import { rulesText } from '../text.ts';
+import { lengthText, rulesText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { invite } from './invite.ts';
 import { NightChoice, type SetNight } from './Night.tsx';
@@ -55,6 +57,8 @@ export function Lobby(props: {
         </button>
       </main>
     );
+  const expected = SPEEDS[lobby.speed].turns;
+  const turns = expected - firstTurn(lobby.rules, expected) + 1;
   return (
     <main className="home">
       <header className="bar">
@@ -64,11 +68,12 @@ export function Lobby(props: {
         <h2>Waiting for players</h2>
       </header>
       <p>
-        {SPEEDS[lobby.speed].name}, {SPEEDS[lobby.speed].turns} turns,{' '}
+        {SPEEDS[lobby.speed].name}, {foreseeable(lobby.wins) && `about ${turns} turns, `}
         {DIFFICULTIES[lobby.bots].name.toLowerCase()} bots.{' '}
+        {foreseeable(lobby.wins) && `${lengthText(turns)}. `}
         {lobby.wins.length
-          ? `Ways to win early: ${lobby.wins.map((w) => VICTORIES[w].name.toLowerCase()).join(', ')}.`
-          : 'Only conquest can end it early.'}{' '}
+          ? `Ways to win besides conquest: ${lobby.wins.map((w) => VICTORIES[w].name.toLowerCase()).join(', ')}.`
+          : 'Only conquest wins.'}{' '}
         {lobby.disasters ? 'With natural disasters.' : 'No natural disasters.'}
         {rulesText(lobby.rules, SPEEDS[lobby.speed].turns).map((t) => ` ${t}`)} Friends join with this code:
       </p>

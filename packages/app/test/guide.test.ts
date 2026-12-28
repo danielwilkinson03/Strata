@@ -83,7 +83,17 @@ import {
 } from '../src/screens/game/shared.ts';
 import { undecided } from '../src/screens/game/undecided.ts';
 import { cleanSettings, DEFAULTS } from '../src/settings.ts';
-import { featText, gloryRule, gloryText, inPlace, newsFor, rulesText } from '../src/text.ts';
+import {
+  featText,
+  gloryRule,
+  gloryText,
+  inPlace,
+  lengthText,
+  newsFor,
+  rulesText,
+  toGoText,
+  turnText,
+} from '../src/text.ts';
 
 type Untimed = GameEvent extends infer E ? (E extends GameEvent ? Omit<E, 'turn'> : never) : never;
 const newMatch = () =>
@@ -744,6 +754,21 @@ describe('bots in the news', () => {
   });
 });
 
+describe('how long a match takes', () => {
+  it('is told in turns, hours and days', () => {
+    expect(lengthText(100)).toBe('About 3 to 5 hours of play, or 5 to 10 days at 10 to 20 turns a day');
+    expect(lengthText(300)).toBe('About 10 to 15 hours of play, or 2 to 4 weeks at 10 to 20 turns a day');
+  });
+  it('is only a guess, and stops being one when the match takes longer', () => {
+    const wins = ['science' as const];
+    expect(turnText(12, 160)).toBe('Turn 12 of about 160');
+    expect(turnText(161, 160)).toBe('Turn 161');
+    expect(toGoText({ turn: 141, turnLimit: 160, wins })).toMatch(/about 20 more, or 40 to 60 minutes/);
+    expect(toGoText({ turn: 161, turnLimit: 160, wins })).toMatch(/longer than most/);
+    expect(toGoText({ turn: 12, turnLimit: 160, wins: ['culture'] })).toMatch(/Nobody can say/);
+  });
+});
+
 describe('the rules of a match', () => {
   const odd = {
     era: 3,
@@ -758,7 +783,7 @@ describe('the rules of a match', () => {
     expect(rulesText(DEFAULT_RULES, 160)).toEqual([]);
     const said = rulesText(odd, 160);
     expect(said).toHaveLength(7);
-    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves 106 turns.*fair/);
+    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves about 106 turns.*fair/);
   });
   it('say what each level of power gives', () => {
     for (const level of [0, 1, 2, 3, 4] as const)

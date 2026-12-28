@@ -368,7 +368,7 @@ export class Painter {
     ctx.fillText(over ? 'The end of the story' : yearText(yearOf(turn, film.turnLimit)), middle, 104);
     ctx.fillStyle = SOFT;
     ctx.font = `34px ${SANS}`;
-    ctx.fillText(`Turn ${turn} of ${film.turnLimit}. ${matchText(film)}`, middle, 160);
+    ctx.fillText(`Turn ${turn} of ${film.turn}. ${matchText(film)}`, middle, 160);
 
     const box = { x: 0, y: 200, w: PICTURE.w, h: Math.min(580, PICTURE.w / this.aspect) };
     this.map(ctx, box, ms, 2.4);

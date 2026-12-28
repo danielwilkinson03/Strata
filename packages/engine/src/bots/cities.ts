@@ -6,6 +6,7 @@ import { FUELS, SEA_STEPS, UNPOWERED } from '../content/climate.ts';
 import { MARKET_GOLD } from '../content/companies.ts';
 import type { DisasterKind } from '../content/disasters.ts';
 import { addGains, type DistrictId, districtDef, type Gains, noGains } from '../content/districts.ts';
+import { FORESIGHT, turnsAhead } from '../content/matchrules.ts';
 import { SPECIALIST_IDS, type SpecialistId } from '../content/specialists.ts';
 import { TECH_IDS } from '../content/techs.ts';
 import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
@@ -250,11 +251,11 @@ export function rankProjects(
 ): Project[] {
   const { view } = m;
   const speed = Math.max(1, city.own!.yields.production);
-  const left = view.turnLimit - view.turn;
+  const left = turnsAhead(view);
   // Longest a bot is willing to spend on one wonder.
   const patience = Math.max(10, view.turnLimit * 0.11);
   /** Nobody counts on more than this many turns of use. */
-  const horizon = view.turnLimit * 0.22;
+  const horizon = view.turnLimit * FORESIGHT;
   const feats = featWorth(m);
   const out: Project[] = [];
   for (const { item, cost } of city.own!.options) {

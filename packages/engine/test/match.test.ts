@@ -11,6 +11,7 @@ import {
   ERAS,
   eraOf,
   isMilitary,
+  nextCouncil,
   nextStep,
   RULERS,
   researchable,
@@ -28,17 +29,71 @@ import {
   viewFor,
   yearOf,
 } from '../src/index.ts';
-import { endTurn, newMatch } from './helpers.ts';
+import { aboutToWin, endTurn, newMatch } from './helpers.ts';
+
+describe('a match nobody has won yet', () => {
+  it('goes on after its expected turns, with elections and votes, until someone wins', () => {
+    const s = createMatch({ speed: 'blitz', seats: [], wins: ['diplomacy'] }, seededRng(5));
+    s.turn = s.turnLimit;
+    endTurn(s);
+    expect(s).toMatchObject({ ending: null, turn: 101 });
+    expect(nextCouncil(s)).toBe(104);
+    s.turn = 104;
+    endTurn(s);
+    expect(s.council.last!.turn).toBe(104);
+    expect(s.laws.agenda!.turn).toBeGreaterThan(104);
+    s.wins = ['culture'];
+    aboutToWin(s, 2);
+    endTurn(s);
+    expect(s.ending).toMatchObject({ reason: 'culture', winner: 2 });
+  });
+
+  it('goes on if it was saved on what used to be its last turn', () => {
+    const file = new URL('fixtures/match-v35.json.gz', import.meta.url);
+    const s = deserialize(gunzipSync(readFileSync(file)).toString());
+    s.turn = s.turnLimit;
+    const again = deserialize(serialize(s));
+    endTurn(again);
+    expect(again).toMatchObject({ ending: null, turn: s.turnLimit + 1 });
+  });
+
+  it('is won on points once only bots are left, so that they do not play each other for ever', () => {
+    const s = createMatch(
+      { speed: 'blitz', seats: [{ kind: 'human', name: 'Ann' }], wins: [] },
+      seededRng(5),
+    );
+    s.turn = s.turnLimit;
+    const watched = deserialize(serialize(s));
+    endTurn(watched);
+    expect(watched.ending).toBeNull();
+    for (const [id, u] of Object.entries(s.units)) if (u.owner === 0) delete s.units[id];
+    s.players[0]!.alive = false;
+    s.turn = s.turnLimit - 1;
+    endTurn(s);
+    expect(s.ending).toBeNull();
+    endTurn(s);
+    expect(s.ending).toMatchObject({ reason: 'time' });
+    expect(s.ending!.winner).not.toBe(0);
+  });
+
+  it('is usually won within the expected turns, though nothing makes it end', () => {
+    const rng = seededRng(31);
+    const s = createMatch({ speed: 'blitz', seats: [] }, rng);
+    for (let step = nextStep(s); step && s.turn < 200; step = nextStep(s)) runStep(s, step, rng);
+    expect(s.ending).not.toBeNull();
+    expect(s.ending!.reason).not.toBe('time');
+  });
+});
 
 describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots', (speed) => {
-  it('plays to the end, reaches the future and stays small enough to save', () => {
+  it('goes on past its expected turns, reaches the future and stays small enough to save', () => {
     const rng = seededRng(2024);
     const s = createMatch({ speed, seats: [], wins: [] }, rng);
-    let resolved = 0;
-    for (let step = nextStep(s); step; step = nextStep(s)) {
+    const last = Math.round(SPEEDS[speed].turns * 1.1);
+    // With the other ways to win switched off, only conquest could end it.
+    for (let step = nextStep(s); step && s.turn <= last; step = nextStep(s)) {
       runStep(s, step, rng);
       if (step.do === 'resolve') {
-        resolved++;
         for (const u of Object.values(s.units)) {
           expect(u.hp > 0 && u.hp <= 100).toBe(true);
           if (terrainDef(s.tiles[u.at]!.t).impassable) throw new Error(`${u.type} is on a mountain`);
@@ -46,8 +101,8 @@ describe.each(Object.keys(SPEEDS) as SpeedId[])('a full %s match with five bots'
         for (const p of s.players) expect(Number.isFinite(p.gold) && p.gold >= 0).toBe(true);
       }
     }
-    expect(s.ending).not.toBeNull();
-    expect(resolved).toBe(SPEEDS[speed].turns);
+    expect(s.ending).toBeNull();
+    expect(s.turn).toBe(last + 1);
     // Even the fastest speed must reach every era.
     expect(Math.max(...s.players.map((p) => eraOf(p.techs)))).toBe(ERAS.length - 1);
     expect(Object.keys(s.cities).length).toBeGreaterThan(15);
@@ -248,7 +303,10 @@ describe('content', () => {
     for (const c of Object.values(CIVS)) expect(c.cities.length, c.name).toBeGreaterThanOrEqual(8);
   });
   it('moves the calendar forward every turn at every speed', () => {
-    for (const { turns } of Object.values(SPEEDS))
-      for (let t = 2; t <= turns; t++) expect(yearOf(t, turns)).toBeGreaterThanOrEqual(yearOf(t - 1, turns));
+    for (const { turns } of Object.values(SPEEDS)) {
+      for (let t = 2; t <= turns * 2; t++)
+        expect(yearOf(t, turns)).toBeGreaterThanOrEqual(yearOf(t - 1, turns));
+      expect(yearOf(turns * 2, turns)).toBeGreaterThan(yearOf(turns, turns));
+    }
   });
 });

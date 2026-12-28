@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ClientError, OnlineClient } from '../client/client.ts';
 import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
-import { ERRORS } from '../text.ts';
+import { ERRORS, turnText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { IN_BROWSER } from '../web/browser.ts';
 import type { PhoneAlerts } from './alerts.ts';
@@ -231,7 +231,7 @@ function timeLeft(deadline: number): string {
 function describe(m: Summary): string {
   if (m.status === 'lobby') return 'Waiting to start';
   if (m.status === 'finished') return 'Finished';
-  const turn = `Turn ${m.turn} of ${m.turnLimit}${m.night ? ', match night' : ''}`;
+  const turn = `${turnText(m.turn, m.turnLimit)}${m.night ? ', match night' : ''}`;
   if (m.away) return `${turn}. A bot is playing for you. Tap to come back.`;
   if (m.holidayUntil !== null) return `${turn}. A bot is playing for you ${untilText(m.holidayUntil)}.`;
   if (!m.yourMove)

@@ -10,6 +10,7 @@ import type { CrisisEra, CrisisKind } from '../content/crises.ts';
 import { DISASTERS, type DisasterKind } from '../content/disasters.ts';
 import { districtDef } from '../content/districts.ts';
 import { DRIFT_STEPS } from '../content/drift.ts';
+import { turnsAhead } from '../content/matchrules.ts';
 import type { TechId } from '../content/techs.ts';
 import { YIELD_KEYS, type Yields } from '../content/terrain.ts';
 import { UNITS, type UnitTypeId } from '../content/units.ts';
@@ -450,8 +451,7 @@ function atHome(m: Mind, add: Add): void {
   const { gold, income } = m.view.you;
   if (income.gold < 0) {
     const turns = Math.max(0, Math.floor(gold / -income.gold));
-    if (turns <= m.view.turnLimit - m.view.turn)
-      add(turns <= SOON ? 3 : turns <= 12 ? 2 : 1, { kind: 'broke', turns });
+    if (turns <= turnsAhead(m.view)) add(turns <= SOON ? 3 : turns <= 12 ? 2 : 1, { kind: 'broke', turns });
   }
 }
 

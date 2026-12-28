@@ -109,6 +109,12 @@ export const firstTurn = (rules: Pick<MatchRules, 'era'>, turnLimit: number): nu
 export const turnsPlayed = (s: { turn: number; turnLimit: number; rules: Pick<MatchRules, 'era'> }): number =>
   s.turn - firstTurn(s.rules, s.turnLimit);
 
+/** Nobody counts on more than this share of the expected turns still to come. */
+export const FORESIGHT = 0.22;
+/** How many turns to count on. Nobody knows when a match ends, so there are always some. */
+export const turnsAhead = (s: { turn: number; turnLimit: number }): number =>
+  Math.max(s.turnLimit - s.turn, Math.round(s.turnLimit * FORESIGHT));
+
 /** Whoever starts in a later era begins with a government of the time, and does not wait for it on the first turn. */
 export const governsAtOnce = (s: Parameters<typeof turnsPlayed>[0]): boolean =>
   s.rules.era > 0 && turnsPlayed(s) === 0;

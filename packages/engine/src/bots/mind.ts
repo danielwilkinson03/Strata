@@ -26,7 +26,7 @@ export interface Mind {
   skill: Skill;
   manner: Manner;
   plan: Action[];
-  /** How much of the match has been played, from 0 to 1. */
+  /** How much of the expected turns has been played, from 0 to 1. It stays 1 in a match that takes longer. */
   progress: number;
   /** Turns at this speed that match one at standard speed. */
   pace: number;
@@ -155,7 +155,7 @@ export function createMind(given: View, rng: Rng, mode: Mind['mode']): Mind {
     skill,
     manner,
     plan,
-    progress: view.turn / view.turnLimit,
+    progress: Math.min(1, view.turn / view.turnLimit),
     pace: view.turnLimit / 300,
     mine,
     army: military('land').filter((u) => UNITS[u.type].role !== 'recon'),

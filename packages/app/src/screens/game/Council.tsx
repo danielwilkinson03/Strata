@@ -134,8 +134,8 @@ function Rules({ view, locked, send, about }: Shared) {
         )
       ) : (
         <p className="note">
-          {view.turn > view.turnLimit * 0.9
-            ? 'The council does not vote on rules again.'
+          {view.laws.last
+            ? 'The council will vote on rules again. You hear well ahead what it will vote on.'
             : 'From the middle of the match, the council votes on rules that count for every country. You hear well ahead what it will vote on.'}
         </p>
       )}

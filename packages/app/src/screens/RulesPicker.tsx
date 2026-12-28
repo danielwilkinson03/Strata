@@ -1,5 +1,4 @@
 import { ERAS, firstTurn, LAST_START, type MatchRules, type World } from '@strata/engine';
-import { plural } from '../text.ts';
 
 /** Changes the rules of a new match. Two of them only make sense on a map of the real Earth. */
 export function RulesPicker(props: {
@@ -30,7 +29,7 @@ export function RulesPicker(props: {
               onClick={() => change({ era })}
             >
               <strong>{e.name}</strong>
-              <span>{plural(turnLimit - firstTurn({ era }, turnLimit) + 1, 'turn')} to play</span>
+              <span>About {turnLimit - firstTurn({ era }, turnLimit) + 1} turns to play</span>
             </button>
           ))}
         </div>

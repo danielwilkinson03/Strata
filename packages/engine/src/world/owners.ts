@@ -66,6 +66,13 @@ export const inRace = (state: Pick<GameState, 'players' | 'cities'>, seat: numbe
 export const calendarEra = (turn: number, turnLimit: number): number =>
   Math.min(ERAS.length - 1, Math.floor(((turn - 1) / turnLimit) * ERAS.length));
 
+/** The first of a row of dates that goes on for ever, such as council meetings, that is not before `turn`. */
+export function firstFrom(date: (n: number) => number, turn: number): number {
+  let n = 0;
+  while (date(n) < turn) n++;
+  return date(n);
+}
+
 const byEra = ERAS.map((_, era) => TECH_IDS.filter((t) => techDef(t).era < era));
 
 /** The technologies behind an owner's units. The world always knows everything from before the current era. */

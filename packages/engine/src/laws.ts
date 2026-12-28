@@ -6,7 +6,7 @@ import { LAW_NUMBERS, type LawId } from './content/laws.ts';
 import { resourceDef } from './content/terrain.ts';
 import { sourcesOf } from './supply.ts';
 import type { GameState } from './types.ts';
-import { calendarEra } from './world/owners.ts';
+import { calendarEra, firstFrom } from './world/owners.ts';
 
 export interface LawVote {
   seat: number;
@@ -33,19 +33,21 @@ export const noLaws = (): Laws => ({ agenda: null, active: [], last: null });
 type InForce = { laws: Pick<Laws, 'active'> };
 export const lawOn = (s: InForce, law: LawId): boolean => s.laws.active.some((l) => l.law === law);
 
-/** The council votes on rules six times, from halfway through the match on. */
-const SESSIONS = [0.5, 0.58, 0.66, 0.74, 0.82, 0.9] as const;
-/** How long before a vote everyone hears what it is about, as a share of the match. */
+/** How long before a vote everyone hears what it is about, as a share of the expected turns. */
 const AHEAD = 0.08;
 /** Proposals in each vote. */
 export const PROPOSALS = 2;
 /** An offer takes two turns to be made and accepted, so less notice than this would leave no time for one. */
 const LEAST_NOTICE = 3;
 
-export const lawTurns = (turnLimit: number): number[] => SESSIONS.map((s) => Math.round(turnLimit * s));
-/** The next vote for which there is still time to bargain, or null if there are no more. */
-export const nextSession = (s: Pick<GameState, 'turn' | 'turnLimit'>): number | null =>
-  lawTurns(s.turnLimit).find((t) => t - s.turn >= LEAST_NOTICE) ?? null;
+/**
+ * The council votes on rules from halfway through the expected turns on, and then after every 8 in 100 of them,
+ * for as long as the match goes on. `n` counts the votes from 0.
+ */
+export const lawTurn = (turnLimit: number, n: number): number => Math.round((turnLimit * (25 + 4 * n)) / 50);
+/** The next vote for which there is still time to bargain. */
+export const nextSession = (s: Pick<GameState, 'turn' | 'turnLimit'>): number =>
+  firstFrom((n) => lawTurn(s.turnLimit, n), s.turn + LEAST_NOTICE);
 /** Whether it is time to say what the next vote is about. */
 export const isAnnounced = (s: Pick<GameState, 'turn' | 'turnLimit'>, session: number): boolean =>
   session - s.turn <= Math.round(s.turnLimit * AHEAD);

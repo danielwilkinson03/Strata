@@ -18,7 +18,7 @@ appId: io.github.danielwilkinson03.strata
     direction: DOWN
     timeout: 180000
 - tapOn: "Start"
-# The date says which turn it is: an iPhone hands "Turn 1/300" to the tool in pieces.
+# The date says which turn it is: an iPhone hands "Turn 1 of ~300" to the tool in pieces.
 - extendedWaitUntil:
     visible: "(?s).*4000 BCE.*"
     timeout: 180000

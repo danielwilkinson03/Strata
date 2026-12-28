@@ -27,6 +27,13 @@ export const newMatch = (humans = 1, seed = 1, speed: 'blitz' | 'standard' = 'st
     seededRng(seed),
   );
 
+/** Lets a country win by culture when this turn ends, wherever the match stands. */
+export function aboutToWin(state: GameState, seat = 0): void {
+  const p = state.players[seat]!;
+  if (!p.techs.includes('internet')) p.techs.push('internet');
+  for (const o of state.players) if (o !== p) p.society.renown[o.seat] = 1e6;
+}
+
 /** Building a world is slow, so every arena starts from a copy of the same one. */
 let base: string | undefined;
 

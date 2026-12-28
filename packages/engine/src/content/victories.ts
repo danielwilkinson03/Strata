@@ -1,4 +1,4 @@
-/** Ways to win before the last turn, and the space projects. Every `story` states only what `sources` say. */
+/** Ways to win besides conquest, and the space projects. Every `story` states only what `sources` say. */
 import { wiki } from './effects.ts';
 import type { TechId } from './techs.ts';
 
@@ -36,6 +36,12 @@ const VICTORY_DEFS = {
 export type VictoryId = keyof typeof VICTORY_DEFS;
 export const VICTORIES: Record<VictoryId, VictoryDef> = VICTORY_DEFS;
 export const VICTORY_IDS = Object.keys(VICTORY_DEFS) as VictoryId[];
+
+/**
+ * Whether anyone can say how long a match will take. Science always moves on, so with it someone gets to Mars
+ * sooner or later. Without it, countries can hold each other back for as long as they like.
+ */
+export const foreseeable = (wins: readonly VictoryId[]): boolean => wins.includes('science');
 
 /** Checks a choice of victories that came from an app. Null if it is not one we know. */
 export function parseVictories(v: unknown): VictoryId[] | null {

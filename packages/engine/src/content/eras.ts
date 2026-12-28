@@ -125,15 +125,16 @@ export const ERAS = [
   },
 ] as const satisfies readonly EraDef[];
 
+/** The year on the turn a match is expected to be over by. */
 export const LAST_YEAR = 2100;
 
-/** The calendar year shown for a turn. Each era gets an equal share of the match. */
+/** The calendar year shown for a turn. Each era gets an equal share of the expected turns, and the last goes on. */
 export function yearOf(turn: number, turnLimit: number): number {
-  const at = (Math.min(Math.max(turn - 1, 0), turnLimit) / turnLimit) * ERAS.length;
+  const at = (Math.max(turn - 1, 0) / turnLimit) * ERAS.length;
   const era = Math.min(Math.floor(at), ERAS.length - 1);
   const from = ERAS[era]!.year;
   const to = ERAS[era + 1]?.year ?? LAST_YEAR;
-  const year = from + (to - from) * Math.min(at - era, 1);
+  const year = from + (to - from) * (at - era);
   const step = to - from > 1000 ? 20 : to - from > 300 ? 5 : 1;
   return Math.round(year / step) * step || 1;
 }

@@ -1,8 +1,10 @@
 /** How bots run their country: government, policies, beliefs and great people. */
+
 import { routeYields } from '../cities.ts';
 import { BELIEFS } from '../content/beliefs.ts';
 import type { Effects } from '../content/effects.ts';
 import { GOVERNMENTS, type GovernmentId } from '../content/governments.ts';
+import { turnsAhead } from '../content/matchrules.ts';
 import { PEOPLE, type PersonId } from '../content/people.ts';
 import { POLICIES, type PolicyId } from '../content/policies.ts';
 import { SPECIALIST_IDS } from '../content/specialists.ts';
@@ -99,7 +101,7 @@ function choosePerson(m: Mind, id: PersonId, started: ReadonlyMap<string, Item>)
   if (kind === 'artist') return work ? { do: 'gift', city: null } : home;
   const best = Math.max(...myCities.map(yields));
   // A settler pays a little every turn, and early help is worth more than late.
-  const later = (4 + best * 0.1) * (view.turnLimit - view.turn) * 0.6;
+  const later = (4 + best * 0.1) * turnsAhead(view) * 0.6;
   return (gift.science ?? 0) + (gift.gold ?? 0) > later ? { do: 'gift', city: null } : home;
 }
 
@@ -129,7 +131,7 @@ export function runCountry(m: Mind, started: ReadonlyMap<string, Item>): void {
   // Until it settles in, a new government brings none of its own strengths. What it gains afterwards has to
   // make up for that twice over, in the time a bot is willing to look ahead.
   const pays = (g: GovernmentId) => {
-    const left = skill.foresight ? Math.min(view.turnLimit - view.turn, settle * 6) : settle * 6;
+    const left = skill.foresight ? Math.min(turnsAhead(view), settle * 6) : settle * 6;
     const gain = governing(g) - governing(s.government);
     const lost = price(GOVERNMENTS[g].effects) * settle;
     return gain > 1 && gain * (left - settle) > lost * 2;

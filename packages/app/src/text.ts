@@ -25,6 +25,7 @@ import {
   FAIRS,
   type Feat,
   firstTurn,
+  foreseeable,
   type Gain,
   type GameEvent,
   GENERALS,
@@ -91,6 +92,7 @@ import {
   UNITS,
   type UnitDef,
   type UnitTypeId,
+  USUAL_PACE,
   unitFor,
   type View,
   type ViewUnit,
@@ -125,6 +127,38 @@ export const listText = (all: readonly string[]): string =>
 export const nameOf = (view: Pick<View, 'seat' | 'players'>, seat: number): string =>
   seat === view.seat ? 'you' : view.players[seat]!.name;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** "Turn 12 of about 160". Once a match has taken longer than expected, only the turn is left to tell. */
+export const turnText = (turn: number, expected: number): string =>
+  turn > expected ? `Turn ${turn}` : `Turn ${turn} of about ${expected}`;
+/** The same for the top of the screen, where there is little room. */
+export const shortTurn = (turn: number, expected: number): string =>
+  turnText(turn, expected).replace('about ', '~');
+const between = (low: number, high: number, one: string): string => {
+  const from = Math.round(low);
+  const to = Math.max(1, Math.round(high));
+  return from && from < to ? `${from} to ${to} ${one}s` : plural(to, one);
+};
+/** "3 to 5 hours", the time it takes to play this many turns. */
+export const playTime = (turns: number): string => {
+  const [low, high] = USUAL_PACE.minutesATurn.map((m) => turns * m) as [number, number];
+  return high < 90 ? between(low, high, 'minute') : between(low / 60, high / 60, 'hour');
+};
+/** "2 to 4 weeks", the time that goes by with a few turns each day. */
+export const spreadTime = (turns: number): string => {
+  const [low, high] = USUAL_PACE.turnsADay.map((n) => turns / n) as [number, number];
+  return high < 14 ? between(low, high, 'day') : between(low / 7, high / 7, 'week');
+};
+/** What to expect of a match that has only just been thought of. */
+export const lengthText = (turns: number): string =>
+  `About ${playTime(turns)} of play, or ${spreadTime(turns)} at ${USUAL_PACE.turnsADay[1]} to ${USUAL_PACE.turnsADay[0]} turns a day`;
+/** How much is probably still to come in a match under way. */
+export function toGoText({ turn, turnLimit, wins }: Pick<View, 'turn' | 'turnLimit' | 'wins'>): string {
+  const left = turnLimit - turn + 1;
+  if (!foreseeable(wins)) return 'Nobody can say how long that takes in this match.';
+  if (left < 1) return 'This one is taking longer than most.';
+  return `That usually takes about ${turnLimit} turns, so expect about ${left} more, or ${playTime(left)} of play.`;
+}
 
 export const generalTitle = (who?: GeneralId): string => (who ? GENERALS[who].name : 'the general');
 /** A unit's name on its card and in lists. Generals are real people with names of their own. */
@@ -470,7 +504,7 @@ export function rulesText(rules: MatchRules, turnLimit: number): string[] {
   return [
     ...(rules.era
       ? [
-          `Starts in the ${ERAS[rules.era]!.name}, on turn ${from}. That leaves ${turnLimit - from + 1} turns.`,
+          `Starts in the ${ERAS[rules.era]!.name}, on turn ${from}. That leaves about ${turnLimit - from + 1} turns.`,
         ]
       : []),
     ...(rules.nukes ? [] : ['No nuclear weapons.']),

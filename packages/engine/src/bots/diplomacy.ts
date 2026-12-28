@@ -95,7 +95,7 @@ export function runDiplomacy(m: Mind, homes: ReadonlyMap<string, ViewCity>): voi
     const bound = p.pacts?.some((x) => x.kind === 'alliance' || x.kind === 'truce');
     const word = promisesAtRisk(view, p.seat).length > 0;
     if (bound || word || m.talking.has(p.seat)) continue;
-    if (atWar.size || m.progress < 0.1 || m.progress > 0.96 || fit.length < 3) continue;
+    if (atWar.size || m.progress < 0.1 || fit.length < 3) continue;
     const close = view.cities.some((c) => c.owner === p.seat && myCities.some((o) => near(m, o, c, 12)));
     if (!close || attack < theirs || power < theirs * 1.5) continue;
     // Treaties make war less likely. Someone about to win makes it more likely.

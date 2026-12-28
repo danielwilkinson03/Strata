@@ -286,6 +286,12 @@ describe('bots running their country', () => {
     expect(actions.some((a) => a.type === 'learn-policy')).toBe(true);
   });
 
+  it('go on improving their country in a match that takes longer than expected', () => {
+    const s = realm('china');
+    s.turn = s.turnLimit + 30;
+    expect(plan(s, 0).some((a) => a.type === 'government')).toBe(true);
+  });
+
   it('value the same policy by their own taste', () => {
     const price = (civ: 'mali' | 'china') => {
       const m = createMind(viewFor(realm(civ), 0), seededRng(1), 'play');

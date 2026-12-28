@@ -79,7 +79,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'welcome',
     text: ({ view }) =>
-      `You lead ${CIVS[view.players[view.seat]!.civ].name}, starting with a few people and an empty map. You have ${view.turnLimit - view.turn + 1} turns to build a great country. Drag to look around, and pinch to zoom.`,
+      `You lead ${CIVS[view.players[view.seat]!.civ].name}, starting with a few people and an empty map. Build a great country, and win before anyone else does. Drag to look around, and pinch to zoom.`,
     when: (m) => turn(m) === 1 && !cities(m).length,
   },
   {
@@ -438,7 +438,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: 'winning',
-    text: 'The match can be won before its last turn. Open Rivals, then Winning, to see how close everyone is.',
+    text: 'The match goes on until someone wins. Open Rivals, then Winning, to see how close everyone is.',
     hint: 'rivals',
     when: (m) => m.view.wins.length > 0 && turn(m) > 5 && m.view.turn > m.view.turnLimit / 2,
   },
