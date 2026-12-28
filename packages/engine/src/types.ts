@@ -750,7 +750,7 @@ export interface Player {
 }
 
 export interface Ending {
-  /** `time` is only for matches that ended when there still was a last turn. */
+  /** `time` is a win on points, for when only bots are left. Matches used to end that way after a last turn. */
   reason: 'time' | 'conquest' | VictoryId;
   winner: number;
   scores: number[];

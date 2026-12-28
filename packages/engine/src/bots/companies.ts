@@ -1,6 +1,8 @@
 /** Which companies a bot founds, and where it runs them from. */
+
 import { companyCost, companyHomes, companyYields, isMonopoly } from '../companies.ts';
 import { COMPANY_SOURCES } from '../content/companies.ts';
+import { turnsAhead } from '../content/matchrules.ts';
 import { worth } from './cities.ts';
 import type { Mind } from './mind.ts';
 
@@ -26,7 +28,7 @@ export function runCompanies(m: Mind): void {
       return { good: o.good, v: m.guess(worth(m, y) * rich) };
     })
     .sort((a, b) => b.v - a.v);
-  const left = view.turnLimit - view.turn;
+  const left = turnsAhead(view);
   const pays = (v: number) => m.gold >= cost * 1.3 && v * left * 0.5 >= cost;
   // One that has nothing left to sell makes way for another.
   const dead = own.find((c) => c.idle && c.sources < COMPANY_SOURCES);

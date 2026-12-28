@@ -7,6 +7,7 @@ import { atWar, scoreOf, warKey } from '../rules.ts';
 import { type Vow, vowBetween, warDeed } from '../standing.ts';
 import type { GameState, Plan } from '../types.ts';
 import { winners } from '../victory.ts';
+import { takesTurn } from '../world/leads.ts';
 import { inRace, isSeat } from '../world/owners.ts';
 import { resolveCoalitions } from './coalitions.ts';
 import { sendProposals } from './deals.ts';
@@ -196,6 +197,15 @@ function endPacts(state: GameState): void {
 /** Treaties a deal sets up. Peace waits for the end of the turn, because the fighting has already been ordered. */
 export const isBond = (id: PactId): id is Exclude<PactId, 'peace'> => id !== 'peace';
 
+/**
+ * Whether every real player has fallen and has nothing left to choose. Bots never wait for anyone, so without
+ * an ending they could go on playing each other for ever.
+ */
+const deserted = ({ players }: GameState): boolean => {
+  const people = players.filter((p) => p.kind === 'human');
+  return people.length > 0 && !people.some(takesTurn);
+};
+
 export function checkEnding(state: GameState, elected: number | null, rng: Rng): void {
   // Someone who leads a town cannot win, unless there is no country left at all.
   const standing = state.players.filter((p) => p.alive);
@@ -214,6 +224,7 @@ export function checkEnding(state: GameState, elected: number | null, rng: Rng):
   else if (early.length) {
     const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
     state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };
-  }
+  } else if (state.turn >= state.turnLimit && deserted(state))
+    state.ending = { reason: 'time', winner: best(alive), scores };
   if (state.ending) for (const p of state.players) tell(state, p.seat, { type: 'finished' } as never);
 }

@@ -57,6 +57,25 @@ describe('a match nobody has won yet', () => {
     expect(again).toMatchObject({ ending: null, turn: s.turnLimit + 1 });
   });
 
+  it('is won on points once only bots are left, so that they do not play each other for ever', () => {
+    const s = createMatch(
+      { speed: 'blitz', seats: [{ kind: 'human', name: 'Ann' }], wins: [] },
+      seededRng(5),
+    );
+    s.turn = s.turnLimit;
+    const watched = deserialize(serialize(s));
+    endTurn(watched);
+    expect(watched.ending).toBeNull();
+    for (const [id, u] of Object.entries(s.units)) if (u.owner === 0) delete s.units[id];
+    s.players[0]!.alive = false;
+    s.turn = s.turnLimit - 1;
+    endTurn(s);
+    expect(s.ending).toBeNull();
+    endTurn(s);
+    expect(s.ending).toMatchObject({ reason: 'time' });
+    expect(s.ending!.winner).not.toBe(0);
+  });
+
   it('is usually won within the expected turns, though nothing makes it end', () => {
     const rng = seededRng(31);
     const s = createMatch({ speed: 'blitz', seats: [] }, rng);

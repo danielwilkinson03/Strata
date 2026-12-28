@@ -963,7 +963,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'Winning the match',
     [
       'There is no last turn: the match goes on until someone wins. The last country standing always wins. There are up to three more ways to win, chosen when the match is made: science, culture and diplomacy.',
-      `How long that takes differs. Expect ${listText(Object.values(SPEEDS).map((s) => `about ${s.turns} turns at ${s.name}`))}. The calendar goes by those numbers, and play simply goes on if nobody has won by then.`,
+      `How long that takes differs. Expect ${listText(Object.values(SPEEDS).map((s) => `about ${s.turns} turns at ${s.name}`))}. The calendar goes by those numbers, and play simply goes on if nobody has won by then. Only if every real player has been conquered does the highest score win at that point.`,
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
       'The score shows how well a country is doing, but does not win the match. It comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals, and medals from fairs and Games. Your own is explained under Country. A tie goes to the country with more technologies.',

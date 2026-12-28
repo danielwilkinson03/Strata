@@ -62,7 +62,7 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Only sources on a country's own land count. The world's supply counts every source on the map, used or not, so the share a player sees says nothing about what others do. It is only sent for luxuries the player has in use.
 
 ## How long a match takes
-- Nothing ends a match but a winner (`checkEnding`). `GameState.turnLimit` is how many turns to expect, from `SPEEDS`. The name is from when it was a limit, and stays because saved matches and older copies of the app use it.
+- Nothing ends a match but a winner (`checkEnding`). The one exception is a match in which every real player has fallen: bots wait for nobody, so once its expected turns are over the best score wins. `GameState.turnLimit` is how many turns to expect, from `SPEEDS`. The name is from when it was a limit, and stays because saved matches and older copies of the app use it.
 - The calendar goes by it, so eras, rulers, fairs and crises come at a share of it. Whatever repeats, such as elections and votes in the World Council, goes on at the same pace after it (`firstFrom`). Years go on as well, and the last era never ends.
 - Bots count on some turns still to come however late it is (`turnsAhead`), so they never play as if the match were about to stop.
 - With the science victory on, bot matches end by themselves at about nine tenths of it. Without it nobody can tell (`foreseeable`), and the app says so.

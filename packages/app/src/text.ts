@@ -131,6 +131,9 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
 /** "Turn 12 of about 160". Once a match has taken longer than expected, only the turn is left to tell. */
 export const turnText = (turn: number, expected: number): string =>
   turn > expected ? `Turn ${turn}` : `Turn ${turn} of about ${expected}`;
+/** The same for the top of the screen, where there is little room. */
+export const shortTurn = (turn: number, expected: number): string =>
+  turnText(turn, expected).replace('about ', '~');
 const between = (low: number, high: number, one: string): string => {
   const from = Math.round(low);
   const to = Math.max(1, Math.round(high));

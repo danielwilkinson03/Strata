@@ -174,8 +174,8 @@ export function Country({
           <ScoreTable parts={you.score} />
           {!view.ending && (
             <p className="note empty">
-              The score shows how well you are doing, but does not win the match. It goes on until someone
-              wins. {toGoText(view)}
+              The score shows how well you are doing, but does not win. The match goes on until someone wins.{' '}
+              {toGoText(view)}
             </p>
           )}
           {rules.length > 0 && (

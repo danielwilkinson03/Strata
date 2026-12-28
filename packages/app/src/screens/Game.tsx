@@ -26,7 +26,7 @@ import { audiences } from '../portraits/mood.ts';
 import { settings, useSettings } from '../settings.ts';
 import { finished } from '../story/board.ts';
 import { StoryFilm } from '../story/Story.tsx';
-import { signed, turnText, unitName, yearText } from '../text.ts';
+import { shortTurn, signed, unitName, yearText } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -850,7 +850,7 @@ export function Game({ match, act, onLeave, onNight, openChat, ...props }: Props
           <div className="when">
             <strong>{yearText(view.year)}</strong>
             <span>
-              {turnText(view.turn, foreseeable(view.wins) ? view.turnLimit : 0)}
+              {shortTurn(view.turn, foreseeable(view.wins) ? view.turnLimit : 0)}
               {match.deadline !== null && !view.ending && (
                 <>
                   {' · '}

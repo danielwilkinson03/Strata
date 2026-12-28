@@ -1,4 +1,5 @@
 /** Which land a bot protects as a national park. */
+import { turnsAhead } from '../content/matchrules.ts';
 import { PARK_RENOWN } from '../content/renown.ts';
 import { parkGains, parkPlots, parkPrice } from '../parks.ts';
 import { cityWorth, worth } from './cities.ts';
@@ -9,7 +10,7 @@ const PATIENCE = 0.18;
 
 export function openParks(m: Mind): void {
   const { view } = m;
-  const left = view.turnLimit - view.turn;
+  const left = turnsAhead(view);
   const patience = Math.min(left, view.turnLimit * PATIENCE);
   const options = m.myCities
     .flatMap((c) => {
