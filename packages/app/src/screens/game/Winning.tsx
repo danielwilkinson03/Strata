@@ -12,7 +12,7 @@ import {
 } from '@strata/engine';
 import type { ReactNode } from 'react';
 import type { EntryId } from '../../guide/book.ts';
-import { plural } from '../../text.ts';
+import { plural, toGoText } from '../../text.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Bar } from './Bar.tsx';
 
@@ -48,14 +48,14 @@ export function Winning({
       {part('diplomacy', <Elections view={view} toCouncil={toCouncil} />)}
       <section className="rival">
         <Head
-          name="Score"
-          text={`If nobody wins another way, the highest score wins after turn ${view.turnLimit}. The last country standing also wins.`}
+          name="Conquest"
+          text={`The last country standing always wins. The match goes on until someone has won. ${toGoText(view)}`}
           go={() => about('guide:winning')}
         />
         {lead && (
           <p className="note">
             {lead.seat === view.seat ? 'You lead' : `${lead.name} leads`} among the countries you know, with{' '}
-            {lead.score}.
+            {lead.score} points. The score alone does not win.
           </p>
         )}
       </section>

@@ -15,7 +15,7 @@ import {
   viewFor,
 } from '../src/index.ts';
 import { resolveTurn } from '../src/turn/index.ts';
-import { act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
+import { aboutToWin, act, arena, city, endTurn, newMatch, playTo, war } from './helpers.ts';
 
 /** What a view says about a country's reputation. */
 const STANDING = ['trust', 'deeds', 'statements', 'embargoes', 'vows', 'reasons', 'warAs'];
@@ -172,7 +172,7 @@ describe('hidden information', () => {
     playTo(s, 30);
     expect(s.history).toHaveLength(29);
     expect(viewFor(s, 0).history).toBeUndefined();
-    s.turn = s.turnLimit;
+    aboutToWin(s);
     endTurn(s);
     const v = viewFor(s, 0);
     expect(v.history).toHaveLength(30);
@@ -396,7 +396,7 @@ describe('nothing is wasted or stuck', () => {
     const wins = new Set<number>();
     for (let seed = 0; seed < 60; seed++) {
       const { state } = arena([]);
-      state.turn = state.turnLimit;
+      for (const p of state.players) aboutToWin(state, p.seat);
       endTurn(state, seededRng(seed));
       wins.add(state.ending!.winner);
     }

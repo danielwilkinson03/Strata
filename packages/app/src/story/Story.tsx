@@ -149,7 +149,7 @@ export function StoryFilm({ film, onDone }: { film: Finished; onDone: () => void
           <div>
             <h2>{yearText(yearOf(turn, film.turnLimit))}</h2>
             <p>
-              Turn {turn} of {film.turnLimit}
+              Turn {turn} of {film.turn}
             </p>
           </div>
           <button type="button" className="icon" aria-label="Close" onClick={onDone}>

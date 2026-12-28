@@ -214,6 +214,6 @@ export function checkEnding(state: GameState, elected: number | null, rng: Rng):
   else if (early.length) {
     const winner = best(alive.filter((p) => early.some((w) => w.seat === p.seat)));
     state.ending = { reason: early.find((w) => w.seat === winner)!.how, winner, scores };
-  } else if (state.turn >= state.turnLimit) state.ending = { reason: 'time', winner: best(alive), scores };
+  }
   if (state.ending) for (const p of state.players) tell(state, p.seat, { type: 'finished' } as never);
 }

@@ -2,7 +2,7 @@ import { CIVS, MOODS, POWER_NAMES, roleDef, type ScoreParts, type View } from '@
 import { useState } from 'react';
 import { powerText } from '../../guide/effects.ts';
 import type { Selection } from '../../map/MapView.ts';
-import { itemName, plural, rulesText, signed, unitName, unitText } from '../../text.ts';
+import { itemName, plural, rulesText, signed, toGoText, unitName, unitText } from '../../text.ts';
 import { Amount, Sheet, Tabs } from '../../ui/Sheet.tsx';
 import { Strengths } from '../Strengths.tsx';
 import { Ages } from './Ages.tsx';
@@ -174,9 +174,8 @@ export function Country({
           <ScoreTable parts={you.score} />
           {!view.ending && (
             <p className="note empty">
-              {`After turn ${view.turnLimit}, the highest score wins. There ${
-                view.turnLimit - view.turn + 1 === 1 ? 'is' : 'are'
-              } ${plural(view.turnLimit - view.turn + 1, 'turn')} to go, counting this one.`}
+              The score shows how well you are doing, but does not win the match. It goes on until someone
+              wins. {toGoText(view)}
             </p>
           )}
           {rules.length > 0 && (

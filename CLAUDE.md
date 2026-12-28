@@ -44,7 +44,8 @@ Needs Node 24 (22 works for everything except the Android step).
 - Match speed is chosen per match. Keep speed-dependent numbers in data, not scattered through the code.
 - Never lose match progress. Save every accepted action on the server before showing its result to the player.
 - Any change to the saved-match format must include a migration and a test that loads a match saved in the old format.
-- The game must support matches of several hundred turns. Keep an automated test that plays a full-length match with bots at every speed.
+- No match ends because of its number of turns. `GameState.turnLimit` only says how many to expect, and the calendar goes by it: anything with a date must still make sense long after it. A match ends when someone wins.
+- The game must support matches of several hundred turns. Keep an automated test that plays well past the expected turns with bots at every speed.
 
 ### Fairness
 - The server decides every result. The app only sends requests and shows what the server returns. The one exception is a practice match against bots, which runs on the phone.

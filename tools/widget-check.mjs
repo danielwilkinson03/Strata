@@ -206,7 +206,7 @@ try {
   await again.getByRole('button', { name: /^Play with friends/ }).waitFor();
   home();
   await tap('tapping the match', /^Turn \d+ · Ben$/);
-  await again.getByText(/^Turn \d+\//).waitFor();
+  await again.getByText(/^Turn \d+ of/).waitFor();
   console.log('ok   opens it in the app');
   shot('6-opened');
 

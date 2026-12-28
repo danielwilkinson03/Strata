@@ -758,7 +758,7 @@ describe('the rules of a match', () => {
     expect(rulesText(DEFAULT_RULES, 160)).toEqual([]);
     const said = rulesText(odd, 160);
     expect(said).toHaveLength(7);
-    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves 106 turns.*fair/);
+    expect(said.join(' ')).toMatch(/Renaissance Era, on turn 55\. That leaves about 106 turns.*fair/);
   });
   it('say what each level of power gives', () => {
     for (const level of [0, 1, 2, 3, 4] as const)

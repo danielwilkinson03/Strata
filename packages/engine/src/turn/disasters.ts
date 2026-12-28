@@ -116,8 +116,6 @@ export function brewDisasters(state: GameState, rng: Rng): void {
   if (!spots.length) return;
   const at = spots[randomInt(rng, spots.length)]!;
   const strikes = state.turn + DISASTERS[kind].warning;
-  // Nothing would come of a disaster after the match, so nobody is warned of one.
-  if (strikes > state.turnLimit) return;
   const tiles = reach(state, kind, at, rng);
   d.coming.push({ kind, at, tiles, strikes });
   for (const p of state.players) {

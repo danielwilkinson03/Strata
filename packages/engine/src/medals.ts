@@ -20,7 +20,7 @@ const MOST_SHARED = 2;
 const COMEBACK_FROM = 1 / 3;
 const CLOSE = 0.03;
 
-/** How many turns the match lasts if nobody wins early. */
+/** How many turns the match was expected to last. */
 const lengthOf = (s: Pick<GameState, 'rules' | 'turnLimit'>): number =>
   s.turnLimit - firstTurn(s.rules, s.turnLimit) + 1;
 
@@ -66,10 +66,11 @@ export function marksOf(state: GameState): Marks {
     }
     return null;
   };
-  const lead = (): number | null => {
+  const gap = (): number | null => {
     const [best, next] = places.map((seat) => ending.scores[seat]!);
-    const by = best! - next!;
-    return ending.reason === 'time' && by <= best! * CLOSE ? by : null;
+    // Whoever wins may well have the lower score.
+    const by = Math.abs(best! - next!);
+    return by <= Math.max(best!, next!) * CLOSE ? by : null;
   };
 
   return {
@@ -92,7 +93,7 @@ export function marksOf(state: GameState): Marks {
     phoenix: moments((m, s) => m.what === 'took' && m.from === s).map((n, s) =>
       players[s]!.alive && places.indexOf(s) < 2 ? n : null,
     ),
-    finish: each((s) => (s === ending.winner ? lead() : null)),
+    finish: each((s) => (s === ending.winner ? gap() : null)),
   };
 }
 

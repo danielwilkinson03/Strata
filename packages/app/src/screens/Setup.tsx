@@ -8,7 +8,9 @@ import {
   DIFFICULTIES,
   DIFFICULTY_IDS,
   type Difficulty,
+  firstTurn,
   fitRules,
+  foreseeable,
   foundersOf,
   type MatchRules,
   POWER,
@@ -26,7 +28,7 @@ import {
 import { Fragment, useState } from 'react';
 import type { Client, Reply } from '../client/client.ts';
 import { CODE_LENGTH, readCode } from '../online/invite.ts';
-import { ERRORS } from '../text.ts';
+import { ERRORS, lengthText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
 import { RulerRow } from './game/Rulers.tsx';
 import { RulesPicker } from './RulesPicker.tsx';
@@ -59,6 +61,9 @@ export function Setup(props: {
   const [ruler, setRuler] = useState<RulerId | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  /** How many turns to expect, fewer if the match starts in a later era. */
+  const turnsOf = (s: SpeedId) => SPEEDS[s].turns - firstTurn(rules, SPEEDS[s].turns) + 1;
 
   const go = async () => {
     setBusy(true);
@@ -119,9 +124,11 @@ export function Setup(props: {
               onClick={() => setSpeed(s)}
             >
               <strong>
-                {SPEEDS[s].name} · {SPEEDS[s].turns} turns
+                {SPEEDS[s].name} · {foreseeable(wins) ? `about ${turnsOf(s)} turns` : 'as long as it takes'}
               </strong>
-              <span>{SPEEDS[s].blurb}</span>
+              <span>
+                {SPEEDS[s].blurb}.{foreseeable(wins) && ` ${lengthText(turnsOf(s))}.`}
+              </span>
             </button>
           ))}
         </fieldset>
@@ -145,7 +152,7 @@ export function Setup(props: {
       )}
       {kind !== 'join' && (
         <fieldset>
-          <legend>Ways to win early</legend>
+          <legend>Ways to win</legend>
           {VICTORY_IDS.map((id) => (
             <button
               type="button"
@@ -158,7 +165,16 @@ export function Setup(props: {
               <span>{VICTORIES[id].blurb}</span>
             </button>
           ))}
-          <p className="note">Conquest always wins. Otherwise the highest score wins after the last turn.</p>
+          <p className="note">
+            The last country standing always wins too. The match goes on until someone wins, however many
+            turns it takes.
+          </p>
+          {!foreseeable(wins) && (
+            <p className="note warning">
+              With the science victory switched off, nobody can say how long a match takes. It can go on far
+              longer than usual.
+            </p>
+          )}
         </fieldset>
       )}
       {kind !== 'join' && <WorldPicker world={world} onChange={setWorld} />}
@@ -269,7 +285,7 @@ export function Countries(props: {
                   />
                 ))}
                 <p className="note">
-                  A new ruler follows after each quarter of the match, and you choose who.
+                  About every quarter of the match a new ruler follows, and you choose who.
                 </p>
                 <h3>{CIVS[c].name}: strengths</h3>
                 <Strengths civ={c} />

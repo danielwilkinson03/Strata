@@ -66,7 +66,7 @@ function stopNukes(state: GameState): void {
 /** Chance picks the proposals, so nobody has a hand in what comes up. Laws in force can come up to be ended. */
 function propose(state: GameState, rng: Rng): void {
   const turn = nextSession(state);
-  if (turn === null || !isAnnounced(state, turn)) return;
+  if (!isAnnounced(state, turn)) return;
   const before = state.laws.last?.results.map((r) => r.law) ?? [];
   const share = turn / state.turnLimit;
   const fit = LAW_IDS.filter(

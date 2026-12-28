@@ -7,7 +7,7 @@ import {
   CALLS,
   coalitionPrize,
   coalitionTurns,
-  councilTurns,
+  councilTurn,
   type Deal,
   deserialize,
   type GameEvent,
@@ -18,7 +18,7 @@ import {
   LAWS,
   type LawId,
   lawDues,
-  lawTurns,
+  lawTurn,
   noTerms,
   pactBetween,
   parseAction,
@@ -47,7 +47,7 @@ function council(laws: LawId[] = ['free-trade', 'work-hours'], wait = 0) {
     p.gold = 500;
   }
   syncVision(s);
-  s.turn = lawTurns(s.turnLimit)[0]! - wait;
+  s.turn = lawTurn(s.turnLimit, 0) - wait;
   s.laws.agenda = { turn: s.turn + wait, laws };
   return s;
 }
@@ -60,9 +60,10 @@ const promise = (vow: VowKey, gold = 20): Deal => ({
 describe('rules of the World Council', () => {
   it('says ahead at every speed what comes up, and never the same twice running', () => {
     for (const { turns } of Object.values(SPEEDS)) {
-      const all = lawTurns(turns);
+      const all = Array.from({ length: 12 }, (_, n) => lawTurn(turns, n));
       expect(new Set(all).size).toBe(all.length);
-      expect(all.at(-1)).toBeLessThan(turns);
+      // They go on in a match that takes longer than expected.
+      expect(all.at(-1)).toBeGreaterThan(turns);
     }
     const s = newMatch(0, 3, 'blitz');
     let last: LawId[] = [];
@@ -188,7 +189,7 @@ describe('rules of the World Council', () => {
     s.players[0]!.known[1004] = { o: 1 };
     const launch: Action = { type: 'order', unit: unit[0]!.id, order: { do: 'nuke', to: 1004 } };
     expect(act(s, 0, launch)).toEqual({ ok: true });
-    s.turn = lawTurns(s.turnLimit)[2]!;
+    s.turn = lawTurn(s.turnLimit, 2);
     s.laws.agenda = { turn: s.turn, laws: ['no-nukes'] };
     act(s, 1, vote('no-nukes', true));
     unit[0]!.order = null;
@@ -302,7 +303,7 @@ describe('bargaining for votes', () => {
 
   it('works for the election of a leader too', () => {
     const { state: s } = arena([]);
-    s.turn = councilTurns(s.turnLimit)[0]!;
+    s.turn = councilTurn(s.turnLimit, 0);
     makeVow(s, 1, 0, 'elect:0');
     makeVow(s, 2, 0, 'elect:0');
     makeVow(s, 3, 0, 'elect:0');
@@ -569,7 +570,7 @@ describe('bots and older matches', () => {
     const file = new URL('./fixtures/match-v12.json.gz', import.meta.url);
     const s = deserialize(gunzipSync(readFileSync(file)).toString());
     expect(viewFor(s, 0)).toMatchObject({ laws: { agenda: null, active: [] }, coalitions: [] });
-    playTo(s, lawTurns(s.turnLimit)[0]! + 1);
+    playTo(s, lawTurn(s.turnLimit, 0) + 1);
     expect(s.laws.last?.results).toHaveLength(2);
   });
 });

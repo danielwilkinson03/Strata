@@ -47,7 +47,7 @@ try {
     const at = await page.evaluate((t) => window.strataTest.screenOf(t), tile);
     await page.touchscreen.tap(at.x, at.y);
   };
-  const turnIs = (n) => page.getByText(`Turn ${n}/`).waitFor();
+  const turnIs = (n) => page.getByText(`Turn ${n} of`).waitFor();
   const choose = async (opener, row) => {
     await opener.tap();
     await page.locator('.sheet .row', { hasText: row }).first().tap();
@@ -844,7 +844,10 @@ try {
   await reopen(() => {
     const save = JSON.parse(localStorage.getItem('strata.practice.practice'));
     const state = JSON.parse(save.state);
-    state.turn = state.turnLimit;
+    // Past the expected turns, and about to win by culture.
+    state.turn = state.turnLimit + 20;
+    if (!state.players[0].techs.includes('internet')) state.players[0].techs.push('internet');
+    for (const p of state.players) if (p.seat) state.players[0].society.renown[p.seat] = 1e6;
     localStorage.setItem(
       'strata.practice.practice',
       JSON.stringify({ ...save, state: JSON.stringify(state) }),

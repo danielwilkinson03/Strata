@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  councilTurns,
+  councilTurn,
   type GameState,
   MISSIONS,
+  nextCouncil,
   PACTS,
   PROJECT_IDS,
   PROJECTS,
@@ -104,7 +105,7 @@ describe('the culture victory', () => {
 });
 
 describe('the World Council', () => {
-  function sitting(turn = councilTurns(300)[0]!) {
+  function sitting(turn = councilTurn(300, 0)) {
     const { state: s } = arena([]);
     s.turn = turn;
     return s;
@@ -125,7 +126,7 @@ describe('the World Council', () => {
     const s = sitting();
     const elect = (to: number) => {
       for (const seat of [0, 1, 2, 3]) act(s, seat, { type: 'vote', seat: to });
-      const next = councilTurns(300).find((t) => t > s.turn)!;
+      const next = nextCouncil({ ...s, turn: s.turn + 1 })!;
       endTurn(s);
       if (!s.ending) s.turn = next;
     };

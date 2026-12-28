@@ -135,17 +135,17 @@ export function twiceFor(def: AnswerDef, speed: SpeedId): { feat: Feat; n: numbe
 
 // ---- When one comes, and which ----
 
-/** The last part of the match in which none begin, so that there is time for what comes later. */
-const QUIET_END = 0.1;
+/** The share of the expected turns in which the usual number of them comes. After that they go on at the same pace. */
+const BUSY = 0.86;
 /** Each comes in the first stretch of its part, so that it is answered before the next. */
 const EARLY = 0.65;
 
 /** The part of the match a turn belongs to, and the turn by which its dilemma should have come. */
 export function partOf(turn: number, turnLimit: number): { part: number; by: number } | null {
   const start = turnLimit * QUIET_START;
-  const length = (turnLimit * (1 - QUIET_START - QUIET_END)) / DILEMMAS_EACH;
+  const length = (turnLimit * BUSY) / DILEMMAS_EACH;
   const part = Math.floor((turn - 1 - start) / length);
-  if (part < 0 || part >= DILEMMAS_EACH) return null;
+  if (part < 0) return null;
   return { part, by: Math.floor(start + (part + EARLY) * length) + 1 };
 }
 
@@ -199,11 +199,8 @@ export function fittingDilemmas(
   };
 
   return DILEMMA_IDS.flatMap((id) => {
-    const { eras, needs, answers } = DILEMMAS[id];
+    const { eras, needs } = DILEMMAS[id];
     if (era < eras[0] || era > eras[1] || p.fate.past.some((x) => x.id === id)) return [];
-    // Whatever comes later has to come before the match is over.
-    const longest = Math.max(0, ...Object.values(answers).map((a) => a.later?.after ?? 0));
-    if (state.turn + answerTurns(state.speed) + echoTurns(longest, state.speed) >= state.turnLimit) return [];
     let cities: City[] = [];
     for (const need of needs) {
       const places = placesFor(need);

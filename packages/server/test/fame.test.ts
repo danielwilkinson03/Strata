@@ -3,6 +3,7 @@ import { exports } from 'cloudflare:workers';
 import type { GameState } from '@strata/engine';
 import type { Hall, MatchUpdate, Update } from '@strata/match';
 import { expect, it, vi } from 'vitest';
+import { aboutToWin } from '../../engine/test/helpers.ts';
 import type { Env } from '../src/env.ts';
 
 const bindings = env as unknown as Env;
@@ -36,7 +37,7 @@ async function newMatch(...names: string[]): Promise<string> {
 async function finish(id: string, ...names: string[]): Promise<void> {
   const turn = await runInDurableObject(bindings.MATCHES.getByName(id), (o) => {
     const { game } = (o as unknown as { room: { game: GameState } }).room;
-    game.turn = game.turnLimit;
+    aboutToWin(game);
     return game.turn;
   });
   for (const who of ['owner', ...names]) {

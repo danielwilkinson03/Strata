@@ -61,6 +61,12 @@ Both live in `packages/match`: `night.ts` has the numbers and shapes, and `room.
 - Earnings go to the city that a company is run from, before that city's percentages.
 - Only sources on a country's own land count. The world's supply counts every source on the map, used or not, so the share a player sees says nothing about what others do. It is only sent for luxuries the player has in use.
 
+## How long a match takes
+- Nothing ends a match but a winner (`checkEnding`). `GameState.turnLimit` is how many turns to expect, from `SPEEDS`. The name is from when it was a limit, and stays because saved matches and older copies of the app use it.
+- The calendar goes by it, so eras, rulers, fairs and crises come at a share of it. Whatever repeats, such as elections and votes in the World Council, goes on at the same pace after it (`firstFrom`). Years go on as well, and the last era never ends.
+- Bots count on some turns still to come however late it is (`turnsAhead`), so they never play as if the match were about to stop.
+- With the science victory on, bot matches end by themselves at about nine tenths of it. Without it nobody can tell (`foreseeable`), and the app says so.
+
 ## Small towns and governors
 - A small town is a city whose `City.small` holds its job and the first turn that job brings anything. It makes nothing, has no list, jobs for citizens, new districts or trade route, and grows by itself. It counts as half a city for unhappiness. Work already done on something is kept for when it becomes a full city.
 - `content/roles.ts` lists the jobs and `content/governors.ts` the governors, with all their numbers. `roles.ts` and `governors.ts` work out what they bring. The rules, the bots and the app ask the same functions.
@@ -269,9 +275,9 @@ Each country's tune and chords are in `tools/audio/countries.ts`, with the instr
 - A country that wins too often has either strengths that are too good (see "Country strengths") or, as a bot, rulers whose manner plays too well (`bots/leaders.ts`). The report shows both.
 - Percentages in a city are added together before they count, so 15% more is worth far less to a city that already has 150%. Use `percentOf` in `bots/cities.ts` when a bot prices one, or it will overrate them.
 - One change needs more matches than fit in one run. `BALANCE_LOG=file npm run balance -- ...` adds each match to a file as it ends, and `npm run balance -- read file [file ...]` adds up such files. Use other match numbers for the proof than for finding the numbers.
-- Aim for matches between Hard bots that usually end after 85 to 92% of their turns. The World Council first votes at 80%, so ending sooner leaves out the diplomatic victory. More expensive research alone hardly helps, because science grows faster than its price: the later eras and the space projects have to cost more too.
+- Aim for matches between Hard bots that usually end after 85 to 92% of the turns their speed says to expect. The World Council first votes at 80%, so ending sooner leaves out the diplomatic victory. More expensive research alone hardly helps, because science grows faster than its price: the later eras and the space projects have to cost more too.
 - The report also shows when the sea first rose (`CARBON_PER_DEGREE` in `content/climate.ts`), how many medals there were (4 to 12 is the aim) and which districts were built.
-- How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won early: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurns` in `victory.ts`.
+- How fast the eras pass: `TECH_COST_BY_ERA` in `content/techs.ts` and `research` in `content/speeds.ts`. How soon matches are won: `content/renown.ts`, and `RENOWN_BOOSTS`, `RENOWN_WIN_TECH` and `councilTurn` in `victory.ts`.
 - Every technology costs more than it would without head starts, so that a match lasts as long. After changing `HEAD_START` or `TASKS`, compare the turn on which matches usually end.
 - A feat should be done in time for about half the technologies. Counts are for Standard, and `feats` in `content/speeds.ts` scales them.
 - `mapgen.ts` compares starts by their land, the room around them and the distance to the nearest rival, and keeps the most even set.

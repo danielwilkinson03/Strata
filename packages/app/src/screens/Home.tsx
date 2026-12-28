@@ -2,6 +2,7 @@ import { SPEEDS } from '@strata/engine';
 import type { Summary } from '@strata/match';
 import { useEffect, useState } from 'react';
 import type { Client } from '../client/client.ts';
+import { lowerFirst, turnText } from '../text.ts';
 import { InstallHint } from '../web/InstallHint.tsx';
 import { Find, Skyline } from './Earth.tsx';
 import { HomeHelp } from './HomeHelp.tsx';
@@ -51,7 +52,7 @@ export function Home({ practice, onOpen, onOnline }: Props) {
   if (match)
     choices.unshift({
       name: 'Continue practice',
-      about: `${SPEEDS[match.speed].name}, turn ${match.turn} of ${match.turnLimit}`,
+      about: `${SPEEDS[match.speed].name}, ${lowerFirst(turnText(match.turn, match.turnLimit))}`,
       go: () => onOpen(match.id),
     });
   return (

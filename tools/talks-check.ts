@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
-  councilTurns,
+  councilTurn,
   dealTurns,
   distance,
   type GameState,
@@ -148,7 +148,7 @@ function stage(s: GameState): GameState {
 
   s.council.leader = rival.seat;
   s.council.last = {
-    turn: councilTurns(s.turnLimit)[0]!,
+    turn: councilTurn(s.turnLimit, 0),
     needed: 9,
     votes: s.players.map((p) => ({ seat: p.seat, to: p.seat === 4 ? null : rival.seat, count: 2 })),
   };
@@ -208,7 +208,7 @@ function stage(s: GameState): GameState {
   return s;
 }
 
-const scene = stageMatch(SEED, (s) => councilTurns(s.turnLimit)[1]!, stage);
+const scene = stageMatch(SEED, (s) => councilTurn(s.turnLimit, 1), stage);
 const before = viewFor(scene, 0);
 const meta = {
   version: 1,
@@ -439,7 +439,7 @@ try {
   await close();
 
   await endTurn();
-  await page.getByText(new RegExp(`^Turn ${before.turn + 1}/`)).waitFor();
+  await page.getByText(new RegExp(`^Turn ${before.turn + 1} of`)).waitFor();
   await page.waitForTimeout(500);
   // Rulers with something to say about how the turn ended step forward.
   await page.locator('.audience').waitFor();

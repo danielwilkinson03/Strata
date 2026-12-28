@@ -107,7 +107,6 @@ import {
   LEAST_MEMBERS,
   LIST_LIMIT,
   LURE,
-  lawTurns,
   MANNERS,
   MARKET_GOLD,
   MEDALS,
@@ -236,6 +235,7 @@ import {
   featName,
   featText,
   listed,
+  listText,
   lowerFirst,
   percent,
   plural,
@@ -962,10 +962,11 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'winning',
     'Winning the match',
     [
-      'The match ends after its last turn, when the highest score wins, or as soon as only one country is left. There are up to three more ways to win early, chosen when the match is made: science, culture and diplomacy.',
+      'There is no last turn: the match goes on until someone wins. The last country standing always wins. There are up to three more ways to win, chosen when the match is made: science, culture and diplomacy.',
+      `How long that takes differs. Expect ${listText(Object.values(SPEEDS).map((s) => `about ${s.turns} turns at ${s.name}`))}. The calendar goes by those numbers, and play simply goes on if nobody has won by then.`,
       'Rivals, then Winning, shows how far everyone you have met has come. You always hear about the big steps, so nobody wins out of nowhere.',
       'If two countries win in the same turn, the one with the higher score takes it.',
-      'Score comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals, and medals from fairs and Games. Your own is explained under Country. A tie goes to the country with more technologies.',
+      'The score shows how well a country is doing, but does not win the match. It comes from technologies, cities, citizens, buildings, wonders, culture, land, personal goals, and medals from fairs and Games. Your own is explained under Country. A tie goes to the country with more technologies.',
     ],
   ],
   [
@@ -990,7 +991,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'council',
     'Winning by diplomacy',
     [
-      'The World Council first meets when four fifths of the match have been played, and votes six times until the end. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal from a World’s Fair or Olympic Games.',
+      'The World Council first meets when four fifths of the expected turns have been played, and votes again and again until the match is over. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal from a World’s Fair or Olympic Games.',
       'It takes more than 60 in 100 of all votes to be elected leader. Being elected twice in a row wins the match. So winning takes friends: allied towns, and other countries that vote for you.',
       'Your vote is secret until the turn ends. Afterwards everyone can see who voted for whom.',
       'You can also promise your vote in a deal, or ask for someone else’s.',
@@ -1000,7 +1001,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'laws',
     'Rules of the World Council',
     [
-      `From the middle of the match, the World Council votes ${COUNT[lawTurns(100).length]} times on rules that count for every country. Each time there are ${COUNT[PROPOSALS]} proposals, picked by chance. You hear what they are well ahead. A rule that is in force can come up again, and then the vote is about ending it.`,
+      `From the middle of the match, the World Council votes again and again on rules that count for every country. Each time there are ${COUNT[PROPOSALS]} proposals, picked by chance. You hear what they are well ahead. A rule that is in force can come up again, and then the vote is about ending it.`,
       'Open Rivals, then Council, on the turn of the vote. A proposal is accepted if it gets more votes for it than against it. Every country has two votes, two more for each independent town it is allied with, and one more for each gold medal.',
       'You can bargain for votes. Under Treaties and trade, offer gold or anything else for a promise to vote yes or no, or sell your own vote. A promise votes for you if you do not vote yourself. Voting the other way breaks it, and costs you trust.',
       'Votes are secret until the turn ends. Afterwards everyone can see them. This happens in every match, also if nobody can win by diplomacy.',
@@ -1039,7 +1040,7 @@ const GUIDE: readonly [id: string, name: string, body: readonly string[], source
     'Rulers',
     [
       `Every country has ${REIGNS} rulers in a match, one after another. Each is a real person from its history and is good at something else, which helps the whole country while they lead it.`,
-      'You choose the first of them together with your country. After each quarter of the match a new one follows, in every country on the same turn, so luck plays no part.',
+      'You choose the first of them together with your country. About every quarter of the match a new one follows, three times in all, in every country on the same turn, so luck plays no part.',
       'You can choose between two each time, under Country, then Strengths. Whoever you pass over can still be chosen the next time. If you do not choose, the first of the two follows.',
       'Nobody can see whom you are going to choose. Once a ruler leads a country, everyone can see who it is and what they are good at, under Rivals.',
       'Rulers do not come in the order in which they really lived, and a match does not keep to how long they ruled.',

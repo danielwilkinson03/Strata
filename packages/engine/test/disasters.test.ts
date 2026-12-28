@@ -183,7 +183,6 @@ describe('disasters', () => {
         seen.add(c.kind);
         expect(s.turn).toBeGreaterThanOrEqual(15);
         expect(c.strikes).toBe(s.turn + DISASTERS[c.kind].warning);
-        expect(c.strikes).toBeLessThanOrEqual(s.turnLimit);
         expect(c.tiles.length).toBeGreaterThan(0);
         for (const p of past)
           if (p.turn + 20 > s.turn) expect(distance(s.grid, p.at, c.at)).toBeGreaterThan(6);

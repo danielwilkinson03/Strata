@@ -1,5 +1,6 @@
 import { seededRng } from '@strata/engine';
 import { describe, expect, it } from 'vitest';
+import { aboutToWin } from '../../engine/test/helpers.ts';
 import { hallFor, type MatchResult, MemoryStore, Room, type resultOf } from '../src/index.ts';
 
 type Seat = Partial<MatchResult['players'][number]>;
@@ -142,7 +143,7 @@ describe('the result of a match', () => {
     room.start('uid-ann');
     expect(room.result()).toBeNull();
     const { game } = room as unknown as { game: Parameters<typeof resultOf>[1] };
-    game.turn = game.turnLimit;
+    aboutToWin(game);
     for (const uid of ['uid-ann', 'uid-ben'])
       room.act(uid, { id: `end-${uid}`, turn: game.turn, action: { type: 'confirm' } });
     while (room.advance());

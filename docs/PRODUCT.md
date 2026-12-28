@@ -26,6 +26,7 @@ Five countries start in an early era and grow through history into the future ov
 - Each match has a speed, chosen from several options when it is created, as in Civilization.
 - The fastest option should let a group finish in a few hours. The slowest should last for weeks.
 - Speed changes how long a match takes, never who has an advantage.
+- A match never ends because of its number of turns. Each speed says about how many turns and how much time to expect, and the match goes on until someone wins.
 - The speed is fixed once the match starts. <!-- verify -->
 
 ## Principles
@@ -48,4 +49,4 @@ When two ideas conflict, the one higher on this list wins.
 Everything else can go ahead without asking, as long as it is safe.
 
 ## Not decided yet
-- The exact speed options, and how many turns each one has.
+- The exact speed options, and how many turns to expect of each.

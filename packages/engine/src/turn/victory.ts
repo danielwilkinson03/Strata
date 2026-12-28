@@ -1,4 +1,4 @@
-/** Steps towards winning before the last turn: space projects, renown and the World Council. */
+/** Steps towards winning: space projects, renown and the World Council. */
 import { tell } from '../combat.ts';
 import type { ProjectId } from '../content/victories.ts';
 import { parseVow } from '../content/vows.ts';
@@ -6,9 +6,9 @@ import { type Rng, shuffle } from '../rng.ts';
 import type { City, GameState, Item } from '../types.ts';
 import {
   canStartProject,
-  councilTurns,
   flightTurns,
   isFavourite,
+  nextCouncil,
   renownOf,
   renownTies,
   votesNeeded,
@@ -89,7 +89,7 @@ export function resolveRenown(state: GameState, made: readonly number[]): void {
 
 /** Counts the votes on a council turn. Returns the country that has been elected twice running, if any. */
 export function resolveCouncil(state: GameState): number | null {
-  if (!state.wins.includes('diplomacy') || !councilTurns(state.turnLimit).includes(state.turn)) return null;
+  if (nextCouncil(state) !== state.turn) return null;
   const votes = state.players
     .filter((p) => p.alive)
     .map((p) => {

@@ -46,8 +46,6 @@ function moveSea(state: GameState): void {
   const next = SEA_STEPS.at(c.sea) as number | undefined;
   if (c.rises !== null || next === undefined || c.warmth < next) return;
   const on = state.turn + Math.max(SEA_NOTICE_LEAST, scaled(SEA_NOTICE, state.speed));
-  // Nothing would come of it after the match, so nobody is warned.
-  if (on > state.turnLimit) return;
   c.rises = on;
   everyone({ type: 'sea-warning', on });
 }

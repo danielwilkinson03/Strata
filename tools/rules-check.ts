@@ -98,7 +98,7 @@ try {
     const anyway = button('End turn anyway');
     await page.waitForTimeout(200);
     if (await anyway.isVisible()) await anyway.tap();
-    await page.getByText(`Turn ${turn + 1}/`).waitFor();
+    await page.getByText(`Turn ${turn + 1} of`).waitFor();
     await page.waitForTimeout(300);
     // A new era or age, a ruler's words and a moment from history come first.
     const first = page.locator('.moment, .audience').last();

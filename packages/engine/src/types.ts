@@ -750,6 +750,7 @@ export interface Player {
 }
 
 export interface Ending {
+  /** `time` is only for matches that ended when there still was a last turn. */
   reason: 'time' | 'conquest' | VictoryId;
   winner: number;
   scores: number[];
@@ -774,6 +775,11 @@ export interface ScoreParts {
 export interface GameState {
   version: number;
   speed: SpeedId;
+  /**
+   * How many turns the match is expected to last. The calendar goes by it: eras, rulers, councils and fairs.
+   * It is not a limit, and play goes on past it until someone wins. The name is from when it was one, and
+   * stays because saved matches and older copies of the app use it.
+   */
   turnLimit: number;
   turn: number;
   world: World;
@@ -1284,6 +1290,7 @@ export interface ViewPin extends Omit<Pin, 'to'> {
 export interface View {
   seat: number;
   turn: number;
+  /** How many turns the match is expected to last. See `GameState`. */
   turnLimit: number;
   year: number;
   speed: SpeedId;

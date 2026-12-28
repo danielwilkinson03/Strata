@@ -93,7 +93,7 @@ export function Fame({ client, onBack }: { client: OnlineClient; onBack: () => v
 function recordText({ id, value, speed, turnLimit, from }: HallRecord): string {
   if (id === 'score') return `${value} points`;
   const start = from ? ` that began on turn ${from}` : '';
-  const match = `of a ${turnLimit}-turn ${SPEEDS[speed].name} match${start}`;
+  const match = `of a ${SPEEDS[speed].name} match${start}, which usually takes about ${turnLimit} turns`;
   if (id === 'early') return `Turn ${value} ${match}`;
   return `${medalText(id, value)}${MEDALS[id].turns ? `, ${match}` : ''}`;
 }
@@ -127,7 +127,7 @@ function Result({ match: m }: { match: HallMatch }) {
         </strong>
         <span>
           {new Date(m.at).toLocaleDateString()}. {SPEEDS[m.speed].name}, {MAP_TYPES[m.world].name}, turn{' '}
-          {m.turn} of {m.turnLimit}
+          {m.turn}
           {m.from && `, begun on turn ${m.from}`}
           {m.power && ', realistic power'}
         </span>
