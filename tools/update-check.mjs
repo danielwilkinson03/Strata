@@ -62,6 +62,7 @@ const about = () => {
 /** The slider for the music, which also says how loud it is. */
 const MUSIC = /Music \d+%$/;
 /** Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on. */
+let taps = 0;
 const endTurn = (turn) => {
   let last = '';
   let tapped = { place: '', at: 0 };
@@ -80,11 +81,15 @@ const endTurn = (turn) => {
         console.log(`     Tapping "${words(button)}"`);
         touch(button);
         tapped = { place, at: Date.now() };
+        if (process.env.LOOK) {
+          execFileSync('sleep', ['6']);
+          shot(`tap-${++taps}`);
+        }
       }
       last = place;
       return false;
     },
-    600,
+    process.env.LOOK ? 100 : 600,
   );
 };
 
