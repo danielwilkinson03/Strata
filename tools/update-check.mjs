@@ -90,7 +90,7 @@ try {
       return false;
     }
   });
-  await until('the phone has calmed down', () => screen().some((n) => n.text), 240);
+  await until('the phone has calmed down', () => screen().length > 0, 240);
 
   adb('shell', 'wm', 'size', `${width}x${height}`);
   adb('shell', 'wm', 'density', '280');

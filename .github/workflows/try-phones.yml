@@ -8,20 +8,21 @@ permissions:
   actions: read
 jobs:
   try:
-    name: "${{ matrix.gpu }} ${{ matrix.api }} ${{ matrix.more }} no. ${{ matrix.n }}"
+    name: "${{ matrix.kind }} ${{ matrix.api }} ${{ matrix.more }} no. ${{ matrix.n }}"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { gpu: swiftshader_indirect, api: 34, more: "", n: 1 }
-          - { gpu: swiftshader_indirect, api: 34, more: "", n: 2 }
-          - { gpu: swiftshader_indirect, api: 34, more: "-feature -Vulkan", n: 1 }
-          - { gpu: swiftshader_indirect, api: 34, more: "-feature -Vulkan", n: 2 }
-          - { gpu: swiftshader_indirect, api: 35, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 35, kind: default, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: default, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: default, more: "-feature -Vulkan", n: 1 }
+          - { gpu: swiftshader_indirect, api: 35, kind: google_atd, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "-feature -Vulkan", n: 1 }
     env:
-      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+      IMAGE: system-images;android-${{ matrix.api }};${{ matrix.kind }};x86_64
       ANDROID_AVD_HOME: /tmp/phones
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -51,3 +52,6 @@ jobs:
       - run: npm run update-check -- old/Strata.apk new/Strata.apk
       - if: failure()
         run: tail -12 emulator.log; pgrep -a qemu-system | cut -c1-80; adb devices
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "try-${{ strategy.job-index }}", path: shots, retention-days: 2 }

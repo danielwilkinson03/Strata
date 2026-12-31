@@ -77,6 +77,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run web-check
       - run: npm run web-check webkit
+      - run: npm run web-check old
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: web-screenshots, path: shots, retention-days: 14 }
