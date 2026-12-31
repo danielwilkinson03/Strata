@@ -35,19 +35,28 @@ const tap = async (what, text) => touch(await see(what, text));
  */
 const scrollTo = (what, text) => {
   let last = null;
+  let looks = 0;
   let swipes = 0;
   return until(
     what,
     () => {
-      const found = find(text);
+      const now = screen();
+      const found = now.findLast((n) => text.test(words(n)));
       if (found && found.y > height * 0.1 && found.y < height * 0.96) {
         if (last === found.y) return found;
         last = found.y;
         return null;
       }
       last = null;
-      const [x, low, high] = [width / 2, height * 0.75, height * 0.3].map((n) => String(Math.round(n)));
-      const [from, to] = Math.floor(swipes++ / 25) % 2 ? [high, low] : [low, high];
+      // The page may still be sliding in.
+      if (looks++ < 2) return null;
+      // A finger that comes down on a slider moves it, so start clear of those.
+      const sliders = now.filter((n) => /\D \d+%$/.test(words(n)));
+      const clear = (y) => sliders.every((n) => Math.abs(n.y - y) > height * 0.03);
+      const start = (most) => [...Array(15).keys()].map((n) => height * (most - n / 100)).find(clear);
+      const [low, high] = [start(0.75), start(0.42)];
+      const up = Math.floor(swipes++ / 25) % 2 === 1;
+      const [x, from, to] = [width / 2, up ? high : low, up ? low : high].map((n) => String(Math.round(n)));
       // Slowly, or it would glide on past what is looked for.
       adb('shell', 'input', 'swipe', x, from, x, to, '1000');
       return null;
