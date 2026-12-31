@@ -2,7 +2,8 @@
  * Plays the web version the way a friend with an iPhone would: from the built files, under the same browser rules as
  * the real site. Checks a practice match, opening it without a connection, the way to Google's sign-in page, and a
  * notification. Pictures go to shots/. Nothing leaves this computer.
- * Usage: npm run web-check, or with "webkit" after it for the browser iPhones use.
+ * Usage: npm run web-check, or with "webkit" after it for the browser iPhones use, or
+ * "old" for Chromium 113, which is inside Android 14 phones whose browser was never updated.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -50,12 +51,29 @@ const fits = (glob, url) =>
 const site = createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost').pathname;
   const file = join(dist, url === '/' ? 'index.html' : url);
+  // As if a newer version were out.
+  if (url === '/version.json') return response.end('{"version":"99.0.0"}');
   if (!existsSync(file)) return response.writeHead(404).end();
   for (const { glob, headers } of rules)
     if (fits(glob, url)) for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
   response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
   response.end(readFileSync(file));
 });
+
+/** Google keeps every Chromium ever built. 1121454 is version 113 for Linux. */
+function oldBrowser() {
+  if (kind !== 'old') return {};
+  const folder = join(tmpdir(), 'chromium-113');
+  const executablePath = join(folder, 'chrome-linux/chrome');
+  if (!existsSync(executablePath)) {
+    mkdirSync(folder, { recursive: true });
+    const from =
+      'https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/1121454/chrome-linux.zip';
+    execFileSync('curl', ['-sSfLo', join(folder, 'chrome.zip'), from]);
+    execFileSync('unzip', ['-qo', join(folder, 'chrome.zip'), '-d', folder]);
+  }
+  return { executablePath, args: ['--headless=new', '--no-sandbox'] };
+}
 
 const problems = [];
 let browser;
@@ -79,7 +97,9 @@ try {
   });
   await new Promise((done) => site.listen(PORT, done));
   // The lighter Chromium that Playwright normally starts cannot show notifications.
-  browser = await playwright[kind].launch(kind === 'chromium' ? { channel: 'chromium' } : {});
+  browser = await playwright[kind === 'webkit' ? kind : 'chromium'].launch(
+    { chromium: { channel: 'chromium' }, webkit: {}, old: oldBrowser() }[kind],
+  );
   const phone = {
     ...playwright.devices['iPhone 15 Pro'],
     ...(kind === 'chromium' ? { permissions: ['notifications'] } : {}),
@@ -129,7 +149,9 @@ try {
 
   await go(`${HOME}?test`);
   await page.getByText('Put Strata on your home screen').waitFor();
-  await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`) });
+  await page.getByText('Strata 99.0.0 is out').waitFor();
+  await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`), fullPage: true });
+  step('the main menu says that there is a newer version');
   await page.getByRole('button', { name: /^New practice match/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await button('Start').tap();

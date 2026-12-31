@@ -6,6 +6,7 @@ import type { Client, ClientError, Reply } from '../client/client.ts';
 import { untilText } from '../online/days.ts';
 import { Lobby } from '../online/Lobby.tsx';
 import { nightNews } from '../online/Night.tsx';
+import { GetNewest } from '../online/Update.tsx';
 import { ERRORS, instantNews } from '../text.ts';
 import { feel } from '../touch.ts';
 import { useBack } from '../ui/back.ts';
@@ -101,7 +102,8 @@ export function Match(props: {
     return (
       <main className="home">
         <p role="alert">{ERRORS[refused]}</p>
-        <button type="button" className="big" onClick={onLeave}>
+        {refused === 'update-needed' && <GetNewest />}
+        <button type="button" className={refused === 'update-needed' ? 'big quiet' : 'big'} onClick={onLeave}>
           Back
         </button>
       </main>

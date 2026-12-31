@@ -9,6 +9,7 @@ on:
       - packages/app/android/**
       - packages/app/src/online/widget.ts
       - packages/server/src/widget.ts
+      - tools/phone.mjs
       - tools/widget-check.mjs
 
 permissions:

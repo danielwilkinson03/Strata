@@ -383,8 +383,17 @@ try {
   await Promise.all([turnIs(ann, 6), turnIs(ben, 6)]);
   await ann.getByRole('button', { name: /Waiting for Ben/ }).waitFor({ state: 'detached' });
 
+  // A release with other rules arrives while Ann is playing. She is told, can get it, and loses nothing.
+  await ann.route('**/api/matches/**', (route) =>
+    route.fulfill({ status: 426, json: { error: 'update-needed' } }),
+  );
+  await ann.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await ann.getByRole('button', { name: 'Get the newest version' }).waitFor();
+  await ann.screenshot({ path: path('shots/21-update-needed.png') });
+  await ann.unroute('**/api/matches/**');
+  await ann.getByRole('button', { name: 'Back' }).tap();
+
   // The hall of fame, first as the server has it before any match is over, then with results in it.
-  await closeMatch(ann);
   const fame = ann.getByRole('button', { name: /^Hall of fame/ });
   await fame.tap();
   await ann.getByText('Nobody has finished a match yet').waitFor();

@@ -1,3 +1,4 @@
+import './older.ts';
 import { StrictMode } from 'react';
 import '@fontsource-variable/libre-franklin/index.css';
 import '@fontsource-variable/rokkitt/index.css';

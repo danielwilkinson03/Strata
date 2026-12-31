@@ -319,11 +319,25 @@ The widget shows whose turn it is in each match and the time left. The phone dra
 - Limits: 500 characters a message, and 60 changes a minute and 2,000 a day for each player in a match.
 
 ## Going live
-Each merge to main runs `tools/online/setup.mjs` (finds or creates the server address and Google's app settings), builds the Android app with them, updates the server with `deploy.mjs`, and only then publishes the app. If a secret is missing, it says which, and the app is published without online play.
+Each merge to main runs all checks. If it brings a new version, `build.yml` also releases it: `tools/online/setup.mjs` finds or creates the server address and Google's app settings, the Android app is built with them, `deploy.mjs` updates the server, and only then the app is published. If a secret is missing, it says which, and the app is published without online play.
 
-The iPhone app has a workflow of its own, `iphone.yml`, which builds it and plays it in Apple's simulator once a day. A merge also puts the web version online with `web.mjs`, and `web-live-check.mjs` then opens it at its real address. `PUBLISH_WEB` in `setup.mjs` stops new versions from going out.
+The iPhone app has a workflow of its own, `iphone.yml`, which builds it and plays it in Apple's simulator once a day. A release also puts the web version online with `web.mjs`, and `web-live-check.mjs` then opens it at its real address. `PUBLISH_WEB` in `setup.mjs` stops new versions from going out.
 
 Both sides are built with `rules-version.mjs`, a code that changes whenever `packages/engine/src` or `packages/match/src` does. The server asks an app with a different code to update, because it could misread the match.
+
+### Releasing a new version
+Friends have to download 165 MB for each new version, and an online match waits for them until they do. So merging and releasing are two steps.
+
+1. In a pull request, raise `version` in `packages/app/package.json`: the last number for repairs, the middle one for new things, the first for something very big. Add a part with that number at the top of `CHANGELOG.md`. "Full check before a release" then runs every play-through and the long online matches.
+2. Merge it. `build.yml` sees that this version has no release yet. It updates the server and the web version, and creates the GitHub release with the app and the text from the changelog. If a step fails, run the failed jobs again. Nothing is released twice.
+
+What makes it an update and not a new app:
+- **Same app id and key, higher number.** Android goes by the build's number, which grows with every run of `build.yml`. Never rename or replace that workflow file, or the number starts again and Android refuses the update.
+- **`update-check`** installs each new app over the newest released one on a virtual phone, before anything is released, and checks that the practice match, a setting and the app's own files survive.
+- **Saved matches** of every older format can be opened. See "Saved matches".
+- **Two links always lead to the newest version**: `releases/latest/download/Strata.apk`, and the one of the `test-build` release, which apps from before 1.1.0 and old invitations use. Never delete that release.
+
+When the main menu opens, the app looks up the newest release on GitHub, and the web version its own `version.json`. If theirs is older, they offer the new one. So nobody hears of a version before they can get it. The web version also updates itself when it is opened.
 
 | GitHub secret | What for |
 |---|---|
