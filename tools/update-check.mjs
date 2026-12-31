@@ -36,7 +36,7 @@ const scrollTo = (what, text) => {
     what,
     () => {
       const found = find(text);
-      if (found && found.y > height * 0.1 && found.y < height * 0.93) {
+      if (found && found.y > height * 0.1 && found.y < height * 0.96) {
         if (last === found.y) return found;
         last = found.y;
         return null;

@@ -15,12 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { gpu: swiftshader_indirect, api: 35, kind: default, more: "", n: 1 }
-          - { gpu: swiftshader_indirect, api: 36, kind: default, more: "", n: 1 }
-          - { gpu: swiftshader_indirect, api: 36, kind: default, more: "-feature -Vulkan", n: 1 }
-          - { gpu: swiftshader_indirect, api: 35, kind: google_atd, more: "", n: 1 }
           - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "", n: 2 }
           - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "-feature -Vulkan", n: 1 }
+          - { gpu: swiftshader_indirect, api: 35, kind: google_atd, more: "", n: 1 }
     env:
       IMAGE: system-images;android-${{ matrix.api }};${{ matrix.kind }};x86_64
       ANDROID_AVD_HOME: /tmp/phones

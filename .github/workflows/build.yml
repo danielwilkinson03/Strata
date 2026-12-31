@@ -197,8 +197,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # Android 14: GitHub's virtual phones with Android 16 often crash while they draw the map.
-      IMAGE: system-images;android-34;google_apis;x86_64
+      # The kind Google makes for tests, with little else on it. The full one often crashes on GitHub's computers.
+      IMAGE: system-images;android-36;google_atd;x86_64
       ANDROID_AVD_HOME: /tmp/phones
     steps:
       - uses: actions/checkout@v7
