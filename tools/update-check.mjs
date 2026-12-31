@@ -61,24 +61,29 @@ const about = () => {
 };
 /** The slider for the music, which also says how loud it is. */
 const MUSIC = /Music \d+%$/;
-/** Tips, rulers and events can step in front. Whatever it is, one tap moves on. */
-const endTurn = (turn) =>
-  until(
+/** Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on. */
+const endTurn = (turn) => {
+  let last = '';
+  return until(
     `turn ${turn} begins`,
     () => {
       const now = screen();
       const has = (text) => now.findLast((n) => text.test(words(n)));
-      const next = has(/^(Got it|Continue|End turn anyway)$/);
-      if (next) touch(next);
-      else if (has(new RegExp(`Turn ${turn}( |$)`))) return true;
-      else {
-        const end = has(/^End turn/);
-        if (end) touch(end);
-      }
+      const next = has(/^(Got it|Continue|End turn anyway|Cancel)$/);
+      if (!next && has(new RegExp(`Turn ${turn}( |$)`))) return true;
+      const button = next ?? has(/^End turn/);
+      // Buttons move while cards open and close, so only tap one that is where it was a moment ago.
+      const place = button ? `${words(button)} ${button.x} ${button.y}` : '';
+      if (place && place === last) {
+        console.log(`     Tapping "${words(button)}"`);
+        touch(button);
+        last = '';
+      } else last = place;
       return false;
     },
     420,
   );
+};
 
 let failed = false;
 try {
