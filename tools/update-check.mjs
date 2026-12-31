@@ -29,19 +29,26 @@ const [width, height] = [720, 1560];
 const see = (what, text, seconds = 180) => until(what, () => find(text), seconds);
 const touch = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
 const tap = async (what, text) => touch(await see(what, text));
-/** Scrolls down until it is on screen, clear of the edges. */
-const scrollTo = (what, text) =>
-  until(
+/** Scrolls down until it is on screen, clear of the edges and lying still: a tap while it glides only stops it. */
+const scrollTo = (what, text) => {
+  let last = null;
+  return until(
     what,
     () => {
       const found = find(text);
-      if (found && found.y > height * 0.1 && found.y < height * 0.93) return found;
+      if (found && found.y > height * 0.1 && found.y < height * 0.93) {
+        if (last === found.y) return found;
+        last = found.y;
+        return null;
+      }
+      last = null;
       const [x, from, to] = [width / 2, height * 0.7, height * 0.35].map((n) => String(Math.round(n)));
       adb('shell', 'input', 'swipe', x, from, x, to, '400');
       return null;
     },
     180,
   );
+};
 const open = () => adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
 const about = () => {
   const text = adb('shell', 'dumpsys', 'package', PKG);
@@ -93,8 +100,9 @@ try {
   console.log(`     The old app is ${old.name} (${old.code})`);
   open();
   await tap('the main menu of the old app', /^Settings$/);
-  const usual = words(await scrollTo('a setting', MUSIC));
-  touch({ x: Math.round(width * 0.25), y: find(MUSIC).y });
+  const slider = await scrollTo('a setting', MUSIC);
+  const usual = words(slider);
+  touch({ x: Math.round(width * 0.25), y: slider.y });
   const chosen = words(
     await until('the setting has changed', () => {
       const now = find(MUSIC);
@@ -147,9 +155,12 @@ try {
         .flatMap((n) => (words(n) ? [`${words(n)} @${n.x},${n.y}`] : []))
         .join(' | '),
     );
+    // Why Android closed an app, and what the app itself last said.
+    console.log(adb('logcat', '-d', '-b', 'crash').split('\n').slice(-60).join('\n'));
     console.log(
-      adb('logcat', '-d', '-s', 'AndroidRuntime', 'Capacitor/Console').split('\n').slice(-40).join('\n'),
+      adb('logcat', '-d', '-b', 'events', '-s', 'am_crash', 'am_proc_died', 'am_kill', 'am_low_memory'),
     );
+    console.log(adb('logcat', '-d', '-s', 'Capacitor/Console', 'chromium').split('\n').slice(-40).join('\n'));
   } catch {
     // The phone itself is gone.
   }

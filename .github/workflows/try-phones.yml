@@ -8,20 +8,18 @@ permissions:
   actions: read
 jobs:
   try:
-    name: "${{ matrix.gpu }} ${{ matrix.api }} ${{ matrix.more }}"
+    name: "${{ matrix.gpu }} ${{ matrix.api }} ${{ matrix.more }} no. ${{ matrix.n }}"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { gpu: swiftshader_indirect, api: 36, more: "" }
-          - { gpu: swiftshader_indirect, api: 36, more: "-feature -Vulkan" }
-          - { gpu: swangle_indirect, api: 36, more: "" }
-          - { gpu: guest, api: 36, more: "" }
-          - { gpu: swiftshader_indirect, api: 34, more: "" }
-          - { gpu: swiftshader_indirect, api: 34, more: "-feature -Vulkan" }
-          - { gpu: swangle_indirect, api: 34, more: "" }
+          - { gpu: swiftshader_indirect, api: 34, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 34, more: "", n: 2 }
+          - { gpu: swiftshader_indirect, api: 34, more: "-feature -Vulkan", n: 1 }
+          - { gpu: swiftshader_indirect, api: 34, more: "-feature -Vulkan", n: 2 }
+          - { gpu: swiftshader_indirect, api: 35, more: "", n: 1 }
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
       ANDROID_AVD_HOME: /tmp/phones
