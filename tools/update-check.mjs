@@ -24,8 +24,8 @@ const shot = (name) =>
   );
 const words = (n) => n.text || n.about;
 const find = (text) => screen().findLast((n) => text.test(words(n)));
-/** Half of what the phone has, because it draws the 3D map without a graphics chip. */
-const [width, height] = [720, 1560];
+/** A quarter of what the phone has, because it draws the 3D map without a graphics chip. */
+const [width, height] = [360, 780];
 const see = (what, text, seconds = 180) => until(what, () => find(text), seconds);
 const touch = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
 const tap = async (what, text) => touch(await see(what, text));
@@ -64,6 +64,7 @@ const MUSIC = /Music \d+%$/;
 /** Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on. */
 const endTurn = (turn) => {
   let last = '';
+  let tapped = { place: '', at: 0 };
   return until(
     `turn ${turn} begins`,
     () => {
@@ -72,16 +73,18 @@ const endTurn = (turn) => {
       const next = has(/^(Got it|Continue|End turn anyway|Cancel)$/);
       if (!next && has(new RegExp(`Turn ${turn}( |$)`))) return true;
       const button = next ?? has(/^End turn/);
-      // Buttons move while cards open and close, so only tap one that is where it was a moment ago.
+      // Buttons move while cards open and close, so only tap one that is where it was a moment ago. The screen can lag
+      // behind for seconds, and a second tap would close what the first one opens, so give each tap time.
       const place = button ? `${words(button)} ${button.x} ${button.y}` : '';
-      if (place && place === last) {
+      if (place && place === last && (place !== tapped.place || Date.now() - tapped.at > 25_000)) {
         console.log(`     Tapping "${words(button)}"`);
         touch(button);
-        last = '';
-      } else last = place;
+        tapped = { place, at: Date.now() };
+      }
+      last = place;
       return false;
     },
-    420,
+    600,
   );
 };
 
@@ -98,7 +101,7 @@ try {
   await until('the phone has calmed down', () => screen().length > 0, 240);
 
   adb('shell', 'wm', 'size', `${width}x${height}`);
-  adb('shell', 'wm', 'density', '280');
+  adb('shell', 'wm', 'density', '140');
 
   adb('install', before);
   const old = about();
