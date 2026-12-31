@@ -61,17 +61,21 @@ const about = () => {
 };
 /** The slider for the music, which also says how loud it is. */
 const MUSIC = /Music \d+%$/;
-/** Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on. */
+/**
+ * Ends turns until this one has begun, or a later one, because a slow phone can be ahead of what was last read. Says
+ * which it is. Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on.
+ */
 const endTurn = (turn) => {
   let last = '';
   let tapped = { place: '', at: 0 };
   return until(
-    `turn ${turn} begins`,
+    `turn ${turn} has begun`,
     () => {
       const now = screen();
       const has = (text) => now.findLast((n) => text.test(words(n)));
       const next = has(/^(Got it|Continue|End turn anyway|Cancel)$/);
-      if (!next && has(new RegExp(`Turn ${turn}( |$)`))) return true;
+      const at = Number(/Turn (\d+)( |$)/.exec(words(has(/Turn \d+( |$)/) ?? { text: ' ' }))?.[1]);
+      if (!next && at >= turn) return at;
       const button = next ?? has(/^End turn/);
       // Buttons move while cards open and close, so only tap one that is where it was a moment ago. The screen can lag
       // behind for seconds, and a second tap would close what the first one opens, so give each tap time.
@@ -110,6 +114,9 @@ try {
   console.log(`     The old app is ${old.name} (${old.code})`);
   open();
   await tap('the main menu of the old app', /^Settings$/);
+  // Without a graphics chip the phone needs everything that spares it. It can only read a screen that holds still.
+  await scrollTo('less movement', /^Less movement/).then(touch);
+  await scrollTo('lighter graphics', /^Lighter graphics/).then(touch);
   const slider = await scrollTo('a setting', MUSIC);
   const usual = words(slider);
   touch({ x: Math.round(width * 0.25), y: slider.y });
@@ -128,7 +135,10 @@ try {
   await tap('a new practice match', /^New practice match/);
   await scrollTo('the start button', /^Start$/).then(touch);
   await endTurn(2);
-  await pause(2000);
+  // A tap that is still on its way may end one more.
+  await pause(15_000);
+  const turn = await endTurn(2);
+  console.log(`     It is on turn ${turn}`);
   shot('1-old');
   adb('shell', 'am', 'force-stop', PKG);
   const owner = adb('shell', 'stat', '-c', '%u:%g', `/data/data/${PKG}`).trim();
@@ -147,7 +157,10 @@ try {
   console.log('ok   it installs over the old one, and the phone kept its files');
 
   open();
-  await see('the practice match is still there, on the same turn', /^Continue practice.*turn 2\b/i);
+  await see(
+    'the practice match is still there, on the same turn',
+    new RegExp(`^Continue practice.*turn ${turn}\\b`, 'i'),
+  );
   shot('2-new-menu');
   await tap('the settings of the new app', /^Settings$/);
   const found = words(await scrollTo('the same setting', MUSIC));
@@ -156,7 +169,7 @@ try {
   shot('3-new-settings');
   await tap('closing the settings', /^Close$/);
   await tap('opening the match', /^Continue practice/);
-  await endTurn(3);
+  await endTurn(turn + 1);
   await pause(2000);
   shot('4-new-match');
 } catch (error) {
