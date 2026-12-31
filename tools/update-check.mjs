@@ -24,10 +24,8 @@ const shot = (name) =>
   );
 const words = (n) => n.text || n.about;
 const find = (text) => screen().findLast((n) => text.test(words(n)));
-const [width, height] = /(\d+)x(\d+)/
-  .exec(adb('shell', 'wm', 'size'))
-  .slice(1)
-  .map(Number);
+/** Half of what the phone has, because it draws the 3D map without a graphics chip. */
+const [width, height] = [720, 1560];
 const see = (what, text, seconds = 180) => until(what, () => find(text), seconds);
 const touch = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
 const tap = async (what, text) => touch(await see(what, text));
@@ -54,7 +52,8 @@ const about = () => {
     installed: value('firstInstallTime'),
   };
 };
-const SPEED = /^Show map speed/;
+/** The slider for the music, which also says how loud it is. */
+const MUSIC = /Music \d+%$/;
 /** Tips, rulers and events can step in front. Whatever it is, one tap moves on. */
 const endTurn = (turn) =>
   until(
@@ -86,13 +85,23 @@ try {
   });
   await until('the phone has calmed down', () => screen().some((n) => n.text), 240);
 
+  adb('shell', 'wm', 'size', `${width}x${height}`);
+  adb('shell', 'wm', 'density', '280');
+
   adb('install', before);
   const old = about();
   console.log(`     The old app is ${old.name} (${old.code})`);
   open();
   await tap('the main menu of the old app', /^Settings$/);
-  await scrollTo('a setting', SPEED).then(touch);
-  await until('the setting is on', () => find(SPEED)?.on);
+  const usual = words(await scrollTo('a setting', MUSIC));
+  touch({ x: Math.round(width * 0.25), y: find(MUSIC).y });
+  const chosen = words(
+    await until('the setting has changed', () => {
+      const now = find(MUSIC);
+      return now && words(now) !== usual && now;
+    }),
+  );
+  console.log(`     It was "${usual}" and is now "${chosen}"`);
   await tap('closing the settings', /^Close$/);
   await tap('a new practice match', /^New practice match/);
   await scrollTo('the start button', /^Start$/).then(touch);
@@ -119,7 +128,8 @@ try {
   await see('the practice match is still there, on the same turn', /^Continue practice.*turn 2\b/i);
   shot('2-new-menu');
   await tap('the settings of the new app', /^Settings$/);
-  if (!(await scrollTo('the same setting', SPEED)).on) throw new Error('The setting was lost');
+  const found = words(await scrollTo('the same setting', MUSIC));
+  if (found !== chosen) throw new Error(`The setting was "${chosen}" and is now "${found}"`);
   await scrollTo('which version it is', new RegExp(`^Strata ${now.name.replaceAll('.', '\\.')}$`));
   shot('3-new-settings');
   await tap('closing the settings', /^Close$/);

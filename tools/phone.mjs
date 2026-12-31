@@ -34,7 +34,6 @@ export function screen() {
     return {
       text: / text="([^"]*)"/.exec(node)?.[1] ?? '',
       about: / content-desc="([^"]*)"/.exec(node)?.[1] ?? '',
-      on: / checked="true"/.test(node),
       id: / resource-id="([^"]*)"/.exec(node)?.[1] ?? '',
       x: (x1 + x2) >> 1,
       y: (y1 + y2) >> 1,
