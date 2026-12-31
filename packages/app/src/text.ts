@@ -1466,7 +1466,8 @@ export const ERRORS: Record<ClientError, string> = {
   'too-fast': 'You are writing very fast. Wait a moment and try again.',
   'sign-in-needed': 'Please sign in again.',
   'not-invited': 'You need a match code from a friend to play online.',
-  'update-needed': 'This version of the game is out of date. Please get the newest one.',
+  'update-needed':
+    'There is a newer version of Strata, and your friends’ matches need it. Your matches are safe.',
   'server-error': 'The game server had a problem. Nothing was lost. Please try again.',
   offline: 'No connection. Nothing was lost. Please try again.',
 };

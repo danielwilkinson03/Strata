@@ -20,6 +20,8 @@ export interface Env {
   OWNER_EMAIL?: string;
   /** The version of the rules this server was built from. Apps with other rules are asked to update. */
   RULES_VERSION?: string;
+  /** The newest version of the app, such as 1.2.0. Older apps then say that there is a new one. */
+  VERSION?: string;
   /** Which release this is, so that the release can tell when it has fully taken over. */
   RELEASE?: string;
   /** Local testing only: lets anyone sign in as any name. Ignored unless the server runs on this computer. */

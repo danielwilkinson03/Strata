@@ -1,0 +1,147 @@
+/**
+ * Proves that a new version of the Android app installs over the one friends have, and that nothing on the phone is
+ * lost: on a virtual phone that is already running, it installs the old app, changes a setting, plays a practice
+ * match, installs the new app over it and plays on. Both must be the finished, signed apps, exactly as downloaded.
+ * So it can only look at the screen and tap, like a person. Pictures go to shots/.
+ * GitHub runs it from .github/workflows/build.yml before any version is released.
+ * Usage: npm run update-check -- <the old app> <the new app>
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { adb, pause, screen, until } from './phone.mjs';
+
+const [before, after] = process.argv.slice(2);
+const PKG = 'io.github.danielwilkinson03.strata';
+/** Stands in for what Google's sign-in keeps on the phone, because no real account can sign in here. */
+const KEPT = `/data/data/${PKG}/shared_prefs/update-check.xml`;
+const shots = fileURLToPath(new URL('../shots/', import.meta.url));
+mkdirSync(shots, { recursive: true });
+const shot = (name) =>
+  writeFileSync(
+    `${shots}update-${name}.png`,
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }),
+  );
+const words = (n) => n.text || n.about;
+const find = (text) => screen().findLast((n) => text.test(words(n)));
+const [width, height] = /(\d+)x(\d+)/
+  .exec(adb('shell', 'wm', 'size'))
+  .slice(1)
+  .map(Number);
+const see = (what, text, seconds = 180) => until(what, () => find(text), seconds);
+const touch = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
+const tap = async (what, text) => touch(await see(what, text));
+/** Scrolls down until it is on screen, clear of the edges. */
+const scrollTo = (what, text) =>
+  until(
+    what,
+    () => {
+      const found = find(text);
+      if (found && found.y > height * 0.1 && found.y < height * 0.93) return found;
+      const [x, from, to] = [width / 2, height * 0.7, height * 0.35].map((n) => String(Math.round(n)));
+      adb('shell', 'input', 'swipe', x, from, x, to, '400');
+      return null;
+    },
+    180,
+  );
+const open = () => adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+const about = () => {
+  const text = adb('shell', 'dumpsys', 'package', PKG);
+  const value = (name) => new RegExp(`${name}=(.*?)(?: minSdk.*)?$`, 'm').exec(text)?.[1].trim();
+  return {
+    code: Number(value('versionCode')),
+    name: value('versionName'),
+    installed: value('firstInstallTime'),
+  };
+};
+const SPEED = /^Show map speed/;
+/** Tips, rulers and events can step in front. Whatever it is, one tap moves on. */
+const endTurn = (turn) =>
+  until(
+    `turn ${turn} begins`,
+    () => {
+      const now = screen();
+      const has = (text) => now.findLast((n) => text.test(words(n)));
+      const next = has(/^(Got it|Continue|End turn anyway)$/);
+      if (next) touch(next);
+      else if (has(new RegExp(`Turn ${turn}( |$)`))) return true;
+      else {
+        const end = has(/^End turn/);
+        if (end) touch(end);
+      }
+      return false;
+    },
+    420,
+  );
+
+let failed = false;
+try {
+  await until('the phone takes orders', () => {
+    try {
+      adb('root');
+      return adb('shell', 'id').includes('uid=0');
+    } catch {
+      return false;
+    }
+  });
+  await until('the phone has calmed down', () => screen().some((n) => n.text), 240);
+
+  adb('install', before);
+  const old = about();
+  console.log(`     The old app is ${old.name} (${old.code})`);
+  open();
+  await tap('the main menu of the old app', /^Settings$/);
+  await scrollTo('a setting', SPEED).then(touch);
+  await until('the setting is on', () => find(SPEED)?.on);
+  await tap('closing the settings', /^Close$/);
+  await tap('a new practice match', /^New practice match/);
+  await scrollTo('the start button', /^Start$/).then(touch);
+  await endTurn(2);
+  await pause(2000);
+  shot('1-old');
+  adb('shell', 'am', 'force-stop', PKG);
+  const owner = adb('shell', 'stat', '-c', '%u:%g', `/data/data/${PKG}`).trim();
+  adb(
+    'shell',
+    `mkdir -p ${KEPT.replace(/\/[^/]*$/, '')} && echo kept > ${KEPT} && chown -R ${owner} ${KEPT.replace(/\/[^/]*$/, '')}`,
+  );
+
+  // Exactly what tapping the downloaded file does. Android refuses it if the key differs or the number is not higher.
+  adb('install', '-r', after);
+  const now = about();
+  console.log(`     The new app is ${now.name} (${now.code})`);
+  if (now.code <= old.code) throw new Error('The new app does not have a higher number');
+  if (now.installed !== old.installed) throw new Error('Android took it for another app');
+  if (adb('shell', 'cat', KEPT).trim() !== 'kept') throw new Error('What the app kept on the phone is gone');
+  console.log('ok   it installs over the old one, and the phone kept its files');
+
+  open();
+  await see('the practice match is still there, on the same turn', /^Continue practice.*turn 2\b/i);
+  shot('2-new-menu');
+  await tap('the settings of the new app', /^Settings$/);
+  if (!(await scrollTo('the same setting', SPEED)).on) throw new Error('The setting was lost');
+  await scrollTo('which version it is', new RegExp(`^Strata ${now.name.replaceAll('.', '\\.')}$`));
+  shot('3-new-settings');
+  await tap('closing the settings', /^Close$/);
+  await tap('opening the match', /^Continue practice/);
+  await endTurn(3);
+  await pause(2000);
+  shot('4-new-match');
+} catch (error) {
+  failed = true;
+  console.error(error);
+  try {
+    shot('failed');
+    console.log(
+      screen()
+        .flatMap((n) => (words(n) ? [`${words(n)} @${n.x},${n.y}`] : []))
+        .join(' | '),
+    );
+    console.log(
+      adb('logcat', '-d', '-s', 'AndroidRuntime', 'Capacitor/Console').split('\n').slice(-40).join('\n'),
+    );
+  } catch {
+    // The phone itself is gone.
+  }
+}
+process.exit(failed ? 1 : 0);

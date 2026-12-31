@@ -1,0 +1,64 @@
+name: Full check before a release
+
+# Every play-through and the long online matches, side by side. They take too long for every change, so they run for
+# a pull request that brings a new version, which always changes CHANGELOG.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [CHANGELOG.md, .github/workflows/full-check.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    name: Play through (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - combat-check
+          - talks-check
+          - map-check
+          - towns-check
+          - rules-check
+          - lead-check
+          - parks-check
+          - crisis-check
+          - advisor-check
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run ${{ matrix.check }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "screenshots-${{ matrix.check }}", path: shots, retention-days: 14 }
+
+  long:
+    name: Whole online match with crashes (${{ matrix.match }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        match: [blitz, quick, standard, epic, quick 12 defeat]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run long-check -- ${{ matrix.match }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: "long-check-${{ matrix.match }}", path: long-check-failures, retention-days: 14 }

@@ -19,7 +19,9 @@ Needs Node 24 (22 works for everything except the Android step).
 - Music and sound effects: `npm run audio` plays the scores in `tools/audio` into `packages/app/public/audio`. Only needed after changing a score, and takes about seven minutes. Name pieces to redo only those: `npm run audio -- marble tap egypt-1`. What to install is at the top of `tools/audio/build.ts`.
 - App icon: change `packages/app/public/icon.svg`, then `npm run icons` makes the web and iPhone pictures from it. Android's copy is `ic_launcher_scene.xml`, with the same shapes.
 - iPhone: `npm run build:ios`, then open `packages/app/ios/App/App.xcodeproj` in Xcode. Needs a Mac, so normally let GitHub's "Build and try the iPhone app" do it. It plays a practice match in the iPhone simulator, following `tools/iphone`.
-- Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. Each merge to main updates the live server, then puts the app at https://github.com/danielwilkinson03/Strata/releases/download/test-build/Strata.apk
+- Android: `npm run build:android`, then `./gradlew assembleRelease` in `packages/app/android`. Needs the Android SDK, so normally let GitHub build it. It ends up at https://github.com/danielwilkinson03/Strata/releases/latest/download/Strata.apk
+- Release: a merge to main reaches players only if it brings a new version. To release, raise `version` in `packages/app/package.json` and say what is new in `CHANGELOG.md`, in one pull request. Everything else merged since the last release goes out with it. See "Releasing a new version" in `docs/ARCHITECTURE.md`.
+- `npm run update-check -- <old app> <new app>` installs a new Android version over the old one on a virtual phone and checks that nothing is lost. It needs one running, so normally let GitHub do it: every pull request does.
 - `npm run widget-check -- <test build>` tries the Android home screen widget on a virtual phone. It needs one running, so normally let GitHub's "Try the Android widget" do it.
 
 ## Layout
@@ -31,6 +33,7 @@ Needs Node 24 (22 works for everything except the Android step).
 - `docs/PLAN.md`: the remaining pieces, their order and the choices made. Tick a piece off in the pull request that finishes it.
 - `docs/PRODUCT.md`: what this is for and how to settle a product question. Read before adding or changing a feature.
 - `docs/CREDITS.md`: the source and licence of every asset. Add to it when adding one.
+- `CHANGELOG.md`: what is new in each version, in words for players. It becomes the text of the release. `README.md` tells friends how to get and update the game.
 - `docs/SECURITY.md`: what must stay safe. Read before touching saved data, permissions, sign-in, network code or build automation.
 
 ## Rules

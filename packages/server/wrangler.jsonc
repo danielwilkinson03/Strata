@@ -22,5 +22,5 @@
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // The release fills these in. Without FIREBASE_PROJECT_ID nobody can sign in. OWNER_EMAIL,
   // FIREBASE_SERVICE_ACCOUNT and BACKUP_KEY are secrets, and DEV_AUTH must never appear in this file.
-  "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "", "RELEASE": "" }
+  "vars": { "FIREBASE_PROJECT_ID": "", "RULES_VERSION": "", "RELEASE": "", "VERSION": "" }
 }

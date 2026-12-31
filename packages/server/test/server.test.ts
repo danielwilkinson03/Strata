@@ -325,11 +325,17 @@ describe('keeping people out', () => {
         ...bindings,
         RULES_VERSION: 'abc',
         RELEASE: 'one',
+        VERSION: '1.2.0',
       });
     expect((await ask('/matches')).status).toBe(426);
     expect((await ask('/matches?rules=old')).status).toBe(426);
     expect((await ask('/matches?rules=abc')).status).toBe(200);
-    expect(await (await ask('/health')).json()).toEqual({ ok: true, rules: 'abc', release: 'one' });
+    expect(await (await ask('/health')).json()).toEqual({
+      ok: true,
+      rules: 'abc',
+      release: 'one',
+      version: '1.2.0',
+    });
   });
 
   it('does not set up a database for codes that lead nowhere', async () => {

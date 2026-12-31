@@ -5,15 +5,14 @@ import { replays } from '../map/playback.ts';
 import { Setup } from '../screens/Setup.tsx';
 import { ERRORS, turnText } from '../text.ts';
 import { useBack } from '../ui/back.ts';
-import { IN_BROWSER } from '../web/browser.ts';
 import type { PhoneAlerts } from './alerts.ts';
 import { untilText } from './days.ts';
 import { Fame } from './Fame.tsx';
 import { HolidayPage, holidayText } from './Holiday.tsx';
-import { DOWNLOAD } from './invite.ts';
 import { Notifications, OfferNotifications } from './Notifications.tsx';
 import { People } from './People.tsx';
 import type { Session } from './session.ts';
+import { GetNewest } from './Update.tsx';
 import type { PhoneWidget } from './widget.ts';
 
 type State =
@@ -139,13 +138,7 @@ export function Online(props: {
         <>
           <p role="alert">{ERRORS[state.error]}</p>
           {state.error === 'update-needed' ? (
-            <button
-              type="button"
-              className="big"
-              onClick={() => (IN_BROWSER ? location.reload() : window.open(DOWNLOAD, '_blank'))}
-            >
-              Get the newest version
-            </button>
+            <GetNewest />
           ) : (
             <button type="button" className="big" onClick={() => void refresh()}>
               Try again

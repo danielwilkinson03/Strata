@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupKey } from '../../packages/server/src/backup-key.ts';
 import { askBackups } from './backups.mjs';
+import { VERSION } from './version.mjs';
 
 const { OWNER_EMAIL, SERVER, FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT, TEST_SIGNING_KEY } = process.env;
 if (!OWNER_EMAIL || !SERVER || !FIREBASE_PROJECT_ID || !FIREBASE_SERVICE_ACCOUNT || !TEST_SIGNING_KEY)
@@ -43,6 +44,8 @@ try {
       `RULES_VERSION:${rules}`,
       '--var',
       `RELEASE:${release}`,
+      '--var',
+      `VERSION:${VERSION}`,
     ],
     { cwd: path('../../packages/server'), stdio: 'inherit' },
   );

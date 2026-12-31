@@ -14,10 +14,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  rules:
-    name: Rules, server and full-length matches
+  style:
+    name: Lint and types
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,7 +25,22 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+
+  rules:
+    name: Rules, server and full-length matches (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Side by side, because one machine alone needs nearly 15 minutes for all of them.
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/4
 
   app:
     name: Play the app at Pixel 9 Pro size (${{ matrix.check }})
@@ -65,6 +80,33 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: web-screenshots, path: shots, retention-days: 14 }
+
+  version:
+    name: Is this a new version?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # The number of the version to release, or nothing if it has been released already.
+      release: ${{ steps.look.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(node tools/online/version.mjs)
+          node tools/online/version.mjs notes > /dev/null
+          released=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name')
+          if grep -qx "v$version" <<< "$released"; then
+            echo "::notice::$version is out already, so this only checks. Players get nothing new."
+          else
+            echo "::notice::This releases $version"
+            echo "release=$version" >> "$GITHUB_OUTPUT"
+          fi
 
   online:
     name: Prepare online play
@@ -145,11 +187,56 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: android, path: Strata.apk, retention-days: 14 }
 
+  update:
+    name: Install it over the version friends have
+    needs: [android, version]
+    # Uses the newest released app and the one just built, both signed with the real key. After a merge it only runs
+    # for a release.
+    if: ${{ !cancelled() && needs.android.result == 'success' && (github.event_name == 'pull_request' || needs.version.outputs.release != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+      ANDROID_AVD_HOME: /tmp/phones
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - uses: actions/download-artifact@v8
+        with: { name: android, path: new }
+      - name: Get the app friends have
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download test-build --pattern Strata.apk --dir old
+      - name: Start a phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7_pro
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -partition-size 4096 > emulator.log 2>&1 &
+      - name: Wait for the phone
+        timeout-minutes: 6
+        run: |
+          sleep 5
+          pgrep -f qemu-system > /dev/null || { cat emulator.log; exit 1; }
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+      - run: npm run update-check -- old/Strata.apk new/Strata.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: update-screenshots, path: shots, retention-days: 14 }
+
   server:
     name: Update the game server
     # Waits for the web version too, because the server turns away any version with other rules.
-    needs: [rules, app, web-app, android, online]
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.server != '' }}
+    needs: [style, rules, app, web-app, android, update, version, online]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release != '' && needs.online.outputs.server != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -169,9 +256,9 @@ jobs:
 
   website:
     name: Publish the web version
-    needs: [server, online]
+    needs: [server, version, online]
     # Can be switched off with PUBLISH_WEB in tools/online/setup.mjs.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && needs.online.outputs.site != '' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release != '' && needs.online.outputs.site != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -198,10 +285,10 @@ jobs:
     name: Publish the app
     # It does not wait for the web version. Once the server is updated, Android players need the new app whatever
     # happens there.
-    needs: [rules, app, android, server]
+    needs: [style, rules, app, android, update, version, server]
     # The server comes first, so that nobody can download an app it would turn away. The server job is skipped
     # until online play is set up, and that must not hold back the app.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' }}
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -210,11 +297,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
       - uses: actions/download-artifact@v8
         with: { name: android }
-      - name: Replace the file behind the one permanent download link
+      - run: node tools/online/version.mjs notes > notes.md
+      - name: Replace the file behind the first download link
+        # Apps from before 1.1.0 and old invitations still point to it, so it always holds the newest version.
         run: |
-          gh release view test-build >/dev/null 2>&1 ||
-            gh release create test-build --title "Strata for Android" --notes "The newest version of Strata for Android."
           gh release upload test-build Strata.apk --clobber
-          gh release edit test-build --prerelease=false --title "Strata for Android" --notes "Version 1.0.$GITHUB_RUN_NUMBER, built from $GITHUB_SHA."
+          gh release edit test-build --prerelease --title "Old download link" \
+            --notes "Older versions of Strata look here for updates. This is always the same app as the [newest release](https://github.com/$GH_REPO/releases/latest)."
+      - name: Release it
+        # Last, because a release says that everything before it is done. It is a draft until the app is in it.
+        env:
+          VERSION: ${{ needs.version.outputs.release }}
+        run: gh release create "v$VERSION" Strata.apk --target "$GITHUB_SHA" --title "Strata $VERSION" --notes-file notes.md --latest

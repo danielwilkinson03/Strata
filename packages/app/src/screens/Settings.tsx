@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { saveTips } from '../guide/tips.ts';
 import { NotificationSettings } from '../online/Notifications.tsx';
+import { VERSION } from '../online/version.ts';
 import { changeSettings, type Settings, useSettings } from '../settings.ts';
 import { canVibrate, feel } from '../touch.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -113,6 +114,7 @@ export function SettingsSheet(props: {
       <p className="note empty">
         Notification choices follow your account. All other settings are kept on this phone.
       </p>
+      <p className="note empty">Strata {VERSION}</p>
     </Sheet>
   );
 }

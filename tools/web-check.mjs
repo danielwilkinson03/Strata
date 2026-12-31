@@ -27,7 +27,7 @@ const kind = process.argv[2] ?? 'chromium';
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 mkdirSync(path('shots'), { recursive: true });
 const dist = mkdtempSync(join(tmpdir(), 'strata-web-'));
-const SERVER = 'https://game.invalid';
+const SERVER = 'http://localhost:4196';
 const SIGN_IN = 'strata-check.firebaseapp.com';
 const PORT = 4197;
 const MATCH = 'abcdefghijkl';
@@ -57,6 +57,17 @@ const site = createServer((request, response) => {
   response.end(readFileSync(file));
 });
 
+/** Stands in for the game server. It has a newer version, and lets nobody in. */
+const game = createServer((request, response) => {
+  const health = request.url === '/api/health';
+  response.writeHead(health ? 200 : 401, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  });
+  response.end(JSON.stringify(health ? { ok: true, version: '99.0.0' } : { error: 'sign-in-needed' }));
+});
+
 const problems = [];
 let browser;
 let page;
@@ -77,6 +88,7 @@ try {
       }),
     },
   });
+  await new Promise((done) => game.listen(4196, done));
   await new Promise((done) => site.listen(PORT, done));
   // The lighter Chromium that Playwright normally starts cannot show notifications.
   browser = await playwright[kind].launch(kind === 'chromium' ? { channel: 'chromium' } : {});
@@ -129,7 +141,9 @@ try {
 
   await go(`${HOME}?test`);
   await page.getByText('Put Strata on your home screen').waitFor();
-  await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`) });
+  await page.getByText('Strata 99.0.0 is out').waitFor();
+  await page.screenshot({ path: path(`shots/web-${kind}-1-home.png`), fullPage: true });
+  step('the main menu says that there is a newer version');
   await page.getByRole('button', { name: /^New practice match/ }).tap();
   await page.getByRole('button', { name: /^Small/ }).tap();
   await button('Start').tap();
@@ -275,6 +289,7 @@ try {
 } finally {
   await browser?.close();
   site.close();
+  game.close();
   rmSync(dist, { recursive: true, force: true });
 }
 if (problems.length) console.error(problems.join('\n'));
