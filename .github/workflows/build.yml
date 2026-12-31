@@ -228,6 +228,9 @@ jobs:
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
       - run: npm run update-check -- old/Strata.apk new/Strata.apk
+      - name: Show how the phone was
+        if: failure()
+        run: tail -30 emulator.log; free -m; pgrep -a qemu-system | cut -c1-80; adb devices; sudo dmesg | tail -5
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: update-screenshots, path: shots, retention-days: 14 }

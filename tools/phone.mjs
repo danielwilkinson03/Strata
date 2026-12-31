@@ -1,8 +1,26 @@
 /** Reads and taps the screen of a virtual Android phone. For tools/widget-check.mjs and tools/update-check.mjs. */
 import { execFileSync } from 'node:child_process';
 
-export const adb = (...args) =>
-  execFileSync('adb', args, { maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+const run = (args) =>
+  execFileSync('adb', args, { maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 });
+/** The connection to a virtual phone can drop for a moment. Then the order never arrived, so it is given again. */
+export function adb(...args) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return run(args).toString();
+    } catch (error) {
+      if (tries >= 3 || !/device offline|no devices|device .*not found/.test(`${error.stderr}`)) throw error;
+      console.log('     The connection to the phone dropped, so connecting again');
+      for (const again of [['reconnect', 'offline'], ['wait-for-device']]) {
+        try {
+          run(again);
+        } catch {
+          // The next try tells.
+        }
+      }
+    }
+  }
+}
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export async function until(what, look, seconds = 60) {
