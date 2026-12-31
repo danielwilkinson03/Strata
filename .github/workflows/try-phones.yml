@@ -16,8 +16,8 @@ jobs:
       matrix:
         include:
           - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "", n: 1 }
+          - { gpu: swiftshader_indirect, api: 36, kind: google_atd, more: "", n: 2 }
     env:
-      LOOK: 1
       IMAGE: system-images;android-${{ matrix.api }};${{ matrix.kind }};x86_64
       ANDROID_AVD_HOME: /tmp/phones
       GH_TOKEN: ${{ github.token }}

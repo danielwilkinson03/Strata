@@ -62,7 +62,6 @@ const about = () => {
 /** The slider for the music, which also says how loud it is. */
 const MUSIC = /Music \d+%$/;
 /** Tips, rulers and events can step in front, or a tap can land on the map. Whatever it is, one tap moves on. */
-let taps = 0;
 const endTurn = (turn) => {
   let last = '';
   let tapped = { place: '', at: 0 };
@@ -81,15 +80,11 @@ const endTurn = (turn) => {
         console.log(`     Tapping "${words(button)}"`);
         touch(button);
         tapped = { place, at: Date.now() };
-        if (process.env.LOOK) {
-          execFileSync('sleep', ['6']);
-          shot(`tap-${++taps}`);
-        }
       }
       last = place;
       return false;
     },
-    process.env.LOOK ? 200 : 600,
+    600,
   );
 };
 
@@ -125,6 +120,10 @@ try {
     }),
   );
   console.log(`     It was "${usual}" and is now "${chosen}"`);
+  // The screen reader used here does not see the card that asks, nor would tips add anything.
+  await scrollTo('no question before ending a turn', /^Check before ending early/).then(touch);
+  await scrollTo('no tips', /^Tips/).then(touch);
+  shot('0-old-settings');
   await tap('closing the settings', /^Close$/);
   await tap('a new practice match', /^New practice match/);
   await scrollTo('the start button', /^Start$/).then(touch);
