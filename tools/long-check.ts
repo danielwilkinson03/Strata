@@ -6,7 +6,7 @@
  * with their answers, the server's own log, its database, and whether the match could still go on.
  * Usage: npm run long-check -- [speeds, such as blitz,epic] [turns between crashes] [defeat]
  * With `defeat`, one of the two founds a city and then never defends it, so that a real defeat and taking over a
- * town are played online too. It fails if nobody conquered them.
+ * town are played online too. If by chance nobody conquers them, it plays another match, up to five in all.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import {
@@ -213,7 +213,8 @@ async function report(server: Server, speed: SpeedId, id: string, error: unknown
   return new Error([...lines, 'Last requests:', ...last].join('\n'));
 }
 
-async function play(speed: SpeedId, port: number): Promise<string> {
+/** Plays one match and says how it went. Null if all was well, but the defeat it was meant to have never came. */
+async function play(speed: SpeedId, port: number): Promise<string | null> {
   const server = new Server(port);
   const rng = seededRng(port);
   const seen = new Map<string, MatchUpdate>();
@@ -357,7 +358,6 @@ async function play(speed: SpeedId, port: number): Promise<string> {
     await server.crash();
     await server.start();
     await compare('at the end of the match');
-    if (beaten && !defeats) throw problem(`nobody conquered ${beaten}, so try again`);
     const { view } = seen.get('ann')!;
     if (view.story?.frames[0]?.t !== 1) throw problem('the story of the match is not whole');
     // Even if the server was cut off before the hall of fame heard of it, and only once however often one looks.
@@ -370,6 +370,7 @@ async function play(speed: SpeedId, port: number): Promise<string> {
       )
         throw problem(`the hall of fame shows ${who} something else: ${status} ${JSON.stringify(hall)}`);
     }
+    if (beaten && !defeats) return null;
     return `${speed}: ${view.turn} turns, ${requests} requests, ${repeats} sent twice, ${crashes} crashes (${cutShort} answers cut short), ${defeats} defeats, slowest answer ${Math.round(slowest)} ms. Nothing was lost.`;
   } catch (error) {
     throw await report(server, speed, id, error);
@@ -378,6 +379,16 @@ async function play(speed: SpeedId, port: number): Promise<string> {
   }
 }
 
-const results = await Promise.allSettled(speeds.map((speed, i) => play(speed, 8800 + i)));
+/** Only a missing defeat is tried again. Anything that went wrong counts at once. */
+async function playUntilBeaten(speed: SpeedId, port: number): Promise<string> {
+  for (let tries = 1; tries <= 5; tries++) {
+    const result = await play(speed, port + tries * 100);
+    if (result) return result;
+    console.log(`${speed}: nothing was lost, but nobody conquered ${beaten}. Playing another match.`);
+  }
+  throw new Error(`${speed}: nobody conquered ${beaten} in five matches`);
+}
+
+const results = await Promise.allSettled(speeds.map((speed, i) => playUntilBeaten(speed, 8800 + i)));
 for (const r of results) console.log(r.status === 'fulfilled' ? r.value : `FAILED ${r.reason?.message}`);
 process.exit(results.some((r) => r.status === 'rejected') ? 1 : 0);
