@@ -89,7 +89,7 @@ const endTurn = (turn) => {
       last = place;
       return false;
     },
-    process.env.LOOK ? 100 : 600,
+    process.env.LOOK ? 200 : 600,
   );
 };
 
@@ -105,6 +105,8 @@ try {
   });
   await until('the phone has calmed down', () => screen().length > 0, 240);
 
+  // The virtual phones made for tests have drawing switched off, and then the map stands still.
+  adb('shell', 'setprop', 'debug.hwui.drawing_enabled', '1');
   adb('shell', 'wm', 'size', `${width}x${height}`);
   adb('shell', 'wm', 'density', '140');
 
