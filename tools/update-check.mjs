@@ -29,9 +29,13 @@ const [width, height] = [360, 780];
 const see = (what, text, seconds = 180) => until(what, () => find(text), seconds);
 const touch = ({ x, y }) => adb('shell', 'input', 'tap', String(x), String(y));
 const tap = async (what, text) => touch(await see(what, text));
-/** Scrolls down until it is on screen, clear of the edges and lying still: a tap while it glides only stops it. */
+/**
+ * Scrolls down, and then up again, until it is on screen, clear of the edges and lying still: a tap while it glides
+ * only stops it.
+ */
 const scrollTo = (what, text) => {
   let last = null;
+  let swipes = 0;
   return until(
     what,
     () => {
@@ -42,11 +46,13 @@ const scrollTo = (what, text) => {
         return null;
       }
       last = null;
-      const [x, from, to] = [width / 2, height * 0.7, height * 0.35].map((n) => String(Math.round(n)));
-      adb('shell', 'input', 'swipe', x, from, x, to, '400');
+      const [x, low, high] = [width / 2, height * 0.75, height * 0.3].map((n) => String(Math.round(n)));
+      const [from, to] = Math.floor(swipes++ / 25) % 2 ? [high, low] : [low, high];
+      // Slowly, or it would glide on past what is looked for.
+      adb('shell', 'input', 'swipe', x, from, x, to, '1000');
       return null;
     },
-    180,
+    300,
   );
 };
 const open = () => adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
