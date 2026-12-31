@@ -337,7 +337,7 @@ What makes it an update and not a new app:
 - **Saved matches** of every older format can be opened. See "Saved matches".
 - **Two links always lead to the newest version**: `releases/latest/download/Strata.apk`, and the one of the `test-build` release, which apps from before 1.1.0 and old invitations use. Never delete that release.
 
-The app asks the server for the newest version (`/api/health`) when the main menu opens, and offers it if its own is older. The web version updates itself when it is opened.
+When the main menu opens, the app looks up the newest release on GitHub, and the web version its own `version.json`. If theirs is older, they offer the new one. So nobody hears of a version before they can get it. The web version also updates itself when it is opened.
 
 | GitHub secret | What for |
 |---|---|
